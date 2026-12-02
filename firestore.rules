@@ -2,6 +2,11 @@ rules_version = '2';
 
 // 登録した人（members にメールアドレスがある人）だけが使える。
 // Firebase コンソール「Firestore Database → ルール」にこの内容を貼り付けて「公開」してください。
+//
+// 共通テスト過去問演習（kyotsu-kakomon）も同じプロジェクトとこのルールを使っている：
+//   catalog/kakomon          … 問題データの鍵（利用者は読むだけ、書くのは管理者）
+//   users/{uid}/kakomon_*/…   … 過去問演習の記録（本人が読み書き、管理者は読むだけ）
+// ルールを変えるときは、この2つの扱いを変えないこと。
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
