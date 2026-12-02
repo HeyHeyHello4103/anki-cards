@@ -6,7 +6,8 @@ rules_version = '2';
 // 共通テスト過去問演習（kyotsu-kakomon）も同じプロジェクトとこのルールを使っている：
 //   catalog/kakomon          … 問題データの鍵（利用者は読むだけ、書くのは管理者）
 //   users/{uid}/kakomon_*/…   … 過去問演習の記録（本人が読み書き、管理者は読むだけ）
-// ルールを変えるときは、この2つの扱いを変えないこと。
+//   invites/{コード}          … 招待コード（過去問演習の「アカウント」の窓で作る・止める）
+// ルールを変えるときは、これらの扱いを変えないこと。
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -27,10 +28,25 @@ service cloud.firestore {
       return isMember() && get(memberPath()).data.role == 'admin';
     }
 
+    // 招待コード（ドキュメントの id がコード）。作る・止めるのは管理者だけで、利用者にも見せない
+    match /invites/{code} {
+      allow read, write: if isAdmin();
+    }
+
     // 利用者の名簿。自分の分は自分で確認でき、編集は管理者だけ
     match /members/{email} {
       allow get: if signedIn() && email == myEmail();
       allow read, write: if isAdmin();
+      // 招待コードを持っている人は、自分だけを「利用者」として登録できる（管理者にはなれない）
+      allow create: if signedIn() && email == myEmail()
+        && request.resource.data.keys().hasOnly(['role', 'name', 'addedAt', 'invite'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.addedAt is int
+        && request.resource.data.invite is string
+        && request.resource.data.invite.matches('[a-z0-9-]{6,40}')
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.invite));
     }
 
     // 科目・単元の一覧とカード本体。読むのは利用者、書くのは管理者
