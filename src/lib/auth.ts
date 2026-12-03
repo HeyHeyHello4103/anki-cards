@@ -36,16 +36,53 @@ async function evaluate(user: User | null): Promise<AuthState> {
   }
 }
 
+/** 前回の確認で利用者だった人の名簿の中身（この端末に保存）。開くたびに名簿の確認を待たずに画面を出すため */
+const memberKey = (uid: string) => 'anki-member:' + uid;
+function cachedMember(uid: string): MemberDoc | null {
+  try {
+    const s = localStorage.getItem(memberKey(uid));
+    return s ? (JSON.parse(s) as MemberDoc) : null;
+  } catch {
+    return null;
+  }
+}
+function keepMember(uid: string, member: MemberDoc | null) {
+  try {
+    if (member) localStorage.setItem(memberKey(uid), JSON.stringify(member));
+    else localStorage.removeItem(memberKey(uid));
+  } catch {
+    // 保存できなくても、毎回確かめるだけ
+  }
+}
+
 export function useAuthState(): [AuthState, () => Promise<void>] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
-  useEffect(() => onAuthStateChanged(auth, (user) => void evaluate(user).then(setState)), []);
+  useEffect(() => {
+    let gen = 0;
+    return onAuthStateChanged(auth, (user) => {
+      const my = ++gen;
+      // 前回の確認で利用者だったら、すぐに画面を出す。名簿の確認は後ろで続け、結果が変われば画面も変える
+      const cached = user && user.emailVerified ? cachedMember(user.uid) : null;
+      if (user && cached) setState({ status: 'ready', user, member: cached });
+      void evaluate(user).then((next) => {
+        if (my !== gen) return;
+        if (user && next.status === 'ready') keepMember(user.uid, next.member);
+        if (user && next.status === 'notMember') keepMember(user.uid, null);
+        // 電波がないなどで確かめられなかったときは、前回の確認のまま使う
+        if (cached && next.status === 'error') return;
+        setState(next);
+      });
+    });
+  }, []);
   const recheck = useCallback(async () => {
     const user = auth.currentUser;
     if (user) {
       await user.reload();
       await user.getIdToken(true);
     }
-    setState(await evaluate(auth.currentUser));
+    const next = await evaluate(auth.currentUser);
+    if (user && next.status === 'ready') keepMember(user.uid, next.member);
+    setState(next);
   }, []);
   return [state, recheck];
 }
