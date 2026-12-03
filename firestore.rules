@@ -22,9 +22,21 @@ service cloud.firestore {
       return isMember() && get(memberPath()).data.role == 'admin';
     }
 
-    // 利用者の名簿。自分の分は自分で確認でき、編集は管理者だけ
+    // 利用者の名簿。自分の分は自分で確認でき、編集は管理者だけ。
+    // 招待コード（invites にあるもの）を知っている人は、自分を利用者として登録できる（管理者にはなれない）
     match /members/{email} {
       allow get: if signedIn() && email == myEmail();
+      allow read, write: if isAdmin();
+      allow create: if signedIn() && email == myEmail()
+        && request.resource.data.keys().hasOnly(['role', 'name', 'addedAt', 'invite'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.invite is string
+        && request.resource.data.invite.matches('^[A-Z0-9]{6,16}$')
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.invite));
+    }
+
+    // 招待コード。作る・見る・消すのは管理者だけ（コードの確認は上の members の create で行う）
+    match /invites/{code} {
       allow read, write: if isAdmin();
     }
 

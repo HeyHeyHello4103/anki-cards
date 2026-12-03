@@ -11,7 +11,7 @@
 // フォルダの中身
 //   decks.json   和文英訳のデッキ（ページの DECKS）
 //   cz.json      東大過去問・自由英作文の穴埋めの空所（ページの CZ）
-//   files/*.json ページが読むファイル（juku-decks.json・juku-seed.json・teppeki.json・teppeki-s1.json）。中身はそのまま渡す
+//   files/*.json ページが読むファイル（juku-decks.json・teppeki.json・teppeki-s1.json）。中身はそのまま渡す
 //
 // data.bin の形：先頭12バイトが IV、残りが gzip した JSON {v, decks, cz, files:{名前: 文字列}} の暗号文（認証タグつき）
 

@@ -271,7 +271,6 @@ let WMODE = lsGet(WMKEY);
 const hasCz = dk => CZ_DECKS.has(dk);
 const czOn = dk => hasCz(dk) && WMODE[dk] === "cz";
 const JUKU_DECKS_URL = WABUN.url("juku-decks.json");   // 英熟語 頻出カードから移したカード（動詞句・前置詞句・構文）
-const JUKU_SEED_URL = WABUN.url("juku-seed.json");     // 英熟語 頻出カードでの学習記録（初回に取り込む）
 let jukuState = "loading";
 const TANGO_URL = WABUN.url("teppeki.json");           // 英単語（鉄壁）：単語と意味だけのカード。例文はまだない
 let tangoState = "loading";
@@ -1095,10 +1094,12 @@ document.addEventListener("keydown", e => {
 });
 buildQueue(); render();
 
-/* 英熟語のデッキと、英熟語 頻出カードでの学習記録を読み込む */
+/* 英熟語のデッキを読み込む。
+   サイト版では、アーティファクト版で最初に行っていた「英熟語 頻出カードの記録の取り込み」と「英熟語をまとめて定着済みにする処理」
+   （applyJukuSolid）はしない。本人の分は記録のファイルにすでに入っていて、ほかの人は英熟語を最初から始めるため（2026-12-03） */
 (async () => {
   try {
-    const [dr, sr] = await Promise.all([fetch(JUKU_DECKS_URL), fetch(JUKU_SEED_URL).catch(() => null)]);
+    const dr = await fetch(JUKU_DECKS_URL);
     if (!dr.ok) throw new Error("decks " + dr.status);
     let jd = await dr.json();
     /* 動詞句と前置詞句・副詞句は1つのデッキにまとめる（本人の希望・2026-11-29）。カードと学習記録はそのまま（記録はカードごと） */
@@ -1106,11 +1107,6 @@ buildQueue(); render();
     if (jv && jp) { jv.cards = jv.cards.concat(jp.cards); jv.name = "動詞句・前置詞句・副詞句"; jd = jd.filter(d => d !== jp); }
     jd.forEach(d => { d.kind = "juku"; d.cards.forEach(c => { c._j = true; }); if (!deckOf(d.key)) DECKS.push(d); });
     let changed = false;
-    if (sr && sr.ok) {
-      const seed = await sr.json();
-      for (const k in seed) { if (!SRS[k] || (seed[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = seed[k]; changed = true; } }
-    }
-    if (applyJukuSolid()) changed = true;
     if (fixJukuKnown()) changed = true;
     if (changed) saveAll();
     jukuState = "ok";
@@ -1191,8 +1187,9 @@ buildQueue(); render();
 })();
 
 /* サイト版：アーティファクト版で書き出した記録（wabun-records.json）を取り込む。
-   取り込んだら mark に印を付け、次からは欄を出さない（URL の最後に #import を付けて開けば、もう一度出る）。
-   はじめて開いたときに選んだファイルは bridge.ts が預かっていて（window.__wabunPending）、ここで取り込む */
+   はじめて開いたときに選んだファイルは bridge.ts が預かっていて（window.__wabunPending）、ここで取り込む。
+   取り込んだら mark に印を付ける。取り込み欄は、URL の最後に #import を付けて開いたときにも出る
+   （招待コードで入った人には取り込む記録がないので、ふだんは出さない） */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function setupImport(mark){
   const box = document.getElementById("mig"), file = document.getElementById("migFile"), msg = document.getElementById("migMsg");
@@ -1207,7 +1204,7 @@ async function setupImport(mark){
       for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await sleep(300); }
       if (dirtyShards().size) throw new Error("save");
       await mark.set({at: Date.now(), n});
-      msg.textContent = n + "件の記録を取り込みました";
+      msg.textContent = n ? n + "件の記録を取り込みました" : "カードを読み込みました";
       if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
       setTimeout(() => { box.hidden = true; }, 5000);
     } catch(e) {
@@ -1222,9 +1219,7 @@ async function setupImport(mark){
   };
   const pending = window.__wabunPending; window.__wabunPending = null;
   if (pending) { box.hidden = false; await importRecords(pending); return; }
-  let done = false;
-  try { done = (await mark.get()).exists; } catch(e) { return; }
-  if (!done || location.hash === "#import") box.hidden = false;
+  if (location.hash === "#import") box.hidden = false;
 }
 
 /* アカウントに記録を保存（使えない場合はこの端末だけに保存） */

@@ -16,6 +16,7 @@ import {
 import { commitPlan } from '../lib/commit';
 import { useData } from '../lib/store';
 import { AdminEdit } from './AdminEdit';
+import { newInviteCode } from '../lib/invite';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
 export function Admin({ tab }: { tab: string }) {
@@ -326,6 +327,7 @@ function Members() {
 
   return (
     <div className="stack">
+      <Invites />
       <form className="panel stack" onSubmit={add}>
         <h2 style={{ margin: 0 }}>利用者を追加</h2>
         <p className="small muted" style={{ margin: 0 }}>
@@ -390,6 +392,74 @@ function Members() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** 招待コード（invites/{コード}）。コードを知っている人は、ログインしたあと自分で利用者として登録できる */
+function Invites() {
+  const [codes, setCodes] = useState<{ code: string; createdAt: number }[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, 'invites'),
+        (q) => {
+          const list = q.docs.map((x) => ({ code: x.id, createdAt: (x.data() as { createdAt?: number }).createdAt ?? 0 }));
+          setCodes(list.sort((a, b) => a.createdAt - b.createdAt));
+          setMsg(null);
+        },
+        (e) =>
+          setMsg(
+            (e as { code?: string }).code === 'permission-denied'
+              ? '招待コードを使うには、Firebase のルールを新しいもの（firestore.rules）に更新してください'
+              : e.message,
+          ),
+      ),
+    [],
+  );
+
+  const create = () =>
+    setDoc(doc(db, 'invites', newInviteCode()), { createdAt: Date.now() }).catch((e: Error) => setMsg(e.message));
+  const remove = (code: string) => {
+    if (!confirm(`招待コード ${code} を削除します。このコードではもう登録できなくなります（登録済みの人はそのまま使えます）。よろしいですか？`)) return;
+    deleteDoc(doc(db, 'invites', code)).catch((e: Error) => setMsg(e.message));
+  };
+
+  return (
+    <section className="panel stack">
+      <h2 style={{ margin: 0 }}>招待コード</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        このコードを伝えると、ログインした人が自分で利用者として登録できます（管理者にはなれません）。使わなくなったら削除してください。
+      </p>
+      {codes && codes.length > 0 && (
+        <div className="table-wrap">
+          <table className="data">
+            <tbody>
+              {codes.map(({ code, createdAt }) => (
+                <tr key={code}>
+                  <td>
+                    <b style={{ fontSize: 18, letterSpacing: '0.08em' }}>{code}</b>
+                  </td>
+                  <td className="small muted">{createdAt ? new Date(createdAt).toLocaleDateString('ja-JP') + ' に作成' : ''}</td>
+                  <td className="num">
+                    <button className="btn small danger" onClick={() => remove(code)}>
+                      削除
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div>
+        <button className="btn" onClick={create} disabled={codes === null}>
+          招待コードを作る
+        </button>
+      </div>
+      {msg && <div className="notice error">{msg}</div>}
+    </section>
   );
 }
 

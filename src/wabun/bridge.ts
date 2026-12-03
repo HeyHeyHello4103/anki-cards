@@ -7,8 +7,9 @@ import { firebaseConfig } from '../firebaseConfig';
  * 和文英訳 復習カード（wabun/index.html）の読み込みと、記録の保存先。
  *
  * - カードの中身（本や問題集の文・模範解答）は公開リポジトリに平文で置かず、public/wabun/data.bin に暗号化して置く。
- *   鍵はアカウント（users/{uid}/wabun/key）とこの端末に保存する。最初の鍵は、はじめて開いたときに選ぶ
- *   記録のファイル（wabun-records.json）に入っている。データの作り直しは tools/wabun-data.mjs（docs/WABUN.md）。
+ *   鍵はこの端末・本人のアカウント（users/{uid}/wabun/key）・利用者みんなが読める catalog/wabun の順に探す。
+ *   catalog/wabun は管理者がこのページを開いたときに入る（書けるのは管理者だけ）。どこにもなければ、
+ *   記録のファイル（wabun-records.json）を選んでもらって受け取る。データの作り直しは tools/wabun-data.mjs（docs/WABUN.md）。
  * - ページの本体（<script id="app">）はアーティファクト版と同じで、window.claude.use("db" / "user") で保存先を受け取る。
  *   ここでは同じ形の窓口を、このサイトのログインと Firestore につなぐ（"data/users/{id}/{名前}" → users/{uid}/wabun/{名前}）。
  */
@@ -41,6 +42,7 @@ const signedIn = new Promise<User | null>((resolve) => {
   });
 });
 const keyRef = (uid: string) => doc(db, 'users', uid, 'wabun', 'key');
+const sharedKeyRef = doc(db, 'catalog', 'wabun');
 
 function lsGet(k: string): string | null {
   try {
@@ -129,7 +131,8 @@ function run(bundle: Bundle) {
   });
 }
 
-/** 鍵がアカウントになければ入れておく（別の端末でもそのまま開けるように） */
+/** 鍵がアカウントになければ入れておく（別の端末でもそのまま開けるように）。
+ *  利用者みんなが読める catalog/wabun にもなければ入れる（書けるのは管理者だけなので、ほかの人では失敗して何もしない） */
 async function keepKey(k: string) {
   const user = await signedIn;
   if (!user) return;
@@ -139,19 +142,46 @@ async function keepKey(k: string) {
   } catch {
     // 次に開いたときにもう一度確かめる
   }
+  try {
+    const s = await getDoc(sharedKeyRef);
+    if (s.data()?.k !== k) await setDoc(sharedKeyRef, { k, at: Date.now() });
+  } catch {
+    // 管理者でなければ書けない
+  }
 }
 
-/** 鍵がまだないとき：ログインして、記録のファイルを選んでもらう */
-function askForFile(user: User | null, buf: ArrayBuffer) {
+/** アカウントの鍵、なければ利用者みんなが読める鍵 */
+async function accountKey(uid: string): Promise<string | null> {
+  for (const ref of [keyRef(uid), sharedKeyRef]) {
+    try {
+      const k = (await getDoc(ref)).data()?.k;
+      if (typeof k === 'string') return k;
+    } catch {
+      // 読めなければ次を見る
+    }
+  }
+  return null;
+}
+
+/** 鍵がまだないとき：ログイン・利用登録をしてもらうか、記録のファイルを選んでもらう */
+async function askForFile(user: User | null, buf: ArrayBuffer) {
   if (!user) {
     setSync('ログインしていません。', '暗記カードでログイン', 'してから開き直してください。');
+    return;
+  }
+  const member = await getDoc(doc(db, 'members', (user.email ?? '').toLowerCase())).then(
+    (s) => s.exists(),
+    () => false,
+  );
+  if (!member) {
+    setSync('利用登録がまだです。', '暗記カードで招待コードを入力', 'して登録してから開き直してください。');
     return;
   }
   setSync('');
   const lead = el('migLead');
   const leadText = lead.textContent;
   lead.textContent =
-    'はじめに、アーティファクト版の記録のファイル（wabun-records.json）を選んでください。カードと今までの記録が読み込まれます。次からは、どの端末でもログインすればそのまま開きます。';
+    'アーティファクト版の記録のファイル（wabun-records.json）を持っていれば選んでください。カードと今までの記録が読み込まれます。持っていない人は、管理者がこのページを一度開いたあとに開き直すと使えます。';
   const msg = el('migMsg');
   const file = el('migFile') as HTMLInputElement;
   el('mig').hidden = false;
@@ -205,23 +235,24 @@ async function main() {
       lsSet(KEY_LS, null);
     }
   }
-  // 2. アカウントに保存した鍵
+  // 2. アカウントに保存した鍵（なければ利用者みんなが読める鍵）
   const user = await signedIn;
   if (user) {
-    try {
-      const k = (await getDoc(keyRef(user.uid))).data()?.k;
-      if (typeof k === 'string') {
+    const k = await accountKey(user.uid);
+    if (k) {
+      try {
         const bundle = await openBundle(buf, k);
         lsSet(KEY_LS, k);
         run(bundle);
+        void keepKey(k);
         return;
+      } catch {
+        // 開けなければ、記録のファイルから鍵を受け取る
       }
-    } catch {
-      // 読めなければ、記録のファイルから鍵を受け取る
     }
   }
   // 3. まだ鍵がない
-  askForFile(user, buf);
+  await askForFile(user, buf);
 }
 
 void main();

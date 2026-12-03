@@ -13,6 +13,7 @@ import {
 } from '../src/lib/importer';
 import { deleteCard, deleteSet, mergeSet, moveSections, moveSetOrder, moveSetToSubject, renameSections, renameSet } from '../src/lib/edit';
 import { exportProgress, parseProgressFile, planProgressImport, toAsciiJson } from '../src/lib/progress';
+import { INVITE_LENGTH, newInviteCode, normalizeInvite } from '../src/lib/invite';
 import { checkMath, plainText, renderRich, tokenize } from '../src/lib/render';
 import {
   afterLapse,
@@ -570,5 +571,28 @@ describe('edit names', () => {
     expect(renameSet(base.catalog, s.id, s.units[0].id, '和文英訳（鉄緑・入試）').subjects[0].units[0].name).toBe('和文英訳（鉄緑・入試）');
     const p = renameSections(base.catalog, base.write, s.id, s.units[0].id, ['鉄緑'], '鉄緑（テーマ英作）');
     expect(Object.values(p.write).flatMap((c) => c.c)[0].c).toBe('鉄緑（テーマ英作）');
+  });
+});
+
+describe('invite', () => {
+  it('招待コードは読み間違えやすい文字を含まない8文字で、ルールの形に合う', () => {
+    for (let i = 0; i < 200; i++) {
+      const c = newInviteCode();
+      expect(c).toHaveLength(INVITE_LENGTH);
+      expect(c).toMatch(/^[A-Z0-9]{6,16}$/);
+      expect(c).not.toMatch(/[01OIL]/);
+      expect(normalizeInvite(c)).toBe(c);
+    }
+  });
+  it('248 以上の乱数は捨てて引き直す', () => {
+    let calls = 0;
+    const random = (n: number) => new Uint8Array(n).fill(calls++ === 0 ? 255 : 0);
+    expect(newInviteCode(random)).toBe('AAAAAAAA');
+    expect(calls).toBe(2);
+  });
+  it('入力は小文字・空白・ハイフンを許し、形が違えば null', () => {
+    expect(normalizeInvite(' abcd-efgh ')).toBe('ABCDEFGH');
+    expect(normalizeInvite('ab')).toBeNull();
+    expect(normalizeInvite('abc/defgh')).toBeNull();
   });
 });

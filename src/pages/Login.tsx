@@ -8,8 +8,11 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
 import { useState, type FormEvent } from 'react';
-import { auth } from '../lib/firebase';
+import { emailOf } from '../lib/auth';
+import { auth, db } from '../lib/firebase';
+import { normalizeInvite } from '../lib/invite';
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'メールアドレスかパスワードが違います',
@@ -187,14 +190,67 @@ export function VerifyEmail({ user, onRecheck }: { user: User; onRecheck: () => 
 }
 
 export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Promise<void> }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // 招待コードで自分を利用者として登録する（firestore.rules の members の create）
+  const join = async (e: FormEvent) => {
+    e.preventDefault();
+    const invite = normalizeInvite(code);
+    if (!invite) {
+      setError('招待コードを正しく入力してください');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await setDoc(doc(db, 'members', emailOf(user)), {
+        role: 'member',
+        name: user.displayName ?? '',
+        addedAt: Date.now(),
+        invite,
+      });
+      await onRecheck();
+    } catch (err) {
+      setError(
+        (err as { code?: string }).code === 'permission-denied'
+          ? '招待コードが違うか、使えなくなっています'
+          : `登録できませんでした（${(err as Error).message}）`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="auth-box stack">
       <h1>利用登録が必要です</h1>
       <p style={{ margin: 0 }}>
-        <b>{user.email}</b> はまだ利用者として登録されていません。管理者にこのメールアドレスを伝えて、登録してもらってください。
+        <b>{user.email}</b> はまだ利用者として登録されていません。招待コードを持っていれば、ここで登録できます。
+      </p>
+      <form className="stack" onSubmit={join}>
+        <label className="field">
+          招待コード
+          <input
+            type="text"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+        <button className="btn primary" type="submit" disabled={busy}>
+          登録する
+        </button>
+      </form>
+      {error && <div className="notice error">{error}</div>}
+      <p className="small muted" style={{ margin: 0 }}>
+        招待コードがない場合は、管理者にこのメールアドレスを伝えて登録してもらってください。
       </p>
       <div className="row">
-        <button className="btn primary" onClick={onRecheck}>
+        <button className="btn" onClick={onRecheck}>
           登録されたので再確認
         </button>
         <span className="spacer" />
