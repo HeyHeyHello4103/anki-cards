@@ -430,7 +430,7 @@ function Invites() {
     <section className="panel stack">
       <h2 style={{ margin: 0 }}>招待コード</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        このコードを伝えると、ログインした人が自分で利用者として登録できます（管理者にはなれません）。使わなくなったら削除してください。
+        このコードを伝えると、ログインした人が自分で利用者として登録できます（管理者にはなれません）。使わなくなったら削除してください。共通テスト過去問演習で作ったコードも同じもので、ここに並びます。
       </p>
       {codes && codes.length > 0 && (
         <div className="table-wrap">
@@ -439,7 +439,7 @@ function Invites() {
               {codes.map(({ code, createdAt }) => (
                 <tr key={code}>
                   <td>
-                    <b style={{ fontSize: 18, letterSpacing: '0.08em' }}>{code}</b>
+                    <b style={{ fontSize: 18, letterSpacing: '0.06em' }}>{code}</b>
                   </td>
                   <td className="small muted">{createdAt ? new Date(createdAt).toLocaleDateString('ja-JP') + ' に作成' : ''}</td>
                   <td className="num">

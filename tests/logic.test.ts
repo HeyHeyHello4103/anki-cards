@@ -13,7 +13,7 @@ import {
 } from '../src/lib/importer';
 import { deleteCard, deleteSet, mergeSet, moveSections, moveSetOrder, moveSetToSubject, renameSections, renameSet } from '../src/lib/edit';
 import { exportProgress, parseProgressFile, planProgressImport, toAsciiJson } from '../src/lib/progress';
-import { INVITE_LENGTH, newInviteCode, normalizeInvite } from '../src/lib/invite';
+import { newInviteCode, normalizeInvite } from '../src/lib/invite';
 import { checkMath, plainText, renderRich, tokenize } from '../src/lib/render';
 import {
   afterLapse,
@@ -575,23 +575,24 @@ describe('edit names', () => {
 });
 
 describe('invite', () => {
-  it('招待コードは読み間違えやすい文字を含まない8文字で、ルールの形に合う', () => {
+  it('招待コードは「xxxx-xxxx」で、読み間違えやすい文字を含まず、ルールの形に合う', () => {
     for (let i = 0; i < 200; i++) {
       const c = newInviteCode();
-      expect(c).toHaveLength(INVITE_LENGTH);
-      expect(c).toMatch(/^[A-Z0-9]{6,16}$/);
-      expect(c).not.toMatch(/[01OIL]/);
+      expect(c).toMatch(/^[a-z0-9]{4}-[a-z0-9]{4}$/);
+      expect(c).toMatch(/^[a-z0-9-]{6,40}$/);
+      expect(c).not.toMatch(/[01oil]/);
       expect(normalizeInvite(c)).toBe(c);
     }
   });
   it('248 以上の乱数は捨てて引き直す', () => {
     let calls = 0;
     const random = (n: number) => new Uint8Array(n).fill(calls++ === 0 ? 255 : 0);
-    expect(newInviteCode(random)).toBe('AAAAAAAA');
+    expect(newInviteCode(random)).toBe('aaaa-aaaa');
     expect(calls).toBe(2);
   });
-  it('入力は小文字・空白・ハイフンを許し、形が違えば null', () => {
-    expect(normalizeInvite(' abcd-efgh ')).toBe('ABCDEFGH');
+  it('入力は大文字・全角・空白を許し、ハイフンは残す。形が違えば null', () => {
+    expect(normalizeInvite(' ABCD-efgh ')).toBe('abcd-efgh');
+    expect(normalizeInvite('ＡＢＣＤ－ＥＦＧＨ')).toBe('abcd-efgh');
     expect(normalizeInvite('ab')).toBeNull();
     expect(normalizeInvite('abc/defgh')).toBeNull();
   });

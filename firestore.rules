@@ -2,6 +2,18 @@ rules_version = '2';
 
 // 登録した人（members にメールアドレスがある人）だけが使える。
 // Firebase コンソール「Firestore Database → ルール」にこの内容を貼り付けて「公開」してください。
+//
+// 共通テスト過去問演習（kyotsu-kakomon）も同じプロジェクトとこのルールを使っている：
+//   catalog/kakomon          … 問題データの鍵（利用者は読むだけ、書くのは管理者）
+//   users/{uid}/kakomon_*/…   … 過去問演習の記録（本人が読み書き、管理者は読むだけ）
+//   invites/{コード}          … 招待コード（過去問演習の「アカウント」の窓で作る・止める）
+// ルールを変えるときは、これらの扱いを変えないこと。
+//
+// このサイト（anki-cards）の使い方：
+//   catalog/wabun             … 和文英訳 復習カードの鍵（docs/WABUN.md）
+//   users/{uid}/wabun/…       … 和文英訳 復習カードの記録
+//   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
+// このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点）。
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -22,22 +34,25 @@ service cloud.firestore {
       return isMember() && get(memberPath()).data.role == 'admin';
     }
 
-    // 利用者の名簿。自分の分は自分で確認でき、編集は管理者だけ。
-    // 招待コード（invites にあるもの）を知っている人は、自分を利用者として登録できる（管理者にはなれない）
+    // 招待コード（ドキュメントの id がコード）。作る・止めるのは管理者だけで、利用者にも見せない
+    match /invites/{code} {
+      allow read, write: if isAdmin();
+    }
+
+    // 利用者の名簿。自分の分は自分で確認でき、編集は管理者だけ
     match /members/{email} {
       allow get: if signedIn() && email == myEmail();
       allow read, write: if isAdmin();
+      // 招待コードを持っている人は、自分だけを「利用者」として登録できる（管理者にはなれない）
       allow create: if signedIn() && email == myEmail()
         && request.resource.data.keys().hasOnly(['role', 'name', 'addedAt', 'invite'])
         && request.resource.data.role == 'member'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.addedAt is int
         && request.resource.data.invite is string
-        && request.resource.data.invite.matches('^[A-Z0-9]{6,16}$')
+        && request.resource.data.invite.matches('[a-z0-9-]{6,40}')
         && exists(/databases/$(database)/documents/invites/$(request.resource.data.invite));
-    }
-
-    // 招待コード。作る・見る・消すのは管理者だけ（コードの確認は上の members の create で行う）
-    match /invites/{code} {
-      allow read, write: if isAdmin();
     }
 
     // 科目・単元の一覧とカード本体。読むのは利用者、書くのは管理者

@@ -207,7 +207,7 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
     try {
       await setDoc(doc(db, 'members', emailOf(user)), {
         role: 'member',
-        name: user.displayName ?? '',
+        name: (user.displayName ?? '').slice(0, 40),
         addedAt: Date.now(),
         invite,
       });
@@ -235,7 +235,7 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
           <input
             type="text"
             autoComplete="off"
-            autoCapitalize="characters"
+            autoCapitalize="none"
             spellCheck={false}
             value={code}
             onChange={(e) => setCode(e.target.value)}
