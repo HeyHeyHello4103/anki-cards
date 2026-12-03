@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useAuthState, emailOf } from './lib/auth';
 import { configured } from './lib/firebase';
 import { useRoute } from './lib/router';
@@ -7,6 +8,7 @@ import { DataProvider, useData } from './lib/store';
 import { Admin } from './pages/Admin';
 import { Home } from './pages/Home';
 import { Login, NotMember, VerifyEmail } from './pages/Login';
+import { Portal } from './pages/Portal';
 import { SetList } from './pages/SetList';
 import { SetStart } from './pages/SetStart';
 import { ProgressExport, Settings } from './pages/Settings';
@@ -59,18 +61,15 @@ function Shell() {
     );
   }
 
-  const links: [string, string, string][] = [
-    ['', 'ホーム', '#/'],
-    ['stats', '統計', '#/stats'],
-    ['settings', '設定', '#/settings'],
-  ];
+  // 暗記カード本体（セット一覧 #/cards・統計・設定）はメニューに出さない。URL で開けば今までどおり使える
+  const links: [string, string, string][] = [['', 'ホーム', '#/']];
   if (d.isAdmin) links.push(['admin', '管理', '#/admin']);
 
   return (
     <div className="app">
       <header className="topbar">
         <a className="brand" href="#/">
-          暗記カード
+          勉強ホーム
         </a>
         <nav className="nav">
           {links.map(([key, label, href]) => (
@@ -172,10 +171,19 @@ function AuthGate() {
       const email = emailOf(state.user);
       const name = state.member.name || state.user.displayName || email.split('@')[0];
       return (
-        <DataProvider key={state.user.uid} uid={state.user.uid} email={email} displayName={name} member={state.member}>
-          <Shell />
-        </DataProvider>
+        <Ready name={name} isAdmin={state.member.role === 'admin'}>
+          <DataProvider key={state.user.uid} uid={state.user.uid} email={email} displayName={name} member={state.member}>
+            <Shell />
+          </DataProvider>
+        </Ready>
       );
     }
   }
+}
+
+/** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。ほかの画面（管理など）は今までどおり */
+function Ready({ name, isAdmin, children }: { name: string; isAdmin: boolean; children: ReactNode }) {
+  const route = useRoute();
+  if ((route[0] ?? '') === '') return <Portal name={name} isAdmin={isAdmin} />;
+  return <>{children}</>;
 }

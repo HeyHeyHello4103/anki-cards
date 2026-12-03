@@ -193,6 +193,29 @@ h3 {
   color: var(--text-2);
 }
 
+/* 共通ホームの入口 */
+.portal {
+  display: grid;
+  gap: 12px;
+}
+.portal-tile {
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.portal-tile b {
+  font-size: 18px;
+  color: var(--accent);
+}
+.portal-tile span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.portal-tile:hover {
+  border-color: var(--accent);
+}
+
 .small {
   font-size: 13px;
 }

@@ -91,7 +91,7 @@ export function Login() {
   return (
     <div className="auth-box stack">
       <div>
-        <h1>暗記カード</h1>
+        <h1>勉強ホーム</h1>
         <p className="muted small" style={{ margin: 0 }}>
           ログインすると、どの端末からでも続きから学習できます
         </p>

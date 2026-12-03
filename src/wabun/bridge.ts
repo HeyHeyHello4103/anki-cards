@@ -34,7 +34,7 @@ const auth = getAuth(app);
 const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 
-/** 端末に残っているログイン状態（暗記カードと共通）が読み込まれるのを待つ */
+/** 端末に残っているログイン状態（共通ホームと共通）が読み込まれるのを待つ */
 const signedIn = new Promise<User | null>((resolve) => {
   const off = onAuthStateChanged(auth, (user) => {
     off();
@@ -69,7 +69,7 @@ async function openBundle(buf: ArrayBuffer, k: string): Promise<Bundle> {
   return JSON.parse(text) as Bundle;
 }
 
-/** 「暗記カード」へのリンクつきの案内を、ページ下の記録の説明の欄に出す */
+/** 共通ホームへのリンクつきの案内を、ページ下の記録の説明の欄に出す */
 function setSync(before: string, link?: string, after = '') {
   const p = el('sync');
   p.textContent = before;
@@ -127,7 +127,7 @@ function run(bundle: Bundle) {
   s.textContent = el('app').textContent ?? '';
   document.body.append(s);
   void signedIn.then((user) => {
-    if (!user) setSync('ログインしていないため、記録はこの端末だけに保存されます。', '暗記カードでログイン', 'してから開き直してください。');
+    if (!user) setSync('ログインしていないため、記録はこの端末だけに保存されます。', 'ホームでログイン', 'してから開き直してください。');
   });
 }
 
@@ -166,7 +166,7 @@ async function accountKey(uid: string): Promise<string | null> {
 /** 鍵がまだないとき：ログイン・利用登録をしてもらうか、記録のファイルを選んでもらう */
 async function askForFile(user: User | null, buf: ArrayBuffer) {
   if (!user) {
-    setSync('ログインしていません。', '暗記カードでログイン', 'してから開き直してください。');
+    setSync('ログインしていません。', 'ホームでログイン', 'してから開き直してください。');
     return;
   }
   const member = await getDoc(doc(db, 'members', (user.email ?? '').toLowerCase())).then(
@@ -174,7 +174,7 @@ async function askForFile(user: User | null, buf: ArrayBuffer) {
     () => false,
   );
   if (!member) {
-    setSync('利用登録がまだです。', '暗記カードで招待コードを入力', 'して登録してから開き直してください。');
+    setSync('利用登録がまだです。', 'ホームで招待コードを入力', 'して登録してから開き直してください。');
     return;
   }
   setSync('');
