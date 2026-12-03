@@ -19,16 +19,18 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   // ページ本体は最新を優先し、つながらなければ保存したものを使う。
-  // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する
+  // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する。
+  // 和文英訳 復習カード（wabun/）は暗記カードとは別のページなので、別の名前で保存する
   if (req.mode === 'navigate') {
+    const page = url.pathname.includes('/wabun/') ? './wabun/' : './';
     e.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          caches.open(CACHE).then((c) => c.put(page, copy));
           return res;
         })
-        .catch(() => caches.match('./').then((r) => r || Response.error())),
+        .catch(() => caches.match(page).then((r) => r || Response.error())),
     );
     return;
   }

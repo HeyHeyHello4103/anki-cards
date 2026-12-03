@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 
 // GitHub Actions では公開するコミットの番号、手元では dev
 const version = (process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
@@ -22,5 +23,14 @@ export default defineConfig({
       },
     },
   ],
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    // 暗記カード本体と、和文英訳 復習カード（wabun/。docs/WABUN.md）の2ページ
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        wabun: fileURLToPath(new URL('./wabun/index.html', import.meta.url)),
+      },
+    },
+  },
 });

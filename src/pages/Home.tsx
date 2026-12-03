@@ -170,6 +170,11 @@ export function Home() {
         </p>
       </section>
 
+      {/* 別のページ（wabun/）。和文英訳・英熟語・英単語（鉄壁）の復習カード */}
+      <a className="btn block" href="./wabun/">
+        和文英訳 復習カードを開く
+      </a>
+
       {sets.map(({ subject, units }) => (
         <section className="panel" key={subject.id}>
           <h2>{subject.name}</h2>

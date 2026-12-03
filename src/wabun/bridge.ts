@@ -1,0 +1,227 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, getDoc, initializeFirestore, setDoc, type DocumentData } from 'firebase/firestore';
+import { firebaseConfig } from '../firebaseConfig';
+
+/**
+ * 和文英訳 復習カード（wabun/index.html）の読み込みと、記録の保存先。
+ *
+ * - カードの中身（本や問題集の文・模範解答）は公開リポジトリに平文で置かず、public/wabun/data.bin に暗号化して置く。
+ *   鍵はアカウント（users/{uid}/wabun/key）とこの端末に保存する。最初の鍵は、はじめて開いたときに選ぶ
+ *   記録のファイル（wabun-records.json）に入っている。データの作り直しは tools/wabun-data.mjs（docs/WABUN.md）。
+ * - ページの本体（<script id="app">）はアーティファクト版と同じで、window.claude.use("db" / "user") で保存先を受け取る。
+ *   ここでは同じ形の窓口を、このサイトのログインと Firestore につなぐ（"data/users/{id}/{名前}" → users/{uid}/wabun/{名前}）。
+ */
+
+type Bundle = { v: number; decks: unknown; cz: unknown; files: Record<string, string> };
+type Snap = { exists: boolean; data: () => DocumentData | undefined };
+type DocRef = { get: () => Promise<Snap>; set: (data: DocumentData) => Promise<void> };
+type Bridge = { use: (name: string) => Promise<unknown> };
+type RecordsFile = { app?: unknown; key?: unknown; cards?: unknown };
+
+declare global {
+  interface Window {
+    __wabunReady?: (bridge: Bridge) => void;
+    __wabunPending?: RecordsFile | null;
+    WABUN?: { decks: unknown; cz: unknown; url: (name: string) => string };
+  }
+}
+
+const KEY_LS = 'wabun-cards-key';
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+const el = (id: string) => document.getElementById(id) as HTMLElement;
+
+/** 端末に残っているログイン状態（暗記カードと共通）が読み込まれるのを待つ */
+const signedIn = new Promise<User | null>((resolve) => {
+  const off = onAuthStateChanged(auth, (user) => {
+    off();
+    resolve(user);
+  });
+});
+const keyRef = (uid: string) => doc(db, 'users', uid, 'wabun', 'key');
+
+function lsGet(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function lsSet(k: string, v: string | null) {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    // 保存できなくても、この回は使える
+  }
+}
+
+/** data.bin（先頭12バイトが IV、残りが AES-256-GCM で暗号化した gzip の JSON）を開く。鍵が違えば例外 */
+async function openBundle(buf: ArrayBuffer, k: string): Promise<Bundle> {
+  const raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const zipped = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+  const text = await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(text) as Bundle;
+}
+
+/** 「暗記カード」へのリンクつきの案内を、ページ下の記録の説明の欄に出す */
+function setSync(before: string, link?: string, after = '') {
+  const p = el('sync');
+  p.textContent = before;
+  if (link) {
+    const a = document.createElement('a');
+    a.href = '../';
+    a.textContent = link;
+    p.append(a, after);
+  }
+}
+
+function docRef(uid: string, path: string): DocRef {
+  const m = /^data\/users\/[^/]+\/([^/]+)$/.exec(path);
+  if (!m) throw new Error('保存先の形が違います: ' + path);
+  const ref = doc(db, 'users', uid, 'wabun', m[1]);
+  return {
+    get: async () => {
+      const s = await getDoc(ref);
+      return { exists: s.exists(), data: () => s.data() };
+    },
+    set: (data) => setDoc(ref, data),
+  };
+}
+
+const bridge: Bridge = {
+  use: async (name) => {
+    const user = await signedIn;
+    if (!user) return null;
+    if (name === 'user') return { id: async () => user.uid };
+    if (name === 'db') return { doc: (path: string) => docRef(user.uid, path) };
+    return null;
+  },
+};
+
+/** カードの中身を渡して、ページの本体を動かす */
+function run(bundle: Bundle) {
+  const urls = new Map<string, string>();
+  window.WABUN = {
+    decks: bundle.decks,
+    cz: bundle.cz,
+    url: (name) => {
+      let u = urls.get(name);
+      if (!u) {
+        const text = bundle.files[name];
+        u = text === undefined ? name : URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        urls.set(name, u);
+      }
+      return u;
+    },
+  };
+  window.__wabunReady?.(bridge);
+  document.body.classList.remove('wl');
+  setSync('記録はこの端末に保存されています');
+  const s = document.createElement('script');
+  s.textContent = el('app').textContent ?? '';
+  document.body.append(s);
+  void signedIn.then((user) => {
+    if (!user) setSync('ログインしていないため、記録はこの端末だけに保存されます。', '暗記カードでログイン', 'してから開き直してください。');
+  });
+}
+
+/** 鍵がアカウントになければ入れておく（別の端末でもそのまま開けるように） */
+async function keepKey(k: string) {
+  const user = await signedIn;
+  if (!user) return;
+  try {
+    const s = await getDoc(keyRef(user.uid));
+    if (s.data()?.k !== k) await setDoc(keyRef(user.uid), { k, at: Date.now() });
+  } catch {
+    // 次に開いたときにもう一度確かめる
+  }
+}
+
+/** 鍵がまだないとき：ログインして、記録のファイルを選んでもらう */
+function askForFile(user: User | null, buf: ArrayBuffer) {
+  if (!user) {
+    setSync('ログインしていません。', '暗記カードでログイン', 'してから開き直してください。');
+    return;
+  }
+  setSync('');
+  const lead = el('migLead');
+  const leadText = lead.textContent;
+  lead.textContent =
+    'はじめに、アーティファクト版の記録のファイル（wabun-records.json）を選んでください。カードと今までの記録が読み込まれます。次からは、どの端末でもログインすればそのまま開きます。';
+  const msg = el('migMsg');
+  const file = el('migFile') as HTMLInputElement;
+  el('mig').hidden = false;
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    file.value = '';
+    let o: RecordsFile | null = null;
+    try {
+      o = JSON.parse(await f.text()) as RecordsFile;
+    } catch {
+      o = null;
+    }
+    if (!o || o.app !== 'wabun-cards' || typeof o.key !== 'string') {
+      msg.textContent = 'このファイルは記録のファイルではありません';
+      return;
+    }
+    let bundle: Bundle;
+    try {
+      bundle = await openBundle(buf, o.key);
+    } catch {
+      msg.textContent = 'このファイルではカードを開けませんでした';
+      return;
+    }
+    lsSet(KEY_LS, o.key);
+    void keepKey(o.key);
+    lead.textContent = leadText;
+    window.__wabunPending = o;
+    run(bundle);
+  };
+}
+
+async function main() {
+  let buf: ArrayBuffer;
+  try {
+    const r = await fetch('data.bin', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(String(r.status));
+    buf = await r.arrayBuffer();
+  } catch {
+    setSync('カードを読み込めませんでした。電波のよい所で開き直してください');
+    return;
+  }
+  // 1. この端末に保存した鍵
+  const local = lsGet(KEY_LS);
+  if (local) {
+    try {
+      run(await openBundle(buf, local));
+      void keepKey(local);
+      return;
+    } catch {
+      lsSet(KEY_LS, null);
+    }
+  }
+  // 2. アカウントに保存した鍵
+  const user = await signedIn;
+  if (user) {
+    try {
+      const k = (await getDoc(keyRef(user.uid))).data()?.k;
+      if (typeof k === 'string') {
+        const bundle = await openBundle(buf, k);
+        lsSet(KEY_LS, k);
+        run(bundle);
+        return;
+      }
+    } catch {
+      // 読めなければ、記録のファイルから鍵を受け取る
+    }
+  }
+  // 3. まだ鍵がない
+  askForFile(user, buf);
+}
+
+void main();
