@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#2a78d6"/>
-  <rect x="150" y="104" width="250" height="300" rx="34" fill="#86b6ef" transform="rotate(10 275 254)"/>
-  <rect x="112" y="118" width="250" height="300" rx="34" fill="#ffffff"/>
-  <rect x="152" y="196" width="170" height="26" rx="13" fill="#2a78d6"/>
-  <rect x="152" y="252" width="120" height="26" rx="13" fill="#86b6ef"/>
-  <path d="M168 340 l28 28 l56 -64" stroke="#0a7a3a" stroke-width="26" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 勉強ホームのアイコン：本としおり（濃い青）。デザイン案「勉強ホーム デザイン案」の案2・2026-12-05 -->
+  <rect width="512" height="512" rx="112" fill="#1C5AA6"/>
+  <path d="M256 150 C 210 120 150 112 100 122 L 100 382 C 150 372 210 380 256 410 Z" fill="#F6F5F2"/>
+  <path d="M256 150 C 302 120 362 112 412 122 L 412 382 C 362 372 302 380 256 410 Z" fill="#EAE4DC"/>
+  <path d="M300 128 L 300 250 L 326 228 L 352 250 L 352 118 Z" fill="#1C1B19"/>
 </svg>
