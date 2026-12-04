@@ -1,0 +1,77 @@
+name: 自動マージ
+
+# main へのプルリクエストを、条件を満たせば自動でマージして公開する（docs/AUTOMERGE.md）。
+#   ・このリポジトリのブランチから持ち主が出したもの（フォークからのものは対象外）で、下書きでないこと
+#   ・テストとビルドが通ること
+#   ・手でマージするファイル（.github/automerge-manual.txt：ルール・ログインや記録の保存・鍵・依存パッケージ・この仕組み）を含まないこと
+# pull_request_target で動くので、このファイルと .github/ の中身は main の版が使われる（プルリクエストの側で書き換えても効かない）。
+# プルリクエストの中身を動かすテストのジョブには、読む権限しか渡さない。
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  merge:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      COUNT: ${{ github.event.pull_request.changed_files }}
+    steps:
+      # main の版（手でマージするファイルの一覧と判定のスクリプト）
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: 手でマージするファイルが入っていないか確かめる
+        id: check
+        run: |
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | {f: .filename, p: .previous_filename} | tojson' > "$RUNNER_TEMP/files.jsonl"
+          if node .github/automerge-check.mjs "$RUNNER_TEMP/files.jsonl" "$COUNT" > "$RUNNER_TEMP/result.md"; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/result.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 自動ではマージしない理由をプルリクエストに書く
+        if: steps.check.outputs.ok != '1' && github.event.action != 'synchronize'
+        run: gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/result.md"
+      - name: マージして公開する
+        if: steps.check.outputs.ok == '1'
+        run: |
+          gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$SHA"
+          # GITHUB_TOKEN でのマージでは公開の workflow がひとりでに動かないので、ここで呼ぶ
+          gh workflow run deploy.yml --repo "$REPO" --ref main

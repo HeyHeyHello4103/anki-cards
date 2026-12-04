@@ -1,0 +1,40 @@
+# 自動ではマージせず、持ち主が中身を見てマージするファイル（docs/AUTOMERGE.md）。
+# 1行に1つ。/ で終わるものはその中すべて、* は / を含まない任意の文字列。# から後ろはコメント。
+# この一覧も .github/ の中なので、変えるときは手でマージする。
+
+# Firestore のルール
+firestore.rules
+
+# 自動マージ・公開の仕組み
+.github/
+
+# 依存するパッケージ
+package.json
+package-lock.json
+.npmrc
+
+# ログイン・Firebase の設定
+src/firebaseConfig.ts
+src/lib/firebase.ts
+src/lib/auth.ts
+
+# 記録の保存・同期・取り込み（保存のキーや形）
+src/lib/store.tsx
+src/lib/sync.ts
+src/lib/commit.ts
+src/lib/progress.ts
+
+# 利用者の名簿・招待コード・登録、設定の保存
+src/lib/invite.ts
+src/pages/Admin.tsx
+src/pages/Login.tsx
+src/pages/Settings.tsx
+
+# 和文英訳 復習カードの記録の保存先と鍵
+src/wabun/bridge.ts
+tools/wabun-data.mjs
+
+# 受験の羅針盤の鍵と暗号
+src/rashinban/bridge.ts
+src/rashinban/kke1.ts
+tools/kke1.mjs

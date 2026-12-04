@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+// @ts-expect-error 型のない Node 用のスクリプト
+import { manualFiles, patternOf } from '../.github/automerge-check.mjs';
+
+const list = readFileSync(new URL('../.github/automerge-manual.txt', import.meta.url), 'utf8');
+
+describe('自動マージ：手でマージするファイルの判定', () => {
+  it('画面やページ本体・データは自動でマージしてよい', () => {
+    expect(
+      manualFiles(
+        ['src/pages/Portal.tsx', 'src/styles.css', 'wabun/index.html', 'public/wabun/data.bin', 'rashinban/index.html', 'public/rashinban/enc/data/index.json.bin', 'docs/RASHINBAN.md'],
+        list,
+      ),
+    ).toEqual([]);
+  });
+
+  it('ルール・記録の保存・鍵・依存パッケージ・この仕組みは手でマージする', () => {
+    const files = ['firestore.rules', 'src/lib/sync.ts', 'src/wabun/bridge.ts', 'src/rashinban/kke1.ts', 'package-lock.json', '.github/workflows/deploy.yml', '.github/automerge-manual.txt'];
+    expect(manualFiles(files, list)).toEqual(files);
+  });
+
+  it('一覧の書き方：/ で終わるものはその中すべて、* は / を含まない', () => {
+    expect(patternOf('.github/').test('.github/workflows/x.yml')).toBe(true);
+    expect(patternOf('src/*.ts').test('src/a.ts')).toBe(true);
+    expect(patternOf('src/*.ts').test('src/lib/a.ts')).toBe(false);
+    expect(patternOf('firestore.rules').test('firestore.rules.bak')).toBe(false);
+    expect(patternOf('  # コメントだけ')).toBe(null);
+  });
+});
