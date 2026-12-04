@@ -1,6 +1,6 @@
 # 自動マージ
 
-`main` へのプルリクエストは、次の条件をすべて満たすと自動でマージされ、そのまま公開されます（`.github/workflows/automerge.yml`）。
+`main` へのプルリクエストは、次の条件をすべて満たすと自動でマージされ、そのまま公開されます（`.github/workflows/automerge-test.yml` と `automerge.yml`）。
 
 1. このリポジトリのブランチから、持ち主（HeyHeyHello4103）が出したもの（フォークからのものは対象外）
 2. 下書き（draft）ではない
@@ -24,7 +24,8 @@
 
 ## しくみ
 
-- `pull_request_target` で動くので、workflow と `.github/` の中身は `main` の版が使われます。プルリクエストの側でこれらを書き換えても、その判定には効きません。
-- プルリクエストの中身（テスト・ビルド）は読む権限だけで動かし、マージは別のジョブが `main` の版の判定スクリプト（`.github/automerge-check.mjs`）で行います。
-- マージするのは、テストを通ったのと同じコミットだけです（`--match-head-commit`）。
+- 「自動マージのテスト」（`automerge-test.yml`、`pull_request`）が、プルリクエストの中身のテストとビルドを読む権限だけで動かします。
+- それが通ると「自動マージ」（`automerge.yml`、`workflow_run`）が続きを行います。`workflow_run` は `main` の版の workflow で動き、判定には `main` の版の一覧と判定スクリプト（`.github/automerge-check.mjs`）を使います。プルリクエストの側でこれらを書き換えても判定には効きません（`.github/` を変えるプルリクエストはそもそも手でマージ）。このジョブはプルリクエストの中身を動かしません。
+- マージするのは、テストしたコミットが今もプルリクエストの先頭であるときだけです（`--match-head-commit`）。
 - `GITHUB_TOKEN` でマージしたときは公開の workflow がひとりでに動かないので、マージのあと `deploy.yml` を呼びます。
+- GitHub は 2026-12-02 から、公開リポジトリでの `pull_request_target` を初期設定で止めているので、使っていません。
