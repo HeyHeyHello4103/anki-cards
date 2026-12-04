@@ -20,9 +20,13 @@ self.addEventListener('fetch', (e) => {
 
   // ページ本体は最新を優先し、つながらなければ保存したものを使う。
   // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する。
-  // 和文英訳 復習カード（wabun/）は暗記カードとは別のページなので、別の名前で保存する
+  // 和文英訳 復習カード（wabun/）・受験の羅針盤（rashinban/）は勉強ホームとは別のページなので、別の名前で保存する
   if (req.mode === 'navigate') {
-    const page = url.pathname.includes('/wabun/') ? './wabun/' : './';
+    const page = url.pathname.includes('/wabun/')
+      ? './wabun/'
+      : url.pathname.includes('/rashinban/')
+        ? './rashinban/'
+        : './';
     e.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
