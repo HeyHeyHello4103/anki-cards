@@ -1,0 +1,121 @@
+import { decrypt } from './kke1';
+
+/**
+ * 受験の羅針盤（rashinban/index.html）のデータの読み込み口。
+ *
+ * ページの本体はアーティファクト版と同じで、fetch('data/index.json') などで data/… を読み、
+ * 図は <img src="data/img/…"> を innerHTML で入れる。サイトでは data/… を暗号化して
+ * enc/data/….bin に置いているので、ここで fetch と innerHTML の両方を差し替え、取ってきて復号した中身を渡す。
+ */
+
+const SAFE = /^data\/[A-Za-z0-9._/-]+$/;
+const TYPES: Record<string, string> = {
+  json: 'application/json',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+};
+
+export const isDataPath = (p: string) => SAFE.test(p) && !p.includes('..');
+export const encPath = (p: string) => 'enc/' + p + '.bin';
+
+/** innerHTML に入れる HTML の src="data/…" を data-rsrc="data/…" に置き換える（置き換えたら true） */
+export function holdImages(html: string): { html: string; held: boolean } {
+  let held = false;
+  const out = html.replace(/ src="(data\/[A-Za-z0-9._/-]+)"/g, (m, p: string) => {
+    if (!isDataPath(p)) return m;
+    held = true;
+    return ' data-rsrc="' + p + '"';
+  });
+  return { html: out, held };
+}
+
+export function installData(key: CryptoKey) {
+  const realFetch = window.fetch.bind(window);
+
+  async function load(path: string, cache?: RequestCache): Promise<Response> {
+    const res = await realFetch(encPath(path), cache ? { cache } : undefined);
+    if (!res.ok) return new Response(null, { status: res.status });
+    const body = await decrypt(key, await res.arrayBuffer());
+    const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+    return new Response(body, { status: 200, headers: { 'content-type': TYPES[ext] ?? 'application/octet-stream' } });
+  }
+
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    typeof input === 'string' && isDataPath(input) ? load(input, init?.cache) : realFetch(input, init);
+
+  // 図：復号して blob: の URL にする（同じ図は1回だけ取ってくる）
+  const urls = new Map<string, Promise<string>>();
+  const imageUrl = (p: string) => {
+    let u = urls.get(p);
+    if (!u) {
+      u = load(p).then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return URL.createObjectURL(await r.blob());
+      });
+      u.catch(() => urls.delete(p));
+      urls.set(p, u);
+    }
+    return u;
+  };
+  const fill = (root: Element) => {
+    root.querySelectorAll<HTMLImageElement>('img[data-rsrc]').forEach((img) => {
+      const p = img.getAttribute('data-rsrc') ?? '';
+      img.removeAttribute('data-rsrc');
+      imageUrl(p).then(
+        (u) => {
+          img.src = u;
+        },
+        () => {
+          // サイトにまだ入っていない図は、代わりの文（alt）のまま出しておく
+          img.classList.add('rs-missing');
+        },
+      );
+    });
+  };
+
+  // 図の HTML が入る前に src を外しておき、ありもしない data/img/… を取りに行かないようにする
+  const proto = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML') ? Element.prototype : HTMLElement.prototype;
+  const d = Object.getOwnPropertyDescriptor(proto, 'innerHTML');
+  if (!d?.get || !d.set) return;
+  const { get, set } = d;
+  Object.defineProperty(proto, 'innerHTML', {
+    configurable: true,
+    enumerable: d.enumerable,
+    get() {
+      return get.call(this);
+    },
+    set(v: string) {
+      const s = String(v);
+      if (!s.includes(' src="data/')) {
+        set.call(this, v);
+        return;
+      }
+      const h = holdImages(s);
+      set.call(this, h.html);
+      if (h.held) fill(this as Element);
+    },
+  });
+}
+
+/** ページ本体（<script type="text/x-rashinban">）を動かす */
+export function runPage(id = 'rashinban-main') {
+  const s = document.createElement('script');
+  s.textContent = document.getElementById(id)?.textContent ?? '';
+  document.body.append(s);
+}
+
+/** 見出しの横に、勉強ホームへ戻るリンクを足す（ページ本体の HTML はアーティファクト版のまま） */
+export function addHomeLink() {
+  const top = document.querySelector('header.top');
+  if (!top || top.querySelector('.rs-home')) return;
+  const a = document.createElement('a');
+  a.className = 'rs-home';
+  a.href = '../';
+  a.textContent = '勉強ホーム';
+  a.style.cssText = 'margin-left:auto;align-self:center;font-size:13.5px;color:var(--muted);text-decoration:none';
+  top.append(a);
+}

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 受験の羅針盤（アーティファクト版）の index.html（sha256 7937cdde88d96bdaba906055cbd5be7e932eb959f9433a065ac9d1e9f5fc14fa）から tools/rashinban-sync.mjs が作ったページ。
+     ここは直接直さず、アーティファクトを直してから写し直す（docs/RASHINBAN.md）。 -->
+<meta name="robots" content="noindex">
+<script type="module" src="/src/rashinban/bridge.ts"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>受験の羅針盤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Zen+Old+Mincho:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'local' },
+  options: { enableMenu: false },
+  startup: {
+    typeset: false,
+    ready: function () {
+      MathJax.startup.defaultReady();
+      MathJax.startup.promise.then(function () {
+        window.__mjReady = true;
+        document.dispatchEvent(new Event('mj-ready'));
+      });
+    }
+  }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg-full.js" async></script>
+<style>
+:root{
+  /* layout: 科目タブで切りかえ → その科目を「内容」ごとにまとめた一覧。1件を開くと、送られた順に「問題」「解答」「分析」などの区切りがそのまま並ぶ */
+  --bg:#F1F3F6; --surface:#FFFFFF; --paper:#FCFCFA; --ink:#18202C; --muted:#586273; --line:#DADFE7;
+  --needle:#C8442F; --on-color:#FFFFFF;
+  --lamp:#FFD43B; --lamp-ink:#3A2E00; --lamp-glow:rgba(255,196,0,.45);
+  --ma:#2D5BA8; --ph:#7B4AA3; --ch:#A9640F; --en:#22805A; --ja:#B03A52; --ge:#1F8794; --bi:#4F7A28; --ot:#687183;
+  --font-ui:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+  --font-paper:"Zen Old Mincho","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10141B; --surface:#192029; --paper:#151B23; --ink:#E6EAF0; --muted:#9AA4B4; --line:#2A323E;
+    --needle:#F0765F; --on-color:#10141B;
+    --lamp:#F5CB4A; --lamp-ink:#2A2000; --lamp-glow:rgba(245,203,74,.35);
+    --ma:#86A9EA; --ph:#BA94E2; --ch:#E4A452; --en:#5FC69A; --ja:#EE8FA3; --ge:#6CC9D4; --bi:#9CCB6E; --ot:#A3AAB8;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10141B; --surface:#192029; --paper:#151B23; --ink:#E6EAF0; --muted:#9AA4B4; --line:#2A323E;
+  --needle:#F0765F; --on-color:#10141B;
+  --lamp:#F5CB4A; --lamp-ink:#2A2000; --lamp-glow:rgba(245,203,74,.35);
+  --ma:#86A9EA; --ph:#BA94E2; --ch:#E4A452; --en:#5FC69A; --ja:#EE8FA3; --ge:#6CC9D4; --bi:#9CCB6E; --ot:#A3AAB8;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-ui); font-size:16px; line-height:1.65;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+}
+img{max-width:100%}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none !important}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+header.top{display:flex;align-items:center;gap:12px;padding:24px 0 4px}
+header.top .mark{flex:none;color:var(--ink)}
+header.top h1{margin:0;font-size:clamp(24px,6vw,30px);font-weight:900;letter-spacing:.04em;line-height:1.2;text-wrap:balance}
+.lede{margin:4px 0 6px;color:var(--muted);font-size:14.5px}
+.stats{margin:0 0 16px;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats strong{color:var(--ink)}
+
+/* 科目の色 */
+.ma{--c:var(--ma)} .ph{--c:var(--ph)} .ch{--c:var(--ch)} .en{--c:var(--en)} .ja{--c:var(--ja)} .ge{--c:var(--ge)} .bi{--c:var(--bi)} .ot{--c:var(--ot)}
+
+/* 2つのタグ */
+.tags2{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:5px;font-size:13px;font-weight:700;white-space:nowrap;letter-spacing:.02em}
+.tag.t-subj{background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.tag.t-subj::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
+.tag.t-cont{border:1px solid var(--line);color:var(--ink);background:var(--surface)}
+
+/* 解答付き・分析付き・照合済み（この順に並べる）：ついていれば明るく点く */
+.lamps{display:flex;flex-wrap:wrap;gap:6px}
+.lamp{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;letter-spacing:.02em;border:1px dashed var(--line);color:var(--muted);opacity:.6}
+.lamp::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
+.lamp.on{background:var(--lamp);color:var(--lamp-ink);border:1px solid var(--lamp);opacity:1;box-shadow:0 0 0 2px var(--lamp-glow)}
+.lamp.on::before{background:var(--lamp-ink);opacity:1}
+.lamp.wait{opacity:.35}
+
+/* 科目タブ */
+.subj-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin;margin-bottom:10px}
+.stab{flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:15px;font-weight:700}
+.stab .dot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.stab .n{font-size:12.5px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.stab[aria-selected="true"]{background:var(--c);border-color:var(--c);color:var(--on-color)}
+.stab[aria-selected="true"] .dot{background:var(--on-color)}
+.stab[aria-selected="true"] .n{color:var(--on-color);opacity:.85}
+.tools{display:grid;gap:8px;margin-bottom:14px}
+.jumps{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.jump{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);text-decoration:none;font-size:13.5px;font-weight:500}
+.jump .n{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.jump:hover{border-color:var(--ink)}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.search svg{flex:none;color:var(--muted)}
+.search input{flex:1;min-width:0;border:0;background:transparent;font-size:16px;padding:9px 0;outline:none}
+.search:focus-within{border-color:var(--ink)}
+.grp{margin:0 0 18px;scroll-margin-top:12px}
+.grp-h{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;font-size:17px;font-weight:900;text-wrap:balance}
+.grp-h .n{margin-left:auto;color:var(--muted);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+
+/* 一覧 */
+.rows{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rows li+li{border-top:1px solid var(--line)}
+.row{display:flex;align-items:flex-start;gap:12px;padding:12px 14px 12px 18px;text-decoration:none;position:relative}
+.row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 2px 2px 0;background:var(--c)}
+.row:hover .row-t{text-decoration:underline;text-underline-offset:3px}
+.row:active{background:color-mix(in srgb,var(--c) 7%,transparent)}
+.row-main{flex:1;min-width:0;display:grid;gap:5px}
+.row-t{font-weight:500;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.row-s{font-size:13px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.row-d{flex:none;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:18px 16px;color:var(--muted);font-size:15px;margin:0}
+.empty p{margin:0}
+.empty p+p{margin-top:6px}
+.empty strong{color:var(--ink)}
+
+/* 1件 */
+.back{display:inline-flex;align-items:center;gap:6px;margin:18px 0 12px;text-decoration:none;font-weight:700;font-size:15px;padding:6px 2px}
+.back:hover{text-decoration:underline;text-underline-offset:3px}
+.d-head{display:grid;gap:8px;margin-bottom:16px}
+.d-title{margin:0;font-size:clamp(21px,5vw,26px);font-weight:900;line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
+.d-detail{margin:0;font-size:14px;line-height:1.7;color:var(--muted)}
+.d-detail-l{display:inline-block;margin-right:8px;padding:0 6px;border-radius:4px;border:1px solid var(--line);font-size:12px;font-weight:700}
+.d-meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;font-size:14px}
+.d-meta div{display:flex;gap:6px}
+.d-meta dt{color:var(--muted);flex:none;white-space:nowrap}
+.d-meta dd{margin:0}
+.dtabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:0 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 10px -8px rgba(0,0,0,.25)}
+.dtab{height:40px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:15px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.dtab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.dtab[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.dtab.none{color:var(--muted)}
+.dtab-none{font-size:11px;font-weight:500;opacity:.85}
+.verify{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 0 12px;padding:10px 12px;border-radius:8px;border:1px dashed var(--line);background:var(--surface);font-size:14px;color:var(--muted)}
+.verify.on{border:1px solid var(--lamp);color:var(--ink);background:color-mix(in srgb,var(--lamp) 14%,var(--surface))}
+.sec.brief{border-left:4px solid var(--lamp)}
+
+.secs{display:grid;gap:12px}
+.sec{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px 20px 18px;scroll-margin-top:12px}
+.sec-h{margin:0 0 8px;font-family:var(--font-ui);font-weight:900;font-size:13px;letter-spacing:.2em;color:var(--muted)}
+.sec-b{font-family:var(--font-paper);font-size:17px;line-height:1.9;overflow-wrap:anywhere}
+.sec-b p{margin:0}
+.sec-b p+p{margin-top:10px}
+.sec-b pre.code{margin:12px 0 0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,"Noto Sans Mono CJK JP","Osaka-Mono",monospace;font-size:13.5px;line-height:1.5;overflow-x:auto;white-space:pre}
+.sec-b pre.code:first-child{margin-top:0}
+.sec-b pre.code+p{margin-top:12px}
+.sec.note{background:var(--surface);border-left:4px solid var(--needle)}
+.sec.note .sec-h{color:var(--needle)}
+.sec.note .sec-b{font-family:var(--font-ui);font-size:16px;line-height:1.8}
+.fig{display:block;margin:14px auto 0;background:#FFFFFF;border:1px solid var(--line);border-radius:6px;width:min(100%,480px);height:auto}
+mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
+.loading{color:var(--muted);font-size:15px;margin:0}
+
+footer{color:var(--muted);font-size:13px;padding:28px 0 40px;line-height:1.7}
+footer p{margin:0}
+
+@media (max-width:420px){
+  .row{gap:10px;padding:12px 12px 12px 16px}
+  .sec{padding:14px 14px 16px}
+  .sec-b{font-size:16.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+
+  <header class="top">
+    <svg class="mark" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <circle cx="17" cy="17" r="15" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M17 1.5v3M17 29.5v3M1.5 17h3M29.5 17h3" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M17 6 L20.6 17 L13.4 17 Z" style="fill:var(--needle)"/>
+      <path d="M17 28 L20.6 17 L13.4 17 Z" fill="currentColor" opacity=".3"/>
+      <circle cx="17" cy="17" r="1.8" style="fill:var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+    </svg>
+    <h1>受験の羅針盤</h1>
+  </header>
+
+  <div id="top">
+    <p class="stats" id="stats"></p>
+    <div class="subj-tabs" id="subjects" role="tablist" aria-label="科目"></div>
+    <div class="tools" id="tools">
+      <div class="jumps" id="jumps" aria-label="内容へ移動"></div>
+      <label class="search" for="q">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="q" type="search" placeholder="この科目の中で、題名・内容・出典・キーワードを探す" aria-label="この科目の中で、題名・内容・出典・キーワードを探す" autocomplete="off">
+      </label>
+    </div>
+  </div>
+
+  <main>
+    <section id="listView" role="tabpanel" aria-label="保存したものの一覧"><p class="loading">読み込み中…</p></section>
+    <article id="detailView" hidden></article>
+  </main>
+
+</div>
+
+<script type="text/x-rashinban" id="rashinban-main">
+(function () {
+  'use strict';
+
+  // いつも出す科目タブ（この順）。ここにない科目が保存されたら、後ろにタブが増える
+  var SUBJ_ORDER = ['数学', '物理', '化学', '英語', '国語', '地理'];
+  var SUBJ_CODE = { '数学': 'ma', '物理': 'ph', '化学': 'ch', '生物': 'bi', '英語': 'en', '国語': 'ja', '地理': 'ge' };
+  var NOTE_RE = /分析|メモ|方針|感想|アドバイス|注意/;
+  var WD = '日月火水木金土';
+  var LS_KEY = 'rashinban.subject';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    app: $('app'), top: $('top'), stats: $('stats'), subjects: $('subjects'), tools: $('tools'), jumps: $('jumps'), q: $('q'),
+    listView: $('listView'), detailView: $('detailView')
+  };
+
+  var items = [];
+  var ready = false, failed = '';
+  var cache = new Map();
+  var state = { subject: null, q: '' };
+  var view = { name: 'list', id: null };
+  var listScroll = 0;
+
+  /* ---------- 道具 ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>'); }
+  var MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
+  function inline(s) {
+    s = String(s == null ? '' : s);
+    var out = '', last = 0, m;
+    MATH_RE.lastIndex = 0;
+    while ((m = MATH_RE.exec(s))) {
+      out += plain(s.slice(last, m.index));
+      out += esc(m[0]).replace(/\n/g, ' ');
+      last = MATH_RE.lastIndex;
+    }
+    return out + plain(s.slice(last));
+  }
+  function paras(t) {
+    t = t.trim();
+    if (!t) return '';
+    return t.split(/\n{2,}/).map(function (p) { return '<p>' + inline(p) + '</p>'; }).join('');
+  }
+  // ``` で囲んだ部分（文字で描いた構造式など）は等幅の枠でそのまま表示する
+  function fmt(s) {
+    if (!s) return '';
+    var parts = String(s).replace(/\r\n?/g, '\n').split(/(?:^|\n)```[^\n]*\n([\s\S]*?)\n```(?=\n|$)/);
+    return parts.map(function (x, i) { return i % 2 ? '<pre class="code">' + esc(x) + '</pre>' : paras(x); }).join('');
+  }
+  function parse(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function fullDate(s) { var d = parse(s); return d ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）' : esc(s || ''); }
+  function shortDate(s) { var d = parse(s); return d ? d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() : ''; }
+  function subjName(it) { return String(it.subject || '').trim() || '未分類'; }
+  function contName(it) { return String(it.content || '').trim() || '未分類'; }
+  function code(name) { return SUBJ_CODE[name] || 'ot'; }
+  function tagsHTML(it) {
+    var s = subjName(it), c = contName(it);
+    return '<span class="tags2"><span class="tag t-subj ' + code(s) + '">' + esc(s) + '</span><span class="tag t-cont">' + esc(c) + '</span></span>';
+  }
+  // 解答付き：名前に「解答・解法・解説・略解」があるか、分析の中に Claude の略解（要となる式・結果／答え一覧）があるか。
+  // 分析付き：区切りの名前に「分析」。
+  // 照合済み：本家の解答と照合が終わったもの（index の verified、または本文の verified）。
+  var AN_RE = /分析/, SOL_RE = /解答|解法|解説|略解/;
+  var BRIEF_RE = /^・\*\*(要となる式・結果|答え一覧)\*\*/;
+  var kindsCache = new Map();
+  function hasBrief(t) { return String(t || '').split('\n').some(function (l) { return BRIEF_RE.test(l); }); }
+  function isVerified(v) { return v === true || (!!v && typeof v === 'object'); }
+  function flagsOf(e) {
+    var secs = Array.isArray(e && e.sections) ? e.sections : [];
+    return {
+      an: secs.some(function (x) { return AN_RE.test(String(x.label || '')); }),
+      sol: secs.some(function (x) { return SOL_RE.test(String(x.label || '')) || hasBrief(x.text); }),
+      ver: isVerified(e && e.verified)
+    };
+  }
+  function labelsOf(e) { return flagsOf(e); }
+  function kindsFor(it) {
+    if (Array.isArray(it.kinds)) {
+      var k = it.kinds.map(String);
+      return {
+        an: k.some(function (x) { return AN_RE.test(x); }),
+        sol: typeof it.hasAnswer === 'boolean' ? it.hasAnswer : k.some(function (x) { return SOL_RE.test(x); }),
+        ver: isVerified(it.verified)
+      };
+    }
+    return kindsCache.has(it.id) ? kindsCache.get(it.id) : null;
+  }
+  function lampHTML(label, on, wait) {
+    return '<span class="lamp' + (on ? ' on' : wait ? ' wait' : '') + '">' + label + '<span class="vh">' + (on ? '：あり' : wait ? '：確認中' : '：なし') + '</span></span>';
+  }
+  function lampsHTML(id, f) {
+    var wait = !f;
+    return '<span class="lamps" data-lamps="' + esc(id) + '">' +
+      lampHTML('解答付き', !!f && f.sol, wait) + lampHTML('分析付き', !!f && f.an, wait) + lampHTML('照合済み', !!f && f.sol && f.ver, wait) + '</span>';
+  }
+  function fillMissingKinds(list) {
+    list.forEach(function (it) {
+      if (kindsFor(it)) return;
+      loadEntry(it.id).then(function (e) {
+        var k = labelsOf(e);
+        if (isVerified(it.verified)) k.ver = true;
+        kindsCache.set(it.id, k);
+        var box = el.listView.querySelector('[data-lamps="' + it.id + '"]');
+        if (box) box.outerHTML = lampsHTML(it.id, k);
+      }).catch(function () {});
+    });
+  }
+  // 題名を東大・京大の形「大学 年度 第N問　主題」に揃えて表示する（保存データは変えない）
+  // 〔Ⅰ〕〔1〕［1］【1】問題Ⅰ 大問1 → 第1問。17字以上のかっこ書き（数式を含むものは除く）は表示から外し、1件を開いたときに「扱う内容」として出す。
+  // 小問の印（Ⅰ）（Ⅱ）は、東大の題名と同じ「Ⅰ …／Ⅱ …」の形にする
+  var ROMAN = { 'Ⅰ': 1, 'Ⅱ': 2, 'Ⅲ': 3, 'Ⅳ': 4, 'Ⅴ': 5, 'Ⅵ': 6, 'Ⅶ': 7, 'Ⅷ': 8, 'Ⅸ': 9, 'Ⅹ': 10 };
+  var NUM_TOK = '[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ0-9０-９]+';
+  var TITLE_RE = new RegExp('^(\\S+)\\s+(\\d{4})\\s*(?:[〔［\\[【]\\s*(' + NUM_TOK + ')\\s*[〕］\\]】]|(?:問題|大問)\\s*(' + NUM_TOK + ')|第\\s*([0-9０-９]+)\\s*問)[\\s　]*([\\s\\S]*)$');
+  function numOf(tok) {
+    tok = String(tok).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    return /^\d+$/.test(tok) ? +tok : (ROMAN[tok] || null);
+  }
+  function shortenTopic(t) {
+    t = String(t || '').trim();
+    var out = '', details = [], depth = 0, start = -1;
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i);
+      if (c === '（') { if (depth === 0) start = i; depth++; continue; }
+      if (c === '）' && depth > 0) {
+        depth--;
+        if (depth === 0) {
+          var inner = t.slice(start + 1, i);
+          if (inner.trim().length > 16 && inner.indexOf('$') < 0) details.push(inner.trim()); else out += t.slice(start, i + 1);
+        }
+        continue;
+      }
+      if (depth === 0) out += c;
+    }
+    if (depth > 0) out += t.slice(start);
+    var subParts = /^（[ⅠⅡⅢⅣⅤ]）/.test(out);
+    if (!details.length && !subParts) return { head: t, detail: '' };
+    out = out.replace(/[ 　]+([、，,。])/g, '$1').replace(/[ 　]+と(?=[^ 　$])/g, 'と').replace(/[ 　]{2,}/g, ' ').trim();
+    if (subParts) {
+      var first = true;
+      out = out.replace(/（([ⅠⅡⅢⅣⅤ])）\s*/g, function (_, r) { var s = (first ? '' : '／') + r + ' '; first = false; return s; }).trim();
+      // 小問ごとの説明が長いときは、最初の「、」までを主題にして、残りは「扱う内容」へ
+      out = out.split('／').map(function (part) {
+        var k = part.indexOf('、');
+        if (part.length > 30 && k > 2) { details.push(part.slice(k + 1).trim()); return part.slice(0, k).replace(/[と・、，\s]+$/, ''); }
+        return part;
+      }).join('／');
+    }
+    if (!out) return { head: t, detail: '' };
+    return { head: out, detail: details.join(' ／ ') };
+  }
+  function titleParts(t) {
+    t = String(t || '');
+    var m = TITLE_RE.exec(t);
+    if (!m) { var p0 = shortenTopic(t); return { title: p0.head, detail: p0.detail }; }
+    var n = numOf(m[3] || m[4] || m[5]);
+    if (n === null) return { title: t, detail: '' };
+    var p = shortenTopic(m[6]);
+    return { title: m[1] + ' ' + m[2] + ' 第' + n + '問' + (p.head ? '　' + p.head : ''), detail: p.detail };
+  }
+  function displayTitle(t) { return titleParts(t).title; }
+  function safeId(id) { return /^[A-Za-z0-9-]{1,40}$/.test(String(id || '')); }
+  function safePath(p) { return typeof p === 'string' && /^data\/[A-Za-z0-9._\/-]+\.(png|jpe?g|webp|gif|svg)$/i.test(p) && p.indexOf('..') < 0; }
+  function lsGet() { try { return localStorage.getItem(LS_KEY); } catch (e) { return null; } }
+  function lsSet(v) { try { localStorage.setItem(LS_KEY, v); } catch (e) {} }
+
+  function typeset(node) {
+    if (!node || !window.__mjReady || !window.MathJax || !MathJax.startup) return;
+    MathJax.startup.promise = MathJax.startup.promise.then(function () {
+      if (node.isConnected) return MathJax.typesetPromise([node]);
+    }).catch(function () {});
+  }
+  document.addEventListener('mj-ready', function () { typeset(el.app); });
+
+  /* ---------- 科目 ---------- */
+  function subjectList() {
+    var list = SUBJ_ORDER.slice();
+    sorted().forEach(function (it) { var s = subjName(it); if (list.indexOf(s) < 0) list.push(s); });
+    return list;
+  }
+  function countSubj() {
+    var c = {};
+    items.forEach(function (it) { var s = subjName(it); c[s] = (c[s] || 0) + 1; });
+    return c;
+  }
+  function pickSubject() {
+    var list = subjectList(), c = countSubj();
+    if (state.subject && list.indexOf(state.subject) >= 0) return;
+    var saved = lsGet();
+    if (saved && list.indexOf(saved) >= 0) { state.subject = saved; return; }
+    for (var i = 0; i < list.length; i++) if (c[list[i]]) { state.subject = list[i]; return; }
+    state.subject = list[0];
+  }
+
+  function sorted() {
+    return items.slice().sort(function (a, b) {
+      var x = a.added || '', y = b.added || '';
+      if (x !== y) return x < y ? 1 : -1;
+      return String(a.id) < String(b.id) ? 1 : -1;
+    });
+  }
+  function matchQ(it) {
+    if (!state.q) return true;
+    var hay = [it.title, contName(it), it.source, Array.isArray(it.keywords) ? it.keywords.join(' ') : String(it.keywords || '')].join(' ').toLowerCase();
+    return state.q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+
+  /* ---------- 一覧 ---------- */
+  function renderStats() {
+    if (!ready || failed) { el.stats.textContent = ''; return; }
+    el.stats.innerHTML = '保存 <strong>' + items.length + '件</strong>';
+  }
+  function renderTabs() {
+    var list = subjectList(), c = countSubj();
+    el.subjects.innerHTML = list.map(function (s) {
+      var sel = s === state.subject;
+      return '<button type="button" role="tab" class="stab ' + code(s) + '" data-s="' + esc(s) + '" aria-selected="' + sel + '" tabindex="' + (sel ? '0' : '-1') + '">' +
+        '<span class="dot" aria-hidden="true"></span>' + esc(s) + (ready ? '<span class="n">' + (c[s] || 0) + '</span>' : '') + '</button>';
+    }).join('');
+  }
+  // 内容の中の並び：過去問（年度あり）は新しい年度が上、同じ年度の中は第1問から。
+  // 問題集など年度のないものは、問題番号の小さいほうが上。
+  // 年度と番号は id（例 todai-2015-2）か題名の「2015 … 第2問」、番号だけなら「No.37」「第12問」「問37」などから読む
+  function yearNum(it) {
+    var m = /-(\d{4})-(\d+)$/.exec(String(it.id || ''));
+    if (m) return { y: +m[1], n: +m[2] };
+    var t = String(it.title || '') + ' ' + String(it.source || '');
+    m = /((?:19|20)\d{2})[\s\S]*?第\s*(\d+)\s*問/.exec(t);
+    if (m) return { y: +m[1], n: +m[2] };
+    m = /No\.?\s*(\d+)/i.exec(t) || /第\s*(\d+)\s*問/.exec(t) || /問\s*(\d+)/.exec(t) || /^(\d+)[\s.．、]/.exec(String(it.title || ''));
+    if (m) return { y: null, n: +m[1] };
+    return { y: null, n: null };
+  }
+  function cmpInGroup(a, b) {
+    var ka = yearNum(a), kb = yearNum(b);
+    if (ka.y !== null && kb.y !== null && ka.y !== kb.y) return kb.y - ka.y;
+    if ((ka.y === null) !== (kb.y === null)) return ka.y === null ? 1 : -1;
+    if (ka.n !== null && kb.n !== null && ka.n !== kb.n) return ka.n - kb.n;
+    if ((ka.n === null) !== (kb.n === null)) return ka.n === null ? 1 : -1;
+    return String(a.title || '').localeCompare(String(b.title || ''), 'ja', { numeric: true });
+  }
+  function groupsOf(list) {
+    var map = {}, order = [];
+    list.forEach(function (it) {
+      var k = contName(it);
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(it);
+    });
+    // 大学の並び（全科目共通）：東大 → 京大 → 東工大 → 阪大 → 名大 → 東北大。それ以外は後ろに、多い順
+    var UNIV_ORDER = ['東大', '京大', '東工大', '阪大', '名大', '東北大'];
+    function univRank(k) {
+      for (var i = 0; i < UNIV_ORDER.length; i++) { if (k.indexOf(UNIV_ORDER[i]) === 0) return i; }
+      return UNIV_ORDER.length;
+    }
+    order.sort(function (a, b) { return univRank(a) - univRank(b) || map[b].length - map[a].length || (a < b ? -1 : 1); });
+    return order.map(function (k) { return { name: k, items: map[k].slice().sort(cmpInGroup) }; });
+  }
+
+  function renderList() {
+    if (failed) { el.tools.hidden = true; el.listView.innerHTML = '<p class="empty">' + esc(failed) + '</p>'; return; }
+    if (!ready) { el.tools.hidden = true; el.listView.innerHTML = '<p class="loading">読み込み中…</p>'; return; }
+    var subj = state.subject;
+    var inSubj = sorted().filter(function (it) { return subjName(it) === subj; });
+    if (!inSubj.length) {
+      el.tools.hidden = true;
+      el.jumps.innerHTML = '';
+      el.listView.innerHTML = '<div class="empty"><p><strong>' + esc(subj) + 'はまだ保存されていません。</strong></p><p>保存されると、内容（教材名・過去問など）ごとにまとまって並びます。</p></div>';
+      return;
+    }
+    el.tools.hidden = false;
+    var groups = groupsOf(inSubj.filter(matchQ));
+    el.jumps.hidden = groups.length < 2;
+    el.jumps.innerHTML = groups.map(function (g, i) {
+      return '<a class="jump" href="#ichiran" data-jump="g' + i + '">' + esc(g.name) + '<span class="n">' + g.items.length + '</span></a>';
+    }).join('');
+    if (!groups.length) {
+      el.listView.innerHTML = '<p class="empty">「' + esc(state.q) + '」に合うものが' + esc(subj) + 'にはありません。</p>';
+      return;
+    }
+    el.listView.innerHTML = groups.map(function (g, i) {
+      return '<section class="grp" id="g' + i + '"><h2 class="grp-h">' + esc(g.name) + '<span class="n">' + g.items.length + '件</span></h2><ul class="rows">' +
+        g.items.map(function (it) {
+          return '<li><a class="row ' + code(subj) + '" href="#e-' + encodeURIComponent(it.id) + '">' +
+            '<span class="row-main"><span class="row-t">' + inline(displayTitle(it.title) || '（題名なし）') + '</span>' +
+            (it.source ? '<span class="row-s">' + esc(it.source) + '</span>' : '') +
+            lampsHTML(it.id, kindsFor(it)) +
+            '</span><span class="row-d">' + shortDate(it.added) + '</span></a></li>';
+        }).join('') + '</ul></section>';
+    }).join('');
+    typeset(el.listView);
+    fillMissingKinds(inSubj);
+  }
+
+  /* ---------- 1件 ---------- */
+  // 1件ずつのファイル（data/items/ID.json）か、一覧の bundle に書いたまとめファイル（data/bundles/…json の items[ID]）から読む
+  var bundleCache = new Map();
+  function safeBundle(p) { return typeof p === 'string' && /^data\/bundles\/[A-Za-z0-9._-]+\.json$/.test(p); }
+  function loadBundle(path) {
+    if (bundleCache.has(path)) return bundleCache.get(path);
+    var p = fetch(path, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    });
+    p.catch(function () { bundleCache.delete(path); });
+    bundleCache.set(path, p);
+    return p;
+  }
+  function bundleOf(id) {
+    var b = null;
+    items.forEach(function (it) { if (it.id === id && safeBundle(it.bundle)) b = it.bundle; });
+    return b;
+  }
+  function loadEntry(id) {
+    if (cache.has(id)) return cache.get(id);
+    var p = indexPromise.catch(function () {}).then(function () {
+      var b = bundleOf(id);
+      if (b) return loadBundle(b).then(function (j) {
+        var e = j && j.items && j.items[id];
+        if (!e) throw new Error('not found');
+        return e;
+      });
+      return fetch('data/items/' + id + '.json', { cache: 'no-cache' }).then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      });
+    });
+    p.catch(function () { cache.delete(id); });
+    cache.set(id, p);
+    return p;
+  }
+  var detailTab = 'q';
+  var DTABS = [{ k: 'q', label: '問題' }, { k: 'sol', label: '解答' }, { k: 'an', label: '分析' }];
+  // 区切りをどのタブに出すか
+  function tabOf(label) {
+    if (SOL_RE.test(label)) return 'sol';
+    if (AN_RE.test(label)) return 'an';
+    if (/問題|図/.test(label)) return 'q';
+    return 'an';
+  }
+  // 分析の本文から Claude の略解の段落（「・**要となる式・結果**」「・**答え一覧**」から次の「・**」まで）を取り出す。文章は変えない
+  function splitBrief(text) {
+    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), keep = [], brief = [], inBrief = false;
+    lines.forEach(function (l) {
+      if (BRIEF_RE.test(l)) { inBrief = true; brief.push(l); return; }
+      if (inBrief && (/^・\*\*/.test(l) || !l.trim())) inBrief = false;
+      (inBrief ? brief : keep).push(l);
+    });
+    return { rest: keep.join('\n'), brief: brief.join('\n') };
+  }
+  function secHTML(label, text, x, extraClass) {
+    x = x || {};
+    var fig = (typeof x.figure === 'string' && /^\s*<svg[\s>]/i.test(x.figure))
+      ? '<img class="fig" alt="' + esc(x.alt || label + 'の図') + '" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x.figure) + '">' : '';
+    var imgs = Array.isArray(x.images) ? x.images.filter(safePath).map(function (p) {
+      return '<img class="fig" alt="' + esc(x.alt || label + 'の画像') + '" src="' + esc(p) + '" loading="lazy">';
+    }).join('') : '';
+    var cls = extraClass || (NOTE_RE.test(label) ? 'note' : '');
+    return '<section class="sec' + (cls ? ' ' + cls : '') + '"><h3 class="sec-h">' + esc(label) + '</h3><div class="sec-b">' + fmt(text) + '</div>' + fig + imgs + '</section>';
+  }
+  function verifyHTML(v) {
+    if (!isVerified(v)) {
+      return '<div class="verify">' + lampHTML('照合済み', false, false) + '<span>本家の解答とは、まだ照合していません。</span></div>';
+    }
+    var d = typeof v === 'object' ? v : {}, bits = [];
+    if (d['with']) bits.push('照合先：' + esc(d['with']));
+    if (d.date) bits.push('照合日：' + fullDate(d.date));
+    if (d.note) bits.push(esc(d.note));
+    return '<div class="verify on">' + lampHTML('照合済み', true, false) + '<span>本家の解答と照合済みです。' + (bits.length ? '（' + bits.join('、') + '）' : '') + '</span></div>';
+  }
+  function showDetailTab(k) {
+    detailTab = k;
+    Array.prototype.forEach.call(el.detailView.querySelectorAll('[data-dtab]'), function (b) {
+      var on = b.getAttribute('data-dtab') === k;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    Array.prototype.forEach.call(el.detailView.querySelectorAll('[data-dpanel]'), function (p) {
+      p.hidden = p.getAttribute('data-dpanel') !== k;
+    });
+  }
+  function renderDetail() {
+    var id = view.id;
+    var back = '<a class="back" href="#ichiran">← 一覧へ</a>';
+    if (!safeId(id)) { el.detailView.innerHTML = back + '<p class="empty">この記事は見つかりませんでした。</p>'; return; }
+    el.detailView.innerHTML = back + '<p class="loading">読み込み中…</p>';
+    loadEntry(id).then(function (e) {
+      if (view.name !== 'detail' || view.id !== id) return;
+      var es = subjName(e);
+      if (es !== state.subject) { state.subject = es; lsSet(es); listScroll = 0; renderTabs(); }
+      var idxItem = null;
+      items.forEach(function (it) { if (it.id === id) idxItem = it; });
+      var ver = isVerified(e.verified) ? e.verified : (idxItem && isVerified(idxItem.verified) ? idxItem.verified : null);
+      var flags = flagsOf(e); flags.ver = !!ver;
+      var tp = titleParts((idxItem && idxItem.title) || e.title);
+
+      var meta = '';
+      if (e.source) meta += '<div><dt>出典</dt><dd>' + esc(e.source) + '</dd></div>';
+      if (e.added) meta += '<div><dt>保存日</dt><dd>' + fullDate(e.added) + '</dd></div>';
+
+      var panes = { q: [], sol: [], an: [] }, briefs = [];
+      (Array.isArray(e.sections) ? e.sections : []).forEach(function (x) {
+        var label = String(x.label || '本文'), t = tabOf(label);
+        if (t === 'an' && hasBrief(x.text)) {
+          var sp = splitBrief(x.text);
+          briefs.push(secHTML('略解（' + label.replace(/（[^）]*）/g, '') + 'より）', sp.brief, null, 'brief'));
+          panes.an.push(secHTML(label, sp.rest + '\n\n（この分析にあった略解は「解答」タブにあります）', x));
+        } else {
+          panes[t].push(secHTML(label, x.text, x));
+        }
+      });
+      panes.sol = briefs.concat(panes.sol);
+      var EMPTY = { q: '問題はまだ保存されていません。', sol: '解答はまだ保存されていません。', an: '分析はまだ保存されていません。' };
+      if (!panes[detailTab].length && panes.q.length) detailTab = 'q';
+
+      var tabs = '<div class="dtabs" role="tablist" aria-label="この記事の表示">' + DTABS.map(function (t) {
+        var on = t.k === detailTab, n = panes[t.k].length;
+        return '<button type="button" role="tab" class="dtab' + (n ? '' : ' none') + '" id="dt-' + t.k + '" aria-controls="dp-' + t.k + '" data-dtab="' + t.k + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '">' +
+          t.label + (n ? '' : '<span class="dtab-none">なし</span>') + '</button>';
+      }).join('') + '</div>';
+      var panels = DTABS.map(function (t) {
+        var inner = t.k === 'sol' ? (panes.sol.length ? verifyHTML(ver) : '') : '';
+        inner += panes[t.k].length ? '<div class="secs">' + panes[t.k].join('') + '</div>' : '<p class="empty">' + EMPTY[t.k] + '</p>';
+        return '<div role="tabpanel" id="dp-' + t.k + '" aria-labelledby="dt-' + t.k + '" data-dpanel="' + t.k + '"' + (t.k === detailTab ? '' : ' hidden') + '>' + inner + '</div>';
+      }).join('');
+
+      el.detailView.innerHTML = back +
+        '<header class="d-head">' + tagsHTML(e) + lampsHTML(id, flags) +
+          '<h2 class="d-title">' + inline(tp.title || '（題名なし）') + '</h2>' +
+          (tp.detail ? '<p class="d-detail"><span class="d-detail-l">扱う内容</span>' + inline(tp.detail) + '</p>' : '') +
+          (meta ? '<dl class="d-meta">' + meta + '</dl>' : '') +
+        '</header>' + tabs + panels;
+      typeset(el.detailView);
+    }).catch(function () {
+      if (view.name !== 'detail' || view.id !== id) return;
+      el.detailView.innerHTML = back + '<p class="empty">この記事を読み込めませんでした。消されたか、リンクが古い可能性があります。</p>';
+    });
+  }
+
+  function renderView() {
+    var d = view.name === 'detail';
+    el.top.hidden = d;
+    el.listView.hidden = d;
+    el.detailView.hidden = !d;
+    if (d) renderDetail(); else renderList();
+  }
+  function renderAll() { pickSubject(); renderStats(); renderTabs(); renderView(); }
+
+  /* ---------- 操作 ---------- */
+  function selectSubject(s, focus) {
+    if (!s || s === state.subject) return;
+    state.subject = s;
+    lsSet(s);
+    renderTabs(); renderList();
+    if (focus) {
+      var b = el.subjects.querySelector('[aria-selected="true"]');
+      if (b) b.focus();
+    }
+  }
+  el.subjects.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-s]'); if (!b) return;
+    selectSubject(b.getAttribute('data-s'), false);
+  });
+  el.subjects.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var list = subjectList(), i = list.indexOf(state.subject);
+    if (i < 0) return;
+    e.preventDefault();
+    i = (i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length;
+    selectSubject(list[i], true);
+  });
+  var qTimer = null;
+  el.q.addEventListener('input', function () {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () { state.q = el.q.value.trim(); renderList(); }, 150);
+  });
+  function smooth() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; }
+  function jumpHandler(e) {
+    var a = e.target.closest('[data-jump]'); if (!a) return;
+    e.preventDefault();
+    var t = document.getElementById(a.getAttribute('data-jump'));
+    if (t) t.scrollIntoView({ block: 'start', behavior: smooth() });
+  }
+  el.jumps.addEventListener('click', jumpHandler);
+  el.detailView.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dtab]');
+    if (b) { showDetailTab(b.getAttribute('data-dtab')); return; }
+    jumpHandler(e);
+  });
+  el.detailView.addEventListener('keydown', function (e) {
+    if (!e.target.closest || !e.target.closest('[data-dtab]')) return;
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    var ks = DTABS.map(function (t) { return t.k; }), i = ks.indexOf(detailTab);
+    i = (i + (e.key === 'ArrowRight' ? 1 : ks.length - 1)) % ks.length;
+    showDetailTab(ks[i]);
+    var nb = el.detailView.querySelector('[data-dtab="' + ks[i] + '"]'); if (nb) nb.focus();
+  });
+
+  function route() {
+    var h = '';
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
+    var nv = h.indexOf('e-') === 0 ? { name: 'detail', id: h.slice(2) } : { name: 'list', id: null };
+    var changed = nv.name !== view.name || nv.id !== view.id;
+    if (changed && view.name === 'list' && nv.name === 'detail') listScroll = window.scrollY;
+    var wasDetail = view.name === 'detail';
+    view = nv;
+    renderView();
+    if (changed) {
+      if (nv.name === 'detail') window.scrollTo(0, 0);
+      else if (wasDetail) window.scrollTo(0, listScroll);
+    }
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---------- 読み込み ---------- */
+  var indexPromise = fetch('data/index.json', { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }).then(function (j) {
+    items = (j && Array.isArray(j.items) ? j.items : []).filter(function (it) { return it && safeId(it.id); });
+    ready = true;
+    return j;
+  });
+  renderAll();
+  route();
+  indexPromise.then(function () {
+    state.subject = null;
+    renderAll();
+  }).catch(function () {
+    failed = '一覧を読み込めませんでした。時間をおいて開き直してください。';
+    renderAll();
+  });
+})();
+</script>
+</body>
+</html>
