@@ -94,6 +94,9 @@ describe('受験の羅針盤：ページの作り直し', () => {
     expect(html).toContain('<script type="text/x-rashinban" id="rashinban-main">');
     expect(html).toContain('<script>window.MathJax = {};</script>');
     expect(html).toContain(`sha256 ${sum}`);
+    // サイトの色の上書きは、ページの <style> より後ろ（</head> の直前）
+    expect(html.indexOf('<style id="site-colors">')).toBeGreaterThan(html.indexOf('<script>window.MathJax'));
+    expect(html).toMatch(/<style id="site-colors">[\s\S]*<\/style>\n<\/head>/);
   });
 
   it('本体の script が1つでなければ止める', () => {

@@ -26,6 +26,26 @@ const SAFE = /^data\/[A-Za-z0-9._/-]+$/;
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 
+// サイトの色（勉強ホーム・和文英訳・共通テスト過去問演習と同じ、少しあたたかい白と黒）。
+// アーティファクト版の色の変数を、ページの <style> の後ろで上書きする。科目ごとの色・ランプの色はそのまま。
+// 目印の色（羅針盤の針・「分析（Claude）」の線）は、和文英訳の茶色にそろえる。
+export const SITE_CSS = `<style id="site-colors">
+:root{
+  --bg:#F6F5F2; --surface:#FCFCFB; --paper:#FBFAF8; --ink:#1C1B19; --muted:#67645E; --line:#DFDDD8;
+  --needle:#8A4B2A; --on-color:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --surface:#1C1B19; --paper:#181715; --ink:#ECE9E3; --muted:#A29E96; --line:#35332F;
+    --needle:#D79A72; --on-color:#121211;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1C1B19; --paper:#181715; --ink:#ECE9E3; --muted:#A29E96; --line:#35332F;
+  --needle:#D79A72; --on-color:#121211;
+}
+</style>`;
+
 function loadKey() {
   const f = process.env.RASHINBAN_KEY_FILE || join(ROOT, '..', 'kyotsu-kakomon', '.kakomon-key');
   if (!existsSync(f)) throw new Error(`鍵のファイルがありません: ${f}（RASHINBAN_KEY_FILE で指定できます）`);
@@ -60,9 +80,13 @@ export function buildPage(src) {
     `<!-- 受験の羅針盤（アーティファクト版）の index.html（sha256 ${sum}）から tools/rashinban-sync.mjs が作ったページ。`,
     '     ここは直接直さず、アーティファクトを直してから写し直す（docs/RASHINBAN.md）。 -->',
     '<meta name="robots" content="noindex">',
+    '<meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)">',
+    '<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">',
     '<script type="module" src="/src/rashinban/bridge.ts"></script>',
   ].join('\n');
   html = html.replace(charset, head);
+  if (!html.includes('</head>')) throw new Error('index.html に </head> がありません');
+  html = html.replace('</head>', SITE_CSS + '\n</head>');
 
   // 本体の <script>（<body> の中のただ1つ）は、鍵の用意ができてから bridge.ts が動かす
   const b = html.indexOf('<body>');

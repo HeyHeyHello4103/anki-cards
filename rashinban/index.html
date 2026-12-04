@@ -5,6 +5,8 @@
 <!-- 受験の羅針盤（アーティファクト版）の index.html（sha256 7937cdde88d96bdaba906055cbd5be7e932eb959f9433a065ac9d1e9f5fc14fa）から tools/rashinban-sync.mjs が作ったページ。
      ここは直接直さず、アーティファクトを直してから写し直す（docs/RASHINBAN.md）。 -->
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <script type="module" src="/src/rashinban/bridge.ts"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>受験の羅針盤</title>
@@ -178,6 +180,22 @@ footer p{margin:0}
   .sec{padding:14px 14px 16px}
   .sec-b{font-size:16.5px}
   }
+</style>
+<style id="site-colors">
+:root{
+  --bg:#F6F5F2; --surface:#FCFCFB; --paper:#FBFAF8; --ink:#1C1B19; --muted:#67645E; --line:#DFDDD8;
+  --needle:#8A4B2A; --on-color:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --surface:#1C1B19; --paper:#181715; --ink:#ECE9E3; --muted:#A29E96; --line:#35332F;
+    --needle:#D79A72; --on-color:#121211;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1C1B19; --paper:#181715; --ink:#ECE9E3; --muted:#A29E96; --line:#35332F;
+  --needle:#D79A72; --on-color:#121211;
+}
 </style>
 </head>
 <body>
