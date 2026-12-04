@@ -1,6 +1,6 @@
 // 自動マージしてよいかを決める（.github/workflows/automerge.yml から呼ぶ。docs/AUTOMERGE.md）。
 // プルリクエストで変わったファイルの中に、手でマージするもの（.github/automerge-manual.txt）が1つでもあれば自動ではマージしない。
-// workflow は pull_request_target で動くので、このファイルと一覧は main の版が使われる（プルリクエストの側で書き換えても効かない）。
+// automerge.yml は workflow_run で動くので、このファイルと一覧は main の版が使われる（プルリクエストの側で書き換えても効かない）。
 //
 //   node .github/automerge-check.mjs <ファイル一覧.jsonl> <変わったファイルの数>
 //   一覧の1行は {"f": ファイル名, "p": 名前を変える前の名前（なければ null）}

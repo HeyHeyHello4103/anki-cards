@@ -1,63 +1,63 @@
 name: 自動マージ
 
-# main へのプルリクエストを、条件を満たせば自動でマージして公開する（docs/AUTOMERGE.md）。
-#   ・このリポジトリのブランチから持ち主が出したもの（フォークからのものは対象外）で、下書きでないこと
-#   ・テストとビルドが通ること
+# 「自動マージのテスト」（automerge-test.yml）が通ったプルリクエストを、条件を満たせば自動でマージして公開する（docs/AUTOMERGE.md）。
+#   ・このリポジトリのブランチから持ち主が出した、開いている下書きでないもので、テストしたコミットが今の先頭であること
 #   ・手でマージするファイル（.github/automerge-manual.txt：ルール・ログインや記録の保存・鍵・依存パッケージ・この仕組み）を含まないこと
-# pull_request_target で動くので、このファイルと .github/ の中身は main の版が使われる（プルリクエストの側で書き換えても効かない）。
-# プルリクエストの中身を動かすテストのジョブには、読む権限しか渡さない。
+# workflow_run で動くので、このファイルと .github/ の中身は main の版が使われる（プルリクエストの側で書き換えても効かない）。
+# プルリクエストの中身は動かさない。
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
+  workflow_run:
+    workflows: [自動マージのテスト]
+    types: [completed]
 
 permissions: {}
 
-concurrency:
-  group: automerge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == github.repository_owner &&
-      github.event.pull_request.draft == false
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-
   merge:
-    needs: test
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/automerge-test.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
       actions: write
+    concurrency:
+      group: automerge-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-      COUNT: ${{ github.event.pull_request.changed_files }}
+      OWNER: ${{ github.repository_owner }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       # main の版（手でマージするファイルの一覧と判定のスクリプト）
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: プルリクエストを確かめる
+        id: pr
+        run: |
+          gh api "repos/$REPO/pulls?head=$OWNER:$BRANCH&base=main&state=open" \
+            --jq '[.[] | select(.head.sha == env.SHA and .head.repo.full_name == env.REPO and .user.login == env.OWNER and (.draft | not))] | first | if . then .number else "" end' > "$RUNNER_TEMP/pr.txt"
+          NUM=$(tr -d '[:space:]' < "$RUNNER_TEMP/pr.txt")
+          if [ -n "$NUM" ]; then COUNT=$(gh api "repos/$REPO/pulls/$NUM" --jq .changed_files); fi
+          if [ -z "$NUM" ]; then
+            echo "対象のプルリクエストがありません（閉じた・下書き・先頭のコミットが変わった・持ち主以外など）。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "num=" >> "$GITHUB_OUTPUT"
+          else
+            echo "num=$NUM" >> "$GITHUB_OUTPUT"
+            echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          fi
       - name: 手でマージするファイルが入っていないか確かめる
         id: check
+        if: steps.pr.outputs.num != ''
+        env:
+          PR: ${{ steps.pr.outputs.num }}
+          COUNT: ${{ steps.pr.outputs.count }}
         run: |
           gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | {f: .filename, p: .previous_filename} | tojson' > "$RUNNER_TEMP/files.jsonl"
           if node .github/automerge-check.mjs "$RUNNER_TEMP/files.jsonl" "$COUNT" > "$RUNNER_TEMP/result.md"; then
@@ -66,11 +66,19 @@ jobs:
             echo "ok=0" >> "$GITHUB_OUTPUT"
           fi
           cat "$RUNNER_TEMP/result.md" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: 自動ではマージしない理由をプルリクエストに書く
-        if: steps.check.outputs.ok != '1' && github.event.action != 'synchronize'
-        run: gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/result.md"
+      - name: 自動ではマージしない理由をプルリクエストに書く（1回だけ）
+        if: steps.pr.outputs.num != '' && steps.check.outputs.ok != '1'
+        env:
+          PR: ${{ steps.pr.outputs.num }}
+        run: |
+          if ! gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '.[].body' | grep -q '<!-- automerge -->'; then
+            { echo '<!-- automerge -->'; cat "$RUNNER_TEMP/result.md"; } > "$RUNNER_TEMP/comment.md"
+            gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          fi
       - name: マージして公開する
-        if: steps.check.outputs.ok == '1'
+        if: steps.pr.outputs.num != '' && steps.check.outputs.ok == '1'
+        env:
+          PR: ${{ steps.pr.outputs.num }}
         run: |
           gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$SHA"
           # GITHUB_TOKEN でのマージでは公開の workflow がひとりでに動かないので、ここで呼ぶ
