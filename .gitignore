@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 .firebase/
+# 暗号化の鍵（隣のクローンに置くもの。ここには置かない）
+.kakomon-key
