@@ -7,17 +7,18 @@ import { auth } from '../lib/firebase';
  * 暗記カード本体（セット一覧・統計・設定）は出さない（#/cards などで開けば今までどおり動く。カードと記録も消していない）。
  * ここではカードのデータを読み込まない（入口を開くたびに Firestore を読まないように）。
  * 見た目は「勉強ホーム デザイン案」の案A（タイルを大きく。本人が選んだ・2026-12-04）。
+ * タイルの説明文は出さない（本人の希望・2026-12-05）。
  */
 
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
 export const KYOTSU_DATE = '2027-01-16';
 
 type Icon = 'cards' | 'exam' | 'compass';
-const PAGES: { title: string; desc: string; href: string; icon: Icon; admin?: boolean }[] = [
-  { title: '和文英訳 復習カード', desc: '例文暗記（和文英訳）・英熟語・英単語（鉄壁）', href: './wabun/', icon: 'cards' },
-  { title: '共通テスト過去問演習', desc: '過去問を問題冊子の画面とマーク欄で解く', href: '../kyotsu-kakomon/', icon: 'exam' },
+const PAGES: { title: string; href: string; icon: Icon; admin?: boolean }[] = [
+  { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards' },
+  { title: '共通テスト過去問演習', href: '../kyotsu-kakomon/', icon: 'exam' },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
-  { title: '受験の羅針盤', desc: '過去問の問題・略解・分析をまとめて見る', href: './rashinban/', icon: 'compass', admin: true },
+  { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', admin: true },
 ];
 
 function TileIcon({ kind }: { kind: Icon }) {
@@ -90,7 +91,6 @@ export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
                 <TileIcon kind={p.icon} />
               </span>
               <b>{p.title}</b>
-              <span className="portal-desc">{p.desc}</span>
               <span className="portal-foot">
                 <span className="portal-open">開く →</span>
                 {p.admin && <span className="portal-tag">管理者だけ</span>}

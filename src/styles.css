@@ -251,11 +251,6 @@ h3 {
   font-size: 18px;
   color: var(--text);
 }
-.portal-desc {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
 .portal-icon {
   width: 44px;
   height: 44px;
