@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-// 受験の羅針盤（claude.ai のアーティファクト）をサイトのページ rashinban/ に写す。docs/RASHINBAN.md を参照。
+// 受験の羅針盤（rashinban/）のデータの道具。docs/RASHINBAN.md を参照。
+// 2026-12-06 からはサイトが本体（アーティファクトは更新を終えた）。データはサイトで直す：export で取り出し、直して、build で暗号化する。
 //
-//   node tools/rashinban-sync.mjs build <フォルダ> [--prune]
-//     <フォルダ>/index.html から rashinban/index.html を作り、<フォルダ>/data/** を暗号化して
-//     public/rashinban/enc/data/**.bin に書く（中身が同じファイルは同じ結果になるので、変わった分だけが差分に出る）。
-//     フォルダに index.html がなければページは作らず、データだけ書く。
-//     --prune を付けると、フォルダにないデータ（アーティファクトから消えたもの）の .bin を消す。
+//   node tools/rashinban-sync.mjs export <フォルダ>
+//     public/rashinban/enc/data/**.bin を復号して <フォルダ>/data/** に書く（平文。リポジトリに入れない）。
+//
+//   node tools/rashinban-sync.mjs build <フォルダ> [--prune] [--page]
+//     <フォルダ>/data/** を暗号化して public/rashinban/enc/data/**.bin に書く（中身が同じファイルは同じ結果になるので、変わった分だけが差分に出る）。
+//     --prune を付けると、フォルダにないデータの .bin を消す（フォルダがデータ全部のときだけ）。
+//     --page を付けたときだけ、<フォルダ>/index.html（アーティファクト版）から rashinban/index.html を作り直す（ふだんはページを直接直す）。
 //
 //   node tools/rashinban-sync.mjs sets
 //     過去問セット（#/sets。docs/KAKOSET.md）の一覧と類題（public/kakoset/sets.json.bin）を、サイトの羅針盤のデータから作り直す。
 //     build の最後にも自動で動く。題名から大学・年度・大問を読めない問題があれば止まる（新しい大学を足したときの形の確かめ）。
 //
-//   node tools/rashinban-sync.mjs status <一覧.json>
+//   node tools/rashinban-sync.mjs status <一覧.json>（アーティファクトから写していたときのもの）
 //     アーティファクトのファイル一覧（path と sha256 の配列。list_files の答えをそのまま保存したものでもよい）と、
 //     サイトに入っている中身（復号して比べる）を比べ、取り込みが必要なファイルを出す。
 //
@@ -106,11 +109,12 @@ export function buildPage(src) {
   return { html, sum };
 }
 
-function build(folder, prune) {
+function build(folder, prune, page) {
   const key = loadKey();
   const dir = resolve(folder);
   const idx = join(dir, 'index.html');
-  if (existsSync(idx)) {
+  if (existsSync(idx) && !page) console.log('index.html はそのまま（ページはサイトで直接直す。アーティファクト版から作り直すときは --page）');
+  if (existsSync(idx) && page) {
     const { html } = buildPage(readFileSync(idx));
     const old = existsSync(PAGE) ? readFileSync(PAGE, 'utf8') : '';
     if (old !== html) {
@@ -144,6 +148,22 @@ function build(folder, prune) {
     } else console.log(`フォルダにないデータ ${stale.length} 個はそのまま（消すときは --prune）`);
   }
   sets(key);
+}
+
+/** 今のデータを平文で取り出す（直すため。取り出したフォルダはリポジトリに入れない） */
+function exportData(folder) {
+  const key = loadKey();
+  const dir = resolve(folder);
+  let n = 0;
+  for (const p of walk(ENC).filter((x) => x.endsWith('.bin'))) {
+    const rel = p.slice(0, -4);
+    if (!SAFE.test(rel)) continue;
+    const out = join(dir, rel);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, decryptFile(key, readFileSync(join(ENC, p))));
+    n++;
+  }
+  console.log(`${n} 個を ${dir}/data に取り出しました（平文。リポジトリに入れず、終わったら消す）`);
 }
 
 /** 過去問セットの一覧と類題を作り直す（docs/KAKOSET.md）。読めない題名があれば Error */
@@ -247,11 +267,12 @@ function status(listFile) {
 // コマンドとして動かしたときだけ（テストから buildPage を読み込んだときは動かさない）
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, arg, ...rest] = process.argv.slice(2);
-  if (cmd === 'build' && arg) build(arg, rest.includes('--prune'));
+  if (cmd === 'build' && arg) build(arg, rest.includes('--prune'), rest.includes('--page'));
+  else if (cmd === 'export' && arg) exportData(arg);
   else if (cmd === 'status' && arg) status(arg);
   else if (cmd === 'sets') sets();
   else {
-    console.error('使い方: node tools/rashinban-sync.mjs build <フォルダ> [--prune] | sets | status <一覧.json>');
+    console.error('使い方: node tools/rashinban-sync.mjs export <フォルダ> | build <フォルダ> [--prune] [--page] | sets | status <一覧.json>');
     process.exit(1);
   }
 }
