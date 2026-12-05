@@ -1,0 +1,484 @@
+/* 過去問セット（#/sets。docs/KAKOSET.md）。色はサイトの変数だけを使う（赤は使わない：点数の低いマスは茶色） */
+.ks {
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+.ks-back {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--text-2);
+  text-decoration: none;
+  margin-top: 10px;
+}
+.ks-back:hover {
+  color: var(--text);
+}
+.ks .stack > .ks-back {
+  margin-bottom: -6px;
+}
+.ks-h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.ks-h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.ks-sub,
+.ks-note,
+.ks-src {
+  margin: 0;
+}
+.ks-sub {
+  margin-top: -10px;
+}
+.ks-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ks-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ks-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.ks-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+
+/* セットの一覧 */
+.ks-sets {
+  display: grid;
+  gap: 10px;
+}
+.ks-set {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+}
+.ks-set:hover {
+  border-color: var(--accent);
+}
+.ks-set b {
+  font-size: 16.5px;
+}
+.ks-set-meta {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* セットを作る */
+.ks-form input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+.ks-form .chip-label {
+  width: 3em;
+}
+.ks-form select {
+  width: auto;
+}
+.ks-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ks-pick .ks-list {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 6px 10px;
+}
+.ks-pick .check {
+  padding: 6px 0;
+  line-height: 1.5;
+}
+.ks-pick li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* 演習記録の表 */
+.ks-grid {
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 0 -4px;
+  font-variant-numeric: tabular-nums;
+}
+.ks-grid th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: center;
+  padding: 0 4px;
+}
+.ks-grid tbody th,
+.ks-grid tfoot th {
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+}
+.ks-grid td {
+  padding: 0;
+  text-align: center;
+  min-width: 48px;
+}
+.ks-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  text-decoration: none;
+  font-weight: 600;
+}
+.ks-cell:hover {
+  border-color: var(--accent);
+}
+.ks-cell.hi {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  border-color: transparent;
+}
+.ks-cell.mid {
+  background: var(--accent-soft);
+  color: var(--text);
+  border-color: transparent;
+}
+.ks-cell.lo {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: transparent;
+}
+.ks-redo {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hard);
+}
+.ks-none {
+  background: none;
+}
+.ks-total {
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+  padding-left: 6px !important;
+}
+.ks-grid tfoot td {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+/* 類題 */
+.ks-sugg-group {
+  display: grid;
+  gap: 8px;
+}
+.ks-sugg-from {
+  font-size: 14px;
+}
+.ks-sugg-row {
+  padding: 6px 0;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.ks-sugg-row + .ks-sugg-row {
+  border-top: 1px solid var(--border);
+}
+.ks-sugg-t {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 問題を解く */
+.ks-ph {
+  display: grid;
+  gap: 4px;
+}
+.ks-pt {
+  font-size: 19px;
+}
+.ks-timer {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: calc(8px + env(safe-area-inset-top)) 0 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.ks-clock {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 4.2em;
+}
+.ks-score .row {
+  align-items: flex-end;
+}
+.ks-score .ks-p input {
+  width: 6em;
+}
+.ks-score .ks-min input {
+  width: 6em;
+}
+.ks-warn {
+  margin: 0;
+  color: var(--warn-ink);
+}
+.ks-recs {
+  display: grid;
+  gap: 8px;
+}
+.ks-rec {
+  font-size: 14px;
+  padding: 4px 0;
+}
+.ks-rec + .ks-rec {
+  border-top: 1px solid var(--border);
+}
+.ks-rec-n {
+  color: var(--text-2);
+}
+.ks-rec-p.hi {
+  color: var(--good);
+}
+.ks-rec-p.lo {
+  color: var(--hard);
+}
+.ks-rec-m {
+  flex-basis: 100%;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.ks-tabs {
+  gap: 0;
+}
+.ks-tab {
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ks-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.ks-tab.none {
+  color: var(--text-3);
+}
+.ks-tab-note {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.ks-locked {
+  padding: 24px 4px;
+}
+.ks-locked p {
+  margin: 0;
+}
+.ks-secs {
+  display: grid;
+  gap: 14px;
+}
+.ks-sec {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px 18px;
+}
+.ks-sec.note {
+  border-left: 4px solid #8a4b2a;
+}
+.ks-sec.brief {
+  border-left: 4px solid var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  .ks-sec.note {
+    border-left-color: #d79a72;
+  }
+}
+.ks-sec-h {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--text-2);
+}
+.ks-sec-b {
+  font-size: 16.5px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.ks-sec-b p {
+  margin: 0;
+}
+.ks-sec-b p + p {
+  margin-top: 10px;
+}
+.ks-sec-b .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+.ks-code {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, 'Noto Sans Mono CJK JP', monospace;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.ks-code:first-child {
+  margin-top: 0;
+}
+/* 図は白地に黒の線なので、ダークでも白い台紙の上に出す */
+.ks-fig {
+  display: block;
+  margin: 14px auto 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: min(100%, 520px);
+  height: auto;
+}
+.ks-fig-wait {
+  margin: 14px auto 0;
+  width: min(100%, 520px);
+  height: 160px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.ks-pn {
+  padding-top: 4px;
+}
+@media (max-width: 520px) {
+  .ks-sec {
+    padding: 14px 14px 16px;
+  }
+  .ks-sec-b {
+    font-size: 16px;
+  }
+  .ks-grid td {
+    min-width: 42px;
+  }
+}
+
+/* 設問ごとの ○×（○は緑、×は茶色。赤は使わない） */
+.ks-marks {
+  display: grid;
+  gap: 6px;
+}
+.ks-qs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 14px;
+}
+.ks-qs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ks-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ks-ox {
+  flex: none;
+  width: 40px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ks-ox.o[aria-pressed='true'] {
+  background: var(--ok-bg);
+  border-color: var(--good);
+  color: var(--ok-ink);
+}
+.ks-ox.x[aria-pressed='true'] {
+  background: var(--warn-bg);
+  border-color: var(--hard);
+  color: var(--warn-ink);
+}
+.ks-rec-q {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-basis: 100%;
+}
+.ks-mk {
+  font-size: 12px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.ks-mk.o {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  border-color: transparent;
+}
+.ks-mk.x {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: transparent;
+}

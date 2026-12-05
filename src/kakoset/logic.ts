@@ -1,0 +1,279 @@
+/**
+ * 過去問セット（#/sets。docs/KAKOSET.md）の計算。画面とデータの保存からは切り離して、テストできるようにしている。
+ */
+
+/** 羅針盤の1題（public/kakoset/sets.json の items。tools/kakoset-lib.mjs が作る） */
+export type Item = {
+  id: string;
+  /** 大学（東大・京大 など） */
+  u: string;
+  /** 科目 */
+  s: string;
+  /** 年度 */
+  y: number;
+  /** 大問の番号（1から） */
+  n: number;
+  /** 大問の書き方（第2問・〔3〕・問題Ⅱ など） */
+  lab: string;
+  /** 扱う内容（題名の後半） */
+  t: string;
+  /** 分析があるか */
+  an: boolean;
+  /** 解答（略解）があるか */
+  sol: boolean;
+  /** 中身が入っているまとめファイル（なければ data/items/{id}.json） */
+  b: string | null;
+  kw?: string[];
+  /** 設問の名前の並び（羅針盤の「設問ごとの整理」などから。なければ大問全体で ○×） */
+  q?: string[];
+};
+
+export type SetsData = {
+  v: number;
+  updated: string;
+  items: Item[];
+  /** 東大・京大の物理・化学の大問 → 類題（[id, 近さ]、近い順） */
+  sim: Record<string, [string, number][]>;
+};
+
+/** セットを作ったときの条件（あとで同じ条件に合う問題が増えたら知らせる） */
+export type Cond = { u: string[]; s: string; y0: number; y1: number; n: number[]; kw: string };
+
+/** 設問ごとの ○×（o が ○、x が ×） */
+export type Mark = 'o' | 'x';
+
+/** 1回の解いた記録。p は自分で入れた点数、q は設問ごとの ○×（付けた設問だけ） */
+export type Attempt = { p: number; d: string; t: number | null; m: string; q?: Record<string, Mark> };
+
+/** ○×を付ける設問の名前（設問が見つからない問題は「全体」1つ） */
+export const questionsFor = (it: Item): string[] => (it.q && it.q.length ? it.q : ['全体']);
+
+/** ○の割合で点数の目安を出す（0.5点きざみに丸める）。○×が1つもなければ null */
+export function scoreFromMarks(marks: Record<string, Mark>, full: number): number | null {
+  const v = Object.values(marks);
+  if (!v.length) return null;
+  const o = v.filter((x) => x === 'o').length;
+  return Math.round(((full * o) / v.length) * 2) / 2;
+}
+
+export type KSet = {
+  id: string;
+  name: string;
+  /** 大問1つの満点 */
+  full: number;
+  cond: Cond;
+  /** セットに入っている問題 */
+  ids: string[];
+  /** 条件には合うが、入れないことにした問題（新しく増えた問題の知らせに出さない） */
+  skip: string[];
+  /** 問題 → 解いた記録（古い順） */
+  rec: Record<string, Attempt[]>;
+  /** 「もう一度解く」の印 */
+  redo: string[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** 点数が満点のこの割合より下なら、類題を出す（本人と決めた・2026-12-06） */
+export const WEAK_RATIO = 0.6;
+
+const FIRST = ['東大', '京大'];
+const SUBJECT_ORDER = ['数学', '物理', '化学', '生物', '地学', '英語', '国語'];
+
+/** 大学の並び：東大・京大を先に、あとは題数の多い順 */
+export function univList(items: Item[]): string[] {
+  const c = new Map<string, number>();
+  for (const it of items) c.set(it.u, (c.get(it.u) ?? 0) + 1);
+  return [...c.keys()].sort((a, b) => {
+    const fa = FIRST.indexOf(a);
+    const fb = FIRST.indexOf(b);
+    if (fa !== fb) return (fa < 0 ? 99 : fa) - (fb < 0 ? 99 : fb);
+    return (c.get(b) ?? 0) - (c.get(a) ?? 0) || a.localeCompare(b, 'ja');
+  });
+}
+
+const subjectRank = (s: string) => {
+  const i = SUBJECT_ORDER.indexOf(s);
+  return i < 0 ? 99 : i;
+};
+
+/** 選んだ大学にある科目 */
+export function subjectsFor(items: Item[], us: string[]): string[] {
+  const set = new Set(items.filter((it) => us.includes(it.u)).map((it) => it.s));
+  return [...set].sort((a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b, 'ja'));
+}
+
+/** 選んだ大学・科目にある年度の範囲 */
+export function yearBounds(items: Item[], us: string[], s: string): [number, number] | null {
+  const ys = items.filter((it) => us.includes(it.u) && it.s === s).map((it) => it.y);
+  return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
+}
+
+/** 選んだ大学・科目にある大問の番号 */
+export function daiList(items: Item[], us: string[], s: string): number[] {
+  return [...new Set(items.filter((it) => us.includes(it.u) && it.s === s).map((it) => it.n))].sort((a, b) => a - b);
+}
+
+/** キーワード：空白で区切った語がどれも、内容・キーワード・大学・年度・大問のどこかにあるか（大文字・小文字は区別しない） */
+export function matchKw(it: Item, kw: string): boolean {
+  const words = kw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [it.t, (it.kw ?? []).join(' '), it.u, String(it.y), it.lab].join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+/** 条件に合う問題（大学の並び → 年度の新しい順 → 大問の順） */
+export function matches(items: Item[], c: Cond): Item[] {
+  const us = univList(items);
+  return items
+    .filter((it) => c.u.includes(it.u) && it.s === c.s && it.y >= c.y0 && it.y <= c.y1 && c.n.includes(it.n) && matchKw(it, c.kw))
+    .sort((a, b) => us.indexOf(a.u) - us.indexOf(b.u) || b.y - a.y || a.n - b.n);
+}
+
+/** セットの名前の初め（例：東大 物理 2010–2026） */
+export function defaultName(c: Cond): string {
+  const years = c.y0 === c.y1 ? `${c.y0}` : `${c.y0}–${c.y1}`;
+  return [c.u.join('・'), c.s, years, c.kw.trim()].filter(Boolean).join(' ');
+}
+
+/** 大問1つの満点の目安：東大は20点。ほかは大学で違うので50点にしておき、作るときに直してもらう */
+export function defaultFull(c: Cond): number {
+  return c.u.length > 0 && c.u.every((u) => u === '東大') ? 20 : 50;
+}
+
+/** いちばん新しい記録 */
+export function latest(set: KSet, id: string): Attempt | null {
+  const a = set.rec[id];
+  return a && a.length ? a[a.length - 1] : null;
+}
+
+/** 点数が6割に届かないか、「もう一度解く」の印がある */
+export function isWeak(set: KSet, id: string): boolean {
+  if (set.redo.includes(id)) return true;
+  const l = latest(set, id);
+  return !!l && l.p < set.full * WEAK_RATIO;
+}
+
+export type GridRow = { key: string; u: string; y: number; cells: (Item | null)[] };
+export type Grid = { cols: number[]; rows: GridRow[] };
+
+/** 演習記録の表：行は「大学 年度」（大学の並び → 新しい年度が上）、列は大問の番号 */
+export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
+  const items = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+  const cols = [...new Set(items.map((it) => it.n))].sort((a, b) => a - b);
+  const order = [...set.cond.u];
+  for (const u of univList(items)) if (!order.includes(u)) order.push(u);
+  const rows = new Map<string, GridRow>();
+  for (const it of items) {
+    const key = `${it.u} ${it.y}`;
+    let r = rows.get(key);
+    if (!r) {
+      r = { key, u: it.u, y: it.y, cells: cols.map(() => null) };
+      rows.set(key, r);
+    }
+    r.cells[cols.indexOf(it.n)] = it;
+  }
+  return {
+    cols,
+    rows: [...rows.values()].sort((a, b) => order.indexOf(a.u) - order.indexOf(b.u) || b.y - a.y),
+  };
+}
+
+/** 行の合計（点数を入れた大問だけ）。入れた大問がなければ null */
+export function rowTotal(set: KSet, row: GridRow): { got: number; max: number } | null {
+  let got = 0;
+  let n = 0;
+  for (const it of row.cells) {
+    const l = it && latest(set, it.id);
+    if (l) {
+      got += l.p;
+      n++;
+    }
+  }
+  return n ? { got, max: n * set.full } : null;
+}
+
+/** 列（大問の番号）ごとの平均点（点数を入れた大問だけ） */
+export function colAverages(set: KSet, grid: Grid): (number | null)[] {
+  return grid.cols.map((_, i) => {
+    const ps = grid.rows.map((r) => r.cells[i]).flatMap((it) => {
+      const l = it && latest(set, it.id);
+      return l ? [l.p] : [];
+    });
+    return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+  });
+}
+
+/** セット全体：解いた大問の数と、点数の割合 */
+export function summary(set: KSet): { solved: number; total: number; ratio: number | null } {
+  let got = 0;
+  let solved = 0;
+  for (const id of set.ids) {
+    const l = latest(set, id);
+    if (l) {
+      got += l.p;
+      solved++;
+    }
+  }
+  return { solved, total: set.ids.length, ratio: solved ? got / (solved * set.full) : null };
+}
+
+export type Suggestion = { from: Item; list: { it: Item; score: number; inSet: boolean; solved: boolean }[] };
+
+/**
+ * 類題：点数が6割に届かないか「もう一度解く」の印がある、東大・京大の物理・化学の大問ごとに。
+ * 候補は分析のある問題（sets.json で計算ずみ）。まだ解いていない問題 → 東大・京大 → 近い順に、each 個まで。
+ */
+export function suggestions(set: KSet, data: SetsData, byId: Map<string, Item>, each = 4): Suggestion[] {
+  const out: Suggestion[] = [];
+  for (const id of set.ids) {
+    const sim = data.sim[id];
+    const from = byId.get(id);
+    if (!sim || !from || !isWeak(set, id)) continue;
+    const list = sim
+      .map(([sid, score]) => {
+        const it = byId.get(sid);
+        return it ? { it, score, inSet: set.ids.includes(sid), solved: !!latest(set, sid) } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
+      .sort(
+        (a, b) =>
+          Number(a.solved) - Number(b.solved) ||
+          Number(!FIRST.includes(a.it.u)) - Number(!FIRST.includes(b.it.u)) ||
+          b.score - a.score,
+      )
+      .slice(0, each);
+    if (list.length) out.push({ from, list });
+  }
+  return out;
+}
+
+/** 作ったあとで羅針盤に増えた、同じ条件に合う問題（入れないことにしたものは除く） */
+export function newMatches(set: KSet, items: Item[]): Item[] {
+  const have = new Set([...set.ids, ...set.skip]);
+  return matches(items, set.cond).filter((it) => !have.has(it.id));
+}
+
+/** 点数の書き方（整数ならそのまま、0.5 などは小数1けた） */
+export function fmtScore(p: number): string {
+  return Number.isInteger(p) ? String(p) : p.toFixed(1);
+}
+
+/** かかった時間の書き方（秒 → 「1時間5分」「38分」） */
+export function fmtTime(sec: number | null): string {
+  if (sec == null) return '';
+  const m = Math.round(sec / 60);
+  if (m < 60) return `${m}分`;
+  return `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ''}`;
+}
+
+/** 今日の日付（端末の時刻で YYYY-MM-DD） */
+export function today(now = new Date()): string {
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/** 点数として正しいか（0〜満点、0.5刻みまで） */
+export function validScore(p: number, full: number): boolean {
+  return Number.isFinite(p) && p >= 0 && p <= full && Math.round(p * 2) === p * 2;
+}

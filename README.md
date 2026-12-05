@@ -5,6 +5,7 @@
 サイトのトップ（`#/`）は「勉強ホーム」で、同じログイン・同じ利用者の名簿を使うページへの入口です（`src/pages/Portal.tsx`）。
 
 - 和文英訳 復習カード（`wabun/`）
+- 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
 暗記カード本体（セット一覧・統計・設定）はメニューに出していません。`#/cards` などで開けば今までどおり使え、カードと記録も残っています。
@@ -47,6 +48,7 @@ Firestore のデータの置き方：
 | `users/{uid}` | 設定・日ごとの回答数・管理者向けの概要 |
 | `users/{uid}/states/{チャンクID}` | カードごとの学習状態 |
 | `users/{uid}/wabun/…` | 和文英訳 復習カードの学習記録など（[docs/WABUN.md](docs/WABUN.md)） |
+| `users/{uid}/kakoset/{セットの id}` | 過去問セット（問題の一覧・点数の記録。[docs/KAKOSET.md](docs/KAKOSET.md)） |
 
 書き込み回数を抑えるため、回答は5枚ごと（または20秒後・画面を離れたとき）にまとめて保存します。
 
