@@ -284,6 +284,10 @@ h3 {
   background: #ecebe7;
   color: #3a3935;
 }
+.portal-icon.sets {
+  background: #e7f0ea;
+  color: #2f6b45;
+}
 @media (prefers-color-scheme: dark) {
   .portal-icon.cards {
     background: #2a2320;
@@ -296,6 +300,10 @@ h3 {
   .portal-icon.compass {
     background: #2a2a27;
     color: #d6d4cd;
+  }
+  .portal-icon.sets {
+    background: #1b2a20;
+    color: #8cc7a0;
   }
 }
 .portal-foot {

@@ -14,7 +14,7 @@ import { auth } from '../lib/firebase';
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
 export const KYOTSU_DATE = '2027-01-16';
 
-type Icon = 'cards' | 'exam' | 'compass';
+type Icon = 'cards' | 'exam' | 'compass' | 'sets';
 
 /** 入口を内容で分ける（本人の希望・2026-12-06「問題演習、暗記カードみたいな感じで」）。この順に並べる */
 export const GROUPS = ['問題演習', '暗記カード', '解説・資料'] as const;
@@ -23,6 +23,8 @@ export type Group = (typeof GROUPS)[number];
 export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean };
 export const PAGES: PortalPage[] = [
   { title: '共通テスト過去問演習', href: '../kyotsu-kakomon/', icon: 'exam', group: '問題演習' },
+  // 羅針盤の問題から自分で作る演習セット（docs/KAKOSET.md）。利用者みんなに出す
+  { title: '過去問セット', href: '#/sets', icon: 'sets', group: '問題演習' },
   { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
@@ -58,6 +60,13 @@ function TileIcon({ kind }: { kind: Icon }) {
       <svg {...common}>
         <path d="M6 3h9l4 4v14H6z" />
         <path d="M9 11h7M9 15h7M9 7h3" />
+      </svg>
+    );
+  if (kind === 'sets')
+    return (
+      <svg {...common}>
+        <path d="M4 7h11M4 12h11M4 17h7" />
+        <path d="M15 16.5l2 2 4-4.5" />
       </svg>
     );
   return (

@@ -9,6 +9,8 @@ import { Portal } from './pages/Portal';
 
 /** 管理と暗記カード本体（カードのデータ・KaTeX を使う重い部分）は、開いたときに読み込む */
 const MainApp = lazy(() => import('./CardApp'));
+/** 過去問セット（#/sets。docs/KAKOSET.md）。カードのデータは読まない */
+const SetsApp = lazy(() => import('./kakoset/SetsApp'));
 
 function SetupNeeded() {
   return (
@@ -97,7 +99,7 @@ function AuthGate() {
       const email = emailOf(state.user);
       const name = state.member.name || state.user.displayName || email.split('@')[0];
       return (
-        <Ready name={name} isAdmin={state.member.role === 'admin'}>
+        <Ready uid={state.user.uid} name={name} isAdmin={state.member.role === 'admin'}>
           <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
             <MainApp uid={state.user.uid} email={email} displayName={name} member={state.member} />
           </Suspense>
@@ -107,9 +109,15 @@ function AuthGate() {
   }
 }
 
-/** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。ほかの画面（管理など）は今までどおり */
-function Ready({ name, isAdmin, children }: { name: string; isAdmin: boolean; children: ReactNode }) {
+/** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。過去問セット（#/sets）も別に読み込む。ほかの画面（管理など）は今までどおり */
+function Ready({ uid, name, isAdmin, children }: { uid: string; name: string; isAdmin: boolean; children: ReactNode }) {
   const route = useRoute();
   if ((route[0] ?? '') === '') return <Portal name={name} isAdmin={isAdmin} />;
+  if (route[0] === 'sets')
+    return (
+      <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
+        <SetsApp uid={uid} />
+      </Suspense>
+    );
   return <>{children}</>;
 }

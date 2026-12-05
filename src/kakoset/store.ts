@@ -1,0 +1,101 @@
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  FieldPath,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  type DocumentData,
+} from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import type { Attempt, Cond, KSet } from './logic';
+
+/**
+ * 過去問セットの保存先：Firestore の users/{uid}/kakoset/{セットの id}（本人が読み書き、管理者は読むだけ。firestore.rules の users/{uid}/** のまま）。
+ * 1つのセットを1つのドキュメントにまとめる（名前・満点・条件・問題の一覧・記録・「もう一度解く」の印）。
+ * 端末にも保存されるので（src/lib/firebase.ts の persistentLocalCache）、電波がなくても記録でき、つながったら送られる。
+ * 共通テスト過去問演習の記録（users/{uid}/kakomon_*）とは別の場所。名前や形を変えると記録が読めなくなるので変えない。
+ */
+const COL = 'kakoset';
+const col = (uid: string) => collection(db, 'users', uid, COL);
+const ref = (uid: string, id: string) => doc(db, 'users', uid, COL, id);
+
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+/** 保存した形を読む（足りないところは空にする） */
+export function readSet(id: string, d: DocumentData): KSet {
+  const c = (d.cond ?? {}) as Partial<Cond>;
+  return {
+    id,
+    name: typeof d.name === 'string' ? d.name : '（名前なし）',
+    full: typeof d.full === 'number' && d.full > 0 ? d.full : 20,
+    cond: { u: arr<string>(c.u), s: c.s ?? '', y0: c.y0 ?? 0, y1: c.y1 ?? 9999, n: arr<number>(c.n), kw: c.kw ?? '' },
+    ids: arr<string>(d.ids),
+    skip: arr<string>(d.skip),
+    rec: d.rec && typeof d.rec === 'object' ? (d.rec as Record<string, Attempt[]>) : {},
+    redo: arr<string>(d.redo),
+    createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
+    updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
+  };
+}
+
+export function watchSets(uid: string, cb: (sets: KSet[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    col(uid),
+    (snap) => cb(snap.docs.map((d) => readSet(d.id, d.data())).sort((a, b) => b.updatedAt - a.updatedAt)),
+    onError,
+  );
+}
+
+export function watchSet(uid: string, id: string, cb: (set: KSet | null) => void, onError: (e: Error) => void) {
+  return onSnapshot(ref(uid, id), (d) => cb(d.exists() ? readSet(d.id, d.data()) : null), onError);
+}
+
+/**
+ * セットを作る。id はすぐに返す（書き込みの完了は待たない：電波がなくても端末に保存され、画面にもすぐ出る。つながったら送られる）。
+ * done はサーバーに届いたら終わる（失敗したときに知らせるため）
+ */
+export function createSet(
+  uid: string,
+  s: Omit<KSet, 'id' | 'createdAt' | 'updatedAt' | 'rec' | 'redo'>,
+): { id: string; done: Promise<void> } {
+  const now = Date.now();
+  const r = doc(col(uid));
+  return { id: r.id, done: setDoc(r, { ...s, rec: {}, redo: [], createdAt: now, updatedAt: now, v: 1 }) };
+}
+
+/** 名前・満点を直す */
+export function renameSet(uid: string, id: string, name: string, full: number) {
+  return updateDoc(ref(uid, id), { name, full, updatedAt: Date.now() });
+}
+
+/** 1題の記録をまるごと置きかえる（足す・直す・消すのどれも） */
+export function saveAttempts(uid: string, id: string, pid: string, list: Attempt[]) {
+  return updateDoc(ref(uid, id), new FieldPath('rec', pid), list, 'updatedAt', Date.now());
+}
+
+export function setRedo(uid: string, id: string, pid: string, on: boolean) {
+  return updateDoc(ref(uid, id), { redo: on ? arrayUnion(pid) : arrayRemove(pid), updatedAt: Date.now() });
+}
+
+/** 問題を足す（類題・新しく増えた問題） */
+export function addToSet(uid: string, id: string, pids: string[]) {
+  return updateDoc(ref(uid, id), { ids: arrayUnion(...pids), skip: arrayRemove(...pids), updatedAt: Date.now() });
+}
+
+/** 新しく増えた問題を、今は入れない */
+export function skipNew(uid: string, id: string, pids: string[]) {
+  return updateDoc(ref(uid, id), { skip: arrayUnion(...pids), updatedAt: Date.now() });
+}
+
+/** セットから外す（記録は残す。また足せば戻る） */
+export function removeFromSet(uid: string, id: string, pid: string) {
+  return updateDoc(ref(uid, id), { ids: arrayRemove(pid), skip: arrayUnion(pid), updatedAt: Date.now() });
+}
+
+export function deleteSet(uid: string, id: string) {
+  return deleteDoc(ref(uid, id));
+}

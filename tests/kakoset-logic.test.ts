@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  colAverages,
+  daiList,
+  defaultFull,
+  defaultName,
+  fmtTime,
+  gridOf,
+  isWeak,
+  matches,
+  newMatches,
+  rowTotal,
+  subjectsFor,
+  suggestions,
+  summary,
+  univList,
+  validScore,
+  yearBounds,
+  type Item,
+  type KSet,
+  type SetsData,
+} from '../src/kakoset/logic';
+
+// 過去問セット（#/sets。docs/KAKOSET.md）の計算
+const mk = (id: string, u: string, s: string, y: number, n: number, extra: Partial<Item> = {}): Item => ({
+  id,
+  u,
+  s,
+  y,
+  n,
+  lab: `第${n}問`,
+  t: `${u}${y}の${n}`,
+  an: true,
+  sol: true,
+  b: null,
+  ...extra,
+});
+const items: Item[] = [
+  mk('t19-1', '東大', '物理', 2019, 1),
+  mk('t19-2', '東大', '物理', 2019, 2, { t: 'コンデンサーと交流', kw: ['誘電体'] }),
+  mk('t19-3', '東大', '物理', 2019, 3),
+  mk('t20-1', '東大', '物理', 2020, 1),
+  mk('t20-2', '東大', '物理', 2020, 2),
+  mk('k14-2', '京大', '物理', 2014, 2, { lab: '第2問', t: 'コンデンサーの過渡' }),
+  mk('h10-1', '阪大', '化学', 2010, 1, { lab: '〔1〕' }),
+  mk('w10-1', '東工大', '物理', 2010, 1, { an: false, sol: false }),
+  mk('w10-2', '東工大', '物理', 2010, 2),
+  mk('m19-1', '東大', '数学', 2019, 1),
+];
+const byId = new Map(items.map((x) => [x.id, x]));
+const set = (over: Partial<KSet> = {}): KSet => ({
+  id: 's1',
+  name: 'テスト',
+  full: 20,
+  cond: { u: ['東大'], s: '物理', y0: 2019, y1: 2020, n: [1, 2, 3], kw: '' },
+  ids: ['t19-1', 't19-2', 't19-3', 't20-1', 't20-2'],
+  skip: [],
+  rec: {},
+  redo: [],
+  createdAt: 0,
+  updatedAt: 0,
+  ...over,
+});
+
+describe('過去問セット：選ぶ', () => {
+  it('大学は東大・京大を先に、あとは題数の多い順', () => {
+    expect(univList(items)).toEqual(['東大', '京大', '東工大', '阪大']);
+  });
+  it('科目・年度・大問は選んだ大学にあるものだけ', () => {
+    expect(subjectsFor(items, ['東大'])).toEqual(['数学', '物理']);
+    expect(subjectsFor(items, ['阪大'])).toEqual(['化学']);
+    expect(yearBounds(items, ['東大', '京大'], '物理')).toEqual([2014, 2020]);
+    expect(yearBounds(items, ['阪大'], '物理')).toBeNull();
+    expect(daiList(items, ['東大'], '物理')).toEqual([1, 2, 3]);
+  });
+  it('条件に合う問題（大学の並び → 新しい年度 → 大問の順）', () => {
+    const c = { u: ['京大', '東大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2], kw: '' };
+    expect(matches(items, c).map((x) => x.id)).toEqual(['t20-1', 't20-2', 't19-1', 't19-2', 'k14-2']);
+  });
+  it('言葉で絞る（内容・キーワード、空白で区切るとどれも含むもの）', () => {
+    const c = { u: ['京大', '東大'], s: '物理', y0: 2000, y1: 2026, n: [1, 2, 3], kw: 'コンデンサー' };
+    expect(matches(items, c).map((x) => x.id)).toEqual(['t19-2', 'k14-2']);
+    expect(matches(items, { ...c, kw: 'コンデンサー 誘電体' }).map((x) => x.id)).toEqual(['t19-2']);
+  });
+  it('名前と満点の初め（東大は20点、ほかは50点）', () => {
+    expect(defaultName({ u: ['東大'], s: '物理', y0: 2010, y1: 2026, n: [1], kw: '' })).toBe('東大 物理 2010–2026');
+    expect(defaultName({ u: ['東大', '京大'], s: '物理', y0: 2019, y1: 2019, n: [1], kw: '交流' })).toBe('東大・京大 物理 2019 交流');
+    expect(defaultFull({ u: ['東大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(20);
+    expect(defaultFull({ u: ['東大', '京大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(50);
+  });
+});
+
+describe('過去問セット：演習記録の表', () => {
+  const s = set({
+    rec: {
+      't19-1': [{ p: 18, d: '2026-12-01', t: 1800, m: '' }],
+      't19-2': [
+        { p: 6, d: '2026-12-01', t: null, m: '' },
+        { p: 14, d: '2026-12-05', t: 2400, m: '' },
+      ],
+      't20-1': [{ p: 10, d: '2026-12-02', t: null, m: '' }],
+    },
+  });
+  const g = gridOf(s, byId);
+  it('行は新しい年度が上、列は大問の番号', () => {
+    expect(g.cols).toEqual([1, 2, 3]);
+    expect(g.rows.map((r) => r.key)).toEqual(['東大 2020', '東大 2019']);
+    expect(g.rows[0].cells.map((c) => c?.id ?? null)).toEqual(['t20-1', 't20-2', null]);
+  });
+  it('合計と平均は、点数を入れた大問だけ（いちばん新しい点数）', () => {
+    expect(rowTotal(s, g.rows[1])).toEqual({ got: 32, max: 40 });
+    expect(rowTotal(s, g.rows[0])).toEqual({ got: 10, max: 20 });
+    expect(colAverages(s, g)).toEqual([14, 14, null]);
+    expect(summary(s)).toEqual({ solved: 3, total: 5, ratio: 42 / 60 });
+  });
+  it('ほかの大学の問題を足すと、その大学の行が後ろに増える', () => {
+    const g2 = gridOf(set({ ids: ['t19-1', 'k14-2'] }), byId);
+    expect(g2.rows.map((r) => r.key)).toEqual(['東大 2019', '京大 2014']);
+    expect(g2.cols).toEqual([1, 2]);
+  });
+  it('6割に届かない・「もう一度解く」の印', () => {
+    expect(isWeak(s, 't19-2')).toBe(false); // 最新は14点（6割＝12点以上）
+    expect(isWeak(s, 't20-1')).toBe(true); // 10点
+    expect(isWeak(s, 't19-1')).toBe(false);
+    expect(isWeak(set({ redo: ['t19-1'] }), 't19-1')).toBe(true);
+    expect(isWeak(s, 't19-3')).toBe(false); // まだ解いていない
+  });
+});
+
+describe('過去問セット：類題と新しく増えた問題', () => {
+  const data: SetsData = {
+    v: 1,
+    updated: '',
+    items,
+    sim: {
+      't20-1': [
+        ['w10-2', 0.5],
+        ['t19-1', 0.4],
+        ['k14-2', 0.3],
+        ['gone', 0.9],
+      ],
+      't19-1': [['k14-2', 0.2]],
+    },
+  };
+  it('弱い大問にだけ。まだ解いていない問題 → 東大・京大 → 近い順（羅針盤から消えた問題は出さない）', () => {
+    const s = set({
+      rec: { 't20-1': [{ p: 8, d: '2026-12-02', t: null, m: '' }], 't19-1': [{ p: 20, d: '2026-12-01', t: null, m: '' }] },
+    });
+    const out = suggestions(s, data, byId);
+    expect(out.map((g) => g.from.id)).toEqual(['t20-1']);
+    expect(out[0].list.map((x) => [x.it.id, x.inSet, x.solved])).toEqual([
+      ['k14-2', false, false],
+      ['w10-2', false, false],
+      ['t19-1', true, true],
+    ]);
+  });
+  it('同じ条件で羅針盤に増えた問題（入れないことにしたものは除く）', () => {
+    const s = set({ ids: ['t19-1', 't19-2'], skip: ['t19-3'] });
+    expect(newMatches(s, items).map((x) => x.id)).toEqual(['t20-1', 't20-2']);
+  });
+});
+
+describe('過去問セット：点数と時間', () => {
+  it('点数は0〜満点、0.5点きざみ', () => {
+    expect(validScore(0, 20)).toBe(true);
+    expect(validScore(12.5, 20)).toBe(true);
+    expect(validScore(20, 20)).toBe(true);
+    expect(validScore(20.5, 20)).toBe(false);
+    expect(validScore(-1, 20)).toBe(false);
+    expect(validScore(3.3, 20)).toBe(false);
+    expect(validScore(Number.NaN, 20)).toBe(false);
+  });
+  it('時間の書き方', () => {
+    expect(fmtTime(null)).toBe('');
+    expect(fmtTime(38 * 60)).toBe('38分');
+    expect(fmtTime(65 * 60)).toBe('1時間5分');
+    expect(fmtTime(120 * 60)).toBe('2時間');
+  });
+});
