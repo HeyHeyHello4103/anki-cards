@@ -47,6 +47,57 @@ export function parseEntry(it) {
   return { id, u, s, y, n, lab: m[3], t: m[4].trim() };
 }
 
+/* ---------- 設問（設問別の ○×。本人の希望・2026-12-06） ---------- */
+
+const zen = (s) => String(s).replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+const cleanLabel = (s) =>
+  zen(s)
+    .replace(/\\\(|\\\)|\\boldsymbol\{|\\mathbf\{|[{}]/g, '')
+    .replace(/[（]/g, '(')
+    .replace(/[）]/g, ')')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** 「設問ごとの整理」などの、行の初めの太字（**問1**・**II(1)**・\\(\\boldsymbol{I}\\)）を設問として拾う */
+export function labelsFromList(text) {
+  const out = [];
+  for (const l of String(text || '').split('\n')) {
+    const m = l.match(/^\*\*(.+?)\*\*/) || l.match(/^\\\(\\boldsymbol\{([^}]+)\}\\\)/);
+    if (!m) continue;
+    const lab = cleanLabel(m[1]);
+    if (lab && lab.length <= 16 && !out.includes(lab)) out.push(lab);
+  }
+  return out;
+}
+
+/** 問題文の行の初めの「問1」「(1)」を設問として拾う（整理がない問題のため） */
+export function labelsFromProblem(text) {
+  const out = [];
+  const re = /(?:^|\n)[\s　]*(?:\*\*)?(問[\s　]*[0-9０-９]+|[(（][0-9０-９]+[)）])/g;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const lab = cleanLabel(m[1]).replace(/^問 /, '問');
+    if (!out.includes(lab)) out.push(lab);
+  }
+  return out;
+}
+
+/** 1題の設問の名前の並び。見つからなければ空（画面では「全体」1つで ○× を付ける） */
+export function questionsOf(sections) {
+  const secs = Array.isArray(sections) ? sections : [];
+  for (const re of [/設問ごとの整理/, /設問ごとの難易度/, /解法プロセス/]) {
+    const x = secs.find((s) => re.test(String(s.label || '')));
+    const q = x ? labelsFromList(x.text) : [];
+    if (q.length) return q;
+  }
+  return labelsFromProblem(
+    secs
+      .filter((s) => /^問題/.test(String(s.label || '')))
+      .map((s) => s.text)
+      .join('\n'),
+  );
+}
+
 /* ---------- 類題（AI は使わない。言葉の重なり） ---------- */
 
 /** 類題を出す大問：東大・京大の物理・化学（本人の希望・2026-12-06） */

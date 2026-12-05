@@ -9,6 +9,8 @@ import {
   isWeak,
   matches,
   newMatches,
+  questionsFor,
+  scoreFromMarks,
   rowTotal,
   subjectsFor,
   suggestions,
@@ -175,5 +177,18 @@ describe('過去問セット：点数と時間', () => {
     expect(fmtTime(38 * 60)).toBe('38分');
     expect(fmtTime(65 * 60)).toBe('1時間5分');
     expect(fmtTime(120 * 60)).toBe('2時間');
+  });
+});
+
+describe('過去問セット：設問ごとの ○×', () => {
+  it('設問が見つからない問題は「全体」1つ', () => {
+    expect(questionsFor(mk('a', '東大', '数学', 2019, 1))).toEqual(['全体']);
+    expect(questionsFor(mk('b', '東大', '物理', 2019, 1, { q: ['I(1)', 'II'] }))).toEqual(['I(1)', 'II']);
+  });
+  it('○の割合で点数の目安（0.5点きざみ）。付けていなければ null', () => {
+    expect(scoreFromMarks({}, 20)).toBeNull();
+    expect(scoreFromMarks({ a: 'o', b: 'x', c: 'o' }, 20)).toBe(13.5);
+    expect(scoreFromMarks({ a: 'o' }, 20)).toBe(20);
+    expect(scoreFromMarks({ a: 'x', b: 'x' }, 50)).toBe(0);
   });
 });

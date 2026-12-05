@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
-import { buildSim, daiNumber, isTarget, parseEntry, univOf } from '../tools/kakoset-lib.mjs';
+import { buildSim, daiNumber, isTarget, labelsFromList, labelsFromProblem, parseEntry, questionsOf, univOf } from '../tools/kakoset-lib.mjs';
 
 // 過去問セットの一覧を羅針盤のデータから作る道具（tools/kakoset-lib.mjs。docs/KAKOSET.md）
 describe('過去問セット：羅針盤の題名を読む', () => {
@@ -66,5 +66,29 @@ describe('過去問セット：類題（AI なし・言葉の重なり）', () =
     expect(ids).not.toContain('d'); // 分析なし
     expect(ids).not.toContain('e'); // 化学
     expect(sim.e).toEqual([]); // 化学で分析のある問題はほかにない
+  });
+});
+
+describe('過去問セット：設問（設問別の ○×）', () => {
+  it('「設問ごとの整理」の行の初めの太字を拾う（同じ名前は1つ、説明の長い行は拾わない）', () => {
+    const t = [
+      '\\(\\boldsymbol{I}\\)　使う法則・公式：R',
+      '着眼点：…',
+      '',
+      '**II(1)**　使う法則・公式：直流',
+      '**II(1)**　もう一度',
+      '**III ア・エ**　分圧',
+      '**問４（２）**　全角',
+      '**これは設問の名前としては長すぎる説明の文です**',
+    ].join('\n');
+    expect(labelsFromList(t)).toEqual(['I', 'II(1)', 'III ア・エ', '問4(2)']);
+  });
+  it('整理がなければ、問題文の行の初めの「問1」「(1)」を拾う', () => {
+    expect(labelsFromProblem('本文\n**問1**　…\n問 2　…\n（3）…\n文中の(4)は拾わない')).toEqual(['問1', '問2', '(3)']);
+  });
+  it('整理 → 難易度 → 解法プロセス → 問題文の順に探す', () => {
+    expect(questionsOf([{ label: '問題', text: '(1) a\n(2) b' }])).toEqual(['(1)', '(2)']);
+    expect(questionsOf([{ label: '問題', text: '(1) a' }, { label: '設問ごとの難易度', text: '**ア**　x\n**イ**　y' }])).toEqual(['ア', 'イ']);
+    expect(questionsOf([{ label: '問題', text: '一つだけの問い' }])).toEqual([]);
   });
 });

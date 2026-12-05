@@ -24,6 +24,8 @@ export type Item = {
   /** 中身が入っているまとめファイル（なければ data/items/{id}.json） */
   b: string | null;
   kw?: string[];
+  /** 設問の名前の並び（羅針盤の「設問ごとの整理」などから。なければ大問全体で ○×） */
+  q?: string[];
 };
 
 export type SetsData = {
@@ -37,8 +39,22 @@ export type SetsData = {
 /** セットを作ったときの条件（あとで同じ条件に合う問題が増えたら知らせる） */
 export type Cond = { u: string[]; s: string; y0: number; y1: number; n: number[]; kw: string };
 
-/** 1回の解いた記録。p は自分で入れた点数 */
-export type Attempt = { p: number; d: string; t: number | null; m: string };
+/** 設問ごとの ○×（o が ○、x が ×） */
+export type Mark = 'o' | 'x';
+
+/** 1回の解いた記録。p は自分で入れた点数、q は設問ごとの ○×（付けた設問だけ） */
+export type Attempt = { p: number; d: string; t: number | null; m: string; q?: Record<string, Mark> };
+
+/** ○×を付ける設問の名前（設問が見つからない問題は「全体」1つ） */
+export const questionsFor = (it: Item): string[] => (it.q && it.q.length ? it.q : ['全体']);
+
+/** ○の割合で点数の目安を出す（0.5点きざみに丸める）。○×が1つもなければ null */
+export function scoreFromMarks(marks: Record<string, Mark>, full: number): number | null {
+  const v = Object.values(marks);
+  if (!v.length) return null;
+  const o = v.filter((x) => x === 'o').length;
+  return Math.round(((full * o) / v.length) * 2) / 2;
+}
 
 export type KSet = {
   id: string;

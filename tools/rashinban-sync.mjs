@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decryptFile, encryptFile, keyBytes } from './kke1.mjs';
-import { buildSim, isTarget, parseEntry, simText } from './kakoset-lib.mjs';
+import { buildSim, isTarget, parseEntry, questionsOf, simText } from './kakoset-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(ROOT, 'rashinban', 'index.html');
@@ -176,7 +176,7 @@ function sets(key = loadKey()) {
     }
     const secs = Array.isArray(full.sections) ? full.sections : [];
     const an = secs.some((x) => /分析/.test(String(x.label || '')));
-    docs.push({ e, an, it, text: simText(e, it.keywords, secs) });
+    docs.push({ e, an, it, q: questionsOf(secs), text: simText(e, it.keywords, secs) });
   }
   if (errors.length) throw new Error('過去問セットの一覧を作れません（題名の形を確かめてください）:\n  ' + errors.join('\n  '));
   const ids = new Set();
@@ -184,11 +184,12 @@ function sets(key = loadKey()) {
     if (ids.has(d.e.id)) throw new Error(`同じ id が2つあります: ${d.e.id}`);
     ids.add(d.e.id);
   }
-  const items = docs.map(({ e, an, it }) => ({
+  const items = docs.map(({ e, an, it, q }) => ({
     ...e,
     an,
     sol: it.hasAnswer === true,
     b: it.bundle || null,
+    ...(q.length ? { q } : {}),
     ...(Array.isArray(it.keywords) && it.keywords.length ? { kw: it.keywords } : {}),
   }));
   const out = { v: 1, updated: index.updated || '', items, sim: buildSim(docs) };

@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './kakoset.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useRoute } from '../lib/router';
 import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Pane, type Tab } from './format';
@@ -21,6 +21,8 @@ import {
   summary,
   today,
   univList,
+  questionsFor,
+  scoreFromMarks,
   validScore,
   WEAK_RATIO,
   yearBounds,
@@ -28,6 +30,7 @@ import {
   type Cond,
   type Item,
   type KSet,
+  type Mark,
   type SetsData,
 } from './logic';
 import {
@@ -643,15 +646,14 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   const [entry, setEntry] = useState<Entry | null>(null);
   const [entryErr, setEntryErr] = useState('');
   const [tab, setTab] = useState<Tab>('q');
-  const [finished, setFinished] = useState(false);
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
   const timer = useTimer(`ks-timer:${setId}:${pid}`);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setEntry(null);
     setEntryErr('');
     setTab('q');
-    setFinished(false);
     setForm(null);
     if (!it) return;
     let alive = true;
@@ -681,7 +683,14 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     );
 
   const list = set.rec[pid] ?? [];
-  const revealed = finished || list.length > 0;
+  // 解答・分析は、点数を付ける画面を開いてから（本人の希望・2026-12-06「回答は点数入力まで出さない」）。記録があればいつでも見られる
+  const revealed = !!form || list.length > 0;
+  const openForm = (idx: number | null) => {
+    if (idx == null) timer.stop();
+    setForm({ idx });
+    if (panes) setTab(panes.sol.length ? 'sol' : panes.an.length ? 'an' : 'q');
+    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start' }));
+  };
   const redo = set.redo.includes(pid);
   // 前後の問題（表の並び：上の行から、左の大問から）
   const order = gridOf(set, loaded.byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x).map((x) => x.id));
@@ -715,37 +724,11 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         </button>
         <span className="spacer" />
         {!form && (
-          <button
-            type="button"
-            className="btn small primary"
-            onClick={() => {
-              timer.stop();
-              setFinished(true);
-              setForm({ idx: null });
-            }}
-          >
+          <button type="button" className="btn small primary" onClick={() => openForm(null)}>
             解き終わった
           </button>
         )}
       </div>
-
-      {form && (
-        <ScoreForm
-          key={String(form.idx)}
-          set={set}
-          initial={form.idx == null ? null : list[form.idx]}
-          sec={timer.sec}
-          redo={redo}
-          onCancel={() => setForm(null)}
-          onSave={(a, wantRedo) => {
-            const next = form.idx == null ? [...list, a] : list.map((x, i) => (i === form.idx ? a : x));
-            report(saveAttempts(uid, setId, pid, next));
-            if (wantRedo !== redo) report(setRedo(uid, setId, pid, wantRedo));
-            if (form.idx == null) timer.reset();
-            setForm(null);
-          }}
-        />
-      )}
 
       {list.length > 0 && (
         <section className="panel ks-recs">
@@ -759,9 +742,21 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                   {fmtScore(a.p)}/{fmtScore(set.full)}
                 </b>
                 {a.t != null && a.t > 0 && <span className="muted">{fmtTime(a.t)}</span>}
+                {a.q && Object.keys(a.q).length > 0 && (
+                  <span className="ks-rec-q">
+                    {[...questionsFor(it), ...Object.keys(a.q).filter((k) => !questionsFor(it).includes(k))]
+                      .filter((q) => a.q?.[q])
+                      .map((q) => (
+                        <span key={q} className={'ks-mk ' + a.q?.[q]}>
+                          {q}
+                          {a.q?.[q] === 'o' ? '○' : '×'}
+                        </span>
+                      ))}
+                  </span>
+                )}
                 {a.m && <span className="ks-rec-m">{a.m}</span>}
                 <span className="spacer" />
-                <button type="button" className="link-btn small" onClick={() => setForm({ idx: i })}>
+                <button type="button" className="link-btn small" onClick={() => openForm(i)}>
                   直す
                 </button>
                 <button
@@ -784,7 +779,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         </section>
       )}
 
-      <div className="tabs ks-tabs" role="tablist" aria-label="この問題の表示">
+      <div className="tabs ks-tabs" role="tablist" aria-label="この問題の表示" ref={tabsRef}>
         {TABS.map((t) => {
           const n = panes ? panes[t.k].length : 0;
           const locked = t.k !== 'q' && !revealed;
@@ -798,7 +793,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
               onClick={() => setTab(t.k)}
             >
               {t.label}
-              {locked ? <span className="ks-tab-note">解き終わったら</span> : !n && panes && <span className="ks-tab-note">なし</span>}
+              {locked ? <span className="ks-tab-note">点数を付けるとき</span> : !n && panes && <span className="ks-tab-note">なし</span>}
             </button>
           );
         })}
@@ -809,14 +804,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : !panes ? (
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
-          <div className="ks-locked stack">
-            <p className="muted">「解き終わった」を押して点数を記録すると、解答と分析が見られます。</p>
-            <div>
-              <button type="button" className="btn small" onClick={() => setFinished(true)}>
-                記録しないで見る
-              </button>
-            </div>
-          </div>
+          <p className="muted ks-locked">解答と分析は、「解き終わった」を押して点数を付けるときに開きます。</p>
         ) : panes[tab].length ? (
           <div className="ks-secs">
             {panes[tab].map((p, i) => (
@@ -827,6 +815,25 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           <p className="muted">{tab === 'sol' ? 'この問題には解答がありません。' : tab === 'an' ? 'この問題には分析がありません。' : '問題文がありません。'}</p>
         )}
       </div>
+
+      {form && (
+        <ScoreForm
+          key={String(form.idx)}
+          set={set}
+          qs={questionsFor(it)}
+          initial={form.idx == null ? null : list[form.idx]}
+          sec={timer.sec}
+          redo={redo}
+          onCancel={() => setForm(null)}
+          onSave={(a, wantRedo) => {
+            const next = form.idx == null ? [...list, a] : list.map((x, i) => (i === form.idx ? a : x));
+            report(saveAttempts(uid, setId, pid, next));
+            if (wantRedo !== redo) report(setRedo(uid, setId, pid, wantRedo));
+            if (form.idx == null) timer.reset();
+            setForm(null);
+          }}
+        />
+      )}
 
       <nav className="row ks-pn" aria-label="前後の問題">
         {at > 0 && (
@@ -872,6 +879,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
 
 function ScoreForm({
   set,
+  qs,
   initial,
   sec,
   redo,
@@ -879,6 +887,7 @@ function ScoreForm({
   onCancel,
 }: {
   set: KSet;
+  qs: string[];
   initial: Attempt | null;
   sec: number;
   redo: boolean;
@@ -892,6 +901,16 @@ function ScoreForm({
   });
   const [d, setD] = useState(initial ? initial.d : today());
   const [m, setM] = useState(initial ? initial.m : '');
+  const [marks, setMarks] = useState<Record<string, Mark>>(() => ({ ...(initial?.q ?? {}) }));
+  const guess = scoreFromMarks(marks, set.full);
+  const mark = (q: string, v: Mark) => {
+    const n = { ...marks };
+    if (n[q] === v) delete n[q];
+    else n[q] = v;
+    setMarks(n);
+  };
+  const nO = Object.values(marks).filter((x) => x === 'o').length;
+  const nX = Object.values(marks).filter((x) => x === 'x').length;
   const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), set.full) || redo);
   const pn = Number(p);
   const ok = p.trim() !== '' && validScore(pn, set.full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -902,10 +921,34 @@ function ScoreForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!ok) return;
-        onSave({ p: pn, d, t: mn != null && Number.isFinite(mn) && mn >= 0 ? Math.round(mn * 60) : null, m: m.trim() }, r);
+        const a: Attempt = { p: pn, d, t: mn != null && Number.isFinite(mn) && mn >= 0 ? Math.round(mn * 60) : null, m: m.trim() };
+        if (Object.keys(marks).length) a.q = marks;
+        onSave(a, r);
       }}
     >
       <h2 className="ks-h2">{initial ? '記録を直す' : '点数を記録する'}</h2>
+      <div className="ks-marks" role="group" aria-label="設問ごとの○×">
+        <div className="row small muted">
+          <span>設問ごとの○×（上の解答と見くらべて）</span>
+          <span className="spacer" />
+          <span>
+            ○{nO} ・ ×{nX} ・ まだ{qs.length - nO - nX}
+          </span>
+        </div>
+        <ul className="ks-qs">
+          {qs.map((q) => (
+            <li key={q}>
+              <span className="ks-q">{q}</span>
+              <button type="button" className="ks-ox o" aria-pressed={marks[q] === 'o'} aria-label={`${q} ○`} onClick={() => mark(q, 'o')}>
+                ○
+              </button>
+              <button type="button" className="ks-ox x" aria-pressed={marks[q] === 'x'} aria-label={`${q} ×`} onClick={() => mark(q, 'x')}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="row">
         <label className="field ks-p">
           <span>点数（自己採点）</span>
@@ -921,11 +964,22 @@ function ScoreForm({
                 setP(e.target.value);
                 if (!initial) setR(isWeakScore(Number(e.target.value), set.full) || redo);
               }}
-              autoFocus
               required
             />
             <span>/ {fmtScore(set.full)}点</span>
           </span>
+          {guess != null && String(guess) !== p && (
+            <button
+              type="button"
+              className="link-btn small"
+              onClick={() => {
+                setP(String(guess));
+                if (!initial) setR(isWeakScore(guess, set.full) || redo);
+              }}
+            >
+              ○の割合で入れる（{fmtScore(guess)}点）
+            </button>
+          )}
         </label>
         <label className="field ks-min">
           <span>かかった時間（分）</span>
