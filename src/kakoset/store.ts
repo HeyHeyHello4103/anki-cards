@@ -81,9 +81,14 @@ export function setRedo(uid: string, id: string, pid: string, on: boolean) {
   return updateDoc(ref(uid, id), { redo: on ? arrayUnion(pid) : arrayRemove(pid), updatedAt: Date.now() });
 }
 
-/** 問題を足す（類題・新しく増えた問題） */
-export function addToSet(uid: string, id: string, pids: string[]) {
-  return updateDoc(ref(uid, id), { ids: arrayUnion(...pids), skip: arrayRemove(...pids), updatedAt: Date.now() });
+/** 問題を足す（類題・新しく増えた問題・あとから足す）。cond を渡したら、作ったときの条件も広げる（新しく増えた問題の知らせに使う） */
+export function addToSet(uid: string, id: string, pids: string[], cond?: Cond) {
+  return updateDoc(ref(uid, id), {
+    ids: arrayUnion(...pids),
+    skip: arrayRemove(...pids),
+    ...(cond ? { cond } : {}),
+    updatedAt: Date.now(),
+  });
 }
 
 /** 新しく増えた問題を、今は入れない */
