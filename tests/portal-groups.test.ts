@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { GROUPS, PAGES, portalGroups } from '../src/pages/Portal';
+
+// 勉強ホームの入口を内容ごとに分ける（問題演習・暗記カード・解説・資料）
+describe('勉強ホームの入口の分け方', () => {
+  it('どの入口もどれかの分け方に入っている', () => {
+    for (const p of PAGES) expect(GROUPS).toContain(p.group);
+  });
+  it('問題演習・暗記カードの順に並ぶ', () => {
+    expect(portalGroups(false).map((g) => g.group)).toEqual(['問題演習', '暗記カード']);
+  });
+  it('管理者だけの入口は、管理者のときだけ出す（入口のない分け方は出さない）', () => {
+    expect(portalGroups(true).map((g) => g.group)).toEqual(['問題演習', '暗記カード', '解説・資料']);
+    expect(portalGroups(false).flatMap((g) => g.pages).some((p) => p.admin)).toBe(false);
+  });
+  it('入口の数は変わらない', () => {
+    expect(portalGroups(true).flatMap((g) => g.pages)).toHaveLength(PAGES.length);
+  });
+});

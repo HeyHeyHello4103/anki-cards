@@ -8,18 +8,31 @@ import { auth } from '../lib/firebase';
  * ここではカードのデータを読み込まない（入口を開くたびに Firestore を読まないように）。
  * 見た目は「勉強ホーム デザイン案」の案A（タイルを大きく。本人が選んだ・2026-12-04）。
  * タイルの説明文は出さない（本人の希望・2026-12-05）。
+ * 入口は内容ごと（問題演習・暗記カード・解説・資料）に見出しを付けて分ける（本人の希望・2026-12-06）。
  */
 
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
 export const KYOTSU_DATE = '2027-01-16';
 
 type Icon = 'cards' | 'exam' | 'compass';
-const PAGES: { title: string; href: string; icon: Icon; admin?: boolean }[] = [
-  { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards' },
-  { title: '共通テスト過去問演習', href: '../kyotsu-kakomon/', icon: 'exam' },
+
+/** 入口を内容で分ける（本人の希望・2026-12-06「問題演習、暗記カードみたいな感じで」）。この順に並べる */
+export const GROUPS = ['問題演習', '暗記カード', '解説・資料'] as const;
+export type Group = (typeof GROUPS)[number];
+
+export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean };
+export const PAGES: PortalPage[] = [
+  { title: '共通テスト過去問演習', href: '../kyotsu-kakomon/', icon: 'exam', group: '問題演習' },
+  { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
-  { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', admin: true },
+  { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
 ];
+
+/** 見せる入口を内容ごとにまとめる。入口が1つもない分け方は出さない */
+export function portalGroups(isAdmin: boolean, pages: PortalPage[] = PAGES) {
+  const shown = pages.filter((p) => isAdmin || !p.admin);
+  return GROUPS.map((g) => ({ group: g, pages: shown.filter((p) => p.group === g) })).filter((g) => g.pages.length > 0);
+}
 
 function TileIcon({ kind }: { kind: Icon }) {
   const common = {
@@ -84,20 +97,27 @@ export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
             </span>
           </p>
         )}
-        <div className="portal">
-          {PAGES.filter((p) => isAdmin || !p.admin).map((p) => (
-            <a key={p.href} className="portal-tile" href={p.href}>
-              <span className={'portal-icon ' + p.icon}>
-                <TileIcon kind={p.icon} />
-              </span>
-              <b>{p.title}</b>
-              <span className="portal-foot">
-                <span className="portal-open">開く →</span>
-                {p.admin && <span className="portal-tag">管理者だけ</span>}
-              </span>
-            </a>
-          ))}
-        </div>
+        {portalGroups(isAdmin).map((g, i) => (
+          <section key={g.group} className="portal-group" aria-labelledby={'portal-g' + i}>
+            <h2 id={'portal-g' + i} className="portal-group-title">
+              {g.group}
+            </h2>
+            <div className="portal">
+              {g.pages.map((p) => (
+                <a key={p.href} className="portal-tile" href={p.href}>
+                  <span className={'portal-icon ' + p.icon}>
+                    <TileIcon kind={p.icon} />
+                  </span>
+                  <b>{p.title}</b>
+                  <span className="portal-foot">
+                    <span className="portal-open">開く →</span>
+                    {p.admin && <span className="portal-tag">管理者だけ</span>}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
           <span className="spacer" />

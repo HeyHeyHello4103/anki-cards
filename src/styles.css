@@ -218,6 +218,19 @@ h3 {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/* 入口を内容ごとに分ける見出し（2026-12-06） */
+.portal-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.portal-group-title {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
 .portal {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
