@@ -157,7 +157,7 @@ export function isWeak(set: KSet, id: string): boolean {
 export type GridRow = { key: string; u: string; y: number; cells: (Item | null)[] };
 export type Grid = { cols: number[]; rows: GridRow[] };
 
-/** 演習記録の表：行は「大学 年度」（大学の並び → 新しい年度が上）、列は大問の番号 */
+/** 演習記録の表：行は「大学 年度」（大学の並び → 古い年度が上。過去問 演習記録（汎用）と同じ）、列は大問の番号 */
 export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
   const items = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
   const cols = [...new Set(items.map((it) => it.n))].sort((a, b) => a - b);
@@ -175,7 +175,7 @@ export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
   }
   return {
     cols,
-    rows: [...rows.values()].sort((a, b) => order.indexOf(a.u) - order.indexOf(b.u) || b.y - a.y),
+    rows: [...rows.values()].sort((a, b) => order.indexOf(a.u) - order.indexOf(b.u) || a.y - b.y),
   };
 }
 
@@ -276,4 +276,87 @@ export function today(now = new Date()): string {
 /** 点数として正しいか（0〜満点、0.5刻みまで） */
 export function validScore(p: number, full: number): boolean {
   return Number.isFinite(p) && p >= 0 && p <= full && Math.round(p * 2) === p * 2;
+}
+
+/* ---------- 過去問 演習記録（汎用）と同じ表示（本人の希望・2026-12-06「点数画面は汎用テンプレートをそのまま流用」） ---------- */
+
+/** 得点率 → 色（10割｜9割台｜8割台｜7割台｜6割台｜5割台 は緑の濃淡、5割未満は要復習のピンク）。汎用テンプレートの shade と同じ */
+export function shade(r: number): 'g5' | 'g4' | 'g3' | 'g2' | 'g1' | 'g0' | 'pk' {
+  r += 1e-9;
+  return r >= 1 ? 'g5' : r >= 0.9 ? 'g4' : r >= 0.8 ? 'g3' : r >= 0.7 ? 'g2' : r >= 0.6 ? 'g1' : r >= 0.5 ? 'g0' : 'pk';
+}
+
+export type Stats = {
+  /** 解いた大問・セットの大問 */
+  done: number;
+  total: number;
+  /** 平均点（解いた大問のいちばん新しい点数）と得点率。解いていなければ null */
+  avg: number | null;
+  pct: number | null;
+  /** 「もう一度解く」の印の数（解き直しがまだ） */
+  redo: number;
+  /** 次に解く年度（汎用テンプレートと同じ決め方）。なければ null */
+  next: number | null;
+  /** 演習した年度のうち、まだの大問（「2019 第3問」など） */
+  gaps: string[];
+};
+
+/** 上の数字（汎用テンプレートの renderSummary と同じ考え方） */
+export function statsOf(set: KSet, grid: Grid): Stats {
+  let done = 0;
+  let total = 0;
+  let got = 0;
+  const solvedRows: GridRow[] = [];
+  for (const r of grid.rows) {
+    let any = false;
+    for (const it of r.cells) {
+      if (!it) continue;
+      total++;
+      const l = latest(set, it.id);
+      if (l) {
+        done++;
+        got += l.p;
+        any = true;
+      }
+    }
+    if (any) solvedRows.push(r);
+  }
+  const gaps = solvedRows.flatMap((r) => r.cells.flatMap((it) => (it && !latest(set, it.id) ? [`${r.key} ${it.lab}`] : [])));
+  // 次の年度：古い年度へさかのぼって解いているなら、解いた中でいちばん古い年度の1つ前。そうでなければ、いちばん新しい年度の次。
+  // セットにない年度なら、まだ手をつけていない年度のうちいちばん近いもの
+  const years = [...new Set(grid.rows.map((r) => r.y))].sort((a, b) => a - b);
+  const doneYears = [...new Set(solvedRows.map((r) => r.y))].sort((a, b) => a - b);
+  let next: number | null = null;
+  if (doneYears.length) {
+    const byTime = set.ids
+      .map((id) => ({ id, l: latest(set, id) }))
+      .filter((x) => x.l)
+      .sort((a, b) => (a.l!.d < b.l!.d ? -1 : a.l!.d > b.l!.d ? 1 : 0));
+    const yOf = (id: string) => grid.rows.find((r) => r.cells.some((c) => c?.id === id))?.y ?? 0;
+    const down = byTime.length > 1 && yOf(byTime[byTime.length - 1].id) < yOf(byTime[0].id);
+    const want = down ? doneYears[0] - 1 : doneYears[doneYears.length - 1] + 1;
+    const fresh = years.filter((y) => !doneYears.includes(y));
+    next = years.includes(want) && fresh.includes(want) ? want : fresh.length ? fresh.reduce((b, y) => (Math.abs(y - want) < Math.abs(b - want) ? y : b)) : null;
+  }
+  return {
+    done,
+    total,
+    avg: done ? got / done : null,
+    pct: done ? got / (done * set.full) : null,
+    redo: set.redo.filter((id) => set.ids.includes(id)).length,
+    next,
+    gaps,
+  };
+}
+
+/** あとから問題を足したときの条件：大学・大問は合わせ、年度は広げる。キーワードと科目は作ったときのまま */
+export function mergeCond(a: Cond, b: Cond): Cond {
+  return {
+    u: [...a.u, ...b.u.filter((u) => !a.u.includes(u))],
+    s: a.s,
+    y0: Math.min(a.y0, b.y0),
+    y1: Math.max(a.y1, b.y1),
+    n: [...new Set([...a.n, ...b.n])].sort((x, y) => x - y),
+    kw: a.kw,
+  };
 }

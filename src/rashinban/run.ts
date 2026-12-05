@@ -1,4 +1,5 @@
 import { decrypt } from './kke1';
+import { descIndexes, figAnchor } from '../lib/figAnchor';
 
 /**
  * 受験の羅針盤（rashinban/index.html）のデータの読み込み口。
@@ -31,6 +32,38 @@ export function holdImages(html: string): { html: string; held: boolean } {
     return ' data-rsrc="' + p + '"';
   });
   return { html: out, held };
+}
+
+/**
+ * 問題タブの「図（問題冊子の図）」の図を、問題文の中の図があった場所へ移す（本人の希望・2026-12-06。決め方は src/lib/figAnchor.ts）。
+ * ページ本体（アーティファクト版）は図を問題文の下にまとめて出すので、出したあとでサイトだけ並べ替える。図をすべて移した区切りは消す。
+ */
+export function relocateFigures(root: Element) {
+  root.querySelectorAll('[data-dpanel="q"]').forEach((panel) => {
+    const secs = [...panel.querySelectorAll<HTMLElement>('section.sec')];
+    const title = (sec: Element) => sec.querySelector('.sec-h')?.textContent ?? '';
+    const problem = secs.find((sec) => /^問題/.test(title(sec)) && !sec.querySelector('img.fig'));
+    const body = problem?.querySelector<HTMLElement>('.sec-b');
+    if (!problem || !body) return;
+    for (const sec of secs) {
+      if (sec === problem || !/図/.test(title(sec))) continue;
+      const imgs = [...sec.querySelectorAll<HTMLImageElement>('img.fig')];
+      const paras = [...body.children];
+      const raws = paras.map((el) => (el.tagName === 'P' ? (el.textContent ?? '') : ''));
+      const at = figAnchor(raws);
+      if (!imgs.length || !at) continue;
+      const descs = descIndexes(raws);
+      imgs.forEach((img, k) => {
+        img.style.marginBottom = '14px';
+        // 図が何枚かあって図の説明の段落が同じ数以上あれば1枚ずつ、そうでなければまとめて1か所に
+        if (imgs.length > 1 && descs.length >= imgs.length) paras[descs[k]].before(img);
+        else if (at.before) paras[at.index].before(img);
+        else (k === 0 ? paras[at.index] : imgs[k - 1]).after(img);
+      });
+      if (!sec.querySelector('img.fig')) sec.remove();
+      break; // 図の区切りは1つ目だけ移す（2つ目からは今までどおり下）
+    }
+  });
 }
 
 export function installData(key: CryptoKey) {
@@ -90,13 +123,16 @@ export function installData(key: CryptoKey) {
     },
     set(v: string) {
       const s = String(v);
+      const q = s.includes('data-dpanel="q"');
       if (!s.includes(' src="data/')) {
         set.call(this, v);
+        if (q) relocateFigures(this as Element);
         return;
       }
       const h = holdImages(s);
       set.call(this, h.html);
       if (h.held) fill(this as Element);
+      if (q) relocateFigures(this as Element);
     },
   });
 }

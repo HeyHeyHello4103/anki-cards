@@ -8,7 +8,10 @@ import {
   gridOf,
   isWeak,
   matches,
+  mergeCond,
   newMatches,
+  shade,
+  statsOf,
   questionsFor,
   scoreFromMarks,
   rowTotal,
@@ -104,14 +107,14 @@ describe('過去問セット：演習記録の表', () => {
     },
   });
   const g = gridOf(s, byId);
-  it('行は新しい年度が上、列は大問の番号', () => {
+  it('行は古い年度が上（汎用テンプレートと同じ）、列は大問の番号', () => {
     expect(g.cols).toEqual([1, 2, 3]);
-    expect(g.rows.map((r) => r.key)).toEqual(['東大 2020', '東大 2019']);
-    expect(g.rows[0].cells.map((c) => c?.id ?? null)).toEqual(['t20-1', 't20-2', null]);
+    expect(g.rows.map((r) => r.key)).toEqual(['東大 2019', '東大 2020']);
+    expect(g.rows[1].cells.map((c) => c?.id ?? null)).toEqual(['t20-1', 't20-2', null]);
   });
   it('合計と平均は、点数を入れた大問だけ（いちばん新しい点数）', () => {
-    expect(rowTotal(s, g.rows[1])).toEqual({ got: 32, max: 40 });
-    expect(rowTotal(s, g.rows[0])).toEqual({ got: 10, max: 20 });
+    expect(rowTotal(s, g.rows[0])).toEqual({ got: 32, max: 40 });
+    expect(rowTotal(s, g.rows[1])).toEqual({ got: 10, max: 20 });
     expect(colAverages(s, g)).toEqual([14, 14, null]);
     expect(summary(s)).toEqual({ solved: 3, total: 5, ratio: 42 / 60 });
   });
@@ -190,5 +193,36 @@ describe('過去問セット：設問ごとの ○×', () => {
     expect(scoreFromMarks({ a: 'o', b: 'x', c: 'o' }, 20)).toBe(13.5);
     expect(scoreFromMarks({ a: 'o' }, 20)).toBe(20);
     expect(scoreFromMarks({ a: 'x', b: 'x' }, 50)).toBe(0);
+  });
+});
+
+describe('過去問セット：汎用テンプレートと同じ表示', () => {
+  it('得点率の色（5割未満はピンク、5割から緑が濃くなる）', () => {
+    expect([0.49, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(shade)).toEqual(['pk', 'g0', 'g1', 'g2', 'g3', 'g4', 'g5']);
+    expect(shade(0.6 - 1e-12)).toBe('g1'); // 割り算の誤差で1つ下にならない
+  });
+  it('上の数字：終わった割合・平均・解き直しがまだ・次の年度・まだの大問', () => {
+    const s = set({
+      rec: {
+        't20-1': [{ p: 10, d: '2026-12-01', t: null, m: '' }],
+        't20-2': [{ p: 16, d: '2026-12-02', t: null, m: '' }],
+      },
+      redo: ['t20-1'],
+    });
+    const st = statsOf(s, gridOf(s, byId));
+    expect(st).toMatchObject({ done: 2, total: 5, avg: 13, redo: 1, gaps: [] });
+    expect(st.pct).toBeCloseTo(0.65);
+    expect(st.next).toBe(2019); // 2020 の次（2021）はないので、まだの年度でいちばん近い 2019
+    const s2 = set({ rec: { 't19-1': [{ p: 10, d: '2026-12-01', t: null, m: '' }] } });
+    expect(statsOf(s2, gridOf(s2, byId))).toMatchObject({ next: 2020, gaps: ['東大 2019 第2問', '東大 2019 第3問'] });
+    expect(statsOf(set(), gridOf(set(), byId)).next).toBeNull();
+  });
+});
+
+describe('過去問セット：あとから足す', () => {
+  it('条件は大学・大問を合わせ、年度を広げる（科目・キーワードはそのまま）', () => {
+    const a = { u: ['東大'], s: '物理', y0: 2010, y1: 2020, n: [1, 2], kw: '交流' };
+    const b = { u: ['京大', '東大'], s: '物理', y0: 2000, y1: 2015, n: [3], kw: '' };
+    expect(mergeCond(a, b)).toEqual({ u: ['東大', '京大'], s: '物理', y0: 2000, y1: 2020, n: [1, 2, 3], kw: '交流' });
   });
 });

@@ -1,5 +1,6 @@
 import katex from 'katex';
 import 'katex/contrib/mhchem';
+import { descIndexes, figAnchor } from '../lib/figAnchor';
 
 /**
  * 羅針盤の本文（sections の text）を HTML にする。書き方は羅針盤のページ（rashinban/index.html の esc・inline・paras・fmt）と同じ：
@@ -43,29 +44,40 @@ export function inline(s: unknown): string {
   return out + plain(str.slice(last));
 }
 
-function paras(t: string): string {
-  const s = t.trim();
-  if (!s) return '';
-  return s
-    .split(/\n{2,}/)
-    .map((p) => `<p>${inline(p)}</p>`)
-    .join('');
+/** 本文を段落（と ``` の枠）ごとに分ける。raw は元の文（図の置き場所を探すのに使う。枠は空） */
+export function parts(s: unknown): { raw: string; html: string }[] {
+  if (!s) return [];
+  const segs = String(s)
+    .replace(/\r\n?/g, '\n')
+    .split(/(?:^|\n)```[^\n]*\n([\s\S]*?)\n```(?=\n|$)/);
+  const out: { raw: string; html: string }[] = [];
+  segs.forEach((x, i) => {
+    if (i % 2) {
+      out.push({ raw: '', html: `<pre class="ks-code">${esc(x)}</pre>` });
+      return;
+    }
+    const t = x.trim();
+    if (!t) return;
+    for (const p of t.split(/\n{2,}/)) out.push({ raw: p, html: `<p>${inline(p)}</p>` });
+  });
+  return out;
 }
 
 /** 本文（段落と ``` の枠） */
 export function fmt(s: unknown): string {
-  if (!s) return '';
-  const parts = String(s)
-    .replace(/\r\n?/g, '\n')
-    .split(/(?:^|\n)```[^\n]*\n([\s\S]*?)\n```(?=\n|$)/);
-  return parts.map((x, i) => (i % 2 ? `<pre class="ks-code">${esc(x)}</pre>` : paras(x))).join('');
+  return parts(s)
+    .map((p) => p.html)
+    .join('');
 }
 
 export type Section = { label?: string; text?: string; figure?: string; images?: string[]; alt?: string };
 export type Entry = { id: string; title?: string; source?: string; sections?: Section[] };
 export type Tab = 'q' | 'sol' | 'an';
+/** 図：svg は data: の URL（羅針盤の figure）、images は data/img/… の図 */
+export type Fig = { svg: string | null; images: string[]; alt: string };
+export type Block = { html: string } | { fig: Fig };
 /** cls：brief＝分析から取り出した略解、note＝分析・メモなど（羅針盤と同じ見分け方） */
-export type Pane = { label: string; html: string; svg: string | null; images: string[]; alt: string; cls: '' | 'brief' | 'note' };
+export type Pane = { label: string; blocks: Block[]; cls: '' | 'brief' | 'note' };
 
 const AN_RE = /分析/;
 const NOTE_RE = /分析|メモ|方針|感想|アドバイス|注意/;
@@ -107,23 +119,54 @@ export function splitBrief(text: unknown): { rest: string; brief: string } {
 const SAFE_IMG = /^data\/[A-Za-z0-9._/-]+\.(png|jpe?g|webp|gif|svg)$/i;
 export const safeImage = (p: unknown): p is string => typeof p === 'string' && SAFE_IMG.test(p) && !p.includes('..');
 
-function pane(label: string, text: string, x: Section | null, brief = false): Pane {
-  const fig = x && typeof x.figure === 'string' && /^\s*<svg[\s>]/i.test(x.figure) ? x.figure : null;
+function figOf(label: string, x: Section | null): Fig | null {
+  if (!x) return null;
+  const fig = typeof x.figure === 'string' && /^\s*<svg[\s>]/i.test(x.figure) ? x.figure : null;
+  const images = Array.isArray(x.images) ? x.images.filter(safeImage) : [];
+  if (!fig && !images.length) return null;
   return {
-    label,
-    html: fmt(text),
     // 図（SVG）は <img> に入れて出す（中のスクリプトは動かない）
     svg: fig ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fig) : null,
-    images: x && Array.isArray(x.images) ? x.images.filter(safeImage) : [],
-    alt: (x && x.alt) || label + 'の図',
-    cls: brief ? 'brief' : NOTE_RE.test(label) ? 'note' : '',
+    images,
+    alt: x.alt || label + 'の図',
   };
 }
 
-/** 問題・解答・分析のタブに分ける（羅針盤の renderDetail と同じ分け方） */
+function pane(label: string, text: string, x: Section | null, brief = false): Pane {
+  const blocks: Block[] = parts(text).map((p) => ({ html: p.html }));
+  const fig = figOf(label, x);
+  if (fig) blocks.push({ fig });
+  return { label, blocks, cls: brief ? 'brief' : NOTE_RE.test(label) ? 'note' : '' };
+}
+
+/**
+ * 「図（問題冊子の図）」の図を、問題文の中の図があった場所へ移す（src/lib/figAnchor.ts）。置けなければ null。
+ * 図が何枚かに分かれていて、図の説明の段落が同じ数以上あれば、1枚ずつその前に置く。
+ */
+function placeFigure(problem: { raw: string; html: string }[], blocks: Block[], fig: Fig): Block[] | null {
+  const raws = problem.map((p) => p.raw);
+  const at = figAnchor(raws);
+  if (!at || blocks.length !== problem.length) return null;
+  const inserts = new Map<number, Fig[]>();
+  const add = (i: number, f: Fig) => inserts.set(i, [...(inserts.get(i) ?? []), f]);
+  const descs = descIndexes(raws);
+  if (!fig.svg && fig.images.length > 1 && descs.length >= fig.images.length)
+    fig.images.forEach((img, k) => add(descs[k], { svg: null, images: [img], alt: fig.alt }));
+  else add(at.before ? at.index : at.index + 1, fig);
+  const out: Block[] = [];
+  problem.forEach((_, i) => {
+    for (const f of inserts.get(i) ?? []) out.push({ fig: f });
+    out.push(blocks[i]);
+  });
+  for (const f of inserts.get(problem.length) ?? []) out.push({ fig: f });
+  return out;
+}
+
+/** 問題・解答・分析のタブに分ける（羅針盤の renderDetail と同じ分け方）。問題冊子の図は問題文の中へ */
 export function panesOf(e: Entry): Record<Tab, Pane[]> {
   const panes: Record<Tab, Pane[]> = { q: [], sol: [], an: [] };
   const briefs: Pane[] = [];
+  let problem: { pane: Pane; parts: { raw: string; html: string }[] } | null = null;
   for (const x of Array.isArray(e.sections) ? e.sections : []) {
     const label = String(x.label || '本文');
     const t = tabOf(label);
@@ -131,7 +174,20 @@ export function panesOf(e: Entry): Record<Tab, Pane[]> {
       const sp = splitBrief(x.text);
       briefs.push(pane('略解（' + label.replace(/（[^）]*）/g, '') + 'より）', sp.brief, null, true));
       panes.an.push(pane(label, sp.rest + '\n\n（この分析にあった略解は「解答」タブにあります）', x));
-    } else panes[t].push(pane(label, String(x.text ?? ''), x));
+      continue;
+    }
+    const fig = t === 'q' && /図/.test(label) ? figOf(label, x) : null;
+    if (fig && problem) {
+      const placed = placeFigure(problem.parts, problem.pane.blocks, fig);
+      if (placed) {
+        problem.pane.blocks = placed;
+        problem = null; // 2つ目の図の区切りがあれば、今までどおり下に出す
+        continue;
+      }
+    }
+    const p = pane(label, String(x.text ?? ''), x);
+    if (t === 'q' && !problem && /^問題/.test(label) && !figOf(label, x)) problem = { pane: p, parts: parts(x.text) };
+    panes[t].push(p);
   }
   panes.sol = briefs.concat(panes.sol);
   return panes;

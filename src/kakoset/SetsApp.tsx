@@ -3,9 +3,8 @@ import './kakoset.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useRoute } from '../lib/router';
 import { imageUrl, loadEntry, loadSetsData } from './data';
-import { inline, panesOf, type Entry, type Pane, type Tab } from './format';
+import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import {
-  colAverages,
   daiList,
   defaultFull,
   defaultName,
@@ -14,8 +13,11 @@ import {
   gridOf,
   latest,
   matches,
+  mergeCond,
   newMatches,
   rowTotal,
+  shade,
+  statsOf,
   subjectsFor,
   suggestions,
   summary,
@@ -117,6 +119,7 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
   else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
+  else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} />;
   return <div className="app ks">{body}</div>;
 }
@@ -148,13 +151,25 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
             const sm = summary(s);
             const fresh = newMatches(s, loaded.data.items).length;
             return (
-              <a key={s.id} className="ks-set" href={`#/sets/${encodeURIComponent(s.id)}`}>
-                <b>{s.name}</b>
-                <span className="ks-set-meta">
-                  {s.ids.length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
-                </span>
-                {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
-              </a>
+              <div key={s.id} className="ks-set">
+                <a className="ks-set-a" href={`#/sets/${encodeURIComponent(s.id)}`}>
+                  <b>{s.name}</b>
+                  <span className="ks-set-meta">
+                    {s.ids.length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
+                  </span>
+                  {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
+                </a>
+                <button
+                  type="button"
+                  className="link-btn small ks-del"
+                  onClick={() => {
+                    if (!confirm(`セット「${s.name}」を消しますか？ このセットの記録も消え、元に戻せません。`)) return;
+                    report(deleteSet(uid, s.id));
+                  }}
+                >
+                  削除
+                </button>
+              </div>
             );
           })}
         </div>
@@ -199,13 +214,14 @@ const yearOf = (v: string): number | null => {
  * 見出しは出さず、ボタンは「作成」だけ（本人の希望・2026-12-06）。
  * 大問・キーワード・1題ずつ外す・名前・満点は「細かく選ぶ」の中。題数・年数は出さない（本人の希望）
  */
-function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
+function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KSet }) {
   const items = loaded.data.items;
   const univs = useMemo(() => univList(items), [items]);
-  const [us, setUs] = useState<string[]>(() => univs.slice(0, 1));
+  // base があれば「あとから足す」：科目はそのセットのまま、大学は初めからそのセットの大学
+  const [us, setUs] = useState<string[]>(() => (base ? univs.filter((u) => base.cond.u.includes(u)) : univs.slice(0, 1)));
   const subjects = useMemo(() => subjectsFor(items, us), [items, us]);
   const [s0, setS] = useState('');
-  const s = subjects.includes(s0) ? s0 : '';
+  const s = base ? base.cond.s : subjects.includes(s0) ? s0 : '';
   const bounds = useMemo(() => (s ? yearBounds(items, us, s) : null), [items, us, s]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -219,7 +235,7 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
   const ns = dais.filter((n) => !off.includes(n));
   const [kw, setKw] = useState('');
   const cond: Cond = { u: us, s, y0, y1, n: ns, kw: kw.trim() };
-  const found = s && yearsOk ? matches(items, cond) : [];
+  const found = s && yearsOk ? matches(items, cond).filter((it) => !base || !base.ids.includes(it.id)) : [];
   const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
   const chosen = found.filter((it) => !unchecked.has(it.id));
   const [name, setName] = useState('');
@@ -229,6 +245,11 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
 
   const make = () => {
     if (!chosen.length || !fullOk) return;
+    if (base) {
+      report(addToSet(uid, base.id, chosen.map((it) => it.id), mergeCond(base.cond, cond)));
+      go(`/sets/${encodeURIComponent(base.id)}`);
+      return;
+    }
     const { id, done } = createSet(uid, {
       name: name.trim() || defaultName(cond),
       full: fullNum,
@@ -242,8 +263,8 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
 
   return (
     <div className="stack">
-      <a className="ks-back" href="#/sets">
-        ← 過去問セット
+      <a className="ks-back" href={base ? `#/sets/${encodeURIComponent(base.id)}` : '#/sets'}>
+        ← {base ? base.name : '過去問セット'}
       </a>
       <section className="panel stack ks-form">
         <div className="chip-row">
@@ -255,7 +276,7 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
             label={(u) => u}
           />
         </div>
-        {us.length > 0 && (
+        {us.length > 0 && !base && (
           <div className="chip-row">
             <span className="chip-label">科目</span>
             <Chips values={subjects} selected={(x) => x === s} onToggle={setS} label={(x) => x} />
@@ -287,9 +308,11 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
         </div>
         {(Number.isNaN(y0) || Number.isNaN(y1)) && <p className="small ks-warn">年度は4けたの数字で入れてください。</p>}
         {!Number.isNaN(y0) && !Number.isNaN(y1) && y0 > y1 && <p className="small ks-warn">はじめの年度をおわりの年度より前にしてください。</p>}
-        {s && yearsOk && found.length === 0 && <p className="small muted ks-note">この年度の問題は羅針盤にありません。</p>}
+        {s && yearsOk && found.length === 0 && (
+          <p className="small muted ks-note">{base ? '足せる問題はありません（この年度の問題はもうセットに入っています）。' : 'この年度の問題は羅針盤にありません。'}</p>
+        )}
         <button type="button" className="btn primary block" onClick={make} disabled={!chosen.length || !fullOk}>
-          作成
+          {base ? '足す' : '作成'}
         </button>
       </section>
 
@@ -354,6 +377,8 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
                 </ul>
               </div>
             )}
+            {!base && (
+              <>
             <label className="field">
               <span>セットの名前</span>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName(cond)} maxLength={60} />
@@ -370,11 +395,22 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
                 placeholder={String(defaultFull(cond))}
               />
             </label>
+              </>
+            )}
           </div>
         </details>
       )}
     </div>
   );
+}
+
+/** あとから問題を足す（#/sets/{id}/add）。作る画面と同じで、科目はそのセットのまま */
+function AddView({ uid, setId, loaded }: { uid: string; setId: string; loaded: Loaded }) {
+  const { set, error } = useSet(uid, setId);
+  if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
+  if (set === undefined) return <Spinner />;
+  if (set === null) return <p className="muted">このセットは見つかりませんでした。</p>;
+  return <Builder uid={uid} loaded={loaded} base={set} />;
 }
 
 /* ---------- 演習記録の表 ---------- */
@@ -395,8 +431,6 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
     );
   const { byId, data } = loaded;
   const grid = gridOf(set, byId);
-  const avgs = colAverages(set, grid);
-  const sm = summary(set);
   const fresh = newMatches(set, data.items);
   const sugg = suggestions(set, data, byId);
   const missing = set.ids.filter((id) => !byId.has(id)).length;
@@ -409,13 +443,13 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
       <div className="row">
         <h1 className="ks-h1">{set.name}</h1>
         <span className="spacer" />
+        <a className="btn small" href={`#/sets/${encodeURIComponent(set.id)}/add`}>
+          足す
+        </a>
         <button type="button" className="btn small" onClick={() => setEditing(!editing)} aria-expanded={editing}>
           設定
         </button>
       </div>
-      <p className="muted small ks-sub">
-        {set.ids.length}題 ・ 大問1つ {fmtScore(set.full)}点 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
-      </p>
       {editing && <SetSettings uid={uid} set={set} onDone={() => setEditing(false)} />}
       {fresh.length > 0 && (
         <div className="notice info row">
@@ -431,63 +465,7 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
       )}
       {missing > 0 && <div className="notice warn">羅針盤から消えた問題が {missing}題 あります（記録は残っています）。</div>}
 
-      <div className="table-wrap">
-        <table className="ks-grid">
-          <thead>
-            <tr>
-              <th scope="col">
-                <span className="ks-sr">大学と年度</span>
-              </th>
-              {grid.cols.map((n, i) => (
-                <th key={n} scope="col">
-                  {grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? n}
-                </th>
-              ))}
-              <th scope="col">合計</th>
-            </tr>
-          </thead>
-          <tbody>
-            {grid.rows.map((r) => {
-              const tot = rowTotal(set, r);
-              return (
-                <tr key={r.key}>
-                  <th scope="row">{r.key}</th>
-                  {r.cells.map((it, i) => {
-                    if (!it) return <td key={i} className="ks-none" />;
-                    const l = latest(set, it.id);
-                    const redo = set.redo.includes(it.id);
-                    return (
-                      <td key={i}>
-                        <a
-                          className={'ks-cell' + (l ? ' ' + ratioClass(l.p, set.full) : '')}
-                          href={`#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(it.id)}`}
-                          title={`${itemName(it)}　${it.t.replace(/\\\(|\\\)|\$/g, '')}`}
-                        >
-                          {l ? fmtScore(l.p) : '–'}
-                          {redo && <span className="ks-redo" aria-label="もう一度解く" />}
-                        </a>
-                      </td>
-                    );
-                  })}
-                  <td className="ks-total">{tot ? `${fmtScore(tot.got)}/${fmtScore(tot.max)}` : ''}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">平均</th>
-              {avgs.map((a, i) => (
-                <td key={i}>{a == null ? '' : fmtScore(Math.round(a * 10) / 10)}</td>
-              ))}
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <p className="small muted ks-note">
-        マスを押すと問題が開きます。数字はいちばん新しい点数（–はまだ）、点は「もう一度解く」の印。
-      </p>
+      <ScoreTable set={set} grid={grid} />
 
       {sugg.length > 0 && (
         <section className="stack ks-sugg">
@@ -524,6 +502,195 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * 演習記録の表と上の数字。見た目と決め方は claude.ai のアーティファクト「過去問 演習記録（汎用）」と同じ
+ * （本人の希望・2026-12-06「点数画面は元々あった汎用テンプレートをそのまま流用」）。色の段階・数字の箱・凡例も同じ。
+ * マスを押すと、その大問の問題が開く（記録はそこで付ける）。
+ */
+function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> }) {
+  const [only, setOnly] = useState(() => {
+    try {
+      return localStorage.getItem('ks-only') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const st = statsOf(set, grid);
+  const oneUniv = new Set(grid.rows.map((r) => r.u)).size <= 1;
+  const rows = only ? grid.rows.filter((r) => r.cells.some((it) => it && latest(set, it.id))) : grid.rows;
+  const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
+  const colLabel = (i: number) => grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? `第${grid.cols[i]}問`;
+  const n1 = (x: number) => fmtScore(Math.round(x * 10) / 10);
+  return (
+    <>
+      {st.done === 0 ? (
+        <p className="kg-msg">
+          <strong>まだ記録はありません</strong>
+          表の「—」を押すと、その大問の問題が開き、解いて得点を記録できます。
+        </p>
+      ) : (
+        <>
+          <dl className="kg-stats">
+            <div>
+              <dt>終わった割合</dt>
+              <dd>
+                {n1((st.done / Math.max(st.total, 1)) * 100)}%<small>{`${st.done}/${st.total}題`}</small>
+              </dd>
+            </div>
+            <div>
+              <dt>平均</dt>
+              <dd>
+                {st.avg == null ? '—' : n1(st.avg)}
+                {st.pct != null && <small>{`/${fmtScore(set.full)} ・ ${Math.round(st.pct * 100)}%`}</small>}
+              </dd>
+            </div>
+            <div>
+              <dt>解き直しがまだ</dt>
+              <dd>
+                {st.redo}
+                <small>題</small>
+              </dd>
+            </div>
+            <div>
+              <dt>次の年度</dt>
+              <dd>
+                {st.next ?? '—'}
+                {st.next != null && <small>年度</small>}
+              </dd>
+            </div>
+          </dl>
+          {st.gaps.length > 0 && (
+            <p className="kg-gaps">
+              演習した年度のうち、まだの大問：<b>{(oneUniv ? st.gaps.map((g) => g.replace(/^\S+ /, '')) : st.gaps).join('・')}</b>
+            </p>
+          )}
+        </>
+      )}
+      <div className="kg-tblhead">
+        <p className="kg-scale">
+          各大問 {fmtScore(set.full)} 点・{grid.cols.length} 問で {fmtScore(set.full * grid.cols.length)} 点
+        </p>
+        <label className="kg-only">
+          <input
+            type="checkbox"
+            checked={only}
+            onChange={(e) => {
+              setOnly(e.target.checked);
+              try {
+                localStorage.setItem('ks-only', e.target.checked ? '1' : '0');
+              } catch {
+                // 覚えておけなくても、この画面のあいだは切りかわる
+              }
+            }}
+          />{' '}
+          演習した年度だけ表示
+        </label>
+      </div>
+      <div className="kg-wrap">
+        <table className="kg-grid">
+          <caption className="ks-sr">{set.name}の得点表（年度×大問）</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="yh">
+                年度
+              </th>
+              {grid.cols.map((n, i) => (
+                <th key={n} scope="col">
+                  {colLabel(i)}
+                </th>
+              ))}
+              <th scope="col" className="tot">
+                計
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={grid.cols.length + 2}>
+                  <p className="kg-scale" style={{ padding: '18px 10px' }}>
+                    演習した年度はまだありません
+                  </p>
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => {
+              const tot = rowTotal(set, r);
+              const inRow = r.cells.filter(Boolean).length;
+              const done = r.cells.filter((it) => it && latest(set, it.id)).length;
+              return (
+                <tr key={r.key} className={done ? undefined : 'none'}>
+                  <th scope="row">{oneUniv ? r.y : r.key}</th>
+                  {r.cells.map((it, i) => {
+                    if (!it) return <td key={i} className="kg-empty" />;
+                    const list = set.rec[it.id] ?? [];
+                    const l = list[list.length - 1];
+                    const mk = set.redo.includes(it.id);
+                    if (!l)
+                      return (
+                        <td key={i}>
+                          <a className={'kg-dash' + (mk ? ' yel' : '')} href={link(it.id)} aria-label={`${r.key} ${it.lab} まだ記録がない。押すと問題が開く`}>
+                            <span className="dm" aria-hidden="true">
+                              —
+                            </span>
+                          </a>
+                        </td>
+                      );
+                    return (
+                      <td key={i}>
+                        <a
+                          className={'kg-cell ' + shade(l.p / set.full) + (mk ? ' yel' : '')}
+                          href={link(it.id)}
+                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(set.full)}点中）${list.length > 1 ? `、${list.length}回分` : ''}${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
+                        >
+                          <span className="n">{fmtScore(l.p)}</span>
+                          {list.length > 1 && <span className="s">{list.length}回</span>}
+                        </a>
+                      </td>
+                    );
+                  })}
+                  <td className="tot">
+                    {tot && (
+                      <>
+                        <span className="tn">{fmtScore(tot.got)}</span>
+                        <small>/{fmtScore(tot.max)}</small>
+                        {done < inRow && <span className="part">{done}題分</span>}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="kg-legend" aria-label="表の見かた">
+        <li>
+          5 割以上：低
+          <span className="grad" aria-hidden="true">
+            <i className="g0" />
+            <i className="g1" />
+            <i className="g2" />
+            <i className="g3" />
+            <i className="g4" />
+            <i className="g5" />
+          </span>
+          高（濃いほど高得点）
+        </li>
+        <li>
+          <i className="pk" aria-hidden="true" />5 割未満：要復習
+        </li>
+        <li>
+          <i className="yel" aria-hidden="true" />
+          黄：「もう一度解く」の印を付けた大問
+        </li>
+        <li>— まだ記録がない（押すと問題が開く）</li>
+        <li>2回：同じ大問を 2 回演習（表は新しい方）</li>
+      </ul>
+    </>
   );
 }
 
@@ -635,15 +802,31 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
   return src ? <img className="ks-fig" src={src} alt={alt} loading="lazy" /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
 }
 
+function FigView({ uid, fig }: { uid: string; fig: Fig }) {
+  return (
+    <>
+      {fig.svg && <img className="ks-fig" src={fig.svg} alt={fig.alt} />}
+      {fig.images.map((path) => (
+        <Figure key={path} uid={uid} path={path} alt={fig.alt} />
+      ))}
+    </>
+  );
+}
+
+/** 区切り1つ。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
 function PaneView({ uid, p }: { uid: string; p: Pane }) {
+  const groups: ({ html: string } | { fig: Fig })[] = [];
+  for (const b of p.blocks) {
+    const last = groups[groups.length - 1];
+    if ('html' in b && last && 'html' in last) last.html += b.html;
+    else groups.push('html' in b ? { html: b.html } : b);
+  }
   return (
     <section className={'ks-sec' + (p.cls ? ' ' + p.cls : '')}>
       <h3 className="ks-sec-h">{p.label}</h3>
-      <div className="ks-sec-b" dangerouslySetInnerHTML={{ __html: p.html }} />
-      {p.svg && <img className="ks-fig" src={p.svg} alt={p.alt} />}
-      {p.images.map((path) => (
-        <Figure key={path} uid={uid} path={path} alt={p.alt} />
-      ))}
+      {groups.map((g, i) =>
+        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} />,
+      )}
     </section>
   );
 }
@@ -931,7 +1114,7 @@ function ScoreForm({
   const mn = min.trim() === '' ? null : Number(min);
   return (
     <form
-      className="panel stack ks-score"
+      className="panel stack ks-score kf"
       onSubmit={(e) => {
         e.preventDefault();
         if (!ok) return;

@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<!-- 受験の羅針盤（アーティファクト版）の index.html（sha256 7937cdde88d96bdaba906055cbd5be7e932eb959f9433a065ac9d1e9f5fc14fa）から tools/rashinban-sync.mjs が作ったページ。
-     ここは直接直さず、アーティファクトを直してから写し直す（docs/RASHINBAN.md）。 -->
+<!-- 受験の羅針盤（アーティファクト版）の index.html（sha256 9cd95c62095afffe7f2a7329a665f4c17b5b1215a3735dae5d71674304f69600）から tools/rashinban-sync.mjs が作ったページ。
+     2026-12-06 からはサイトが本体なので、このページを直接直す（アーティファクト版は「サイトに移りました」の案内を出して更新を終えた。docs/RASHINBAN.md）。 -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
@@ -236,7 +236,7 @@ footer p{margin:0}
   'use strict';
 
   // いつも出す科目タブ（この順）。ここにない科目が保存されたら、後ろにタブが増える
-  var SUBJ_ORDER = ['数学', '物理', '化学', '英語', '国語', '地理'];
+  var SUBJ_ORDER = ['数学', '物理', '化学', '英語', '国語'];
   var SUBJ_CODE = { '数学': 'ma', '物理': 'ph', '化学': 'ch', '生物': 'bi', '英語': 'en', '国語': 'ja', '地理': 'ge' };
   var NOTE_RE = /分析|メモ|方針|感想|アドバイス|注意/;
   var WD = '日月火水木金土';
