@@ -108,14 +108,18 @@ export function runPage(id = 'rashinban-main') {
   document.body.append(s);
 }
 
-/** 見出しの横に、勉強ホームへ戻るリンクを足す（ページ本体の HTML はアーティファクト版のまま） */
+/**
+ * 左上（見出しの上）に「← ホーム」を足す。和文英訳・過去問演習と同じ位置・同じ書き方にそろえる（本人の希望・2026-12-06）。
+ * ページ本体の HTML はアーティファクト版のまま。羅針盤は # で画面を切りかえて履歴が増えるので、「戻る」ではなくホームを開く
+ */
 export function addHomeLink() {
-  const top = document.querySelector('header.top');
-  if (!top || top.querySelector('.rs-home')) return;
+  const top = document.querySelector<HTMLElement>('header.top');
+  if (!top || document.querySelector('.rs-home')) return;
   const a = document.createElement('a');
   a.className = 'rs-home';
   a.href = '../';
-  a.textContent = '勉強ホーム';
-  a.style.cssText = 'margin-left:auto;align-self:center;font-size:13.5px;color:var(--muted);text-decoration:none';
-  top.append(a);
+  a.textContent = '← ホーム';
+  a.style.cssText = 'display:inline-block;margin:26px 0 0;font-size:13px;color:var(--muted);text-decoration:none';
+  top.before(a);
+  top.style.paddingTop = '8px'; // リンクの分だけ見出しの上を詰める
 }
