@@ -482,3 +482,26 @@
   color: var(--warn-ink);
   border-color: transparent;
 }
+
+/* セットを作る：年度の打ち込みと「細かく選ぶ」 */
+.ks-years input {
+  width: 6em;
+  text-align: center;
+}
+.ks-more > summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-2);
+  padding: 4px 0;
+}
+.ks-more-b {
+  padding-top: 12px;
+}
+.ks-more .ks-form .chip-label,
+.ks-more .chip-label {
+  width: 3em;
+}
+.ks-more .ks-form input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}

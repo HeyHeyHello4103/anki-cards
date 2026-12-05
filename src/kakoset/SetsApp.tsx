@@ -187,30 +187,44 @@ function Chips<T extends string | number>({
   );
 }
 
+/** 年度の入力（4けたの数字なら年度、空なら null、それ以外は NaN） */
+const yearOf = (v: string): number | null => {
+  const t = v.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  if (!t) return null;
+  return /^\d{4}$/.test(t) ? Number(t) : Number.NaN;
+};
+
+/**
+ * セットを作る。大学・科目・年度（打ち込み）の3つで作れる（本人の希望・2026-12-06「東大 2000〜2023 で24年分のセット」）。
+ * 大問・キーワード・1題ずつ外す・名前・満点は「細かく選ぶ」の中。題数・年数は出さない（本人の希望）
+ */
 function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
   const items = loaded.data.items;
   const univs = useMemo(() => univList(items), [items]);
   const [us, setUs] = useState<string[]>(() => univs.slice(0, 1));
   const subjects = useMemo(() => subjectsFor(items, us), [items, us]);
   const [s0, setS] = useState('');
-  const s = subjects.includes(s0) ? s0 : (subjects[0] ?? '');
-  const bounds = useMemo(() => yearBounds(items, us, s), [items, us, s]);
-  const [yr, setYr] = useState<[number, number] | null>(null);
-  const y0 = bounds ? Math.min(Math.max(yr?.[0] ?? bounds[0], bounds[0]), bounds[1]) : 0;
-  const y1 = bounds ? Math.max(Math.min(yr?.[1] ?? bounds[1], bounds[1]), y0) : 0;
-  const dais = useMemo(() => daiList(items, us, s), [items, us, s]);
+  const s = subjects.includes(s0) ? s0 : '';
+  const bounds = useMemo(() => (s ? yearBounds(items, us, s) : null), [items, us, s]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const f = yearOf(from);
+  const t = yearOf(to);
+  const y0 = f ?? bounds?.[0] ?? 0;
+  const y1 = t ?? bounds?.[1] ?? 0;
+  const yearsOk = !Number.isNaN(y0) && !Number.isNaN(y1) && y0 <= y1;
+  const dais = useMemo(() => (s ? daiList(items, us, s) : []), [items, us, s]);
   const [off, setOff] = useState<number[]>([]); // 外した大問
   const ns = dais.filter((n) => !off.includes(n));
   const [kw, setKw] = useState('');
   const cond: Cond = { u: us, s, y0, y1, n: ns, kw: kw.trim() };
-  const found = matches(items, cond);
+  const found = s && yearsOk ? matches(items, cond) : [];
   const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
   const chosen = found.filter((it) => !unchecked.has(it.id));
   const [name, setName] = useState('');
   const [full, setFull] = useState('');
   const fullNum = full.trim() === '' ? defaultFull(cond) : Number(full);
   const fullOk = Number.isFinite(fullNum) && fullNum > 0 && fullNum <= 1000;
-  const years = bounds ? Array.from({ length: bounds[1] - bounds[0] + 1 }, (_, i) => bounds[1] - i) : [];
 
   const make = () => {
     if (!chosen.length || !fullOk) return;
@@ -247,118 +261,118 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
             <Chips values={subjects} selected={(x) => x === s} onToggle={setS} label={(x) => x} />
           </div>
         )}
-        {bounds && (
-          <div className="chip-row">
-            <span className="chip-label">年度</span>
-            <div className="row">
-              <select aria-label="年度（はじめ）" value={y0} onChange={(e) => setYr([Number(e.target.value), Math.max(y1, Number(e.target.value))])}>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-              <span>〜</span>
-              <select aria-label="年度（おわり）" value={y1} onChange={(e) => setYr([Math.min(y0, Number(e.target.value)), Number(e.target.value)])}>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
-        {dais.length > 0 && (
-          <div className="chip-row">
-            <span className="chip-label">大問</span>
-            <Chips
-              values={dais}
-              selected={(n) => !off.includes(n)}
-              onToggle={(n) => setOff(off.includes(n) ? off.filter((x) => x !== n) : [...off, n])}
-              label={(n) => String(n)}
+        <div className="chip-row">
+          <span className="chip-label">年度</span>
+          <div className="row ks-years">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              placeholder={bounds ? String(bounds[0]) : '2000'}
+              aria-label="年度（はじめ）"
+            />
+            <span>〜</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              placeholder={bounds ? String(bounds[1]) : '2026'}
+              aria-label="年度（おわり）"
             />
           </div>
-        )}
-        <div className="chip-row">
-          <span className="chip-label">言葉</span>
-          <input
-            type="text"
-            value={kw}
-            onChange={(e) => setKw(e.target.value)}
-            placeholder="分野や内容で絞る（例：コンデンサー、構造決定）"
-            aria-label="キーワード"
-          />
         </div>
-      </section>
-
-      <section className="stack ks-pick">
-        <div className="row">
-          <b>
-            選んだ問題 {chosen.length}題
-            {chosen.length !== found.length && <span className="muted small">（条件に合う問題 {found.length}題）</span>}
-          </b>
-          <span className="spacer" />
-          <button type="button" className="btn small" onClick={() => setUnchecked(new Set())} disabled={!unchecked.size}>
-            全部選ぶ
-          </button>
-          <button type="button" className="btn small" onClick={() => setUnchecked(new Set(found.map((it) => it.id)))} disabled={!chosen.length}>
-            全部外す
-          </button>
-        </div>
-        {found.length === 0 ? (
-          <p className="muted">条件に合う問題がありません。</p>
-        ) : (
-          <ul className="ks-list">
-            {found.map((it) => (
-              <li key={it.id}>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={!unchecked.has(it.id)}
-                    onChange={(e) => {
-                      const n = new Set(unchecked);
-                      if (e.target.checked) n.delete(it.id);
-                      else n.add(it.id);
-                      setUnchecked(n);
-                    }}
-                  />
-                  <span>
-                    <span className="ks-name">{itemName(it)}</span> <Tex text={it.t} />
-                    {!it.sol && <span className="ks-tag">解答なし</span>}
-                    {!it.an && <span className="ks-tag">分析なし</span>}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="panel stack">
-        <label className="field">
-          <span>セットの名前</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName(cond)} maxLength={60} />
-        </label>
-        <label className="field">
-          <span>大問1つの満点（点）</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={1}
-            step={0.5}
-            value={full}
-            onChange={(e) => setFull(e.target.value)}
-            placeholder={String(defaultFull(cond))}
-          />
-        </label>
-        <p className="small muted ks-note">
-          東大は1題20点を入れてあります。ほかの大学は配点がまちまちなので、50点にしてあります。大学の配点に合わせて直してください（あとからでも直せます）。
-        </p>
+        {(Number.isNaN(y0) || Number.isNaN(y1)) && <p className="small ks-warn">年度は4けたの数字で入れてください。</p>}
+        {!Number.isNaN(y0) && !Number.isNaN(y1) && y0 > y1 && <p className="small ks-warn">はじめの年度をおわりの年度より前にしてください。</p>}
+        {s && yearsOk && found.length === 0 && <p className="small muted ks-note">この年度の問題は羅針盤にありません。</p>}
         <button type="button" className="btn primary block" onClick={make} disabled={!chosen.length || !fullOk}>
-          {chosen.length}題でセットを作る
+          セットを作る
         </button>
       </section>
+
+      {s && (
+        <details className="ks-more">
+          <summary>細かく選ぶ</summary>
+          <div className="stack ks-more-b">
+            {dais.length > 0 && (
+              <div className="chip-row">
+                <span className="chip-label">大問</span>
+                <Chips
+                  values={dais}
+                  selected={(n) => !off.includes(n)}
+                  onToggle={(n) => setOff(off.includes(n) ? off.filter((x) => x !== n) : [...off, n])}
+                  label={(n) => String(n)}
+                />
+              </div>
+            )}
+            <div className="chip-row ks-form">
+              <span className="chip-label">言葉</span>
+              <input
+                type="text"
+                value={kw}
+                onChange={(e) => setKw(e.target.value)}
+                placeholder="分野や内容で絞る（例：コンデンサー、構造決定）"
+                aria-label="キーワード"
+              />
+            </div>
+            {found.length > 0 && (
+              <div className="stack ks-pick">
+                <div className="row">
+                  <span className="spacer" />
+                  <button type="button" className="btn small" onClick={() => setUnchecked(new Set())} disabled={!unchecked.size}>
+                    全部選ぶ
+                  </button>
+                  <button type="button" className="btn small" onClick={() => setUnchecked(new Set(found.map((it) => it.id)))} disabled={!chosen.length}>
+                    全部外す
+                  </button>
+                </div>
+                <ul className="ks-list">
+                  {found.map((it) => (
+                    <li key={it.id}>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={!unchecked.has(it.id)}
+                          onChange={(e) => {
+                            const n = new Set(unchecked);
+                            if (e.target.checked) n.delete(it.id);
+                            else n.add(it.id);
+                            setUnchecked(n);
+                          }}
+                        />
+                        <span>
+                          <span className="ks-name">{itemName(it)}</span> <Tex text={it.t} />
+                          {!it.sol && <span className="ks-tag">解答なし</span>}
+                          {!it.an && <span className="ks-tag">分析なし</span>}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <label className="field">
+              <span>セットの名前</span>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName(cond)} maxLength={60} />
+            </label>
+            <label className="field">
+              <span>大問1つの満点（点）</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={1}
+                step={0.5}
+                value={full}
+                onChange={(e) => setFull(e.target.value)}
+                placeholder={String(defaultFull(cond))}
+              />
+            </label>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
