@@ -134,14 +134,14 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
         <h1 className="ks-h1">過去問セット</h1>
         <span className="spacer" />
         <a className="btn primary" href="#/sets/new">
-          新しいセットを作る
+          作成
         </a>
       </div>
       {error && <div className="notice error">セットを読み込めませんでした：{error}</div>}
       {!sets ? (
         <Spinner />
       ) : sets.length === 0 ? (
-        <p className="muted">まだセットがありません。「新しいセットを作る」から、大学・科目・年度を選んで作ってください。</p>
+        <p className="muted">まだセットがありません。「作成」から、大学・科目・年度を選んで作ってください。</p>
       ) : (
         <div className="ks-sets">
           {sets.map((s) => {
@@ -196,6 +196,7 @@ const yearOf = (v: string): number | null => {
 
 /**
  * セットを作る。大学・科目・年度（打ち込み）の3つで作れる（本人の希望・2026-12-06「東大 2000〜2023 で24年分のセット」）。
+ * 見出しは出さず、ボタンは「作成」だけ（本人の希望・2026-12-06）。
  * 大問・キーワード・1題ずつ外す・名前・満点は「細かく選ぶ」の中。題数・年数は出さない（本人の希望）
  */
 function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
@@ -244,7 +245,6 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
       <a className="ks-back" href="#/sets">
         ← 過去問セット
       </a>
-      <h1 className="ks-h1">セットを作る</h1>
       <section className="panel stack ks-form">
         <div className="chip-row">
           <span className="chip-label">大学</span>
@@ -289,7 +289,7 @@ function Builder({ uid, loaded }: { uid: string; loaded: Loaded }) {
         {!Number.isNaN(y0) && !Number.isNaN(y1) && y0 > y1 && <p className="small ks-warn">はじめの年度をおわりの年度より前にしてください。</p>}
         {s && yearsOk && found.length === 0 && <p className="small muted ks-note">この年度の問題は羅針盤にありません。</p>}
         <button type="button" className="btn primary block" onClick={make} disabled={!chosen.length || !fullOk}>
-          セットを作る
+          作成
         </button>
       </section>
 
