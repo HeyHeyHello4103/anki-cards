@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useAuthState, emailOf } from './lib/auth';
 import { configured } from './lib/firebase';
 import { useRoute } from './lib/router';
+import { readHomeLogin, writeHomeLogin } from './lib/homeLogin';
 import { useUpdateAvailable } from './lib/version';
 import { Login, NotMember, VerifyEmail } from './pages/Login';
 import { Portal } from './pages/Portal';
@@ -48,9 +49,26 @@ export function App() {
 
 function AuthGate() {
   const [state, recheck] = useAuthState();
+  const route = useRoute();
+  /* 利用登録まで確かめたら、勉強ホームのログインとしてこの端末に覚えておく（src/lib/homeLogin.ts）。
+     ログアウトした・利用登録が外れたときは消す。確かめている途中と、電波がなくて確かめられなかったときはそのまま */
+  const ready = state.status === 'ready' ? state : null;
+  const readyUid = ready ? ready.user.uid : '';
+  const readyEmail = ready ? emailOf(ready.user) : '';
+  const readyName = ready ? ready.member.name || ready.user.displayName || readyEmail.split('@')[0] : '';
+  const readyAdmin = ready ? ready.member.role === 'admin' : false;
+  useEffect(() => {
+    if (state.status === 'ready') writeHomeLogin({ uid: readyUid, email: readyEmail, name: readyName, isAdmin: readyAdmin });
+    else if (state.status !== 'loading' && state.status !== 'error') writeHomeLogin(null);
+  }, [state.status, readyUid, readyEmail, readyName, readyAdmin]);
   switch (state.status) {
-    case 'loading':
+    case 'loading': {
+      /* ホーム（#/）はリンクが並ぶだけなので、前回ホームで確かめたログインがあれば確認を待たずにその中身で出す。
+         確認が終わったら結果どおりに出し直す（ログアウトされていればログイン画面） */
+      const home = (route[0] ?? '') === '' ? readHomeLogin() : null;
+      if (home) return <Portal name={home.name} isAdmin={home.isAdmin} />;
       return <div className="spinner" aria-label="読み込み中" />;
+    }
     case 'signedOut':
       return (
         <div className="app">
