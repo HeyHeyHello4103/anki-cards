@@ -21,7 +21,7 @@ import {
  * ここではカードのデータを読み込まない（入口を開くたびに Firestore を読まないように）。
  * 見た目は「勉強ホーム デザイン案」の案A（タイルを大きく。本人が選んだ・2026-12-04）。
  * タイルの説明文は出さない（本人の希望・2026-12-05）。
- * 入口は内容ごと（問題演習・暗記カード・解説・資料）に見出しを付けて分ける（本人の希望・2026-12-06）。
+ * 入口は内容ごと（問題演習・暗記カード・解説・資料）にまとめて並べる（本人の希望・2026-12-06）。見出しの文字は出さない（本人の希望・2026-12-06）。
  * 暗記カードは縦に並べず、横にスライドして見る（本人の希望・2026-12-06。SLIDE_GROUPS）。
  * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができる。
  * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
@@ -37,7 +37,7 @@ export const GROUPS = ['問題演習', '暗記カード', '解説・資料'] as 
 export type Group = (typeof GROUPS)[number];
 
 /** 横にスライドして見る分け方（本人の希望・2026-12-06「暗記カードのやつ、縦に繋げずに横にスライド式に」）。
- *  次の入口が少しのぞくので、続きがあることが分かる。マウスで使う端末では見出しの右に ‹ › も出す */
+ *  次の入口が少しのぞくので、続きがあることが分かる。マウスで使う端末では列の右上に ‹ › も出す */
 export const SLIDE_GROUPS: ReadonlySet<Group> = new Set<Group>(['暗記カード']);
 
 export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean };
@@ -96,8 +96,8 @@ function TileIcon({ kind }: { kind: Icon }) {
   );
 }
 
-/** 入口を横に並べてスライドで見る1列。見出し（title）の右に、端まで来たら押せなくなる ‹ › を出す */
-function SlideRow({ title, group, dragging, children }: { title: ReactNode; group: Group; dragging: boolean; children: ReactNode }) {
+/** 入口を横に並べてスライドで見る1列。はみ出しているときは列の右上に、端まで来たら押せなくなる ‹ › を出す */
+function SlideRow({ group, dragging, children }: { group: Group; dragging: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ prev: false, next: false });
   useEffect(() => {
@@ -123,9 +123,8 @@ function SlideRow({ title, group, dragging, children }: { title: ReactNode; grou
   };
   return (
     <>
-      <div className="portal-group-head">
-        {title}
-        {(edge.prev || edge.next) && (
+      {(edge.prev || edge.next) && (
+        <div className="portal-group-head">
           <span className="portal-arrows">
             <button type="button" aria-label="前の入口" disabled={!edge.prev} onClick={() => go(-1)}>
               ‹
@@ -134,8 +133,8 @@ function SlideRow({ title, group, dragging, children }: { title: ReactNode; grou
               ›
             </button>
           </span>
-        )}
-      </div>
+        </div>
+      )}
       <div className={'portal slide' + (dragging ? ' dragging' : '')} data-group={group} ref={ref}>
         {children}
       </div>
@@ -394,12 +393,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             </span>
           </p>
         )}
-        {groups.map((g, i) => {
-          const title = (
-            <h2 id={'portal-g' + i} className="portal-group-title">
-              {g.group}
-            </h2>
-          );
+        {groups.map((g) => {
           const dragging = drag?.group === g.group;
           const pages = dragging ? drag.ids.map((h) => g.pages.find((p) => p.href === h)).filter((p): p is PortalPage => !!p) : g.pages;
           const tiles = pages.map((p) => (
@@ -426,18 +420,15 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             </a>
           ));
           return (
-            <section key={g.group} className="portal-group" aria-labelledby={'portal-g' + i}>
+            <section key={g.group} className="portal-group" aria-label={g.group}>
               {SLIDE_GROUPS.has(g.group) ? (
-                <SlideRow title={title} group={g.group} dragging={dragging}>
+                <SlideRow group={g.group} dragging={dragging}>
                   {tiles}
                 </SlideRow>
               ) : (
-                <>
-                  {title}
-                  <div className={'portal' + (dragging ? ' dragging' : '')} data-group={g.group}>
-                    {tiles}
-                  </div>
-                </>
+                <div className={'portal' + (dragging ? ' dragging' : '')} data-group={g.group}>
+                  {tiles}
+                </div>
               )}
             </section>
           );
