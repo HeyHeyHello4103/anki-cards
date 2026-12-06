@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>古文単語330 復習カード</title>
+<meta name="robots" content="noindex">
+<!-- ログインの確認（Firebase）と記録の保存先へ先につないでおき、開くまでの待ち時間を減らす -->
+<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<script>
+/* サイト版の記録の保存先。ページはアーティファクト版と同じ window.claude.use("db" / "user") を呼び、
+   中身は src/kobun330/bridge.ts がこのサイトのログインと Firestore につなぐ（docs/KOBUN330.md） */
+(function(){ var ready = new Promise(function(r){ window.__k330Ready = r; });
+  window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
+</script>
+<script type="module" src="/src/kobun330/bridge.ts"></script>
+<style>
+/* レイアウト：1列の学習画面。上にデッキ（和文英訳／英熟語／英単語の3群）、中央に1枚のカード、下に3段階の自己評価 */
+:root{
+  --bg:#faf9f7; --surface:#ffffff; --ink:#1c1b19; --ink2:#55524d; --ink3:#8a857e;
+  --line:#e6e2dc; --accent:#8a4b2a; --accent-bg:#f6efe9; --good:#3f6b45; --bad:#a2402f;
+  --radius:10px;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+  --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","MS PMincho",serif;
+  --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#161513; --surface:#1f1e1b; --ink:#ece9e3; --ink2:#b4afa6; --ink3:#837e76;
+    --line:#332f2a; --accent:#d79a72; --accent-bg:#2a2320; --good:#8fc196; --bad:#e08d7b;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#161513; --surface:#1f1e1b; --ink:#ece9e3; --ink2:#b4afa6; --ink3:#837e76;
+  --line:#332f2a; --accent:#d79a72; --accent-bg:#2a2320; --good:#8fc196; --bad:#e08d7b;
+  color-scheme:dark;
+}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.85; -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:720px; margin:0 auto; padding:24px 18px 60px}
+h1{font-size:20px; margin:0 0 2px; letter-spacing:.02em; text-wrap:balance}
+.sub{margin:0; color:var(--ink3); font-size:13px}
+button{
+  font:inherit; font-size:13px; padding:6px 12px; border-radius:var(--radius);
+  border:1px solid var(--line); background:var(--surface); color:var(--ink2); cursor:pointer;
+}
+button:hover{border-color:var(--ink3)}
+button:focus-visible, select:focus-visible, input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--accent); color:var(--accent)}
+
+#decks{display:grid; gap:12px; margin:20px 0 14px}
+.dglab{margin:0 0 6px; font-size:12px; font-weight:600; color:var(--ink3); letter-spacing:.06em}
+.decks{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px}
+.deck{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; text-align:left; min-width:0}
+.deck .dn{font-size:14px; color:var(--ink); font-weight:600}
+.deck[aria-pressed="true"] .dn{color:var(--accent)}
+.deck .dc{font-size:12px; color:var(--ink3)}
+.deck .dc b{color:var(--bad); font-weight:600}
+.dload{font-size:12px; color:var(--ink3); margin:0}
+
+.filters{display:grid; gap:8px; margin:0 0 12px}
+.frow{display:flex; gap:8px; align-items:baseline}
+.flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
+.secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
+.secs button{font-size:12px; padding:4px 10px}
+.bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
+.newper{font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px}
+.newper select{font:inherit; font-size:12px; padding:3px 6px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink2)}
+.count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
+.stats{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; color:var(--ink2); margin:0 0 12px}
+.stats b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+
+.prog{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:0 0 12px}
+.prow{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.plab{font-size:12.5px; color:var(--ink2)}
+.pbig{font-size:24px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink)}
+.psub{font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright{margin-left:auto; font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright b{color:var(--good); font-weight:600}
+.ptrack{display:flex; gap:2px; height:10px; margin:8px 0 6px}
+.ptrack span{display:block; height:100%; border-radius:3px; min-width:0}
+.s-solid{background:var(--good)} .s-learn{background:var(--accent)} .s-none{background:var(--line)}
+.plegend{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.plegend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px}
+.ptoday{display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.ptoday b{color:var(--ink); font-weight:600}
+.ttrack{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden}
+.ttrack span{display:block; height:100%; background:var(--accent); border-radius:3px}
+.ptoday.done b{color:var(--good)}
+.ptoday.done .ttrack span{background:var(--good)}
+
+.fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
+.fc:focus-visible{border-color:var(--accent)}
+.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--accent); letter-spacing:.04em; margin:0 0 14px}
+.fcid .st{color:var(--ink3); letter-spacing:0}
+.imp{font-size:11px; letter-spacing:.04em; border:1px solid var(--line); border-radius:999px; padding:0 8px; color:var(--ink2); white-space:nowrap}
+.imp.A{border-color:var(--accent); color:var(--accent); background:var(--accent-bg)}
+/* 和文英訳カード */
+.fcjp{font-size:17px; line-height:2.05; margin:0; white-space:pre-line}
+.fcen{font-family:Georgia,"Times New Roman",serif; font-size:16px; line-height:1.85; margin:0}
+/* 英熟語カード */
+.fcq{margin:0; overflow-wrap:anywhere}
+.fcq.en{font-family:var(--serif); font-size:21px; line-height:1.75}
+.fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
+.fcq em, .lq em, .lex em, .fctx em{font-style:normal; color:var(--accent); background:var(--accent-bg); border-radius:4px; padding:0 .08em; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.fccloze{margin:12px 0 0; font-family:var(--serif); font-size:17.5px; line-height:1.8; color:var(--ink2); overflow-wrap:anywhere}
+.fccloze .bl{font-style:normal; color:var(--accent); letter-spacing:.12em; white-space:nowrap}
+.fccloze.wz .bl{white-space:normal}
+.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
+.fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
+.fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
+.fctx{margin:0; font-size:15.5px; line-height:1.9; overflow-wrap:anywhere}
+.fctx.head{font-family:var(--serif); font-size:19px; font-weight:600; line-height:1.5}
+.fctx.en{font-family:var(--serif); font-size:17px; line-height:1.7}
+.fctx.exam{font-family:var(--serif); font-size:15px; line-height:1.7; color:var(--ink2)}
+.fctx.freq{font-size:13px; color:var(--ink2)}
+.fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
+
+.grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.grade button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:12px 6px; font-size:14px}
+.grade small{font-size:11.5px; color:var(--ink3)}
+.grade .g0{border-color:var(--bad); color:var(--bad)}
+.grade .g2{border-color:var(--good); color:var(--good)}
+/* キーボード操作の目印（マウスのあるパソコンでだけ表示） */
+.kb{display:none}
+@media (hover:hover) and (pointer:fine){
+  .kb{display:inline-block; min-width:1.6em; margin-left:4px; padding:0 4px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--surface); color:var(--ink3); font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; text-align:center; vertical-align:1px}
+  .grade .kb{margin:3px 0 0}
+  #grade:not([hidden]) ~ .nav .kb{visibility:hidden}   /* 答えを出している間の A・D は評価に使うので、前へ・次へ の目印は消す */
+}
+.nav{display:flex; gap:10px; margin-top:12px}
+.nav button{flex:1; padding:12px; font-size:14px}
+.empty{margin:auto; text-align:center; color:var(--ink2); line-height:2}
+
+/* 英熟語の一覧 */
+.lsearch{margin:0 0 14px}
+.lsearch input{width:100%; font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+#list{display:grid; gap:26px}
+.lhead{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
+.lhow{margin:0; font-size:12.5px; color:var(--ink2); line-height:1.8; flex:1 1 320px; min-width:0}
+.ltier h2{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; font-size:17px; margin:0; padding-bottom:6px; border-bottom:2px solid var(--ink)}
+.ltier h2 small{font-size:12.5px; font-weight:400; color:var(--ink2)}
+.ltier h3{font-size:13px; color:var(--accent); margin:18px 0 2px; letter-spacing:.04em}
+.lrow{display:grid; grid-template-columns:minmax(0,6fr) minmax(0,6fr); gap:4px 20px; padding:10px 0; border-bottom:1px solid var(--line)}
+.lq{margin:0; font-family:var(--serif); font-size:16.5px; font-weight:600; line-height:1.5; overflow-wrap:anywhere}
+.lex{margin:4px 0 0; font-family:var(--serif); font-size:14.5px; line-height:1.6; color:var(--ink2); overflow-wrap:anywhere}
+.lmeta{margin:3px 0 0; font-size:11.5px; color:var(--ink3)}
+.la{min-width:0}
+.la p{margin:0 0 3px; font-size:13.5px; line-height:1.75; overflow-wrap:anywhere}
+.la .lk{font-size:11px; color:var(--ink3); margin-right:6px}
+.la .lm{font-weight:600}
+#list.hideans .lrow{cursor:pointer}
+#list.hideans .la{visibility:hidden}
+#list.hideans .lrow.open .la{visibility:visible}
+.lnone{color:var(--ink3); font-size:13px}
+.note{font-size:12px; color:var(--ink3); text-align:center; margin:16px 0 0}
+@media (max-width:520px){
+  .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fc{padding:22px 18px}
+  .fcq.en{font-size:19px}
+  .fcq.ja{font-size:18px}
+  .lrow{grid-template-columns:minmax(0,1fr)}
+  #list.hideans .la{display:none}
+  #list.hideans .lrow.open .la{display:block}
+}
+.tmemo{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start}
+.tmemo>div{flex:1 1 180px; min-width:0}
+.tpic{flex:0 0 auto; width:136px; margin:6px 0 0; background:#f6efe9; border-radius:10px; padding:8px 8px 6px; text-align:center}
+.tpic svg{display:block; width:120px; height:80px}
+.tpic figcaption{font-size:12px; line-height:1.4; color:#55524d; margin-top:4px}
+.tuse{font-family:var(--serif); font-size:16px; color:var(--ink)}
+/* 鉄壁の英和：意味ごとの○×（本人の希望・2026-12-03） */
+.ss{display:grid; gap:6px; margin-top:4px}
+.sn{display:flex; align-items:baseline; gap:10px; width:100%; text-align:left; padding:8px 12px; font-size:15px; line-height:1.6; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius)}
+.sn .mk{flex:none; width:1.1em; font-weight:700; color:var(--ink3)}
+.sn .sx{flex:1; min-width:0; overflow-wrap:anywhere}
+.sn[aria-pressed="true"]{background:var(--surface); color:var(--ink)}
+/* 評価した意味：✓＝わかった（緑）、×＝出てこなかった（赤）。評価前は薄い○ */
+.sn[data-st="ok"]{border-color:var(--good); background:color-mix(in srgb, var(--good) 9%, var(--surface))}
+.sn[data-st="ok"] .mk{color:var(--good)}
+.sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
+.sn[data-st="x"] .mk{color:var(--bad)}
+.sn.off{border-style:dashed; color:var(--ink3)}
+.sn.off .mk{color:var(--ink3)}
+.sn .sd{flex:none; font-size:11.5px; color:var(--ink3)}
+.sn .kb{flex:none}
+.grade.multi{grid-template-columns:1fr}
+@media (hover:hover) and (pointer:fine){ .sn.cur, #gsub.cur{box-shadow:0 0 0 2px var(--accent)} }   /* キー操作で今評価している意味（全部つけたら「記録して次へ」） */
+/* サイトに移ったことのお知らせ */
+.moved{display:grid; gap:4px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
+.moved b{font-size:14px}
+.moved a{color:var(--accent); font-weight:600}
+.fcq.kw{font-family:var(--mincho); font-size:26px; line-height:1.5; font-weight:600}
+.lq.k{font-family:var(--mincho)}
+.fcform{margin:4px 0 0; font-size:14px; color:var(--ink2)}
+.fcq rt,.lq rt{font-size:.5em}
+/* サイト版：勉強ホームへ戻るリンク。カードを読み込むまでは見出しと案内だけ出す */
+.home{display:inline-block; font-size:13px; color:var(--ink3); text-decoration:none; margin:0 0 4px}
+body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
+</style>
+</head>
+<body class="wl">
+<div class="wrap">
+  <a class="home" href="../">← ホーム</a>
+  <script>
+  /* ホームから来たときは「戻る」で帰る。ブラウザが残しておいたホームの画面がそのまま出るので、
+     ホームを読み込み直すより速い（残っていなければ、ふつうに読み込み直すのと同じ） */
+  (function(){
+    var a = document.currentScript.previousElementSibling;
+    a.addEventListener("click", function(e){
+      try {
+        var home = new URL(a.getAttribute("href"), location.href);
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.origin === location.origin && ref.pathname === home.pathname && history.length > 1) {
+          e.preventDefault();
+          history.back();
+        }
+      } catch (err) {}
+    });
+  })();
+  </script>
+  <h1>古文単語330 復習カード</h1>
+  <p class="sub">古文単語330の単語と例文を、忘れかけたころに出題します</p>
+
+  <div id="decks"></div>
+
+  <div class="filters">
+    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
+    <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="secs" id="dirs"></div></div>
+    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
+    <div class="frow" id="srcRow" hidden><span class="flab">出典</span><div class="secs" id="srcs"></div></div>
+    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
+    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
+  </div>
+  <div class="bar">
+    <button id="mDue" aria-pressed="true">今日の復習</button>
+    <button id="mAll" aria-pressed="false">全カード</button>
+    <button id="mList" aria-pressed="false" hidden>一覧</button>
+    <label class="newper" for="newper">新規/日
+      <select id="newper"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select>
+    </label>
+    <label class="newper" for="solidper" id="solidWrap">定着済み/日
+      <select id="solidper"><option>10</option><option selected>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
+    </label>
+    <span class="count" id="count"></span>
+  </div>
+  <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
+  <div class="stats" id="stats"></div>
+
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"></div>
+  <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="熟語・意味・例文で検索" aria-label="一覧を検索"></div>
+  <div id="list" hidden></div>
+
+  <div class="grade" id="grade" hidden>
+    <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A</kbd></button>
+    <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
+    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D</kbd></button>
+    <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→</kbd></button>
+  </div>
+  <div class="nav" id="nav" hidden>
+    <button id="prev">前へ<kbd class="kb">A</kbd></button>
+    <button id="next">次へ<kbd class="kb">D</kbd></button>
+  </div>
+  <p class="note" id="sync">読み込んでいます…</p>
+</div>
+
+<script type="text/x-kobun330" id="app">
+/* 和文英訳のデッキ（添削した問題はここに追加する）。英熟語のデッキは juku-decks.json から読み込む */
+const DECKS = [];
+DECKS.forEach(d => { d.kind = d.kind || "wabun"; });
+/* 一時的に隠しているデッキ（本人の希望・2026-11-29）。カードと学習記録はそのまま残っている。ここから外せば元どおり表示される */
+const HIDDEN_DECKS = new Set(["kyodai", "new2b"]);
+/* 東大過去問・自由英作文は「全文」と「穴埋め」を選べる（本人の希望・2026-11-30）。穴埋めは採点で効く構文・語法・語彙を
+   頭文字つきの空所にし、接続詞・つなぎの語句などは見せる（隠す割合は多め）。記録はモードごとに別（穴埋めのキーは「~cz」つき） */
+const CZ_DECKS = new Set(["todai", "jiyu2a"]);
+const CZ = {};
+DECKS.forEach(d => { if (CZ_DECKS.has(d.key)) d.cards.forEach(c => { c._dk = d.key; if (CZ[c.id]) c.cz = CZ[c.id]; }); });
+const WMKEY = "kobun330-cards-wmode";
+let WMODE = lsGet(WMKEY);
+const hasCz = dk => CZ_DECKS.has(dk);
+const czOn = dk => hasCz(dk) && WMODE[dk] === "cz";
+const JUKU_DECKS_URL = "juku-decks.json";   // 英熟語 頻出カードから移したカード（動詞句・前置詞句・構文）
+const JUKU_SEED_URL = "juku-seed.json";     // 英熟語 頻出カードでの学習記録（初回に取り込む）
+let jukuState = "loading";
+const FUROKU_URL = "furoku.json";         // 古文単語330の付録（和歌の修辞・古文常識）のカード
+const TANGO_URL = "words.json";           // 英単語（鉄壁）：単語と意味だけのカード。例文はまだない
+let tangoState = "loading";
+const TANGO_X_URL = "teppeki-s1.json";      // 鉄壁 #1〜#45 の追加分（本どおりの語義、語源メモ・絵、和英の例文カード、隠す語、足す語）
+
+const DAY = 86400000, LSKEY = "kobun330-cards-v1", NPKEY = "kobun330-cards-newper", DIRKEY = "kobun330-cards-dir";
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+let NEWPER = lsGet(NPKEY);
+let DIR = (lsGet(DIRKEY).d === "je") ? "je" : "ej";
+const deckOf = dk => DECKS.find(d => d.key === dk);
+const kindOf = dk => (deckOf(dk) || {}).kind;
+const isJ = dk => kindOf(dk) === "juku";
+const isT = dk => kindOf(dk) === "tango";
+/* 英熟語と英単語は、英→日／日→英の形式を選べる */
+const hasDir = dk => isJ(dk) || isT(dk);
+const npKey = dk => hasDir(dk) ? dk + ":" + (isT(dk) ? "ej" : DIR) : dk;   // 鉄壁は形式の切りかえなし
+const newLimit = dk => NEWPER[npKey(dk)] || 10;
+/* 和文英訳：定着済み（間隔3週間以上）のカードの復習は1日この枚数まで。あふれた分は期限の古い順に翌日以降へ回す */
+const SPKEY = "kobun330-cards-solidper";
+let SOLIDPER = lsGet(SPKEY);
+const solidLimit = dk => SOLIDPER[dk] || 20;
+/* 英熟語：わからなかった熟語は1回目からやり直す。ここに入れた熟語は、前の記録を使わず新規カードとして出題する */
+const JUKU_RESTART = new Set([]);
+/* 記録のキー：英熟語は形式（英→日／日→英）ごとに別の記録。やり直す熟語は別のキーで新しく始める */
+const sk = c => c._t ? c.id : (!c._j ? (c.cz && czOn(c._dk) ? c.id + "~cz" : c.id) : c.id + (JUKU_RESTART.has(c.id) ? "~r1" : "") + (DIR === "je" ? ">je" : ""));
+const SEC = {}, IMP = {}, SRC = {}, STA = {};
+const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
+const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
+const SEED_LAST = 1790946000000;   // 既習扱いにしただけで、まだ自分で確認していない和文英訳カードの印
+const PRE_CHECKED = new Set(Array.from({length:30}, (_,i) => "鉄緑 1〜4 No." + (i+1)));   // 10/2 に解いた分
+/* 定着の基準：和文英訳は3週間以上、英熟語・英単語は7日以上あけても覚えていれば「定着」 */
+const solidIv = c => (c._j || c._t) ? 7 : 21;
+const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
+const IMP_DESC = {
+  A: "東大・京大で3年度以上出た／入試で最頻出",
+  B: "東大・京大で1〜2年度出た／入試で頻出",
+  C: "知っていると長文・英作文で差がつく"
+};
+const IMP_HOW = "東大・京大の過去問（2007〜2026年度）で出た年度数と、入試全般での頻度で判定。Aは東大・京大で3年度以上出た表現と入試全般で最頻出の表現、Bは東大・京大で1〜2年度出た表現と入試で頻出の表現、Cはそれ以外で難関大の長文で見かける表現。入試全般の頻度は一般的な熟語集での扱いにもとづく判断です。";
+const SEC_ORDER = {
+  v: ["句動詞", "動詞＋前置詞", "動詞 A 前置詞 B", "動詞＋名詞", "be＋形容詞＋前置詞", "群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
+  p: ["群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
+  s: ["否定・限定", "比較", "強調・倒置・譲歩", "条件・仮定・接続", "不定詞・動名詞・助動詞"]
+};
+let listHide = false, listQ = "";
+const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
+const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
+/* 古文：ルビ（漢字《よみ》）をふりがなにし、見出し語（{ }）に色をつける */
+const kmark = s => mark(s).replace(/([\u3005\u3400-\u4dbf\u4e00-\u9fff]+)《([^》]+)》/g, "<ruby>$1<rt>$2</rt></ruby>");
+/* 東大過去問・自由英作文の穴埋め：頭文字も出さず、語の長さだけ下線で示す（本人の希望・2026-11-30） */
+const blank = s => esc(s).replace(/\{([^}]*)\}/g, (m, g) => '<em class="bl">' + g.replace(/[A-Za-z]/g, "_") + '</em>');
+/* 日→英の問題文：色のついた部分を頭文字だけ残して空所にする */
+const cloze = s => esc(s).replace(/\{([^}]*)\}/g, (m, g) => '<em class="bl">' + g.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, w => w[0] + w.slice(1).replace(/[A-Za-z]/g, "_")) + '</em>');
+
+/* 鉄壁 #1〜#5 の絵（覚え方のイメージを描いたオリジナル。本の挿絵ではない） */
+const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 鉄壁の和英（例文）は鉄壁の一部として扱う
+const PIC = (() => {
+  const I = "#2a2b2f", R = "#8a4b2a", G = "#bdb8ad", L = "#e9e1cc";
+  return {
+    viv:["viv / vit ＝ 生命",`<path d="M26 30c0-9-14-10-14 1 0 9 14 16 14 22 0-6 14-13 14-22 0-11-14-10-14-1z" fill="${R}"/><path d="M44 44h14l5-14 7 28 6-36 6 22h34" fill="none" stroke="${I}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`],
+    revive:["re-（再び）＋viv（生命）",`<path d="M6 72h108" stroke="${G}" stroke-width="2"/><path d="M24 72c0-14 2-24 12-30" fill="none" stroke="${G}" stroke-width="3" stroke-linecap="round"/><circle cx="39" cy="46" r="6" fill="${G}"/><path d="M50 40h18m-6-6 6 6-6 6" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 72V34" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M90 58c8-2 12-8 12-12-8 0-12 6-12 12z" fill="${I}"/><g fill="${R}"><circle cx="90" cy="19" r="6"/><circle cx="99" cy="26" r="6"/><circle cx="81" cy="26" r="6"/><circle cx="85" cy="35" r="5.5"/><circle cx="95" cy="35" r="5.5"/></g><circle cx="90" cy="28" r="4.5" fill="#fff"/>`],
+    essence:["しぼり出した一滴＝本質",`<ellipse cx="60" cy="24" rx="28" ry="16" fill="${L}" stroke="${I}" stroke-width="2.5"/><path d="M42 18c6-4 13-5 19-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M60 43v8" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 4"/><path d="M60 54c-6 8-8 11-8 15a8 8 0 0 0 16 0c0-4-2-7-8-15z" fill="${R}"/>`],
+    chain:["1つも欠かせない",`<g fill="none" stroke-width="6"><rect x="6" y="28" width="42" height="24" rx="12" stroke="${G}"/><rect x="72" y="28" width="42" height="24" rx="12" stroke="${G}"/><rect x="37" y="28" width="46" height="24" rx="12" stroke="${R}"/></g>`],
+    sign:["sign（印）を付けるほど重要",`<rect x="20" y="6" width="80" height="68" rx="4" fill="#fff" stroke="${I}" stroke-width="2.5"/><path d="M42 20h46M42 52h40M42 64h44" stroke="${G}" stroke-width="4" stroke-linecap="round"/><path d="M42 36h44" stroke="${I}" stroke-width="4" stroke-linecap="round"/><ellipse cx="66" cy="36" rx="28" ry="9" fill="none" stroke="${R}" stroke-width="2.5"/><path d="M25 35l3 4 6-9" fill="none" stroke="${R}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`],
+    domino:["倒れた先＝結果",`<path d="M6 70h108" stroke="${G}" stroke-width="2"/><g fill="${I}"><rect x="14" y="34" width="10" height="36" rx="2" transform="rotate(40 24 70)"/><rect x="38" y="34" width="10" height="36" rx="2" transform="rotate(30 48 70)"/><rect x="62" y="34" width="10" height="36" rx="2" transform="rotate(16 72 70)"/></g><rect x="88" y="34" width="10" height="36" rx="2" fill="${R}"/>`],
+    tally:["数に入れる → 重要である",`<path d="M22 18v46M34 18v46M46 18v46M58 18v46M14 56l52-30" stroke="${I}" stroke-width="4" stroke-linecap="round"/><path d="M84 18v46M96 41h16m-8-8v16" stroke="${R}" stroke-width="4" stroke-linecap="round"/>`],
+    common:["重なる部分＝共通",`<path d="M60 15.75A28 28 0 0 1 60 64.25A28 28 0 0 1 60 15.75z" fill="${R}"/><circle cx="46" cy="40" r="28" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="74" cy="40" r="28" fill="none" stroke="${I}" stroke-width="2.5"/>`],
+    extra:["extra-（外）＋ordinary",`<path d="M4 34h112M4 60h112" stroke="${I}" stroke-width="2.5"/><g fill="${G}"><circle cx="16" cy="47" r="6"/><circle cx="34" cy="47" r="6"/><circle cx="52" cy="47" r="6"/><circle cx="70" cy="47" r="6"/><circle cx="88" cy="47" r="6"/></g><circle cx="104" cy="15" r="9" fill="${R}"/>`],
+    mark:["線を引いて目立たせる",`<path d="M14 16h92M14 70h70" stroke="${G}" stroke-width="5" stroke-linecap="round"/><rect x="8" y="31" width="104" height="18" rx="3" fill="${R}" opacity=".25"/><path d="M14 40h92" stroke="${I}" stroke-width="5" stroke-linecap="round"/><path d="M12 55h96" stroke="${R}" stroke-width="3" stroke-linecap="round"/>`],
+    stress:["圧迫 → ストレス／強調",`<rect x="38" y="6" width="44" height="18" rx="3" fill="${I}"/><path d="M26 8v14m-5-5 5 5 5-5M94 8v14m-5-5 5 5 5-5" fill="none" stroke="${R}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="40,27 80,33 40,39 80,45 40,51 80,57 40,63" fill="none" stroke="${I}" stroke-width="3" stroke-linejoin="round"/><path d="M28 68h64" stroke="${I}" stroke-width="3" stroke-linecap="round"/>`],
+    neglect:["水やりを忘れて放置",`<path d="M54 56h36l-5 18H59z" fill="${G}"/><path d="M72 56c0-20 6-30 16-28 6 2 6 10 2 16" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="47" r="5" fill="${G}"/><path d="M73 44c-6 0-12 4-14 10 7 0 12-4 14-10z" fill="${G}"/><circle cx="28" cy="30" r="14" fill="none" stroke="${R}" stroke-width="2.5"/><path d="M28 21v9l6 4" fill="none" stroke="${R}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    ignore:["わざと聞かない",`<path d="M8 12h40a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H26l-10 9v-9H8a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6z" fill="${R}"/><path d="M28 19v12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="28" cy="37" r="2.4" fill="#fff"/><circle cx="88" cy="32" r="13" fill="${I}"/><path d="M100 29l7 4-7 4z" fill="${I}"/><path d="M70 74c0-14 8-24 18-24s18 10 18 24z" fill="${I}"/>`],
+    min:["min（突き出る）",`<path d="M2 74 22 44 42 74zM78 74 98 42 118 74z" fill="${G}"/><path d="M30 74 60 8 90 74z" fill="${R}"/><path d="M60 8 52 26 58 22 63 28 68 25z" fill="#fff" opacity=".85"/>`],
+    prim:["prim（第1の）",`<rect x="12" y="40" width="32" height="34" fill="${G}"/><rect x="44" y="20" width="32" height="54" fill="${R}"/><rect x="76" y="50" width="32" height="24" fill="${G}"/><g font-family="sans-serif" font-weight="700" font-size="16" fill="#fff" text-anchor="middle"><text x="28" y="62">2</text><text x="60" y="44">1</text><text x="92" y="67">3</text></g>`],
+    size:["左 tiny：大きさ／右 slight：程度",`<circle cx="30" cy="42" r="24" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="30" cy="42" r="3" fill="${R}"/><path d="M64 62a26 26 0 0 1 52 0" fill="none" stroke="${I}" stroke-width="2.5"/><path d="M64 62h5" stroke="${I}" stroke-width="2.5"/><path d="M90 62 70 53" stroke="${R}" stroke-width="3" stroke-linecap="round"/><circle cx="90" cy="62" r="3.5" fill="${I}"/>`],
+    one:["uni-（1つ）→ 唯一の・特有の",`<g fill="${G}"><rect x="8" y="31" width="16" height="16" rx="3"/><rect x="30" y="31" width="16" height="16" rx="3"/><rect x="52" y="31" width="16" height="16" rx="3"/><rect x="74" y="31" width="16" height="16" rx="3"/></g><path d="M104 22l4.5 9.5 10.5 1.3-7.7 7.2 2 10.4-9.3-5.1-9.3 5.1 2-10.4-7.7-7.2 10.5-1.3z" fill="${R}"/>`],
+    partgen:["左 particular（その1つ）／右 general（全体）",`<g fill="${G}"><circle cx="14" cy="28" r="5"/><circle cx="30" cy="28" r="5"/><circle cx="46" cy="28" r="5"/><circle cx="14" cy="46" r="5"/><circle cx="46" cy="46" r="5"/><circle cx="74" cy="30" r="5"/><circle cx="90" cy="30" r="5"/><circle cx="106" cy="30" r="5"/><circle cx="74" cy="48" r="5"/><circle cx="90" cy="48" r="5"/><circle cx="106" cy="48" r="5"/></g><circle cx="30" cy="46" r="5" fill="${R}"/><path d="M30 72V58m-5 5 5-5 5 5" fill="none" stroke="${R}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="90" cy="39" rx="27" ry="21" fill="none" stroke="${R}" stroke-width="2.5"/><path d="M60 8v64" stroke="${G}" stroke-width="1.5" stroke-dasharray="3 3"/>`],
+    spec:["spec（見る）→ 1つに決める",`<g fill="${G}"><circle cx="16" cy="40" r="6"/><circle cx="36" cy="40" r="6"/><circle cx="96" cy="40" r="6"/></g><circle cx="64" cy="36" r="6" fill="${R}"/><circle cx="64" cy="36" r="17" fill="none" stroke="${I}" stroke-width="3"/><path d="M76 48l14 14" stroke="${I}" stroke-width="5" stroke-linecap="round"/>`],
+    dist:["dis-（分ける）→ 区別する",`<g fill="${G}"><circle cx="20" cy="26" r="7"/><circle cx="38" cy="44" r="7"/><circle cx="18" cy="58" r="7"/></g><g fill="${R}"><path d="M82 18l9 15H73z"/><path d="M98 38l9 15H89z"/><path d="M78 50l9 15H69z"/></g><path d="M58 8v64" stroke="${I}" stroke-width="3" stroke-linecap="round"/>`],
+    fin:["fin（境界）→ 境界をはっきり決める",`<rect x="16" y="14" width="88" height="52" rx="4" fill="${L}" stroke="${R}" stroke-width="3.5"/><g fill="${G}"><circle cx="40" cy="34" r="5"/><circle cx="62" cy="46" r="5"/><circle cx="82" cy="30" r="5"/></g>`],
+    blur:["輪郭がぼやけている",`<g fill="${I}"><circle cx="60" cy="40" r="32" opacity=".08"/><circle cx="60" cy="40" r="26" opacity=".12"/><circle cx="60" cy="40" r="20" opacity=".18"/><circle cx="60" cy="40" r="14" opacity=".25"/><circle cx="60" cy="40" r="8" opacity=".3"/></g>`],
+    ambi:["ambi-（両方）→ どちらともとれる",`<path d="M60 22v52" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M60 14h34l10 9-10 9H60z" fill="${R}"/><path d="M60 36H26l-10 9 10 9h34z" fill="${G}"/><path d="M50 74h20" stroke="${I}" stroke-width="3" stroke-linecap="round"/>`],
+    clear:["はっきり見える → 明白な",`<path d="M6 40c10-14 22-20 32-20s22 6 32 20c-10 14-22 20-32 20S16 54 6 40z" fill="#fff" stroke="${I}" stroke-width="2.5"/><circle cx="38" cy="40" r="9" fill="${I}"/><path d="M78 40h12M84 26l8-6M84 54l8 6" stroke="${G}" stroke-width="2.5" stroke-linecap="round"/><circle cx="106" cy="40" r="9" fill="${R}"/>`],
+    spect:["re-（振り返って）＋spect（見る）",`<path d="M44 40c8-11 17-16 25-16s17 5 25 16c-8 11-17 16-25 16s-17-5-25-16z" fill="#fff" stroke="${I}" stroke-width="2.5"/><circle cx="69" cy="40" r="7" fill="${I}"/><path d="M40 30c-14-14-30-6-30 10s14 22 26 14" fill="none" stroke="${R}" stroke-width="3" stroke-linecap="round"/><path d="M30 48l7 6-9 3" fill="none" stroke="${R}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`],
+    aspect:["見える面 → 側面",`<path d="M60 10l34 14v34L60 72 26 58V24z" fill="${L}" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 24l34 14 34-14M60 38v34" fill="none" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 38l34-14v34L60 72z" fill="${R}" opacity=".85"/>`],
+    target:["中心をぴったり射る → 正確な",`<circle cx="52" cy="40" r="30" fill="#fff" stroke="${I}" stroke-width="2.5"/><circle cx="52" cy="40" r="19" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="52" cy="40" r="8" fill="${R}"/><path d="M52 40l58-26" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M104 10l8 3-3 8" fill="none" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/>`],
+    build:["struct（積み上げる・建てる）",`<path d="M6 74h108" stroke="${G}" stroke-width="2"/><g fill="${G}" stroke="#fff" stroke-width="2"><rect x="20" y="56" width="26" height="18"/><rect x="46" y="56" width="26" height="18"/><rect x="72" y="56" width="26" height="18"/><rect x="33" y="38" width="26" height="18"/><rect x="59" y="38" width="26" height="18"/></g><rect x="46" y="20" width="26" height="18" fill="${R}" stroke="#fff" stroke-width="2"/>`],
+    destroy:["de-（反対）＋struct → 壊す",`<path d="M6 74h108" stroke="${G}" stroke-width="2"/><g fill="${G}" stroke="#fff" stroke-width="2"><rect x="16" y="56" width="26" height="18"/><rect x="42" y="56" width="26" height="18"/><rect x="74" y="58" width="26" height="16" transform="rotate(12 87 66)"/></g><rect x="52" y="26" width="24" height="16" fill="${R}" transform="rotate(-28 64 34)"/><rect x="86" y="18" width="20" height="14" fill="${G}" transform="rotate(35 96 25)"/><path d="M40 20l-6-8M30 30l-9-3" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/>`],
+    stand:["sta / stit（立つ・立てる）",`<path d="M10 72h100" stroke="${I}" stroke-width="3" stroke-linecap="round"/><rect x="48" y="16" width="24" height="56" fill="${R}"/><rect x="42" y="10" width="36" height="8" rx="2" fill="${I}"/><rect x="42" y="66" width="36" height="6" fill="${I}"/>`],
+    swap:["sub-（代わりに）＋stitute（立てる）",`<rect x="10" y="28" width="28" height="28" rx="4" fill="${G}"/><rect x="82" y="28" width="28" height="28" rx="4" fill="${R}"/><path d="M38 30c12-14 32-14 44 0" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/><path d="M76 22l6 8-9 2" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M82 54c-12 14-32 14-44 0" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/><path d="M44 62l-6-8 9-2" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    under:["sub-（下に）",`<rect x="24" y="8" width="72" height="30" rx="4" fill="${G}"/><path d="M60 42v10" stroke="${I}" stroke-width="2.5" stroke-dasharray="3 3"/><rect x="46" y="56" width="28" height="18" rx="3" fill="${R}"/>`],
+    base:["fund / found（底・土台）",`<path d="M30 40l30-24 30 24v24H30z" fill="${L}" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><rect x="52" y="46" width="16" height="18" fill="${G}"/><rect x="18" y="64" width="84" height="12" fill="${R}"/>`],
+    surface:["super-（上）→ 表面だけの",`<rect x="14" y="20" width="92" height="50" fill="${L}"/><path d="M14 36h92M14 52h92" stroke="${G}" stroke-width="1.5"/><rect x="14" y="14" width="92" height="8" fill="${R}"/>`],
+    above:["super-（上に・超えて）",`<path d="M40 24c6-8 13-12 20-12s14 4 20 12c-6 8-13 12-20 12s-14-4-20-12z" fill="#fff" stroke="${I}" stroke-width="2.5"/><circle cx="60" cy="24" r="5" fill="${I}"/><path d="M60 40v14m-5-5 5 5 5-5" fill="none" stroke="${R}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="20" y="62" width="80" height="12" rx="2" fill="${G}"/>`],
+    core:["中心・核心",`<circle cx="60" cy="40" r="32" fill="${L}" stroke="${I}" stroke-width="2.5"/><circle cx="60" cy="40" r="20" fill="none" stroke="${G}" stroke-width="2"/><circle cx="60" cy="40" r="9" fill="${R}"/>`],
+    inout:["内側（internal）／外側（external）",`<rect x="24" y="14" width="56" height="52" rx="4" fill="${L}" stroke="${I}" stroke-width="2.5"/><circle cx="52" cy="40" r="8" fill="${R}"/><circle cx="100" cy="40" r="8" fill="${G}"/>`],
+    center:["con-＋center → 1点に集める",`<circle cx="60" cy="40" r="7" fill="${R}"/><g stroke="${I}" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M14 12l30 18M106 12L76 30M14 68l30-18M106 68L76 50"/></g><g fill="${I}"><path d="M46 31l-9 0 5-7z"/><path d="M74 31l9 0-5-7z"/><path d="M46 49l-9 0 5 7z"/><path d="M74 49l9 0-5 7z"/></g>`],
+    parts:["com-（共に）＋pose / pon（置く）",`<rect x="26" y="18" width="34" height="22" fill="${G}" stroke="#fff" stroke-width="2"/><rect x="60" y="18" width="34" height="22" fill="${R}" stroke="#fff" stroke-width="2"/><rect x="26" y="40" width="34" height="22" fill="${R}" opacity=".55" stroke="#fff" stroke-width="2"/><rect x="60" y="40" width="34" height="22" fill="${G}" stroke="#fff" stroke-width="2"/><rect x="26" y="18" width="68" height="44" fill="none" stroke="${I}" stroke-width="2.5"/>`],
+    consist:["一貫している（上）／矛盾している（下）",`<g stroke="${I}" stroke-width="3" stroke-linecap="round" fill="none"><path d="M10 22h22m-6-5 6 5-6 5M44 22h22m-6-5 6 5-6 5M78 22h22m-6-5 6 5-6 5"/><path d="M10 58h22m-6-5 6 5-6 5M78 58h22m-6-5 6 5-6 5"/></g><path d="M66 58H44m6-5-6 5 6 5" fill="none" stroke="${R}" stroke-width="3" stroke-linecap="round"/>`],
+    org:["組織する",`<rect x="48" y="8" width="24" height="16" rx="3" fill="${R}"/><path d="M60 24v10M24 34h72M24 34v10M60 34v10M96 34v10" fill="none" stroke="${I}" stroke-width="2.5"/><g fill="${G}"><rect x="12" y="44" width="24" height="16" rx="3"/><rect x="48" y="44" width="24" height="16" rx="3"/><rect x="84" y="44" width="24" height="16" rx="3"/></g>`],
+    tangle:["plex / plic（折り重ねる）→ 複雑な",`<path d="M10 40c10-30 30 30 40 0s-20-26 10-20 30 40 10 40-30-34 0-30 40 30 50 10" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="40" r="5" fill="${R}"/>`],
+    reveal:["re-（取り去る）＋veal（ベール）",`<path d="M8 10h104" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M12 10c4 20 0 40 6 60h10c-6-20-2-40 2-60z" fill="${G}"/><path d="M108 10c-4 20 0 40-6 60H92c6-20 2-40-2-60z" fill="${G}"/><circle cx="60" cy="44" r="14" fill="${R}"/>`],
+    conceal:["すっかり隠す",`<circle cx="74" cy="30" r="12" fill="${R}"/><rect x="34" y="34" width="64" height="40" rx="4" fill="${G}"/><path d="M34 34h64" stroke="${I}" stroke-width="2.5"/>`],
+    expose:["ex-（外に）＋pose（置く）→ さらす",`<circle cx="94" cy="20" r="11" fill="${R}"/><g stroke="${R}" stroke-width="2.5" stroke-linecap="round"><path d="M94 2v4M94 34v4M76 20h4M108 20h4M81 7l3 3M107 33l-3-3"/></g><path d="M80 36 56 52" stroke="${R}" stroke-width="2" stroke-dasharray="3 4"/><rect x="18" y="50" width="38" height="24" rx="3" fill="${G}"/><path d="M8 74h70" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/>`],
+    impose:["im-（上に）＋pose（置く）→ 課す",`<rect x="36" y="6" width="48" height="22" rx="3" fill="${R}"/><path d="M60 30v6m-4-4 4 4 4-4" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/><circle cx="60" cy="46" r="8" fill="${I}"/><path d="M44 76c0-12 7-20 16-20s16 8 16 20z" fill="${I}"/>`],
+    divide:["di-（分けて）→ 分割する",`<path d="M58 40V12a28 28 0 0 0 0 56z" fill="${G}"/><path d="M62 40V12a28 28 0 0 1 0 56z" fill="${R}" transform="translate(6 0)"/><path d="M60 4v72" stroke="${I}" stroke-width="2.5" stroke-dasharray="4 4"/>`],
+    diffuse:["dif-（散らして）→ 広がる",`<circle cx="60" cy="40" r="8" fill="${R}"/><g fill="${R}" opacity=".55"><circle cx="34" cy="22" r="4"/><circle cx="88" cy="20" r="4"/><circle cx="96" cy="52" r="4"/><circle cx="28" cy="58" r="4"/><circle cx="60" cy="10" r="4"/><circle cx="62" cy="70" r="4"/><circle cx="12" cy="38" r="3"/><circle cx="110" cy="36" r="3"/></g><g stroke="${G}" stroke-width="2" stroke-linecap="round"><path d="M52 34l-10-6M68 34l12-8M68 46l14 6M52 46l-14 8"/></g>`],
+    bend:["曲げる",`<path d="M14 66c20 0 30-6 38-22s16-30 52-30" fill="none" stroke="${R}" stroke-width="8" stroke-linecap="round"/><path d="M14 74h92" stroke="${G}" stroke-width="2"/>`],
+    incline:["cline（傾く）→ 気持ちが傾く",`<path d="M10 70 110 30" stroke="${I}" stroke-width="4" stroke-linecap="round"/><path d="M10 70h100" stroke="${G}" stroke-width="2"/><circle cx="74" cy="36" r="8" fill="${R}"/><path d="M58 40l-10 4" stroke="${R}" stroke-width="2.5" stroke-linecap="round"/>`],
+    lean:["寄りかかる",`<rect x="92" y="6" width="12" height="70" fill="${G}"/><circle cx="76" cy="20" r="8" fill="${I}"/><path d="M84 28 50 74" stroke="${R}" stroke-width="8" stroke-linecap="round"/><path d="M6 76h86" stroke="${G}" stroke-width="2"/>`],
+    erect:["e-（上へ）＋rect（まっすぐ）",`<rect x="52" y="22" width="16" height="52" fill="${R}"/><path d="M60 18V6m-6 6 6-6 6 6" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 74h80" stroke="${I}" stroke-width="3" stroke-linecap="round"/>`],
+    emit:["e-（外へ）＋mit（送る）→ 放出する",`<rect x="40" y="36" width="18" height="38" fill="${G}"/><path d="M20 74h80" stroke="${I}" stroke-width="2.5"/><g fill="${R}" opacity=".7"><circle cx="54" cy="26" r="7"/><circle cx="68" cy="16" r="8"/><circle cx="86" cy="10" r="7"/></g><path d="M96 26l12-6m-8-2 8 2-3 7" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    absorb:["吸い込む → 熱中する",`<rect x="34" y="40" width="52" height="32" rx="6" fill="${L}" stroke="${I}" stroke-width="2.5"/><g fill="${G}"><circle cx="48" cy="54" r="3"/><circle cx="62" cy="62" r="3"/><circle cx="74" cy="52" r="3"/></g><g fill="${R}"><path d="M40 8c-4 6-6 9-6 11a6 6 0 0 0 12 0c0-2-2-5-6-11z"/><path d="M60 14c-4 6-6 9-6 11a6 6 0 0 0 12 0c0-2-2-5-6-11z"/><path d="M80 8c-4 6-6 9-6 11a6 6 0 0 0 12 0c0-2-2-5-6-11z"/></g>`],
+    attract:["at-（〜へ）＋tract（引く）",`<path d="M20 20h16v26a10 10 0 0 0 20 0V20h16v26a26 26 0 0 1-52 0z" fill="${R}"/><rect x="20" y="20" width="16" height="8" fill="${G}"/><rect x="56" y="20" width="16" height="8" fill="${G}"/><g fill="${I}"><circle cx="92" cy="30" r="4"/><circle cx="104" cy="46" r="4"/><circle cx="90" cy="58" r="4"/></g><g stroke="${I}" stroke-width="2" stroke-dasharray="2 3"><path d="M86 32l-10 4M98 46H82M84 56l-8-4"/></g>`],
+    extract:["ex-（外へ）＋tract（引く）",`<path d="M10 52h100" stroke="${I}" stroke-width="2.5"/><rect x="10" y="52" width="100" height="24" fill="${L}"/><path d="M52 20h16v22c0 6-3 10-8 10s-8-4-8-10z" fill="${R}"/><path d="M60 16V4m-6 6 6-6 6 6" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 52v18" stroke="${G}" stroke-width="3" stroke-dasharray="3 3"/>`],
+    aim:["狙う",`<circle cx="90" cy="40" r="22" fill="#fff" stroke="${I}" stroke-width="2.5"/><circle cx="90" cy="40" r="12" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="90" cy="40" r="4" fill="${R}"/><path d="M8 40h38" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M40 33l8 7-8 7" fill="none" stroke="${I}" stroke-width="3" stroke-linejoin="round"/><path d="M52 40h28" stroke="${R}" stroke-width="2" stroke-dasharray="3 4"/>`],
+    penetrate:["奥まで突き通す",`<g fill="${G}"><rect x="40" y="10" width="8" height="60"/><rect x="58" y="10" width="8" height="60"/><rect x="76" y="10" width="8" height="60"/></g><path d="M8 40h102" stroke="${R}" stroke-width="4" stroke-linecap="round"/><path d="M102 32l10 8-10 8" fill="none" stroke="${R}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`],
+    insert:["差し込む",`<rect x="18" y="30" width="84" height="40" rx="4" fill="${G}"/><rect x="46" y="28" width="40" height="5" fill="${I}"/><rect x="50" y="2" width="32" height="30" rx="2" fill="${R}"/><path d="M36 10v14m-5-5 5 5 5-5" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    grab:["つかむ",`<circle cx="78" cy="40" r="13" fill="${R}"/><path d="M20 30c14-8 30-10 46-6l6 4-6 6c-10-2-18-2-24 0M20 50c14 8 30 10 46 6l6-4-6-6" fill="none" stroke="${I}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 40h14" stroke="${I}" stroke-width="10" stroke-linecap="round"/>`],
+    drag:["引きずる",`<rect x="70" y="44" width="40" height="28" rx="3" fill="${R}"/><path d="M70 56 22 34" stroke="${I}" stroke-width="2.5"/><circle cx="18" cy="24" r="7" fill="${I}"/><path d="M14 34c-4 10-6 22-6 38" stroke="${I}" stroke-width="6" stroke-linecap="round"/><g stroke="${G}" stroke-width="2" stroke-linecap="round"><path d="M114 52h4M114 60h4M114 68h4"/></g><path d="M4 74h114" stroke="${G}" stroke-width="2"/>`],
+    stick:["くっつく・くっつける",`<rect x="14" y="24" width="44" height="34" rx="3" fill="${G}"/><rect x="58" y="24" width="44" height="34" rx="3" fill="${R}"/><rect x="48" y="18" width="20" height="46" rx="2" fill="#fff" opacity=".9" stroke="${I}" stroke-width="1.5"/>`],
+    detach:["de-（離す）→ 切り離す",`<rect x="10" y="24" width="40" height="34" rx="3" fill="${G}"/><rect x="70" y="24" width="40" height="34" rx="3" fill="${R}"/><path d="M54 41h-8m4-4-4 4 4 4M66 41h8m-4-4 4 4-4 4" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    copy:["まねる",`<path d="M20 60l14-36 14 36z" fill="${R}"/><path d="M72 60l14-36 14 36z" fill="none" stroke="${R}" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M52 44h14m-5-5 5 5-5 5" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    fold:["折る／開く",`<path d="M14 20h40v44H14z" fill="${L}" stroke="${I}" stroke-width="2"/><path d="M54 20l26 10v44l-26-10z" fill="${R}" opacity=".8"/><path d="M84 46c10-14 20-14 28 0" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/><path d="M106 40l6 6-8 2" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    tear:["引き裂く",`<path d="M14 12h40l-6 10 8 8-8 10 6 10-6 10 6 12H14z" fill="${L}" stroke="${I}" stroke-width="2"/><path d="M106 12H70l-6 10 8 8-8 10 6 10-6 10 6 12h36z" fill="${R}" opacity=".85"/>`],
+    mold:["型に入れて形づくる",`<path d="M16 40h88v30H16z" fill="${G}"/><path d="M38 40c0 16 44 16 44 0" fill="${L}" stroke="${I}" stroke-width="2"/><path d="M40 10c0 14 40 14 40 0z" fill="${R}"/><path d="M60 22v10m-5-5 5 5 5-5" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    distort:["dis-＋tort（ねじる）→ 歪める",`<rect x="10" y="16" width="40" height="48" fill="none" stroke="${G}" stroke-width="2.5"/><path d="M10 40h40M30 16v48" stroke="${G}" stroke-width="2"/><path d="M70 16c14 6 26-6 40 0-6 16 6 32 0 48-14-6-26 6-40 0 6-16-6-32 0-48z" fill="none" stroke="${R}" stroke-width="2.5"/><path d="M72 42c12-8 24 8 36-2M90 18c-8 14 8 28 0 44" fill="none" stroke="${R}" stroke-width="2"/>`],
+    expand:["ex-（外へ）＋pand（広げる）",`<circle cx="60" cy="40" r="16" fill="${R}"/><circle cx="60" cy="40" r="28" fill="none" stroke="${G}" stroke-width="2" stroke-dasharray="4 4"/><g stroke="${I}" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M80 40h18m-5-5 5 5-5 5M40 40H22m5-5-5 5 5 5M60 20V6m-5 5 5-5 5 5M60 60v14m-5-5 5 5 5-5"/></g>`],
+    shrink:["縮む",`<circle cx="60" cy="40" r="10" fill="${R}"/><circle cx="60" cy="40" r="28" fill="none" stroke="${G}" stroke-width="2" stroke-dasharray="4 4"/><g stroke="${I}" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M96 40H76m5-5-5 5 5 5M24 40h20m-5-5 5 5-5 5"/></g>`],
+    gather:["集める",`<g fill="${G}"><circle cx="12" cy="14" r="5"/><circle cx="108" cy="12" r="5"/><circle cx="10" cy="66" r="5"/><circle cx="110" cy="68" r="5"/></g><g fill="${R}"><circle cx="54" cy="36" r="6"/><circle cx="66" cy="36" r="6"/><circle cx="60" cy="47" r="6"/></g><g stroke="${I}" stroke-width="2" stroke-dasharray="3 3"><path d="M18 18l26 12M102 16l-26 14M16 62l30-12M104 64l-30-12"/></g>`],
+    cram:["詰め込む",`<rect x="24" y="30" width="72" height="44" rx="3" fill="${L}" stroke="${I}" stroke-width="2.5"/><g fill="${R}"><circle cx="40" cy="58" r="10"/><circle cx="62" cy="56" r="11"/><circle cx="82" cy="58" r="10"/><circle cx="50" cy="36" r="10"/><circle cx="72" cy="34" r="10"/></g><path d="M60 4v14m-5-5 5 5 5-5" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`],
+    rotate:["回転する",`<circle cx="60" cy="40" r="10" fill="${R}"/><path d="M60 12a28 28 0 1 1-26 18" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round"/><path d="M28 22l6 8 8-5" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`],
+    twist:["ひねる",`<path d="M10 30c20 0 20 20 40 20s20-20 40-20 20 20 20 20" fill="none" stroke="${R}" stroke-width="7" stroke-linecap="round"/><path d="M10 50c20 0 20-20 40-20s20 20 40 20" fill="none" stroke="${G}" stroke-width="7" stroke-linecap="round"/>`],
+    stir:["かき回す",`<path d="M30 30h60l-6 42H36z" fill="${L}" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="60" cy="42" rx="20" ry="5" fill="none" stroke="${R}" stroke-width="2.5"/><path d="M76 6 60 44" stroke="${I}" stroke-width="3.5" stroke-linecap="round"/>`],
+    upset:["ひっくり返す → 動揺させる",`<path d="M30 30l52 14-10 30-44-12z" fill="${L}" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 74c10-6 24-4 40 0s30 2 40-2" fill="none" stroke="${R}" stroke-width="5" stroke-linecap="round"/><path d="M90 20l8-8M98 30l10-2" stroke="${I}" stroke-width="2.5" stroke-linecap="round"/>`],
+    explode:["一気に外へはじける",`<path d="M60 8l8 18 18-10-6 20 20 4-18 10 12 16-20-4-2 20-12-16-12 16-2-20-20 4 12-16-18-10 20-4-6-20 18 10z" fill="${R}"/><circle cx="60" cy="40" r="8" fill="#fff"/>`],
+    melt:["溶ける",`<path d="M36 18h40v28c0 8-6 10-10 6s-8 4-12 2-6-6-10-2-8-2-8-8z" fill="${L}" stroke="${I}" stroke-width="2.5" stroke-linejoin="round"/><path d="M58 58c-4 6-6 9-6 11a6 6 0 0 0 12 0c0-2-2-5-6-11z" fill="${R}"/><path d="M14 74h92" stroke="${G}" stroke-width="2"/><ellipse cx="60" cy="74" rx="26" ry="3" fill="${R}" opacity=".35"/>`],
+    leak:["漏れる",`<rect x="8" y="22" width="104" height="16" rx="3" fill="${G}"/><path d="M60 38v6" stroke="${I}" stroke-width="2"/><g fill="${R}"><path d="M60 46c-3 5-5 7-5 9a5 5 0 0 0 10 0c0-2-2-4-5-9z"/><path d="M60 62c-2 4-3 5-3 7a3 3 0 0 0 6 0c0-2-1-3-3-7z" opacity=".7"/></g>`],
+    bind:["str（縛る）",`<rect x="34" y="12" width="52" height="60" rx="4" fill="${L}" stroke="${I}" stroke-width="2"/><g fill="none" stroke="${R}" stroke-width="4"><path d="M30 26l60 8M30 42l60 8M30 58l60 8"/></g><path d="M90 66c10 0 14 4 18 10" fill="none" stroke="${R}" stroke-width="4" stroke-linecap="round"/>`],
+    stretch:["tend / tens（伸ばす・張る）",`<circle cx="14" cy="40" r="5" fill="${I}"/><circle cx="106" cy="40" r="5" fill="${I}"/><path d="M14 40h92" stroke="${R}" stroke-width="4"/><g stroke="${I}" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M40 24H22m5-5-5 5 5 5M80 24h18m-5-5 5 5-5 5"/></g>`],
+    intense:["in-（中へ）＋tens（張る）→ 激しい",`<path d="M60 10c12 14 22 24 22 38a22 22 0 0 1-44 0c0-8 4-14 8-18 2 8 6 10 8 10 0-12 2-20 6-30z" fill="${R}"/><path d="M60 44c5 6 8 10 8 15a8 8 0 0 1-16 0c0-5 3-9 8-15z" fill="#fff" opacity=".8"/>`],
+    force:["力で押す",`<rect x="74" y="26" width="34" height="34" rx="3" fill="${G}"/><path d="M10 43h50" stroke="${R}" stroke-width="10" stroke-linecap="round"/><path d="M54 30l16 13-16 13z" fill="${R}"/><path d="M4 66h114" stroke="${G}" stroke-width="2"/>`],
+    drive:["pel（駆り立てる）→ 強いる",`<circle cx="76" cy="22" r="8" fill="${I}"/><path d="M76 32 70 56M70 56l-8 18M70 56l10 16M74 40l12 8M74 40l-10 6" stroke="${I}" stroke-width="4" stroke-linecap="round"/><g stroke="${R}" stroke-width="3" stroke-linecap="round" fill="none"><path d="M16 30h30m-6-6 6 6-6 6M10 46h34m-6-6 6 6-6 6M16 62h28m-6-6 6 6-6 6"/></g>`],
+    tie:["lig（縛る）→ 義務づける",`<rect x="16" y="10" width="10" height="64" fill="${G}"/><circle cx="84" cy="26" r="8" fill="${I}"/><path d="M84 36v24M84 60l-8 14M84 60l8 14" stroke="${I}" stroke-width="4" stroke-linecap="round"/><path d="M26 30c20 4 34 10 52 14" fill="none" stroke="${R}" stroke-width="3"/><path d="M76 40c4 4 12 4 16 0" fill="none" stroke="${R}" stroke-width="3"/>`],
+    hand:["自分から手を挙げる",`<circle cx="52" cy="34" r="10" fill="${I}"/><path d="M36 76c0-14 7-24 16-24s16 10 16 24z" fill="${I}"/><path d="M64 54 80 20" stroke="${R}" stroke-width="7" stroke-linecap="round"/><circle cx="82" cy="14" r="7" fill="${R}"/>`],
+    open:["縛りを解いて放つ → 自由",`<path d="M18 74V30a22 22 0 0 1 44 0v44" fill="none" stroke="${G}" stroke-width="2.5"/><path d="M30 74V24M40 74V20M50 74V24" stroke="${G}" stroke-width="2"/><path d="M62 74l12-26" stroke="${G}" stroke-width="2.5"/><path d="M84 30c6-8 14-8 18-4-6 0-8 4-8 6 6-2 12 0 14 4-8 0-14 4-20 2z" fill="${R}"/><path d="M14 74h56" stroke="${I}" stroke-width="2.5"/>`],
+    cage:["cap（つかむ）→ 捕らえる",`<path d="M30 74V30a30 30 0 0 1 60 0v44" fill="none" stroke="${I}" stroke-width="2.5"/><path d="M45 74V12M60 74V8M75 74V12" stroke="${I}" stroke-width="2"/><path d="M26 74h68" stroke="${I}" stroke-width="3"/><ellipse cx="62" cy="54" rx="10" ry="7" fill="${R}"/><circle cx="70" cy="47" r="5" fill="${R}"/>`],
+    ban:["禁止",`<circle cx="60" cy="40" r="30" fill="#fff" stroke="${R}" stroke-width="7"/><path d="M39 19l42 42" stroke="${R}" stroke-width="7"/>`],
+    ok:["per-（通して）＋mit（送る）→ 許可",`<path d="M8 74h104" stroke="${G}" stroke-width="2"/><rect x="18" y="24" width="8" height="50" fill="${I}"/><path d="M26 30l34 -12" stroke="${G}" stroke-width="6" stroke-linecap="round"/><path d="M70 44l10 10 22-24" fill="none" stroke="${R}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`],
+    bear:["tol（耐える）→ 受け入れる",`<rect x="38" y="8" width="44" height="22" rx="3" fill="${R}"/><circle cx="60" cy="40" r="8" fill="${I}"/><path d="M60 48v14M60 62l-9 14M60 62l9 14M48 30l-4 14M72 30l4 14" stroke="${I}" stroke-width="4" stroke-linecap="round"/>`]
+  };
+})();
+const picHTML = k => { const p = Object.prototype.hasOwnProperty.call(PIC, k) ? PIC[k] : null; return p ? '<figure class="tpic"><svg viewBox="0 0 120 80" role="img" aria-label="' + esc(p[0]) + '">' + p[1] + '</svg><figcaption>' + esc(p[0]) + '</figcaption></figure>' : ''; };
+const yrCount = c => c.y ? c.y.split("　").reduce((n, p) => n + p.replace(/^\S+ /, "").split("・").length, 0) : 0;
+
+/* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない） */
+/* アカウント側は16の文書に分けて保存する。1つの文書には256KiBまでしか入らず、
+   11/26に1つの文書（srs）がほぼ上限に達してから保存が止まっていたため。srs は読み込みだけ続ける */
+let SRS = lsGet(LSKEY);
+const NSH = 16;
+const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
+const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const synced = Array.from({length: NSH}, () => ({}));   // 各文書に入っていると分かっている記録（キーごと）
+let shardRefs = null, writing = false, dirty = false;
+function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
+function dirtyShards(){
+  const s = new Set();
+  for (const k in SRS) { const i = shardOf(k); if (!s.has(i) && synced[i][k] !== canon(SRS[k])) s.add(i); }
+  return s;
+}
+function showSync(ok){
+  document.getElementById("sync").textContent = ok
+    ? "記録はアカウントに保存され、どの端末からでも続きができます"
+    : "アカウントへの保存に失敗しました。次に評価したときに、もう一度保存します";
+}
+function mergeRemote(snap, isShard){
+  if (!snap || !snap.exists) return false;
+  const remote = (snap.data() || {}).cards || {};
+  if (isShard) for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
+  let changed = false;
+  for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed && fixJukuKnown()) changed = true;
+  if (changed && applyTangoSolid()) changed = true;
+  if (changed) lsSet(LSKEY, SRS);
+  return changed;
+}
+async function pushRemote(){
+  if (!shardRefs) return;
+  if (writing) { dirty = true; return; }
+  writing = true;
+  let ok = true;
+  for (const i of dirtyShards()) {
+    try {
+      mergeRemote(await shardRefs[i].get(), true);   // 別の端末で進めた分を先に取り込む
+      const cards = shardCards(i);
+      await shardRefs[i].set({cards, updated: Date.now()});
+      for (const k in cards) synced[i][k] = canon(cards[k]);
+    } catch(e) { ok = false; }
+  }
+  writing = false;
+  showSync(ok);
+  if (dirty) { dirty = false; pushRemote(); }
+}
+function saveAll(){ lsSet(LSKEY, SRS); pushRemote(); }
+/* 2026-11-18：定着済みの英熟語で「できた」を押すと18日後になっていた分を、1か月後に直す（11/18中に押した分だけ） */
+const JUKU_KNOWN_FIX_UNTIL = 1795014000000;   // 11/19 0:00
+const isJukuKey = k => /^[a-z][a-z0-9_]*(~r1)?(>je)?$/.test(k);
+function fixJukuKnown(){
+  return false;
+  let changed = false;
+  for (const k in SRS) {
+    const st = SRS[k];
+    if (!st || !isJukuKey(k) || st.g !== 2 || st.iv !== 18 || st.reps !== 3) continue;
+    if (!(st.last > 1794960968447 && st.last < JUKU_KNOWN_FIX_UNTIL)) continue;
+    st.iv = 30; st.due = startOfDay(st.last) + 30 * DAY; changed = true;
+  }
+  return changed;
+}
+/* 英熟語：全カードを「定着済み」にそろえる（2026-11-18）。この時刻より前の記録だけを置きかえる。
+   次の復習は7日後から28日間に分けて来る（同じ熟語の英→日と日→英は14日ずらす）。
+   ひととおり確認して、わからなかったものは「できなかった」で1回目からやり直す
+   2026-11-18：1枚に複数の表現があったカードを1表現1枚に分けた。分けてできたカード（from が元のカード）は、
+   元のカードをそろえた後に解いていればその記録を引き継ぎ、そうでなければほかと同じく「定着済み」で始める */
+const JUKU_SOLID_AT = 1794960968447;
+/* 初日（2026-11-18）だけ：まとめて定着済みにしたまま、まだ確認していない英熟語を全部「今日の復習」に出す（本人の希望）。
+   11/19 からは、残った分は元の予定（11/25から少しずつ）に戻る */
+const JUKU_BULK_UNTIL = 1795014000000;   // 11/19 0:00
+/* 鉄壁の英和：意味が2つ以上あるカードは、答えの面で意味ごとに○×をつけ、記録も意味ごとに持つ（本人の希望・2026-12-03）。
+   意味は「；」・品詞ラベル・①②で区切る（括弧の中は区切らない。「、」は同じ意味の言いかえとして分けない）。
+   意味ごとの記録のキーは「カードID~s番号」。カード自体の記録は意味ごとの記録のまとめ（復習日は一番早い意味、間隔は一番短い意味）で、
+   ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。カードの記録をあとから別の処理で変えたとき
+   （まとめて定着済みにしたときなど）は、意味ごとの記録より新しいカードの記録を、すべての意味に引き継ぐ */
+const TPOS = "(?:自・他|名|形|他|自|句|副|前|接|代|助)";
+const TPOS_HEAD = new RegExp("^(" + TPOS + ")[ \\u3000]"), TPOS_NEXT = new RegExp("^" + TPOS + "[ \\u3000]"), TPOS_ONLY = new RegExp("^" + TPOS + "$");
+function splitSenses(m){
+  const out = []; let cur = "", depth = 0;
+  const push = () => { const t = cur.trim(); if (t) out.push(t); cur = ""; };
+  for (let i = 0; i < m.length; i++) {
+    const ch = m[i];
+    if ("(（[［".includes(ch)) depth++;
+    else if (")）]］".includes(ch)) depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      if (ch === "；" || ch === ";") { push(); continue; }
+      if ((ch === " " || ch === "\u3000") && cur.trim() && TPOS_NEXT.test(m.slice(i + 1))) { push(); continue; }
+      if (/[①-⑳]/.test(ch) && cur.trim() && !TPOS_ONLY.test(cur.trim())) push();
+    }
+    cur += ch;
+  }
+  push();
+  let lab = "";
+  return out.map(t => { const h = TPOS_HEAD.exec(t); if (h) { lab = h[1]; return t; } return lab ? lab + " " + t : t; });
+}
+function sensesOf(c){
+  if (!c || !c._t || c.t === "ex" || !c.m) return [];
+  if (c.ss) return c.ss;
+  if (c._ssm !== c.m) { c._ss = splitSenses(c.m); c._ssm = c.m; }
+  return c._ss;
+}
+const senseKey = (c, i) => c.id + "~s" + i;
+const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+let msCard = null;   // 今出している、意味が2つ以上の英和カード（意味・記録・評価できる意味・×にした意味）
+function senseState(c){
+  const ss = sensesOf(c); if (ss.length < 2) return null;
+  const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
+  const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
+  const open = recs.map(r => mode !== "due" || !r || dueOf(r) <= now);
+  if (!open.some(Boolean)) open.fill(true);
+  return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+}
+function senseHTML(ms){
+  const al = (ms.c && ms.c.al) || '意味';   // 付録のカードは「掛けられている語」「答え」など
+  return '<div><p class="fclab">' + esc(al) + '（出てこなかったものを' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+    ms.ss.map((t, i) => ms.open[i]
+      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
+      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない</span></div>').join("") +
+    '</div></div>';
+}
+function paintSense(i){
+  const b = cardEl.querySelector('.sn[data-i="' + i + '"]'); if (!b) return;
+  const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
+  b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
+  b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
+}
+/* タップ・クリック・数字キー：×と評価前（＝記録すると○）を切りかえる */
+function toggleSense(i){
+  if (!msCard || msCard.done || !msCard.open[i]) return;
+  if (msCard.x.has(i)) msCard.x.delete(i); else { msCard.x.add(i); msCard.ok.delete(i); }
+  paintSense(i);
+}
+function setCur(i){
+  msCard.cur = i;
+  cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
+  document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
+}
+/* キー操作（本人の希望・2026-12-03）：上から順に、D＝わかった（✓）・A＝出てこなかった（×）で評価して次の意味へ。
+   S＝1つ前の意味に戻る。全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
+function judgeSense(x){
+  const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
+  if (ms.cur >= ms.ss.length) { if (!x) submitSenses(); return; }
+  const i = ms.cur;
+  if (x) { ms.x.add(i); ms.ok.delete(i); } else { ms.ok.add(i); ms.x.delete(i); }
+  paintSense(i);
+  const nxt = ms.open.findIndex((o, j) => o && j > i);
+  setCur(nxt < 0 ? ms.ss.length : nxt);
+}
+function backSense(){
+  const ms = msCard; if (!ms || ms.done) return;
+  let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
+  if (p >= 0) setCur(p);
+}
+function submitSenses(){
+  const ms = msCard, c = ms && ms.c; if (!c || c !== curCard()) return;
+  const now = Date.now(), prev = SRS[c.id];
+  let anyX = false, allX = true, graded = 0;
+  ms.ss.forEach((t, i) => {
+    const k = senseKey(c, i);
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = schedule(ms.recs[i], x ? 0 : 2, now); }
+    else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった意味も、引き継いだ記録を意味ごとの記録として残す
+  });
+  if (!graded) allX = false;
+  const g = anyX ? (allX ? 0 : 1) : 2;
+  const rs = ms.ss.map((t, i) => SRS[senseKey(c, i)]).filter(Boolean);
+  const sum = Object.assign({}, prev || {}, {
+    due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
+    reps: Math.min(...rs.map(r => r.reps)), lapses: ((prev && prev.lapses) || 0) + (anyX ? 1 : 0), last: now, ms: now, g });
+  if (!prev) { sum.first = now; sum.fg = g; }   // 初めて解いたときの評価（全部○＝できた、一部×＝あやしい、全部×＝できなかった）
+  if (prev && prev.iv >= solidIv(c)) sum.sd = 1; else delete sum.sd;
+  SRS[c.id] = sum;
+  saveAll();
+  if (mode === "due") { if (anyX) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+const dueOf = st => !st ? 0 : (st.last === JUKU_SOLID_AT && Date.now() < JUKU_BULK_UNTIL ? JUKU_SOLID_AT : st.due);
+const SOLID_SPREAD_FROM = 7, SOLID_SPREAD_DAYS = 28;
+function applyJukuSolid(){
+  return false;
+  let changed = false;
+  const base = startOfDay(JUKU_SOLID_AT);
+  DECKS.filter(d => d.kind === "juku").forEach(d => d.cards.forEach((c, i) => {
+    [[c.id, 0], [c.id + ">je", 14]].forEach(([k, shift]) => {
+      const st = SRS[k];
+      if (st && (st.last || 0) >= JUKU_SOLID_AT) return;   // そろえた後に解いた記録はそのまま
+      const ps = c.from && SRS[c.from + k.slice(c.id.length)];
+      if (ps && (ps.last || 0) > JUKU_SOLID_AT) { SRS[k] = Object.assign({}, ps); changed = true; return; }   // 元のカードの記録を引き継ぐ
+      SRS[k] = {ef: 2.5, iv: 7, reps: 2, lapses: 0, first: (st && st.first) || JUKU_SOLID_AT,
+                last: JUKU_SOLID_AT, due: base + (SOLID_SPREAD_FROM + (i + shift) % SOLID_SPREAD_DAYS) * DAY};
+      changed = true;
+    });
+  }));
+  return changed;
+}
+/* 英単語（鉄壁）：ひととおり解いた分をそろえる（本人の希望）。最後の時刻より前の、まだ定着済みでない記録だけを置きかえる。
+   一度も「できなかった」を押していないカード（できた・あやしい）は定着済みにし、次の復習は7日後から28日間に分けて来る。
+   「できなかった」を押したカードは学習中のまま。2026-11-25：1回目は1〜100、2回目は101〜200、3回目は201〜300 */
+const TANGO_SOLID_ATS = [1795564039046, 1795564544854, 1795565105651];
+const TANGO_SOLID_AT = TANGO_SOLID_ATS[TANGO_SOLID_ATS.length - 1];
+/* 2回目のそろえ（下）：2026-11-26 21:54 に 201〜500、22:00 に 501 以降も（本人の希望）。最後の時刻より前の記録が対象 */
+const TANGO_SOLID2_ATS = [1795697644781, 1795698037840];
+const TANGO_SOLID2_AT = TANGO_SOLID2_ATS[TANGO_SOLID2_ATS.length - 1], TANGO_SOLID2_FROM = 201, TANGO_SOLID2_TO = 99999;
+/* 3回目以降のそろえ（本人の希望。条件は2回目と同じ）：[そろえた時刻, 番号の始め, 終わり] または [そろえた時刻, 区分]。
+   2026-11-29 20:31 に 501〜700（401〜500 は 11/28 に定着済み）、21:20 に 701〜900、22:13 に 901〜1100、
+   2026-12-01 14:55 にセクション #16〜#20、12-01 15:45 に #21〜#25、12-03 18:01 に #26〜#35 の学習中、12-03 19:40 に #36〜#40（区分で指定。英和・和英とも対象） */
+const TANGO_BATCHES = [[1795951899231, 501, 700], [1795954830969, 701, 900], [1795958011767, 901, 1100], [1796104542514, "#16〜#20"], [1796107521734, "#21〜#25"], [1796288516949, "#26〜#30"], [1796288516949, "#31〜#35"], [1796294447564, "#36〜#40"]];
+const TANGO_BATCH_ATS = TANGO_BATCHES.map(b => b[0]);
+function applyTangoSolid(){
+  return false;
+  let changed = false;
+  const base = startOfDay(TANGO_SOLID_AT);
+  DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach((c, i) => {
+    [c.id, c.id + ">je"].forEach(k => {
+      const st = SRS[k];
+      if (!st || (st.last || 0) >= TANGO_SOLID_AT || TANGO_SOLID_ATS.includes(st.last) || st.lapses || st.iv >= 7) return;
+      SRS[k] = Object.assign({}, st, {ef: 2.5, iv: 7, reps: 2, last: TANGO_SOLID_AT,
+                due: base + (SOLID_SPREAD_FROM + i % SOLID_SPREAD_DAYS) * DAY});
+      changed = true;
+    });
+  }));
+  /* 2026-11-26（本人の希望）：201 以降は、初回に「できた」を押し、そのあと一度も「できなかった」を押していないカードだけを定着済みにする。
+     初回に「あやしい」「できなかった」を押したカードは学習中のまま。この時刻より後に解いた記録はそのまま */
+  const base2 = startOfDay(TANGO_SOLID2_AT);
+  DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach((c, i) => {
+    const n = parseInt(String(c.id).slice(3), 10);
+    if (!(n >= TANGO_SOLID2_FROM && n <= TANGO_SOLID2_TO)) return;
+    [c.id, c.id + ">je"].forEach(k => {
+      const st = SRS[k];
+      if (!st || st.fg !== 2 || st.lapses || st.iv >= 7 || (st.last || 0) >= TANGO_SOLID2_AT || TANGO_SOLID2_ATS.includes(st.last)) return;
+      SRS[k] = Object.assign({}, st, {ef: 2.5, iv: 7, reps: 2, last: TANGO_SOLID2_AT,
+                due: base2 + (SOLID_SPREAD_FROM + i % SOLID_SPREAD_DAYS) * DAY});
+      changed = true;
+    });
+  }));
+  TANGO_BATCHES.forEach(([at, from, to]) => {
+    const base3 = startOfDay(at);
+    DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach((c, i) => {
+      const n = parseInt(String(c.id).slice(3), 10);
+      if (typeof from === "string" ? c.sec !== from : !(n >= from && n <= to)) return;
+      [c.id, c.id + ">je"].forEach(k => {
+        const st = SRS[k];
+        if (!st || st.fg !== 2 || st.lapses || st.iv >= 7 || (st.last || 0) >= at || TANGO_BATCH_ATS.includes(st.last)) return;
+        SRS[k] = Object.assign({}, st, {ef: 2.5, iv: 7, reps: 2, last: at,
+                  due: base3 + (SOLID_SPREAD_FROM + i % SOLID_SPREAD_DAYS) * DAY});
+        changed = true;
+      });
+    }));
+  });
+  return changed;
+}
+/* 英熟語：定着済み（間隔7日以上）のカードで「できた」なら、定着済みのまま次は最低1か月後。
+   「できなかった」なら0から（10分後→明日→3日後…）。2026-11-18 */
+const JUKU_KNOWN_IV = 30;
+function schedule(st, g, now, j){
+  const s = Object.assign({ef:2.5, iv:0, reps:0, due:0, lapses:0, first:now}, st || {});
+  const wasSolid = !!j && !!st && s.reps >= 2 && s.iv >= 7;
+  if (g === 0) { s.reps = 0; s.iv = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.lapses++; s.due = now + 10*60*1000; }
+  else if (g === 1) { s.iv = s.reps === 0 ? 1 : Math.max(1, Math.round(s.iv * 1.2)); s.ef = Math.max(1.3, s.ef - 0.15); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : Math.round(s.iv * s.ef)); if (wasSolid) s.iv = Math.max(JUKU_KNOWN_IV, s.iv); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  s.last = now; s.g = g; return s;
+}
+
+let deckKey = "k330";
+let mode = "due", queue = [], qpos = 0, allPos = 0;
+const deckAll = () => deckOf(deckKey);
+function basePool(dk){
+  const d = deckOf(dk), s = SEC[dk], m = IMP[dk], r = SRC[dk];
+  return d.cards.filter(c => (!s || c.sec === s) && (!m || c.imp === m) && (!r || (r === "x" ? !!c.y : !c.y)));
+}
+/* 定着度：まだ自分で解いていない＝未学習、基準の間隔未満＝学習中、基準以上＝定着済み */
+function stOf(c){ const k = sk(c); return !isChecked(k) ? "none" : (SRS[k].iv >= solidIv(c) ? "solid" : "learn"); }
+function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => !t || stOf(c) === t); }
+const deck = () => ({ name: deckAll().name, cards: pool(deckKey) });
+function dueInfo(dk){
+  const cs = pool(dk), all = deckOf(dk).cards, now = Date.now(), today = startOfDay(now);
+  const byDue = (a, b) => dueOf(SRS[sk(a)]) - dueOf(SRS[sk(b)]);
+  let due = cs.filter(c => SRS[sk(c)] && dueOf(SRS[sk(c)]) <= now).sort(byDue), held = 0;
+  if (kindOf(dk) === "wabun") {
+    /* 定着済みは今日すでに復習した分も数えて、上限をこえた分を明日以降に回す */
+    const isSolid = c => SRS[sk(c)].iv >= solidIv(c);
+    const doneSolid = all.filter(c => { const st = SRS[sk(c)]; return st && st.sd && (st.last || 0) >= today; }).length;
+    const solid = due.filter(isSolid), keep = Math.max(0, solidLimit(dk) - doneSolid);
+    held = Math.max(0, solid.length - keep);
+    const kept = new Set(solid.slice(0, keep));
+    due = due.filter(c => !isSolid(c) || kept.has(c));
+  }
+  const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
+  const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday)).map(c => c.id);
+  return { ids: due.map(c => c.id).concat(fresh), held };
+}
+const dueIds = dk => dueInfo(dk).ids;
+function buildQueue(){ queue = deckAll() ? dueIds(deckKey) : []; qpos = 0; }
+
+function chips(boxId, items, state){
+  const box = document.getElementById(boxId); box.innerHTML = "";
+  [["すべて", ""]].concat(items).forEach(([lb, v]) => {
+    const b = document.createElement("button"); b.textContent = lb;
+    b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
+    b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
+    box.appendChild(b);
+  });
+}
+function drawDirs(){
+  const box = document.getElementById("dirs"); box.innerHTML = "";
+  [["英→日（意味）", "ej"], ["日→英（英作文）", "je"]].forEach(([lb, v]) => {
+    const b = document.createElement("button"); b.textContent = lb;
+    b.setAttribute("aria-pressed", DIR === v);
+    b.onclick = () => { DIR = v; lsSet(DIRKEY, {d: v}); allPos = 0; buildQueue(); render(); };
+    box.appendChild(b);
+  });
+}
+function drawWmodes(){
+  const box = document.getElementById("dirs"); box.innerHTML = "";
+  [["全文", "full"], ["穴埋め", "cz"]].forEach(([lb, v]) => {
+    const b = document.createElement("button"); b.textContent = lb;
+    b.setAttribute("aria-pressed", (czOn(deckKey) ? "cz" : "full") === v);
+    b.onclick = () => { WMODE[deckKey] = v; lsSet(WMKEY, WMODE); allPos = 0; buildQueue(); render(); };
+    box.appendChild(b);
+  });
+}
+function drawFilters(){
+  const all = deckAll().cards, j = isJ(deckKey), t = isT(deckKey);
+  /* 英熟語の絞り込みは重要度・定着度・形式だけ（区分・出典はなし。本人の希望・2026-11-30） */
+  document.getElementById("impRow").hidden = !j;
+  document.getElementById("srcRow").hidden = true;
+  if (j) { SEC[deckKey] = ""; SRC[deckKey] = ""; }
+  /* 鉄壁：英和（単語カード）と和英（例文カード）を切りかえる */
+  const fam = DECKS.filter(d => d.key === famOf(deckKey) || d.parent === famOf(deckKey));
+  const tkRow = document.getElementById("tkRow");
+  tkRow.hidden = fam.length < 2;
+  if (!tkRow.hidden) {
+    const box = document.getElementById("tks"); box.innerHTML = "";
+    fam.forEach(d => {
+      const b = document.createElement("button"); b.textContent = (d.label || "英和") + "（" + d.cards.length + "）";
+      b.setAttribute("aria-pressed", d.key === deckKey);
+      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      box.appendChild(b);
+    });
+  }
+  /* 鉄壁は形式の切りかえなし：英和は単語→意味、和英は例文の穴埋め（本人の希望・2026-11-30） */
+  document.getElementById("dirRow").hidden = !(j || hasCz(deckKey));
+  if (j) drawDirs(); else if (hasCz(deckKey)) drawWmodes();
+  if (j) {
+    chips("imps", ["A", "B", "C"].map(k => [k + "（" + all.filter(c => c.imp === k).length + "）", k]), IMP);
+    chips("srcs", [["東大・京大で出た（" + all.filter(c => c.y).length + "）", "x"], ["入試頻出（" + all.filter(c => !c.y).length + "）", "g"]], SRC);
+  }
+  const order = SEC_ORDER[deckKey];
+  const secs = (j && order) ? order.filter(s => all.some(c => c.sec === s)) : [...new Set(all.map(c => c.sec).filter(Boolean))];
+  document.getElementById("secRow").hidden = j || !secs.length;
+  chips("secs", secs.map(s => [s, s]), SEC);
+  const base = basePool(deckKey);
+  chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
+  document.getElementById("newper").value = String(newLimit(deckKey));
+  document.getElementById("solidWrap").hidden = j || t;
+  document.getElementById("solidper").value = String(solidLimit(deckKey));
+}
+
+const GROUPS = [["tango", "古文単語"]];
+const loadState = kind => kind === "juku" ? jukuState : (kind === "tango" ? tangoState : "ok");
+function drawDecks(){
+  const box = document.getElementById("decks"); box.innerHTML = "";
+  GROUPS.forEach(([kind, label]) => {
+    const ds = DECKS.filter(d => d.kind === kind && !HIDDEN_DECKS.has(d.key) && !d.parent);
+    if (!ds.length && loadState(kind) === "ok") return;
+    const g = document.createElement("div");
+    g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
+    if (!ds.length) {
+      const p = document.createElement("p"); p.className = "dload";
+      p.textContent = loadState(kind) === "loading" ? "読み込み中…" : "読み込めませんでした。ページを開き直してください。";
+      g.appendChild(p); box.appendChild(g); return;
+    }
+    const grid = document.createElement("div"); grid.className = "decks";
+    ds.forEach(d => {
+      const b = document.createElement("button"); b.className = "deck";
+      const kids = DECKS.filter(x => x.parent === d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
+      b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
+      const n = dueIds(d.key).length + kids.reduce((s, x) => s + dueIds(x.key).length, 0), pp = progressOf(fcs);
+      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全 ' + fcs.length + ' 枚　' + pp.pct + '%' + (n ? '　今日 <b>' + n + '</b>' : '') + '</span>';
+      b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      grid.appendChild(b);
+    });
+    g.appendChild(grid); box.appendChild(g);
+  });
+}
+function progressOf(cs){
+  const today = startOfDay(Date.now());
+  let solid = 0, learn = 0, doneToday = 0;
+  cs.forEach(c => {
+    const k = sk(c), st = SRS[k];
+    if (!isChecked(k)) return;
+    if (st.iv >= solidIv(c)) solid++; else learn++;
+    if (st.last >= today && st.last !== JUKU_SOLID_AT && !TANGO_SOLID_ATS.includes(st.last) && !TANGO_SOLID2_ATS.includes(st.last) && !TANGO_BATCH_ATS.includes(st.last)) doneToday++;   // まとめて定着済みにした記録は数えない
+  });
+  const seen = solid + learn;
+  return { total: cs.length, seen, solid, learn, none: cs.length - seen, doneToday,
+           pct: cs.length ? Math.round(seen / cs.length * 100) : 0,
+           solidPct: cs.length ? Math.round(solid / cs.length * 100) : 0 };
+}
+function drawProgress(){
+  const box = document.getElementById("prog"), cs = deck().cards;
+  if (!cs.length || mode === "list") { box.hidden = true; return; }
+  box.hidden = false;
+  const p = progressOf(cs), sec = [SEC[deckKey] || "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
+  const left = dueIds(deckKey).length;
+  const todayTotal = p.doneToday + left;
+  const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
+  const w = n => (p.total ? (n / p.total * 100) : 0) + "%";
+  box.innerHTML =
+    '<div class="prow"><span class="plab">' + (sec ? esc(sec) + ' の' : '') + '解いたカード</span>' +
+      '<span class="pbig">' + p.pct + '%</span><span class="psub">' + p.seen + ' / ' + p.total + ' 枚</span>' +
+      '<span class="pright">定着 <b>' + p.solidPct + '%</b></span></div>' +
+    '<div class="ptrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.pct + '" aria-label="解いたカードの割合">' +
+      (p.solid ? '<span class="s-solid" style="width:' + w(p.solid) + '"></span>' : '') +
+      (p.learn ? '<span class="s-learn" style="width:' + w(p.learn) + '"></span>' : '') +
+      (p.none ? '<span class="s-none" style="flex:1"></span>' : '') + '</div>' +
+    '<div class="plegend"><span><i class="s-solid"></i>定着 ' + p.solid + '</span><span><i class="s-learn"></i>学習中 ' + p.learn + '</span><span><i class="s-none"></i>まだ解いていない ' + p.none + '</span></div>' +
+    '<div class="ptoday' + (left === 0 ? ' done' : '') + '"><span>今日の分</span>' +
+      '<span class="ttrack"><span style="width:' + tPct + '%"></span></span>' +
+      '<span>' + (left === 0 ? '<b>完了</b>' : '<b>' + p.doneToday + '</b> / ' + todayTotal + ' 枚') + '</span></div>';
+}
+function drawStats(){
+  const el = document.getElementById("stats");
+  if (mode === "list") { el.innerHTML = ""; return; }
+  const now = Date.now(), cs = deck().cards, vals = cs.map(c => SRS[sk(c)]).filter(Boolean);
+  const overdue = vals.filter(x => dueOf(x) <= now).length;
+  const weak = vals.filter(x => x.lapses >= 2).length, forgot = vals.filter(x => x.lapses >= 1).length;
+  el.innerHTML = "<span>期限切れ <b>" + overdue + "</b></span><span>一度でも忘れた <b>" + forgot + "</b></span><span>苦手（2回以上忘れた） <b>" + weak + "</b></span>";
+}
+function statusOf(c, now){
+  const st = SRS[sk(c)];
+  return !st ? '未学習' : (dueOf(st) <= now ? '復習の時期' : '間隔 ' + fmtIv(st.iv).replace('後', ''));
+}
+/* 英単語の一覧：区分ごとに単語と意味を並べる */
+function drawTangoList(){
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim().toLowerCase();
+  const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + (c.n || "") + " " + plain(c.e || "") + " " + (c.j || "")).toLowerCase().includes(q));
+  let h = '<div class="lhead"><p class="lhow">' + (deckAll().how ? esc(deckAll().how) : deckAll().parent ? '例文と訳の一覧です。「答えを隠す」を押すと意味と訳が隠れ、行を押すとその行だけ表示されます。' : '単語と意味の一覧です。「答えを隠す」を押すと意味が隠れ、行を押すとその行だけ表示されます。') + '</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  [...new Set(cs.map(c => c.sec))].forEach(s => {
+    const rows = cs.filter(c => c.sec === s);
+    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + ' 枚</small></h2>';
+    rows.forEach(c => {
+      if (c.t === "ex") {
+        h += '<div class="lrow"><div><p class="lq k">' + kmark(c.e) + '</p><p class="lmeta">' + esc(c.h) + '　' + esc(c.src) + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la"><p class="lm">' + esc(c.m) + '</p><p>' + esc(c.j) + '</p></div></div>';
+        return;
+      }
+      h += '<div class="lrow"><div><p class="lq k">' + esc(c.h) + '</p><p class="lmeta">' + statusOf(c, now) + '</p></div>' +
+        '<div class="la"><p class="lm">' + esc(c.m) + '</p>' + (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : '') + picHTML(c.pic) + '</div></div>';
+    });
+    h += '</section>';
+  });
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + " 枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+function drawList(){
+  if (isT(deckKey)) { drawTangoList(); return; }
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim().toLowerCase();
+  const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + plain(c.e) + " " + plain(c.j)).toLowerCase().includes(q));
+  let h = '<div class="lhead"><p class="lhow">重要度の決め方：' + esc(IMP_HOW) + '</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  ["A", "B", "C"].forEach(k => {
+    const tier = cs.filter(c => c.imp === k); if (!tier.length) return;
+    h += '<section class="ltier"><h2>重要度' + k + ' <small>' + esc(IMP_DESC[k]) + '　' + tier.length + ' 枚</small></h2>';
+    (SEC_ORDER[deckKey] || [...new Set(tier.map(c => c.sec))]).forEach(s => {
+      const rows = tier.filter(c => c.sec === s); if (!rows.length) return;
+      h += '<h3>' + esc(s) + '（' + rows.length + '）</h3>';
+      rows.forEach(c => {
+        h += '<div class="lrow"><div><p class="lq">' + esc(c.h) + '</p>' +
+          '<p class="lex">' + mark(c.e) + '</p>' +
+          '<p class="lmeta">' + (c.y ? esc(c.y) + (c.yg ? '（まとめて）' : '') + '　' : '') + statusOf(c, now) + '</p></div><div class="la">' +
+          '<p class="lm">' + esc(c.m) + '</p>' +
+          '<p><span class="lk">訳</span>' + esc(plain(c.j)) + '</p>' +
+          (c.n ? '<p><span class="lk">ポイント</span>' + esc(c.n) + '</p>' : '') +
+          '</div></div>';
+      });
+    });
+    h += '</section>';
+  });
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + " 枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+
+const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
+const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
+const HINT = KB ? {
+  wabun: ["頭の中で英訳してから、クリックかWキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価"],
+  juku: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価"],
+  tsense: ["頭の中で全部の意味を答えてから、クリックかWキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（Sで1つ戻る）。全部つけたらDか→で次へ"]
+} : {
+  wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
+  juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
+  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味をタップして×にして、下で記録"]
+};
+let flipped = false, curKind = "wabun";
+function curCard(){
+  if (mode === "due") { const id = queue[qpos]; return id ? (deckAll().cards.find(x => x.id === id) || null) : null; }
+  return deck().cards[allPos] || null;
+}
+function row(lab, html, cls){ return '<div><p class="fclab">' + esc(lab) + '</p><p class="fctx' + (cls ? ' ' + cls : '') + '">' + html + '</p></div>'; }
+function syncModes(){
+  if (mode === "list" && !hasDir(deckKey)) { mode = "due"; buildQueue(); }
+  document.getElementById("mDue").setAttribute("aria-pressed", mode === "due");
+  document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
+  document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
+  document.getElementById("mList").hidden = !hasDir(deckKey);
+  document.getElementById("q").placeholder = isT(deckKey) ? "単語・意味で検索" : "熟語・意味・例文で検索";
+}
+function render(){
+  msCard = null;
+  if (!deckAll()) { drawDecks(); return; }
+  syncModes();
+  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true;
+  document.getElementById("nav").hidden = !(mode === "all" && deck().cards.length);
+  const cs = deck().cards, listEl = document.getElementById("list");
+  cardEl.hidden = mode === "list" && cs.length > 0; listEl.hidden = !cardEl.hidden;
+  document.getElementById("lsearch").hidden = listEl.hidden;
+  if (!cs.length) {
+    cardEl.innerHTML = deckAll().cards.length ? '<div class="empty">この条件に合うカードはありません。</div>' : '<div class="empty">まだカードがありません。<br>このデッキの問題を添削すると、ここに追加されます。</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  if (mode === "list") { drawList(); return; }
+  const c = curCard();
+  if (!c) {
+    const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
+    const w = next ? new Date(next) : null;
+    const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
+    cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
+      (held ? '<br>定着済みの復習があと ' + held + ' 枚ありますが、1日 ' + solidLimit(deckKey) + ' 枚までなので明日以降に回します。' : '') +
+      (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
+      (left ? '<br>未学習があと ' + left + ' 枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  const st = SRS[sk(c)];
+  const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
+  curKind = (c._j || c._t) ? "juku" : "wabun";
+  msCard = senseState(c);
+  if (c._t) {
+    /* 英単語：英和は単語を見て意味、和英は例文の穴埋め（空所は頭文字つき） */
+    const head = '<p class="fcid"><span>' + esc(deckAll().name) + '　' + esc(c.sec) + '</span><span class="st">' + status + '</span></p>';
+    let front, ans = [];
+    if (c.t === "ex") {
+      /* 和英：日本語訳と、英文の穴抜き（空所は頭文字つき） */
+      /* 古文の例文：原文の色のついた語の意味を答え、答えの面で意味と訳を見る */
+      front = '<p class="fcq ja">' + kmark(c.e) + '</p><p class="fcask">色のついた語の意味は？</p>';
+      ans.push(row(c.h, esc(c.m)), row("訳", esc(c.j)), row("出典", esc(c.src), "freq"));
+    } else if (msCard) {
+      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○× */
+      curKind = "tsense";
+      front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + (c.q ? esc(c.q) : '意味は？（' + msCard.ss.length + 'つ）') + '</p>';
+      ans.push(senseHTML(msCard));
+    } else {
+      front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + esc(c.q || '意味は？') + '</p>';
+      ans.push(row(c.al || "意味", esc(c.m)));
+    }
+    if (c.n || c.pic) ans.push('<div class="tmemo">' + picHTML(c.pic) + (c.n ? '<div>' + row("メモ", esc(c.n)) + '</div>' : '') + '</div>');
+    cardEl.innerHTML = head + front + '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT.juku[0] + '</p>';
+  } else if (c._j) {
+    const n = yrCount(c);
+    const head = '<p class="fcid"><span class="imp ' + esc(c.imp) + '">重要度' + esc(c.imp) + '</span><span>' + esc(c.sec) + (n ? '　東大・京大 ' + n + '年度' + (c.yg ? '（まとめて）' : '') : '') + '</span><span class="st">' + status + '</span></p>';
+    let front, ans = [];
+    if (DIR === "ej") {
+      front = '<p class="fcq en" lang="en">' + mark(c.e) + '</p><p class="fcask">色のついた部分の意味は？</p>';
+      ans.push(row("熟語", esc(c.h), "head"), row("意味", esc(c.m)), row("例文の訳", mark(c.j)));
+    } else {
+      front = '<p class="fcq ja">' + mark(c.j) + '</p><p class="fccloze" lang="en">' + cloze(c.e) + '</p><p class="fcask">色のついた部分を英語で（空所は頭文字つき）</p>';
+      ans.push(row("英文", mark(c.e), "en"), row("熟語", esc(c.h), "head"), row("意味", esc(c.m)));
+    }
+    if (c.n) ans.push(row("ポイント", esc(c.n)));
+    if (c.y) ans.push(row("出題", esc(c.y) + (c.yg ? '<br>※「' + esc(c.yg) + '」をまとめて数えた年度' : ''), "freq"));
+    (c.x || []).forEach(x => ans.push(row("出題例（" + x[0] + "）", mark(x[1]), "exam")));
+    cardEl.innerHTML = head + front + '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT.juku[0] + '</p>';
+  } else if (c.cz && czOn(c._dk)) {
+    /* 東大過去問・自由英作文の穴埋め：日本語と、要所を頭文字つきの空所にした英文。答えでは空所だった部分に色をつける */
+    curKind = "juku";
+    cardEl.innerHTML =
+      '<p class="fcid"><span>' + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcjp">' + esc(c.jp) + '</p>' +
+      '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p><p class="fcask">空所を英語で</p>' +
+      '<div class="fcans" hidden>' + row(c.fixed ? "添削後" : "模範解答", mark(c.cz), "en") + '</div>' +
+      '<p class="fchint">' + HINT.juku[0] + '</p>';
+  } else {
+    cardEl.innerHTML =
+      '<p class="fcid"><span>' + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcjp">' + esc(c.jp) + '</p>' +
+      '<div class="fcans" hidden><div><p class="fclab">' + (c.fixed ? '添削後' : '模範解答') + '</p><p class="fcen">' + esc(c.model) + '</p></div></div>' +
+      '<p class="fchint">' + HINT.wabun[0] + '</p>';
+  }
+  const now = Date.now();
+  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = fmtIv(schedule(st, g, now, c._j).iv); });
+  grade.classList.toggle("multi", !!msCard);
+  grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
+  document.getElementById("gsub").hidden = !msCard;
+  document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
+}
+function flip(){
+  const a = cardEl.querySelector(".fcans"); if (!a) return;
+  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped;
+  cardEl.querySelector(".fchint").textContent = HINT[curKind][flipped ? 1 : 0];
+}
+cardEl.onclick = e => {
+  const b = e.target && e.target.closest ? e.target.closest(".sn[data-i]") : null;
+  if (b) { e.stopPropagation(); toggleSense(+b.dataset.i); return; }
+  flip();
+};
+cardEl.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } };
+document.getElementById("gsub").onclick = submitSenses;
+grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
+  const g = +b.dataset.g, c = curCard(); if (!c) return;
+  const k = sk(c), prev = SRS[k];
+  SRS[k] = schedule(prev, g, Date.now(), c._j);
+  /* 英単語：初めて解いたときの評価を残す（ひととおり解き終えたら「できた」の分を定着済みにそろえるため） */
+  if (c._t && !prev) SRS[k].fg = g;
+  if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;   // 定着済みのカードとして復習した印（1日の上限の数え方に使う）
+  saveAll();
+  if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+});
+document.getElementById("prev").onclick = () => { const n = deck().cards.length; allPos = (allPos - 1 + n) % n; render(); };
+document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
+function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
+document.getElementById("newper").onchange = e => {
+  NEWPER[npKey(deckKey)] = +e.target.value; lsSet(NPKEY, NEWPER);
+  buildQueue(); render();
+};
+document.getElementById("solidper").onchange = e => {
+  SOLIDPER[deckKey] = +e.target.value; lsSet(SPKEY, SOLIDPER);
+  buildQueue(); render();
+};
+document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
+document.getElementById("mDue").onclick = () => setMode("due");
+document.getElementById("mAll").onclick = () => setMode("all");
+document.getElementById("mList").onclick = () => setMode("list");
+document.addEventListener("keydown", e => {
+  if (e.target && e.target.tagName === "INPUT") return;
+  if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
+  if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
+  if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
+  if (mode === "all" && e.key === "ArrowRight") document.getElementById("next").click();
+  if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
+});
+/* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
+   「全部めくる」で答えを隠しているときは A＝前へ、D＝次へ。入力欄では効かない。押しっぱなしでは連続しない */
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
+  if (!k || mode === "list") return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === "w") { flip(); return; }
+  if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
+  if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
+  if (mode === "all" && k === "a") document.getElementById("prev").click();
+  if (mode === "all" && k === "d") document.getElementById("next").click();
+});
+buildQueue(); render();
+
+
+/* 古文単語330のデッキを読み込む（words.json：本の文字起こし。章＝区分、見出し語のあとにその関連語、例文は「例文」の種類） */
+(async () => {
+  try {
+    /* サイト版：カードの中身は bridge.ts が data.bin（暗号化）を開いて window.K330 に入れてから、この本体を動かす */
+    const D = window.K330.words;
+    const CHN = ["", "第1章 読解必修語50", "第2章 入試必修語100", "第3章 最重要敬語30", "第4章 入試重要語100", "第5章 入試攻略語50"];
+    const NUM = "①②③④⑤⑥⑦⑧⑨";
+    const ssOf = ms => ms.length > 1 ? ms.map((m, i) => NUM[i] + m) : ms.slice();
+    const pad = n => String(n).padStart(3, "0");
+    /* 動詞の形（活用の種類）をカードの表に出す（本人の希望・2026-12-05）。敬語の種類は表には出さない */
+    const vform = p => /^動詞/.test(p) ? p.replace(/・(尊敬語|謙譲語|丁寧語)([／・](尊敬語|謙譲語|丁寧語))*$/, "") : "";
+    const rform = p => (!/^動/.test(p) || p === "動") ? "" : "動詞 " + p.replace(/動/g, "").replace(/(上一|上二|下一|下二|四)(?!段)/g, "$1段");
+    const W = [], X = [];
+    D.forEach(w => {
+      const sec = CHN[w.c];
+      const rels = w.r.map(r => (r[0] ? "〔" + r[0] + "〕" : "") + r[1] + (r[4] ? "（No." + r[4] + "）" : "")).join("　");
+      W.push({ id: "k330-" + pad(w.n), sec, h: w.w, f: vform(w.p), ss: ssOf(w.m), m: ssOf(w.m).join("　"), _t: true,
+        n: "No." + w.n + "　" + (w.k ? "【" + w.k + "】　" : "") + w.p + (rels ? "　／　関連語：" + rels : "") });
+      w.e.forEach((e, j) => {
+        const mi = String(e[0]).split(/[・,]/).map(Number).filter(Boolean);
+        X.push({ id: "k330-e" + pad(w.n) + "-" + (j + 1), sec, h: w.w, t: "ex", _t: true, e: e[1], src: e[2], j: e[3],
+          m: (mi.length ? mi.map(i => (w.m.length > 1 ? NUM[i - 1] : "") + (w.m[i - 1] || "")) : ssOf(w.m)).join("　") });
+      });
+      w.r.forEach((r, ri) => {
+        const [mk, rw, rp, rm, ref] = r;
+        if (ref) return;   // 見出し語になっている関連語は、その見出し語のカードで覚える
+        const ms = rm.length ? rm : w.m;
+        W.push({ id: "k330-" + pad(w.n) + "r" + (ri + 1), sec, h: rw, f: rform(rp), ss: ssOf(ms), m: ssOf(ms).join("　"), _t: true,
+          n: "「" + w.w + "」（No." + w.n + "）の関連語" + (mk ? "〔" + mk + "〕" : "") + "　" + rp + (rm.length ? "" : "　／　見出し語と同じ意味") });
+        w.x.forEach((x, j) => { if (x[0] === ri) X.push({ id: "k330-x" + pad(w.n) + "-" + (j + 1), sec, h: rw, t: "ex", _t: true, e: x[1], src: x[2], j: x[3], m: ssOf(ms).join("　") }); });
+      });
+    });
+    DECKS.push({ key: "k330", name: "古文単語330", kind: "tango", label: "単語", cards: W });
+    DECKS.push({ key: "k330ex", name: "古文単語330", kind: "tango", label: "例文", parent: "k330", cards: X });
+    /* 付録（和歌の修辞・古文常識）：本の付録から大事なものを選んだカード（furoku.json。本人の希望・2026-12-06）。区分は本の付録の章立てどおり */
+    try {
+      const fu = window.K330.furoku;
+      if (fu && fu.length) DECKS.push({ key: "k330fu", name: "古文単語330", kind: "tango", label: "付録", parent: "k330", cards: fu,
+        how: "付録（和歌の修辞・古文常識）の一覧です。「答えを隠す」を押すと答えが隠れ、行を押すとその行だけ表示されます。" });
+    } catch(e) {}
+    tangoState = "ok";
+  } catch(e) { tangoState = "error"; }
+  if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
+})();
+
+/* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const db = await claude.use("db"), user = await claude.use("user");
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const refs = Array.from({length: NSH}, (_, i) => db.doc("data/users/" + uid + "/k330-srs-" + i));
+    const pullAll = async () => {
+      const snaps = await Promise.all(refs.map(r => r.get()));
+      let changed = false;
+      snaps.forEach(sn => { if (mergeRemote(sn, true)) changed = true; });
+      return changed;
+    };
+    await pullAll();
+    if (!flipped && mode !== "list") { buildQueue(); render(); }
+    shardRefs = refs;
+    showSync(true);
+    if (dirtyShards().size) pushRemote();
+    /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible" || writing) return;
+      try { if (await pullAll() && !flipped && mode !== "list") { buildQueue(); render(); } } catch(e) {}
+    });
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>

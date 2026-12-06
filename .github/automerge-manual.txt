@@ -38,6 +38,10 @@ tools/wabun-data.mjs
 src/chiri/bridge.ts
 tools/chiri-data.mjs
 
+# 古文単語330 復習カードの記録の保存先と鍵
+src/kobun330/bridge.ts
+tools/kobun330-data.mjs
+
 # 受験の羅針盤の鍵と暗号
 src/rashinban/bridge.ts
 src/rashinban/kke1.ts

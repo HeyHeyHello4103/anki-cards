@@ -15,6 +15,8 @@ rules_version = '2';
 //   users/{uid}/wabun/…       … 和文英訳 復習カードの記録
 //   catalog/chiri             … 地理 一問一答カードの鍵（docs/CHIRI.md）
 //   users/{uid}/chiri/…       … 地理 一問一答カードの記録（ルールは users/{uid}/** のまま。変えていない）
+//   catalog/kakomon           … 古文単語330 復習カード（kobun330/）も、この鍵でカードを開く（docs/KOBUN330.md）
+//   users/{uid}/kobun330/…    … 古文単語330 復習カードの記録（ルールは users/{uid}/** のまま。変えていない）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点）。
 service cloud.firestore {
