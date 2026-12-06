@@ -192,7 +192,6 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
 .sn[data-st="x"] .mk{color:var(--bad)}
 .sn.off{border-style:dashed; color:var(--ink3)}
-.sn.ro{cursor:default}
 .sn.off .mk{color:var(--ink3)}
 .sn .sd{flex:none; font-size:11.5px; color:var(--ink3)}
 .sn .kb{flex:none}
@@ -329,17 +328,12 @@ const PRE_CHECKED = new Set(Array.from({length:30}, (_,i) => "鉄緑 1〜4 No." 
 const solidIv = c => (c._j || c._t) ? 7 : 21;
 /* 初めて出るカード（記録がまだない）で「できた」＝定着済み（本人の希望・2026-12-06）：すぐ定着済みに数え、定着の日数（solidIv）あけて次の復習。
    次からは定着済みのカードと同じく、前の間隔×易しさで延びる。「できなかった」「あやしい」と、2回目からは今までどおり。
-   意味が2つ以上のカードも、初回は意味ごとの○×ではなく3つのボタンで評価し、2回目からその記録を意味ごとに引き継ぐ */
+   意味が2つ以上のカードは初回も意味ごとに○×をつけ、初回に○にした意味は定着済み、×にした意味は10分後（本人の希望・2026-12-06） */
 function firstSolid(c, now){
   const iv = solidIv(c);
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
 const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
-/* 初めて出る、意味が2つ以上のカード：答えの面は○×をつけずに並べるだけ */
-function senseListHTML(ss, label){
-  return '<div><p class="fclab">' + esc(label) + '</p><div class="ss">' +
-    ss.map(t => '<div class="sn ro"><span class="sx">' + esc(t) + '</span></div>').join("") + '</div></div>';
-}
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -627,7 +621,7 @@ function submitSenses(){
   let anyX = false, allX = true, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = schedule(ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった意味も、引き継いだ記録を意味ごとの記録として残す
   });
   if (!graded) allX = false;
@@ -1015,8 +1009,7 @@ function render(){
   const st = SRS[sk(c)];
   const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
   curKind = (c._j || c._t) ? "juku" : "wabun";
-  msCard = st ? senseState(c) : null;   // 初めて出るカードは、意味が2つ以上でも3つのボタンで評価（本人の希望・2026-12-06）
-  const firstSS = st ? [] : sensesOf(c);
+  msCard = senseState(c);
   if (c._t) {
     /* 英単語：英和は単語を見て意味、和英は例文の穴埋め（空所は頭文字つき） */
     const head = '<p class="fcid"><span>' + esc(deckAll().name) + '　' + esc(c.sec) + '</span><span class="st">' + status + '</span></p>';
@@ -1026,12 +1019,12 @@ function render(){
       /* 古文の例文：原文の色のついた語の意味を答え、答えの面で意味と訳を見る */
       front = '<p class="fcq ja">' + kmark(c.e) + '</p><p class="fcask">色のついた語の意味は？</p>';
       ans.push(row(c.h, esc(c.m)), row("訳", esc(c.j)), row("出典", esc(c.src), "freq"));
-    } else if (msCard || firstSS.length >= 2) {
-      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○×（初めて出るときは並べるだけで、3つのボタンで評価） */
-      const n = msCard ? msCard.ss.length : firstSS.length;
-      if (msCard) curKind = "tsense";
+    } else if (msCard) {
+      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○× */
+      const n = msCard.ss.length;
+      curKind = "tsense";
       front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + (c.q ? esc(c.q) : '意味は？（' + n + 'つ）') + '</p>';
-      ans.push(msCard ? senseHTML(msCard) : senseListHTML(firstSS, c.al || '意味'));
+      ans.push(senseHTML(msCard));
     } else {
       front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + esc(c.q || '意味は？') + '</p>';
       ans.push(row(c.al || "意味", esc(c.m)));
@@ -1074,6 +1067,7 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
+  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・×は10分後に出ます" : "×にした意味だけ早めにもう一度出ます";
   document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
 }
 function flip(){
