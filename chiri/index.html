@@ -136,7 +136,6 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
 .sn[data-st="x"] .mk{color:var(--bad)}
 .sn.off{border-style:dashed; color:var(--ink3)}
-.sn.ro{cursor:default}
 .sn.off .mk{color:var(--ink3)}
 .sn .sd{flex:none; font-family:var(--sans); font-size:11.5px; color:var(--ink3)}
 .sn .kb{flex:none}
@@ -430,16 +429,11 @@ function schedule(st, g, now){
 
 /* 初めて出るカード（記録がまだない）で「できた」＝定着済み（本人の希望・2026-12-06）：すぐ定着済みに数え、定着の日数（SOLID_IV）あけて次の復習。
    次からは前の間隔×易しさで延びる。「できなかった」「あやしい」と、2回目からは今までどおり。
-   答えが2つ以上のカードも、初回は1つずつの○×ではなく3つのボタンで評価し、2回目からその記録を1つずつに引き継ぐ */
+   答えが2つ以上のカードは初回も1つずつ○×をつけ、初回に○にしたものは定着済み、×にしたものは10分後（本人の希望・2026-12-06） */
 function firstSolid(now){
   return { ef: 2.5, iv: SOLID_IV, reps: 2, due: startOfDay(now) + SOLID_IV*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
 const gradeRec = (prev, g, now) => (!prev && g === 2) ? firstSolid(now) : schedule(prev, g, now);
-/* 初めて出る、答えが2つ以上のカード：答えの面は○×をつけずに並べるだけ */
-function senseListHTML(ss){
-  return '<div><p class="fclab">答え</p><div class="ss">' +
-    ss.map(t => '<div class="sn ro"><span class="mk" aria-hidden="true">・</span><span class="sx">' + esc(t) + '</span></div>').join("") + '</div></div>';
-}
 
 let deckKey = "";
 let mode = "due", queue = [], qpos = 0, allPos = 0;
@@ -660,7 +654,7 @@ function submitSenses(){
   let anyX = false, allX = true, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = schedule(ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = gradeRec(ms.recs[i], x ? 0 : 2, now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった項目も、引き継いだ記録を項目ごとの記録として残す
   });
   if (!graded) allX = false;
@@ -722,10 +716,9 @@ function render(){
   }
   const st = SRS[sk(c)];
   const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
-  msCard = st ? senseState(c) : null; HINT = msCard ? HINTS.multi : HINTS.one;   // 初めて出るカードは、答えが2つ以上でも3つのボタンで評価（本人の希望・2026-12-06）
-  const firstSS = !st && c.ss && c.ss.length >= 2 ? c.ss : [];
-  const nAsk = msCard ? '（' + msCard.ss.length + 'つ）' : (firstSS.length ? '（' + firstSS.length + 'つ）' : '');
-  const ans = [msCard ? senseHTML(msCard) : (firstSS.length ? senseListHTML(firstSS) : row("答え", esc(c.a), "head"))];
+  msCard = senseState(c); HINT = msCard ? HINTS.multi : HINTS.one;
+  const nAsk = msCard ? '（' + msCard.ss.length + 'つ）' : '';
+  const ans = [msCard ? senseHTML(msCard) : row("答え", esc(c.a), "head")];
   if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
   if (c.t === "cf") {
     /* 国の特徴：分野ごとに1枚（本人の希望・2026-12-06）。表は国名と分野、裏はその分野の特徴を1つずつ○× */
@@ -770,6 +763,7 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
+  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(SOLID_IV) + "）・×は10分後に出ます" : "×にしたものだけ早めにもう一度出ます";
   document.getElementById("gsub").classList.remove("cur");
   document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
 }
