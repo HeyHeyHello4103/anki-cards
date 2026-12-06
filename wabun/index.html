@@ -192,6 +192,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
 .sn[data-st="x"] .mk{color:var(--bad)}
 .sn.off{border-style:dashed; color:var(--ink3)}
+.sn.ro{cursor:default}
 .sn.off .mk{color:var(--ink3)}
 .sn .sd{flex:none; font-size:11.5px; color:var(--ink3)}
 .sn .kb{flex:none}
@@ -325,6 +326,19 @@ const SEED_LAST = 1790946000000;   // 既習扱いにしただけで、まだ自
 const PRE_CHECKED = new Set(Array.from({length:30}, (_,i) => "鉄緑 1〜4 No." + (i+1)));   // 10/2 に解いた分
 /* 定着の基準：和文英訳は3週間以上、英熟語・英単語は7日以上あけても覚えていれば「定着」 */
 const solidIv = c => (c._j || c._t) ? 7 : 21;
+/* 初めて出るカード（記録がまだない）で「できた」＝定着済み（本人の希望・2026-12-06）：すぐ定着済みに数え、定着の日数（solidIv）あけて次の復習。
+   次からは定着済みのカードと同じく、前の間隔×易しさで延びる。「できなかった」「あやしい」と、2回目からは今までどおり。
+   意味が2つ以上のカードも、初回は意味ごとの○×ではなく3つのボタンで評価し、2回目からその記録を意味ごとに引き継ぐ */
+function firstSolid(c, now){
+  const iv = solidIv(c);
+  return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
+}
+const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
+/* 初めて出る、意味が2つ以上のカード：答えの面は○×をつけずに並べるだけ */
+function senseListHTML(ss, label){
+  return '<div><p class="fclab">' + esc(label) + '</p><div class="ss">' +
+    ss.map(t => '<div class="sn ro"><span class="sx">' + esc(t) + '</span></div>').join("") + '</div></div>';
+}
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -993,7 +1007,8 @@ function render(){
   const st = SRS[sk(c)];
   const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
   curKind = (c._j || c._t) ? "juku" : "wabun";
-  msCard = senseState(c);
+  msCard = st ? senseState(c) : null;   // 初めて出るカードは、意味が2つ以上でも3つのボタンで評価（本人の希望・2026-12-06）
+  const firstSS = st ? [] : sensesOf(c);
   if (c._t) {
     /* 英単語：英和は単語を見て意味、和英は例文の穴埋め（空所は頭文字つき） */
     const head = '<p class="fcid"><span>' + esc(deckAll().name) + '　' + esc(c.sec) + '</span><span class="st">' + status + '</span></p>';
@@ -1002,11 +1017,12 @@ function render(){
       /* 和英：日本語訳と、英文の穴抜き（空所は頭文字つき） */
       front = '<p class="fcq ja">' + esc(c.j) + '</p><p class="fccloze" lang="en">' + cloze(c.e) + '</p><p class="fcask">空所を英語で（空所は頭文字つき）</p>';
       ans.push(row("英文", mark(c.e), "en"), row(c.h, esc(c.m)));
-    } else if (msCard) {
-      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○× */
-      curKind = "tsense";
-      front = '<p class="fcq en" lang="en">' + esc(c.h) + '</p><p class="fcask">意味は？（' + msCard.ss.length + 'つ）</p>';
-      ans.push(senseHTML(msCard));
+    } else if (msCard || firstSS.length >= 2) {
+      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○×（初めて出るときは並べるだけで、3つのボタンで評価） */
+      const n = msCard ? msCard.ss.length : firstSS.length;
+      if (msCard) curKind = "tsense";
+      front = '<p class="fcq en" lang="en">' + esc(c.h) + '</p><p class="fcask">意味は？（' + n + 'つ）</p>';
+      ans.push(msCard ? senseHTML(msCard) : senseListHTML(firstSS, '意味'));
     } else {
       front = '<p class="fcq en" lang="en">' + esc(c.h) + '</p><p class="fcask">意味は？</p>';
       ans.push(row("意味", esc(c.m)));
@@ -1045,7 +1061,7 @@ function render(){
       '<p class="fchint">' + HINT.wabun[0] + '</p>';
   }
   const now = Date.now();
-  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = fmtIv(schedule(st, g, now, c._j).iv); });
+  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(c, st, g, now).iv); });
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
@@ -1066,7 +1082,7 @@ document.getElementById("gsub").onclick = submitSenses;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
   const k = sk(c), prev = SRS[k];
-  SRS[k] = schedule(prev, g, Date.now(), c._j);
+  SRS[k] = gradeRec(c, prev, g, Date.now());
   /* 英単語：初めて解いたときの評価を残す（ひととおり解き終えたら「できた」の分を定着済みにそろえるため） */
   if (c._t && !prev) SRS[k].fg = g;
   if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;   // 定着済みのカードとして復習した印（1日の上限の数え方に使う）
