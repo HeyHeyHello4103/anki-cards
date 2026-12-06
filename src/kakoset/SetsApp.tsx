@@ -7,7 +7,6 @@ import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './fo
 import {
   daiList,
   defaultFull,
-  defaultName,
   fmtScore,
   fmtTime,
   gridOf,
@@ -15,6 +14,8 @@ import {
   matches,
   mergeCond,
   renamedAfterAdd,
+  autoName,
+  fixedName,
   newMatches,
   rowTotal,
   shade,
@@ -127,6 +128,7 @@ export default function SetsApp({ uid }: { uid: string }) {
 
 function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
   const { sets, error } = useSets(uid);
+  useFixNames(uid, sets, loaded);
   return (
     <div className="stack">
       <a className="ks-back" href="#/">
@@ -175,6 +177,24 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       )}
     </div>
   );
+}
+
+/**
+ * 前の付け方（打ち込んだ年度そのまま）で自動に付いた名前を、実際に入っている問題の年度に直す（1回だけ。本人の希望・2026-12-06
+ * 「京大 2000 から始めたら 2007 からしかないのに、名前が 2000 からなのは良くない」）。自分で付けた名前は変えない
+ */
+function useFixNames(uid: string, sets: KSet[] | null | undefined, loaded: Loaded) {
+  const done = useRef(new Set<string>());
+  useEffect(() => {
+    for (const s of sets ?? []) {
+      if (done.current.has(s.id)) continue;
+      const items = s.ids.map((id) => loaded.byId.get(id)).filter((x): x is Item => !!x);
+      const next = fixedName(s.name, s.cond, items);
+      if (!next) continue;
+      done.current.add(s.id);
+      report(renameSet(uid, s.id, next, s.full));
+    }
+  }, [uid, sets, loaded]);
 }
 
 /* ---------- セットを作る ---------- */
@@ -234,7 +254,8 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
   const ns = dais.filter((n) => !off.includes(n));
   const [kw, setKw] = useState('');
   const cond: Cond = { u: us, s, y0, y1, n: ns, kw: kw.trim() };
-  const found = s && yearsOk ? matches(items, cond).filter((it) => !base || !base.ids.includes(it.id)) : [];
+  const all = s && yearsOk ? matches(items, cond) : [];
+  const found = all.filter((it) => !base || !base.ids.includes(it.id));
   const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
   const chosen = found.filter((it) => !unchecked.has(it.id));
   const [name, setName] = useState('');
@@ -246,12 +267,14 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
     if (!chosen.length || !fullOk) return;
     if (base) {
       const merged = mergeCond(base.cond, cond);
-      report(addToSet(uid, base.id, chosen.map((it) => it.id), merged, renamedAfterAdd(base.name, base.cond, merged) ?? undefined));
+      const before = base.ids.map((id) => loaded.byId.get(id)).filter((x): x is Item => !!x);
+      const rename = renamedAfterAdd(base.name, base.cond, before, merged, [...before, ...chosen]);
+      report(addToSet(uid, base.id, chosen.map((it) => it.id), merged, rename ?? undefined));
       go(`/sets/${encodeURIComponent(base.id)}`);
       return;
     }
     const { id, done } = createSet(uid, {
-      name: name.trim() || defaultName(cond),
+      name: name.trim() || autoName(cond, chosen),
       full: fullNum,
       cond,
       ids: chosen.map((it) => it.id),
@@ -309,7 +332,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
         {(Number.isNaN(y0) || Number.isNaN(y1)) && <p className="small ks-warn">年度は4けたの数字で入れてください。</p>}
         {!Number.isNaN(y0) && !Number.isNaN(y1) && y0 > y1 && <p className="small ks-warn">はじめの年度をおわりの年度より前にしてください。</p>}
         {s && yearsOk && found.length === 0 && (
-          <p className="small muted ks-note">{base ? '追加できる問題はありません（この年度の問題はもうセットに入っています）。' : 'この年度の問題は羅針盤にありません。'}</p>
+          <p className="small muted ks-note">{all.length ? '追加できる問題はありません（この年度の問題はもうセットに入っています）。' : 'この年度の問題は羅針盤にありません。'}</p>
         )}
         <button type="button" className="btn primary block" onClick={make} disabled={!chosen.length || !fullOk}>
           {base ? '追加' : '作成'}
@@ -381,7 +404,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
               <>
             <label className="field">
               <span>セットの名前</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName(cond)} maxLength={60} />
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoName(cond, chosen)} maxLength={60} />
             </label>
             <label className="field">
               <span>大問1つの満点（点）</span>
@@ -418,6 +441,7 @@ function AddView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
 function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: Loaded }) {
   const { set, error } = useSet(uid, setId);
   const [editing, setEditing] = useState(false);
+  useFixNames(uid, set ? [set] : null, loaded);
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   if (set === null)
@@ -455,7 +479,11 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
         <div className="notice info row">
           <span>同じ条件に合う問題が {fresh.length}題 増えました（{fresh.slice(0, 3).map(itemName).join('・')}{fresh.length > 3 ? ' など' : ''}）</span>
           <span className="spacer" />
-          <button type="button" className="btn small primary" onClick={() => report(addToSet(uid, set.id, fresh.map((it) => it.id)))}>
+          <button type="button" className="btn small primary" onClick={() => {
+              const before = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+              const rename = renamedAfterAdd(set.name, set.cond, before, set.cond, [...before, ...fresh]);
+              report(addToSet(uid, set.id, fresh.map((it) => it.id), undefined, rename ?? undefined));
+            }}>
             追加
           </button>
           <button type="button" className="btn small" onClick={() => report(skipNew(uid, set.id, fresh.map((it) => it.id)))}>

@@ -10,6 +10,8 @@ import {
   matches,
   mergeCond,
   renamedAfterAdd,
+  autoName,
+  fixedName,
   newMatches,
   shade,
   statsOf,
@@ -227,11 +229,27 @@ describe('過去問セット：あとから足す', () => {
     expect(mergeCond(a, b)).toEqual({ u: ['東大', '京大'], s: '物理', y0: 2000, y1: 2020, n: [1, 2, 3], kw: '交流' });
   });
   it('名前は、自動で付けた名前のままなら付けかえる（自分で付けた名前は変えない）', () => {
-    const a = { u: ['東大'], s: '物理', y0: 2017, y1: 2022, n: [1, 2, 3], kw: '' };
-    const b = mergeCond(a, { ...a, y0: 2010, y1: 2012 });
-    expect(renamedAfterAdd('東大 物理 2017–2022', a, b)).toBe('東大 物理 2010–2022');
-    expect(renamedAfterAdd('東大 物理 2017–2022', a, mergeCond(a, { ...a, u: ['京大'] }))).toBe('東大・京大 物理 2017–2022');
-    expect(renamedAfterAdd('夏の演習', a, b)).toBeNull();
-    expect(renamedAfterAdd('東大 物理 2017–2022', a, mergeCond(a, { ...a, y0: 2018, y1: 2019 }))).toBeNull(); // 名前が変わらない
+    const a = { u: ['東大'], s: '物理', y0: 2019, y1: 2019, n: [1, 2, 3], kw: '' };
+    const before = [byId.get('t19-1')!, byId.get('t19-2')!];
+    const b = mergeCond(a, { ...a, y0: 2020, y1: 2020 });
+    const after = [...before, byId.get('t20-1')!];
+    expect(renamedAfterAdd('東大 物理 2019', a, before, b, after)).toBe('東大 物理 2019–2020');
+    const c = mergeCond(a, { ...a, u: ['京大'], y0: 2000, y1: 2020 });
+    expect(renamedAfterAdd('東大 物理 2019', a, before, c, [...before, byId.get('k14-2')!])).toBe('東大・京大 物理 2014–2019');
+    expect(renamedAfterAdd('夏の演習', a, before, b, after)).toBeNull();
+    expect(renamedAfterAdd('東大 物理 2019', a, before, b, before)).toBeNull(); // 名前が変わらない
+  });
+  it('自動の名前の年度は、打ち込んだ年度ではなく実際に入っている問題の年度（京大 2000〜 でも問題が2014年度からなら2014から）', () => {
+    const c = { u: ['京大'], s: '物理', y0: 2000, y1: 2026, n: [1, 2, 3], kw: '' };
+    expect(autoName(c, [byId.get('k14-2')!])).toBe('京大 物理 2014');
+    // 大学も、問題が1つもない大学は名前に出さない。類題で入れた条件外の問題は数えない
+    const d = { u: ['東大', '京大'], s: '物理', y0: 2019, y1: 2026, n: [1, 2, 3], kw: '' };
+    expect(autoName(d, [byId.get('t19-1')!, byId.get('t20-1')!, byId.get('k14-2')!])).toBe('東大 物理 2019–2020');
+    expect(autoName(c, [])).toBe('京大 物理 2000–2026');
+    // 前の付け方で付いた名前だけ直す
+    expect(fixedName('京大 物理 2000–2026', c, [byId.get('k14-2')!])).toBe('京大 物理 2014');
+    expect(fixedName('京大の物理', c, [byId.get('k14-2')!])).toBeNull();
+    expect(fixedName('京大 物理 2014', c, [byId.get('k14-2')!])).toBeNull();
+    expect(fixedName('京大 物理 2000–2026', c, [])).toBeNull(); // 問題を読めていないときは直さない
   });
 });
