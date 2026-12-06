@@ -241,6 +241,65 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* 横にスライドして見る列（暗記カード。本人の希望・2026-12-06）。次の入口が少しのぞく幅にして、止まる位置をそろえる */
+.portal.slide {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* 選んだときの枠（outline）が切れないように少し内側をあける */
+  padding: 3px;
+  margin: -3px;
+  scroll-padding: 3px;
+}
+.portal.slide::-webkit-scrollbar {
+  display: none;
+}
+.portal.slide > .portal-tile {
+  flex: 0 0 calc((100% - 28px) / 2.3);
+  scroll-snap-align: start;
+}
+@media (max-width: 520px) {
+  .portal.slide > .portal-tile {
+    flex-basis: 80%;
+  }
+}
+.portal-group-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.portal-arrows {
+  display: flex;
+  gap: 6px;
+}
+.portal-arrows button {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.portal-arrows button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.portal-arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* 指で操作する端末ではスライドで動かすので、‹ › は出さない */
+@media (hover: none) {
+  .portal-arrows {
+    display: none;
+  }
+}
 .portal-tile {
   display: flex;
   flex-direction: column;

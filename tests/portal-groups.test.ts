@@ -17,3 +17,10 @@ describe('勉強ホームの入口の分け方', () => {
     expect(portalGroups(true).flatMap((g) => g.pages)).toHaveLength(PAGES.length);
   });
 });
+
+describe('勉強ホーム：横にスライドする列', () => {
+  it('暗記カードは横にスライドして見る（ほかの分け方は今までどおり）', async () => {
+    const { SLIDE_GROUPS } = await import('../src/pages/Portal');
+    expect([...SLIDE_GROUPS]).toEqual(['暗記カード']);
+  });
+});
