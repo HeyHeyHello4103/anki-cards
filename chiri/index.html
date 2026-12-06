@@ -105,6 +105,8 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .fc:focus-visible{border-color:var(--accent)}
 .fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--accent); letter-spacing:.04em; margin:0 0 14px}
 .fcid .st{color:var(--ink3); letter-spacing:0}
+.fcid .impt{color:var(--ink2); letter-spacing:0; font-weight:600}
+.fcid .impt.impA{color:var(--accent)}
 .fcq{margin:0; overflow-wrap:anywhere}
 .fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
 .fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
@@ -254,6 +256,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <div class="filters">
     <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
     <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
+    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
     <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
   </div>
   <div class="bar">
@@ -307,9 +310,21 @@ const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 「地図から答え�
 const kidsOf = dk => DECKS.filter(d => d.parent === dk);
 const newLimit = dk => NEWPER[dk] || 10;
 const sk = c => c.id;   // 記録のキー（カードID）
-const SEC = {}, STA = {};
+const SEC = {}, STA = {}, IMPS = {};
 const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
 const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
+/* 地理プリント一問一答の重要度（本人の希望・2026-12-06。docs/CHIRI.md）：共通テスト2021〜2026年（本試・追試の12回・360問）の解説で
+   その知識が使われた問題の数と、出題の型（地形と土地利用、統計地図の選び方など）から、1枚ずつ A・B・C に分けた。
+   A＝何度も使われる・出題の中心、B＝ときどき使われる・解く土台になる、C＝共通テストではほぼ使われない（人名・年号・条約名・個別の地名など）。
+   ここにない地理プリント一問一答のカード（地図から答えるを含む）は C。生産品・国の特徴・統計の指標には付けない */
+const IMP_SRC = {
+  A: "01-17 03-03 03-09 03-10 03-13 03-20 04-01 04-04 04-05 04-08 04-09 04-10 04-12 04-13 04-14 05-01 05-06 05-13 05-15 05-17 06-06 06-07 06-11 06-14 06-19 06-20 07-01 07-03 07-08 07-13 08-10 09-01 09-05 09-06 09-07 09-12 09-14 09-15 09-16 09-17 10-02 10-04 10-06 10-07 10-16 10-20 11-01 11-03 11-04 11-05 11-09 11-13 11-15 11-17 12-01 12-04 12-06 12-09 12-10 12-11 12-13 12-14 13-03 13-04 13-10 13-20 14-01 14-12 15-01 15-02 15-03 16-01 16-02 16-03 16-06 16-09 16-10 16-11 16-12 16-18 16-20 17-01 17-02 17-04 17-07 17-13 17-14 17-18 18-03 18-16 19-01 19-04 19-05 19-10 19-17 20-01 20-09 21-08 21-09 21-10 21-11 21-12 24-05 24-06 24-07 24-16 25-03 25-15 25-20 26-02 26-03 26-07 26-10 26-12 27-09 28-03 28-15 28-16 28-17 29-03 29-04 29-05 29-07 29-08 29-09 29-11 29-17 29-18 30-02 30-19 31-09 map-amazon map-nile map-sahel map-singapore",
+  B: "01-07 01-13 02-02 02-05 02-07 02-14 02-15 02-20 03-01 03-02 03-04 03-07 03-08 03-11 03-12 03-14 03-17 03-19 04-03 04-11 04-15 04-16 04-17 04-18 05-02 05-03 05-12 05-14 05-16 05-18 05-19 06-01 06-02 06-04 06-05 06-08 06-12 06-13 06-15 06-16 06-17 07-02 07-05 07-06 07-07 07-09 07-11 07-12 07-15 07-16 07-17 07-20 08-02 08-03 08-05 08-06 08-07 08-11 08-12 08-14 08-15 08-16 08-17 08-18 09-02 09-03 09-08 09-09 09-10 09-11 09-13 09-18 09-19 09-20 10-01 10-10 10-17 10-19 11-02 11-06 11-07 11-10 11-11 11-12 11-14 11-16 11-18 11-19 11-20 12-03 12-05 12-07 12-12 12-15 12-16 12-17 12-18 12-20 13-01 13-02 13-05 13-07 13-11 13-12 13-13 13-14 13-15 13-16 13-17 13-18 13-19 14-02 14-03 14-04 14-05 14-06 14-07 14-08 14-09 14-10 14-13 14-14 14-15 14-17 14-18 14-19 14-20 15-05 15-06 15-08 15-16 16-04 16-07 16-08 16-13 16-14 16-15 16-16 16-17 17-03 17-05 17-08 17-11 17-12 17-15 17-16 17-17 17-20 18-04 18-05 18-07 18-08 18-09 18-10 18-11 18-13 18-15 18-17 18-19 18-20 19-02 19-03 19-07 19-11 19-12 19-13 19-14 19-15 19-16 19-19 19-20 20-03 20-08 20-19 21-01 21-02 21-05 21-06 21-13 21-14 21-15 21-16 21-17 21-20 22-01 22-03 22-07 22-10 22-14 22-15 22-17 22-19 23-03 23-04 23-05 23-07 23-08 23-11 23-12 23-20 24-01 24-02 24-03 24-04 24-08 24-09 24-10 24-11 24-12 24-13 24-19 25-04 25-05 25-06 25-07 25-08 25-10 25-12 25-13 25-14 25-17 25-19 26-01 26-04 26-05 26-06 26-08 26-09 26-11 26-13 26-16 26-17 26-20 27-01 27-02 27-03 27-04 27-06 27-07 27-08 27-10 27-13 27-14 27-15 27-18 27-20 28-01 28-02 28-04 28-06 28-07 28-08 28-10 28-18 28-19 28-20 29-02 29-06 29-10 29-15 29-16 30-01 30-03 30-07 30-08 30-09 30-10 30-12 30-13 30-14 30-15 30-16 30-17 30-18 30-20 31-04 31-05 31-06 31-07 31-10 31-11 31-12 31-13 31-14 map-iceland map-sanandreas map-parisbasin map-sanriku map-thames map-amanohashidate map-maldives map-scandice map-nac map-caspian map-benguela map-llanos map-chernozem map-prairie map-pampa map-regur map-terraroxa map-fossamagna map-istl map-mtl map-japantrench map-nankai map-izubonin map-tonami map-gulfmexico map-japancurrents map-sepacific map-ruhr map-northsea map-copperbelt map-manchester map-london map-paris map-dunkirk map-toulouse map-europoort map-italytriangle map-detroit map-chicago map-seattle map-houston map-sanjose map-shenzhen map-shanghai map-mumbai map-pacificbelt map-keihin map-hanshin map-chukyo map-siliconisland map-siliconroad map-panama map-suez map-brasilia map-mecca map-jerusalem"
+};
+const IMPV = {};
+Object.entries(IMP_SRC).forEach(([g, s]) => s.split(" ").forEach(x => { IMPV["chiri-" + x] = g; }));
+const impOf = c => IMPV[c.id] || (/^chiri-(\d\d-\d\d|map-)/.test(c.id) ? "C" : "");
+const IMP_ITEMS = [["A", "よく使う"], ["B", "ときどき"], ["C", "ほぼ出ない"]];
 /* 定着の基準：英熟語・英単語と同じく、7日以上あけても覚えていれば「定着」 */
 const SOLID_IV = 7;
 let listHide = false, listQ = "";
@@ -437,7 +452,9 @@ const gradeRec = (prev, g, now) => (!prev && g === 2) ? firstSolid(now) : schedu
 let deckKey = "";
 let mode = "due", queue = [], qpos = 0, allPos = 0;
 const deckAll = () => deckOf(deckKey);
-function basePool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => !s || c.sec === s); }
+function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => !s || c.sec === s); }
+/* 区分と重要度で絞ったカード（定着度の絞り込みの前） */
+function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => !m || impOf(c) === m); }
 /* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
 function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
 function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => !t || stOf(c) === t); }
@@ -478,6 +495,10 @@ function drawFilters(){
   const secs = [...new Set(all.map(c => c.sec))];
   document.getElementById("secRow").hidden = secs.length < 2;
   chips("secs", secs.map(s => [s + "（" + all.filter(c => c.sec === s).length + "）", s]), SEC);
+  /* 重要度（地理プリント一問一答だけ）：数は区分で絞ったあとの枚数 */
+  const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
+  document.getElementById("impRow").hidden = !hasImp;
+  if (hasImp) chips("imps", IMP_ITEMS.map(([k, lb]) => [k + " " + lb + "（" + sp.filter(c => impOf(c) === k).length + "）", k]), IMPS);
   const base = basePool(deckKey);
   chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
   document.getElementById("newper").value = String(newLimit(deckKey));
@@ -520,7 +541,7 @@ function drawProgress(){
   const box = document.getElementById("prog"), cs = deck().cards;
   if (!cs.length || mode === "list") { box.hidden = true; return; }
   box.hidden = false;
-  const p = progressOf(cs), sec = [SEC[deckKey] || "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
+  const p = progressOf(cs), sec = [SEC[deckKey] || "", IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
   const left = dueIds(deckKey).length;
   const todayTotal = p.doneToday + left;
   const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
@@ -757,6 +778,9 @@ function render(){
       '<p class="fcq ja">' + esc(c.q) + '</p>' + (c.fig ? '<div class="fcfig">' + pyrSVG(c.fig) + '</div>' + (nAsk ? '<p class="fcask">答えは？' + nAsk + '</p>' : '') : '<p class="fcask">答えは？' + nAsk + '</p>') +
       '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
   }
+  /* 重要度（地理プリント一問一答だけ）をカードの上の行に出す */
+  const ig = impOf(c);
+  if (ig) { const f = cardEl.querySelector(".fcid > span"); if (f) f.insertAdjacentHTML("afterend", '<span class="impt imp' + ig + '">重要度 ' + ig + '</span>'); }
   const now = Date.now();
   [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(st, g, now).iv); });
   grade.classList.toggle("multi", !!msCard);
