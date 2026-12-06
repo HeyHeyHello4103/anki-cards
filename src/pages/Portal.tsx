@@ -1,4 +1,5 @@
 import { signOut } from 'firebase/auth';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
 
@@ -9,6 +10,7 @@ import { auth } from '../lib/firebase';
  * 見た目は「勉強ホーム デザイン案」の案A（タイルを大きく。本人が選んだ・2026-12-04）。
  * タイルの説明文は出さない（本人の希望・2026-12-05）。
  * 入口は内容ごと（問題演習・暗記カード・解説・資料）に見出しを付けて分ける（本人の希望・2026-12-06）。
+ * 暗記カードは縦に並べず、横にスライドして見る（本人の希望・2026-12-06。SLIDE_GROUPS）。
  */
 
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
@@ -19,6 +21,10 @@ type Icon = 'cards' | 'exam' | 'compass' | 'sets';
 /** 入口を内容で分ける（本人の希望・2026-12-06「問題演習、暗記カードみたいな感じで」）。この順に並べる */
 export const GROUPS = ['問題演習', '暗記カード', '解説・資料'] as const;
 export type Group = (typeof GROUPS)[number];
+
+/** 横にスライドして見る分け方（本人の希望・2026-12-06「暗記カードのやつ、縦に繋げずに横にスライド式に」）。
+ *  次の入口が少しのぞくので、続きがあることが分かる。マウスで使う端末では見出しの右に ‹ › も出す */
+export const SLIDE_GROUPS: ReadonlySet<Group> = new Set<Group>(['暗記カード']);
 
 export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean };
 export const PAGES: PortalPage[] = [
@@ -81,6 +87,53 @@ function TileIcon({ kind }: { kind: Icon }) {
   );
 }
 
+/** 入口を横に並べてスライドで見る1列。見出し（title）の右に、端まで来たら押せなくなる ‹ › を出す */
+function SlideRow({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ prev: false, next: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () =>
+      setEdge({ prev: el.scrollLeft > 4, next: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+  /** 入口1つ分（すき間を含む）だけ動かす */
+  const go = (dir: 1 | -1) => {
+    const el = ref.current;
+    const tile = el?.firstElementChild as HTMLElement | null;
+    if (!el) return;
+    const step = tile ? tile.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0') : el.clientWidth * 0.8;
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+  return (
+    <>
+      <div className="portal-group-head">
+        {title}
+        {(edge.prev || edge.next) && (
+          <span className="portal-arrows">
+            <button type="button" aria-label="前の入口" disabled={!edge.prev} onClick={() => go(-1)}>
+              ‹
+            </button>
+            <button type="button" aria-label="次の入口" disabled={!edge.next} onClick={() => go(1)}>
+              ›
+            </button>
+          </span>
+        )}
+      </div>
+      <div className="portal slide" ref={ref}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
   const days = daysUntil(KYOTSU_DATE, Date.now());
   return (
@@ -110,27 +163,37 @@ export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
             </span>
           </p>
         )}
-        {portalGroups(isAdmin).map((g, i) => (
-          <section key={g.group} className="portal-group" aria-labelledby={'portal-g' + i}>
+        {portalGroups(isAdmin).map((g, i) => {
+          const title = (
             <h2 id={'portal-g' + i} className="portal-group-title">
               {g.group}
             </h2>
-            <div className="portal">
-              {g.pages.map((p) => (
-                <a key={p.href} className="portal-tile" href={p.href}>
-                  <span className={'portal-icon ' + p.icon}>
-                    <TileIcon kind={p.icon} />
-                  </span>
-                  <b>{p.title}</b>
-                  <span className="portal-foot">
-                    <span className="portal-open">開く →</span>
-                    {p.admin && <span className="portal-tag">管理者だけ</span>}
-                  </span>
-                </a>
-              ))}
-            </div>
-          </section>
-        ))}
+          );
+          const tiles = g.pages.map((p) => (
+            <a key={p.href} className="portal-tile" href={p.href}>
+              <span className={'portal-icon ' + p.icon}>
+                <TileIcon kind={p.icon} />
+              </span>
+              <b>{p.title}</b>
+              <span className="portal-foot">
+                <span className="portal-open">開く →</span>
+                {p.admin && <span className="portal-tag">管理者だけ</span>}
+              </span>
+            </a>
+          ));
+          return (
+            <section key={g.group} className="portal-group" aria-labelledby={'portal-g' + i}>
+              {SLIDE_GROUPS.has(g.group) ? (
+                <SlideRow title={title}>{tiles}</SlideRow>
+              ) : (
+                <>
+                  {title}
+                  <div className="portal">{tiles}</div>
+                </>
+              )}
+            </section>
+          );
+        })}
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
           <span className="spacer" />
