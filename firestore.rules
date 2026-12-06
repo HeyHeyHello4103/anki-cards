@@ -13,6 +13,8 @@ rules_version = '2';
 //   catalog/wabun             … 和文英訳 復習カードの鍵（docs/WABUN.md）
 //   catalog/kakomon           … 受験の羅針盤（rashinban/）も、この鍵でデータを開く（docs/RASHINBAN.md）
 //   users/{uid}/wabun/…       … 和文英訳 復習カードの記録
+//   catalog/chiri             … 地理 一問一答カードの鍵（docs/CHIRI.md）
+//   users/{uid}/chiri/…       … 地理 一問一答カードの記録（ルールは users/{uid}/** のまま。変えていない）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点）。
 service cloud.firestore {

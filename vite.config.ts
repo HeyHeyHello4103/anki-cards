@@ -25,12 +25,14 @@ export default defineConfig({
   ],
   build: {
     chunkSizeWarningLimit: 1500,
-    // 暗記カード本体と、和文英訳 復習カード（wabun/。docs/WABUN.md）、受験の羅針盤（rashinban/。docs/RASHINBAN.md）の3ページ
+    // 暗記カード本体と、和文英訳 復習カード（wabun/。docs/WABUN.md）、受験の羅針盤（rashinban/。docs/RASHINBAN.md）、
+    // 地理 一問一答カード（chiri/。docs/CHIRI.md）の4ページ
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         wabun: fileURLToPath(new URL('./wabun/index.html', import.meta.url)),
         rashinban: fileURLToPath(new URL('./rashinban/index.html', import.meta.url)),
+        chiri: fileURLToPath(new URL('./chiri/index.html', import.meta.url)),
       },
     },
   },
