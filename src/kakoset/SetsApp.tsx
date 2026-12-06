@@ -14,10 +14,10 @@ import {
   latest,
   matches,
   mergeCond,
+  renamedAfterAdd,
   newMatches,
   rowTotal,
   shade,
-  statsOf,
   subjectsFor,
   suggestions,
   summary,
@@ -39,7 +39,6 @@ import {
   addToSet,
   createSet,
   deleteSet,
-  removeFromSet,
   renameSet,
   saveAttempts,
   setRedo,
@@ -217,7 +216,7 @@ const yearOf = (v: string): number | null => {
 function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KSet }) {
   const items = loaded.data.items;
   const univs = useMemo(() => univList(items), [items]);
-  // base があれば「あとから足す」：科目はそのセットのまま、大学は初めからそのセットの大学
+  // base があれば「追加」（あとから足す）：科目はそのセットのまま、大学は初めからそのセットの大学
   const [us, setUs] = useState<string[]>(() => (base ? univs.filter((u) => base.cond.u.includes(u)) : univs.slice(0, 1)));
   const subjects = useMemo(() => subjectsFor(items, us), [items, us]);
   const [s0, setS] = useState('');
@@ -246,7 +245,8 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
   const make = () => {
     if (!chosen.length || !fullOk) return;
     if (base) {
-      report(addToSet(uid, base.id, chosen.map((it) => it.id), mergeCond(base.cond, cond)));
+      const merged = mergeCond(base.cond, cond);
+      report(addToSet(uid, base.id, chosen.map((it) => it.id), merged, renamedAfterAdd(base.name, base.cond, merged) ?? undefined));
       go(`/sets/${encodeURIComponent(base.id)}`);
       return;
     }
@@ -309,10 +309,10 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
         {(Number.isNaN(y0) || Number.isNaN(y1)) && <p className="small ks-warn">年度は4けたの数字で入れてください。</p>}
         {!Number.isNaN(y0) && !Number.isNaN(y1) && y0 > y1 && <p className="small ks-warn">はじめの年度をおわりの年度より前にしてください。</p>}
         {s && yearsOk && found.length === 0 && (
-          <p className="small muted ks-note">{base ? '足せる問題はありません（この年度の問題はもうセットに入っています）。' : 'この年度の問題は羅針盤にありません。'}</p>
+          <p className="small muted ks-note">{base ? '追加できる問題はありません（この年度の問題はもうセットに入っています）。' : 'この年度の問題は羅針盤にありません。'}</p>
         )}
         <button type="button" className="btn primary block" onClick={make} disabled={!chosen.length || !fullOk}>
-          {base ? '足す' : '作成'}
+          {base ? '追加' : '作成'}
         </button>
       </section>
 
@@ -444,7 +444,7 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
         <h1 className="ks-h1">{set.name}</h1>
         <span className="spacer" />
         <a className="btn small" href={`#/sets/${encodeURIComponent(set.id)}/add`}>
-          足す
+          追加
         </a>
         <button type="button" className="btn small" onClick={() => setEditing(!editing)} aria-expanded={editing}>
           設定
@@ -456,10 +456,10 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
           <span>同じ条件に合う問題が {fresh.length}題 増えました（{fresh.slice(0, 3).map(itemName).join('・')}{fresh.length > 3 ? ' など' : ''}）</span>
           <span className="spacer" />
           <button type="button" className="btn small primary" onClick={() => report(addToSet(uid, set.id, fresh.map((it) => it.id)))}>
-            足す
+            追加
           </button>
           <button type="button" className="btn small" onClick={() => report(skipNew(uid, set.id, fresh.map((it) => it.id)))}>
-            今は足さない
+            今は追加しない
           </button>
         </div>
       )}
@@ -491,7 +491,7 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
                       </a>
                     ) : (
                       <button type="button" className="btn small" onClick={() => report(addToSet(uid, set.id, [it.id]))}>
-                        セットに足す
+                        セットに追加
                       </button>
                     )}
                   </li>
@@ -506,89 +506,18 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
 }
 
 /**
- * 演習記録の表と上の数字。見た目と決め方は claude.ai のアーティファクト「過去問 演習記録（汎用）」と同じ
- * （本人の希望・2026-12-06「点数画面は元々あった汎用テンプレートをそのまま流用」）。色の段階・数字の箱・凡例も同じ。
+ * 演習記録の表。見た目は claude.ai のアーティファクト「過去問 演習記録（汎用）」の表と同じ
+ * （本人の希望・2026-12-06「点数画面は元々あった汎用テンプレートをそのまま流用」）。色の段階・凡例も同じ。
+ * 表の上の数字（終わった割合など）・まだの大問・各大問の点・「演習した年度だけ表示」は出さない（本人の希望・2026-12-06）。
  * マスを押すと、その大問の問題が開く（記録はそこで付ける）。
  */
 function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> }) {
-  const [only, setOnly] = useState(() => {
-    try {
-      return localStorage.getItem('ks-only') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const st = statsOf(set, grid);
   const oneUniv = new Set(grid.rows.map((r) => r.u)).size <= 1;
-  const rows = only ? grid.rows.filter((r) => r.cells.some((it) => it && latest(set, it.id))) : grid.rows;
+  const rows = grid.rows;
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
   const colLabel = (i: number) => grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? `第${grid.cols[i]}問`;
-  const n1 = (x: number) => fmtScore(Math.round(x * 10) / 10);
   return (
     <>
-      {st.done === 0 ? (
-        <p className="kg-msg">
-          <strong>まだ記録はありません</strong>
-          表の「—」を押すと、その大問の問題が開き、解いて得点を記録できます。
-        </p>
-      ) : (
-        <>
-          <dl className="kg-stats">
-            <div>
-              <dt>終わった割合</dt>
-              <dd>
-                {n1((st.done / Math.max(st.total, 1)) * 100)}%<small>{`${st.done}/${st.total}題`}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>平均</dt>
-              <dd>
-                {st.avg == null ? '—' : n1(st.avg)}
-                {st.pct != null && <small>{`/${fmtScore(set.full)} ・ ${Math.round(st.pct * 100)}%`}</small>}
-              </dd>
-            </div>
-            <div>
-              <dt>解き直しがまだ</dt>
-              <dd>
-                {st.redo}
-                <small>題</small>
-              </dd>
-            </div>
-            <div>
-              <dt>次の年度</dt>
-              <dd>
-                {st.next ?? '—'}
-                {st.next != null && <small>年度</small>}
-              </dd>
-            </div>
-          </dl>
-          {st.gaps.length > 0 && (
-            <p className="kg-gaps">
-              演習した年度のうち、まだの大問：<b>{(oneUniv ? st.gaps.map((g) => g.replace(/^\S+ /, '')) : st.gaps).join('・')}</b>
-            </p>
-          )}
-        </>
-      )}
-      <div className="kg-tblhead">
-        <p className="kg-scale">
-          各大問 {fmtScore(set.full)} 点・{grid.cols.length} 問で {fmtScore(set.full * grid.cols.length)} 点
-        </p>
-        <label className="kg-only">
-          <input
-            type="checkbox"
-            checked={only}
-            onChange={(e) => {
-              setOnly(e.target.checked);
-              try {
-                localStorage.setItem('ks-only', e.target.checked ? '1' : '0');
-              } catch {
-                // 覚えておけなくても、この画面のあいだは切りかわる
-              }
-            }}
-          />{' '}
-          演習した年度だけ表示
-        </label>
-      </div>
       <div className="kg-wrap">
         <table className="kg-grid">
           <caption className="ks-sr">{set.name}の得点表（年度×大問）</caption>
@@ -612,7 +541,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
               <tr>
                 <td colSpan={grid.cols.length + 2}>
                   <p className="kg-scale" style={{ padding: '18px 10px' }}>
-                    演習した年度はまだありません
+                    このセットには問題がありません
                   </p>
                 </td>
               </tr>
@@ -644,10 +573,9 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                         <a
                           className={'kg-cell ' + shade(l.p / set.full) + (mk ? ' yel' : '')}
                           href={link(it.id)}
-                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(set.full)}点中）${list.length > 1 ? `、${list.length}回分` : ''}${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
+                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(set.full)}点中）${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
                         >
                           <span className="n">{fmtScore(l.p)}</span>
-                          {list.length > 1 && <span className="s">{list.length}回</span>}
                         </a>
                       </td>
                     );
@@ -688,7 +616,6 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
           黄：「もう一度解く」の印を付けた大問
         </li>
         <li>— まだ記録がない（押すと問題が開く）</li>
-        <li>2回：同じ大問を 2 回演習（表は新しい方）</li>
       </ul>
     </>
   );
@@ -889,7 +816,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start' }));
   };
   const redo = set.redo.includes(pid);
-  // 前後の問題（表の並び：上の行から、左の大問から）
+  // 前の問題（表の並び：上の行から、左の大問から）
   const order = gridOf(set, loaded.byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x).map((x) => x.id));
   const at = order.indexOf(pid);
   const link = (id: string) => `#/sets/${encodeURIComponent(setId)}/p/${encodeURIComponent(id)}`;
@@ -917,12 +844,12 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           </button>
         )}
         <button type="button" className="btn small" onClick={timer.reset} disabled={!timer.sec || timer.running}>
-          0に戻す
+          リセット
         </button>
         <span className="spacer" />
         {!form && (
           <button type="button" className="btn small primary" onClick={() => openForm(null)}>
-            解き終わった
+            採点
           </button>
         )}
       </div>
@@ -1001,7 +928,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : !panes ? (
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
-          <p className="muted ks-locked">解答と分析は、「解き終わった」を押して点数を付けるときに開きます。</p>
+          <p className="muted ks-locked">解答と分析は、「採点」を押して点数を付けるときに開きます。</p>
         ) : panes[tab].length ? (
           <div className="ks-secs">
             {panes[tab].map((p, i) => (
@@ -1032,16 +959,10 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         />
       )}
 
-      <nav className="row ks-pn" aria-label="前後の問題">
+      <nav className="row ks-pn" aria-label="前の問題">
         {at > 0 && (
           <a className="btn small" href={link(order[at - 1])}>
             ← 前の問題
-          </a>
-        )}
-        <span className="spacer" />
-        {at >= 0 && at < order.length - 1 && (
-          <a className="btn small" href={link(order[at + 1])}>
-            次の問題 →
           </a>
         )}
       </nav>
@@ -1050,23 +971,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           <span>この問題はセットに入っていません。</span>
           <span className="spacer" />
           <button type="button" className="btn small" onClick={() => report(addToSet(uid, setId, [pid]))}>
-            セットに足す
-          </button>
-        </div>
-      )}
-      {set.ids.includes(pid) && list.length === 0 && (
-        <div className="row">
-          <span className="spacer" />
-          <button
-            type="button"
-            className="link-btn small muted"
-            onClick={() => {
-              if (!confirm('この問題をセットから外しますか？（あとで「新しい問題」から足し直せます）')) return;
-              report(removeFromSet(uid, setId, pid));
-              go(`/sets/${encodeURIComponent(setId)}`);
-            }}
-          >
-            この問題をセットから外す
+            セットに追加
           </button>
         </div>
       )}

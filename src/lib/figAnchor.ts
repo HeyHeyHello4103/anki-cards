@@ -30,3 +30,22 @@ export function figAnchor(paras: string[]): Anchor | null {
 export function descIndexes(paras: string[]): number[] {
   return paras.flatMap((p, i) => (DESC.test(p) ? [i] : []));
 }
+
+/**
+ * 図の説明の段落（文字で図を説明したもの）を、開け閉めできる箱にする（本人の希望・2026-12-06「文字での図の説明を開け閉めできるように」）。
+ * 段落の頭が［図1−1］・**［図1 の解説］**・**［構造式の記入例 の解説］** などのときだけ。箱の見出しに出す名前（「図1−1」「構造式の記入例」）と、
+ * 頭の［ ］を除いた残りの文を返す。羅針盤のページ（textContent。太字の ** はない）と過去問セット（元の文）の両方で使う。
+ */
+const DESC_HEAD = /^\s*(?:\*\*)?［([^］\n]*(?:図|の解説)[^］\n]*)］(?:\*\*)?/;
+
+export function descHead(text: string): { name: string; head: number; rest: string } | null {
+  const m = DESC_HEAD.exec(text);
+  if (!m) return null;
+  const rest = text.slice(m[0].length).replace(/^\s+/, '');
+  if (!rest) return null;
+  const name = m[1].replace(/\*\*/g, '').replace(/\s*の解説$/, '').replace(/\s+/g, ' ').trim();
+  return { name, head: m[0].length, rest };
+}
+
+/** 箱の見出しの文 */
+export const descSummary = (name: string) => `${name} の文字での説明`;

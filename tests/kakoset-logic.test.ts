@@ -9,6 +9,7 @@ import {
   isWeak,
   matches,
   mergeCond,
+  renamedAfterAdd,
   newMatches,
   shade,
   statsOf,
@@ -107,14 +108,14 @@ describe('過去問セット：演習記録の表', () => {
     },
   });
   const g = gridOf(s, byId);
-  it('行は古い年度が上（汎用テンプレートと同じ）、列は大問の番号', () => {
+  it('行は新しい年度が上（本人の希望）、列は大問の番号', () => {
     expect(g.cols).toEqual([1, 2, 3]);
-    expect(g.rows.map((r) => r.key)).toEqual(['東大 2019', '東大 2020']);
-    expect(g.rows[1].cells.map((c) => c?.id ?? null)).toEqual(['t20-1', 't20-2', null]);
+    expect(g.rows.map((r) => r.key)).toEqual(['東大 2020', '東大 2019']);
+    expect(g.rows[0].cells.map((c) => c?.id ?? null)).toEqual(['t20-1', 't20-2', null]);
   });
   it('合計と平均は、点数を入れた大問だけ（いちばん新しい点数）', () => {
-    expect(rowTotal(s, g.rows[0])).toEqual({ got: 32, max: 40 });
-    expect(rowTotal(s, g.rows[1])).toEqual({ got: 10, max: 20 });
+    expect(rowTotal(s, g.rows[1])).toEqual({ got: 32, max: 40 });
+    expect(rowTotal(s, g.rows[0])).toEqual({ got: 10, max: 20 });
     expect(colAverages(s, g)).toEqual([14, 14, null]);
     expect(summary(s)).toEqual({ solved: 3, total: 5, ratio: 42 / 60 });
   });
@@ -224,5 +225,13 @@ describe('過去問セット：あとから足す', () => {
     const a = { u: ['東大'], s: '物理', y0: 2010, y1: 2020, n: [1, 2], kw: '交流' };
     const b = { u: ['京大', '東大'], s: '物理', y0: 2000, y1: 2015, n: [3], kw: '' };
     expect(mergeCond(a, b)).toEqual({ u: ['東大', '京大'], s: '物理', y0: 2000, y1: 2020, n: [1, 2, 3], kw: '交流' });
+  });
+  it('名前は、自動で付けた名前のままなら付けかえる（自分で付けた名前は変えない）', () => {
+    const a = { u: ['東大'], s: '物理', y0: 2017, y1: 2022, n: [1, 2, 3], kw: '' };
+    const b = mergeCond(a, { ...a, y0: 2010, y1: 2012 });
+    expect(renamedAfterAdd('東大 物理 2017–2022', a, b)).toBe('東大 物理 2010–2022');
+    expect(renamedAfterAdd('東大 物理 2017–2022', a, mergeCond(a, { ...a, u: ['京大'] }))).toBe('東大・京大 物理 2017–2022');
+    expect(renamedAfterAdd('夏の演習', a, b)).toBeNull();
+    expect(renamedAfterAdd('東大 物理 2017–2022', a, mergeCond(a, { ...a, y0: 2018, y1: 2019 }))).toBeNull(); // 名前が変わらない
   });
 });
