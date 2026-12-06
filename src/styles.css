@@ -294,6 +294,79 @@ h3 {
   opacity: 0.35;
   cursor: default;
 }
+/* 並べ替えているあいだは、止まる位置をそろえない（列を送るのとぶつかるため） */
+.portal.slide.dragging {
+  scroll-snap-type: none;
+}
+/* 入口の長押し（並べ替え・名前の変更。2026-12-06）。長押しでリンクのメニューや文字の選択が出ないようにする */
+.portal-tile {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.portal-tile.is-held {
+  transform: scale(1.03);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  border-color: var(--accent);
+}
+.portal-tile.is-placeholder {
+  border-style: dashed;
+  background: transparent;
+  transition: none;
+}
+.portal-tile.is-placeholder > * {
+  visibility: hidden;
+}
+.portal-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transform: scale(1.03);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  border-color: var(--accent);
+  opacity: 0.96;
+}
+.portal-hint {
+  margin: 4px 0 0;
+}
+.portal-sheet-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, 0.35);
+}
+@media (min-width: 521px) {
+  .portal-sheet-bg {
+    align-items: center;
+  }
+}
+.portal-sheet {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.portal-sheet-title {
+  font-size: 16px;
+  color: var(--text);
+}
+.portal-sheet-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 /* 指で操作する端末ではスライドで動かすので、‹ › は出さない */
 @media (hover: none) {
   .portal-arrows {

@@ -1,7 +1,19 @@
 import { signOut } from 'firebase/auth';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
+import {
+  move,
+  NAME_MAX,
+  nameOf,
+  readLocalLayout,
+  rename,
+  reorderGroup,
+  saveLayout,
+  sortPages,
+  syncLayout,
+  type HomeLayout,
+} from '../lib/homeLayout';
 
 /**
  * 共通ホーム（#/）。同じログイン・同じ利用者の名簿を使うページへの入口。
@@ -11,6 +23,8 @@ import { auth } from '../lib/firebase';
  * タイルの説明文は出さない（本人の希望・2026-12-05）。
  * 入口は内容ごと（問題演習・暗記カード・解説・資料）に見出しを付けて分ける（本人の希望・2026-12-06）。
  * 暗記カードは縦に並べず、横にスライドして見る（本人の希望・2026-12-06。SLIDE_GROUPS）。
+ * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができる。
+ * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
  */
 
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
@@ -89,7 +103,7 @@ function TileIcon({ kind }: { kind: Icon }) {
 }
 
 /** 入口を横に並べてスライドで見る1列。見出し（title）の右に、端まで来たら押せなくなる ‹ › を出す */
-function SlideRow({ title, children }: { title: ReactNode; children: ReactNode }) {
+function SlideRow({ title, group, dragging, children }: { title: ReactNode; group: Group; dragging: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ prev: false, next: false });
   useEffect(() => {
@@ -128,15 +142,237 @@ function SlideRow({ title, children }: { title: ReactNode; children: ReactNode }
           </span>
         )}
       </div>
-      <div className="portal slide" ref={ref}>
+      <div className={'portal slide' + (dragging ? ' dragging' : '')} data-group={group} ref={ref}>
         {children}
       </div>
     </>
   );
 }
 
-export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
+/** 入口の中身（アイコン・名前・「開く」）。動かしているあいだ指についてくる写しにも使う */
+function TileBody({ page, name }: { page: PortalPage; name: string }) {
+  return (
+    <>
+      <span className={'portal-icon ' + page.icon}>
+        <TileIcon kind={page.icon} />
+      </span>
+      <b>{name}</b>
+      <span className="portal-foot">
+        <span className="portal-open">開く →</span>
+        {page.admin && <span className="portal-tag">管理者だけ</span>}
+      </span>
+    </>
+  );
+}
+
+/** 長押しとみなすまでの時間と、それまでに指がこれ以上動いたら（スクロール・スライド）やめる距離 */
+const LONG_MS = 450;
+const SLOP = 8;
+/** スライドする列で、端からこの幅に指が来たら列を送る */
+const EDGE = 44;
+
+type Press = {
+  href: string;
+  group: Group;
+  id: number;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  el: HTMLElement;
+  timer: number;
+  raf: number;
+  lifted: boolean;
+  dragging: boolean;
+  dx: number;
+  dy: number;
+  ids: string[];
+};
+type Drag = { group: Group; href: string; ids: string[]; x: number; y: number; w: number; h: number };
+
+export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name: string; isAdmin: boolean; sync?: boolean }) {
   const days = daysUntil(KYOTSU_DATE, Date.now());
+  const [layout, setLayout] = useState<HomeLayout>(() => readLocalLayout(uid));
+  // ログインの確認が終わってから（sync）アカウントと合わせる。確認の前は、この端末の写しで出す
+  useEffect(() => {
+    if (!sync) return;
+    let alive = true;
+    syncLayout(uid, readLocalLayout(uid)).then(
+      (l) => {
+        if (alive && l) setLayout(l);
+      },
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, sync]);
+  const commit = (next: HomeLayout) => {
+    setLayout(next);
+    saveLayout(uid, next).then(
+      (v) => setLayout((cur) => (cur.order === next.order && cur.names === next.names ? v : cur)),
+      () => {},
+    );
+  };
+
+  const groups = portalGroups(isAdmin, sortPages(PAGES, layout.order));
+  const [held, setHeld] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const press = useRef<Press | null>(null);
+  const suppressClick = useRef(false);
+  /** メニューを開いた時刻。指を離した直後のクリックは、開いたばかりのメニューの背景に当たるので、そのあいだは閉じない */
+  const openedAt = useRef(0);
+  const closeSoon = () => performance.now() - openedAt.current > 400;
+  const live = useRef({ groups, layout });
+  live.current = { groups, layout };
+
+  /** 見出し1つの中の並びを ids にして保存する */
+  const commitGroup = (ids: string[]) => {
+    const { groups: gs, layout: l } = live.current;
+    const all = gs.flatMap((g) => g.pages.map((p) => p.href));
+    commit({ ...l, order: reorderGroup(all, ids) });
+  };
+
+  /** 指（マウス）の下にある、同じ見出しの別の入口の場所へ動かす */
+  const retarget = (p: Press) => {
+    const box = document.querySelector<HTMLElement>(`[data-group="${p.group}"]`);
+    if (!box) return;
+    for (const t of box.querySelectorAll<HTMLElement>('[data-href]')) {
+      const h = t.dataset.href as string;
+      if (h === p.href) continue;
+      const r = t.getBoundingClientRect();
+      if (p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) continue;
+      const next = move(p.ids, p.ids.indexOf(p.href), p.ids.indexOf(h));
+      if (next !== p.ids) {
+        p.ids = next;
+        setDrag((d) => d && { ...d, ids: next });
+      }
+      return;
+    }
+  };
+
+  const begin = (e: ReactPointerEvent<HTMLAnchorElement>, href: string, group: Group) => {
+    suppressClick.current = false;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || press.current) return;
+    const p: Press = {
+      href,
+      group,
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      el: e.currentTarget,
+      timer: 0,
+      raf: 0,
+      lifted: false,
+      dragging: false,
+      dx: 0,
+      dy: 0,
+      ids: [],
+    };
+    press.current = p;
+    // 動かしているあいだ、スライドする列の端に来たら列を送る
+    const tick = () => {
+      const box = document.querySelector<HTMLElement>(`[data-group="${p.group}"]`);
+      if (box && box.classList.contains('slide')) {
+        const r = box.getBoundingClientRect();
+        const before = box.scrollLeft;
+        if (p.x < r.left + EDGE) box.scrollLeft -= 10;
+        else if (p.x > r.right - EDGE) box.scrollLeft += 10;
+        if (box.scrollLeft !== before) retarget(p);
+      }
+      p.raf = requestAnimationFrame(tick);
+    };
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== p.id) return;
+      p.x = ev.clientX;
+      p.y = ev.clientY;
+      const dist = Math.hypot(p.x - p.x0, p.y - p.y0);
+      if (!p.lifted) {
+        if (dist > SLOP) end(false); // 長押しの前に動いた：ふつうのスクロール・スライド
+        return;
+      }
+      if (!p.dragging) {
+        if (dist < 6) return;
+        p.dragging = true;
+        const r = p.el.getBoundingClientRect();
+        p.dx = p.x0 - r.left;
+        p.dy = p.y0 - r.top;
+        p.ids = live.current.groups.find((g) => g.group === p.group)?.pages.map((x) => x.href) ?? [p.href];
+        setDrag({ group: p.group, href: p.href, ids: p.ids, x: r.left, y: r.top, w: r.width, h: r.height });
+        p.raf = requestAnimationFrame(tick);
+      }
+      setDrag((d) => d && { ...d, x: p.x - p.dx, y: p.y - p.dy });
+      retarget(p);
+    };
+    // 持ち上げたあとは、指の動きでページがスクロールしないようにする
+    const onTouchMove = (ev: TouchEvent) => {
+      if (p.lifted && ev.cancelable) ev.preventDefault();
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId === p.id) end(true);
+    };
+    const onCancel = (ev: PointerEvent) => {
+      if (ev.pointerId === p.id) end(false);
+    };
+    const end = (released: boolean) => {
+      clearTimeout(p.timer);
+      cancelAnimationFrame(p.raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('touchmove', onTouchMove);
+      press.current = null;
+      if (p.dragging) {
+        commitGroup(p.ids);
+        setDrag(null);
+      } else if (p.lifted && released) {
+        // 動かさずに離した：メニュー
+        openedAt.current = performance.now();
+        setMenu(p.href);
+      }
+      setHeld(null);
+    };
+    p.timer = window.setTimeout(() => {
+      p.lifted = true;
+      suppressClick.current = true;
+      setHeld(p.href);
+      try {
+        navigator.vibrate?.(10);
+      } catch {
+        // 震えなくてもよい
+      }
+    }, LONG_MS);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+  };
+
+  // メニュー・名前の欄は Esc で閉じる
+  useEffect(() => {
+    if (!menu && !renaming) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenu(null);
+        setRenaming(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu, renaming]);
+
+  const pageOf = (href: string | null) => PAGES.find((p) => p.href === href) ?? null;
+  const menuPage = pageOf(menu);
+  const menuGroup = menuPage ? groups.find((g) => g.group === menuPage.group) : undefined;
+  const menuIds = menuGroup ? menuGroup.pages.map((p) => p.href) : [];
+  const menuAt = menu ? menuIds.indexOf(menu) : -1;
+  const renamePage = pageOf(renaming);
+  const dragPage = pageOf(drag?.href ?? null);
+
   return (
     <div className="app">
       <header className="topbar">
@@ -164,37 +400,55 @@ export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
             </span>
           </p>
         )}
-        {portalGroups(isAdmin).map((g, i) => {
+        {groups.map((g, i) => {
           const title = (
             <h2 id={'portal-g' + i} className="portal-group-title">
               {g.group}
             </h2>
           );
-          const tiles = g.pages.map((p) => (
-            <a key={p.href} className="portal-tile" href={p.href}>
-              <span className={'portal-icon ' + p.icon}>
-                <TileIcon kind={p.icon} />
-              </span>
-              <b>{p.title}</b>
-              <span className="portal-foot">
-                <span className="portal-open">開く →</span>
-                {p.admin && <span className="portal-tag">管理者だけ</span>}
-              </span>
+          const dragging = drag?.group === g.group;
+          const pages = dragging ? drag.ids.map((h) => g.pages.find((p) => p.href === h)).filter((p): p is PortalPage => !!p) : g.pages;
+          const tiles = pages.map((p) => (
+            <a
+              key={p.href}
+              data-href={p.href}
+              className={
+                'portal-tile' + (held === p.href && !drag ? ' is-held' : '') + (drag?.href === p.href ? ' is-placeholder' : '')
+              }
+              href={p.href}
+              draggable={false}
+              onPointerDown={(e) => begin(e, p.href, g.group)}
+              onClick={(e) => {
+                if (suppressClick.current) {
+                  e.preventDefault();
+                  suppressClick.current = false;
+                }
+              }}
+              onContextMenu={(e) => {
+                if (press.current?.lifted) e.preventDefault();
+              }}
+            >
+              <TileBody page={p} name={nameOf(layout, p)} />
             </a>
           ));
           return (
             <section key={g.group} className="portal-group" aria-labelledby={'portal-g' + i}>
               {SLIDE_GROUPS.has(g.group) ? (
-                <SlideRow title={title}>{tiles}</SlideRow>
+                <SlideRow title={title} group={g.group} dragging={dragging}>
+                  {tiles}
+                </SlideRow>
               ) : (
                 <>
                   {title}
-                  <div className="portal">{tiles}</div>
+                  <div className={'portal' + (dragging ? ' dragging' : '')} data-group={g.group}>
+                    {tiles}
+                  </div>
                 </>
               )}
             </section>
           );
         })}
+        <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更ができます（自分の画面だけ）</p>
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
           <span className="spacer" />
@@ -203,6 +457,83 @@ export function Portal({ name, isAdmin }: { name: string; isAdmin: boolean }) {
           </button>
         </div>
       </main>
+
+      {drag && dragPage && (
+        <div className="portal-tile portal-ghost" aria-hidden="true" style={{ left: drag.x, top: drag.y, width: drag.w, height: drag.h }}>
+          <TileBody page={dragPage} name={nameOf(layout, dragPage)} />
+        </div>
+      )}
+
+      {menuPage && (
+        <div className="portal-sheet-bg" onClick={() => closeSoon() && setMenu(null)}>
+          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label={nameOf(layout, menuPage)} onClick={(e) => e.stopPropagation()}>
+            <b className="portal-sheet-title">{nameOf(layout, menuPage)}</b>
+            {layout.names[menuPage.href] && <span className="small muted">元の名前：{menuPage.title}</span>}
+            <button
+              type="button"
+              className="btn block"
+              onClick={() => {
+                openedAt.current = performance.now();
+                setRenaming(menuPage.href);
+                setMenu(null);
+              }}
+            >
+              名前を変える
+            </button>
+            <div className="portal-sheet-row">
+              <button type="button" className="btn" disabled={menuAt <= 0} onClick={() => commitGroup(move(menuIds, menuAt, menuAt - 1))}>
+                ← 前へ
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={menuAt < 0 || menuAt >= menuIds.length - 1}
+                onClick={() => commitGroup(move(menuIds, menuAt, menuAt + 1))}
+              >
+                後ろへ →
+              </button>
+            </div>
+            {layout.names[menuPage.href] && (
+              <button type="button" className="btn block" onClick={() => commit(rename(layout, menuPage.href, '', menuPage.title))}>
+                元の名前に戻す
+              </button>
+            )}
+            <button type="button" className="btn block" onClick={() => setMenu(null)}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+
+      {renamePage && (
+        <div className="portal-sheet-bg" onClick={() => closeSoon() && setRenaming(null)}>
+          <form
+            className="portal-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="名前を変える"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = new FormData(e.currentTarget).get('name');
+              commit(rename(layout, renamePage.href, typeof v === 'string' ? v : '', renamePage.title));
+              setRenaming(null);
+            }}
+          >
+            <b className="portal-sheet-title">名前を変える</b>
+            <input type="text" name="name" defaultValue={nameOf(layout, renamePage)} maxLength={NAME_MAX} autoFocus aria-label="入口の名前" />
+            <span className="small muted">空にすると元の名前（{renamePage.title}）に戻ります。自分の画面だけに効きます。</span>
+            <div className="portal-sheet-row">
+              <button type="button" className="btn" onClick={() => setRenaming(null)}>
+                キャンセル
+              </button>
+              <button type="submit" className="btn primary">
+                保存
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

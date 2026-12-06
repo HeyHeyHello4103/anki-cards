@@ -68,7 +68,7 @@ function AuthGate() {
       /* ホーム（#/）はリンクが並ぶだけなので、前回ホームで確かめたログインがあれば確認を待たずにその中身で出す。
          確認が終わったら結果どおりに出し直す（ログアウトされていればログイン画面） */
       const home = (route[0] ?? '') === '' ? readHomeLogin() : null;
-      if (home) return <Portal name={home.name} isAdmin={home.isAdmin} />;
+      if (home) return <Portal uid={home.uid} name={home.name} isAdmin={home.isAdmin} />;
       return <div className="spinner" aria-label="読み込み中" />;
     }
     case 'signedOut':
@@ -112,7 +112,7 @@ function AuthGate() {
 /** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。過去問セット（#/sets）も別に読み込む。ほかの画面（管理など）は今までどおり */
 function Ready({ uid, name, isAdmin, children }: { uid: string; name: string; isAdmin: boolean; children: ReactNode }) {
   const route = useRoute();
-  if ((route[0] ?? '') === '') return <Portal name={name} isAdmin={isAdmin} />;
+  if ((route[0] ?? '') === '') return <Portal uid={uid} name={name} isAdmin={isAdmin} sync />;
   if (route[0] === 'sets')
     return (
       <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
