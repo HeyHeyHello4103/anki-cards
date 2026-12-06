@@ -9,7 +9,8 @@ import { firebaseConfig } from '../firebaseConfig';
  * - カードの中身（授業のプリントの問題と答えなど）は公開リポジトリに平文で置かず、public/chiri/data.bin に暗号化して置く。
  *   鍵はこの端末・本人のアカウント（users/{uid}/chiri/key）・利用者みんなが読める catalog/chiri の順に探す。
  *   catalog/chiri は管理者がこのページを開いたときに入る（書けるのは管理者だけ）。どこにもなければ、
- *   アーティファクト版の「記録を書き出す」で出た文字（鍵が入っている）を貼り付けてもらって受け取る。
+ *   アーティファクト版の「鍵をコピー」で写した鍵を貼り付けてもらって受け取る。
+ * - アーティファクト版の記録は取り込まない（本人の希望・2026-12-06：サイトでは最初から始める）
  * - ページの本体（<script id="app">）はアーティファクト版と同じで、window.claude.use("db" / "user") で保存先を受け取る。
  *   ここでは同じ形の窓口を、このサイトのログインと Firestore につなぐ
  *   （"data/users/{id}/chiri-srs-0" → users/{uid}/chiri/srs-0、"data/users/{id}/imported" → users/{uid}/chiri/imported）。
@@ -19,12 +20,10 @@ type Bundle = { v: number; data: unknown; maps: unknown };
 type Snap = { exists: boolean; data: () => DocumentData | undefined };
 type DocRef = { get: () => Promise<Snap>; set: (data: DocumentData) => Promise<void> };
 type Bridge = { use: (name: string) => Promise<unknown> };
-type Exported = { app?: unknown; key?: unknown; cards?: unknown };
 
 declare global {
   interface Window {
     __chiriReady?: (bridge: Bridge) => void;
-    __chiriPending?: Exported | null;
     CHIRI?: { data: unknown; maps: unknown };
   }
 }
@@ -156,20 +155,21 @@ async function accountKey(uid: string): Promise<string | null> {
   return null;
 }
 
-/** 貼り付けた文字を、アーティファクト版の書き出しとして読む。違えば null */
-function parseExported(text: string): Exported | null {
-  let o: unknown;
+/** 貼り付けた文字から鍵を読む。鍵だけ（43文字）でも、アーティファクト版の「記録を書き出す」の文字（key が入っている）でもよい。
+ *  書き出しの文字に入っている記録は使わない（サイトでは最初から始める）。鍵が見つからなければ null */
+function keyFromText(text: string): string | null {
+  const s = text.trim();
+  if (/^[A-Za-z0-9_-]{43}$/.test(s)) return s;
   try {
-    o = JSON.parse(text.trim());
+    const o = JSON.parse(s) as { app?: unknown; key?: unknown };
+    if (o && o.app === 'chiri-cards' && typeof o.key === 'string') return o.key;
   } catch {
-    return null;
+    // 鍵の形でも書き出しの文字でもない
   }
-  if (!o || typeof o !== 'object') return null;
-  const e = o as Exported;
-  return e.app === 'chiri-cards' && e.cards && typeof e.cards === 'object' ? e : null;
+  return null;
 }
 
-/** 鍵がまだないとき：ログイン・利用登録をしてもらうか、アーティファクト版で書き出した文字を貼り付けてもらう */
+/** 鍵がまだないとき：ログイン・利用登録をしてもらうか、アーティファクト版で写した鍵を貼り付けてもらう */
 async function askForText(user: User | null, buf: ArrayBuffer) {
   if (!user) {
     setSync('ログインしていません。', 'ホームでログイン', 'してから開き直してください。');
@@ -184,32 +184,27 @@ async function askForText(user: User | null, buf: ArrayBuffer) {
     return;
   }
   setSync('');
-  const lead = el('migLead');
-  const leadText = lead.textContent;
-  lead.textContent =
-    'アーティファクト版の下の「記録を書き出す」で出た文字を、すべてコピーして下に貼り付けてください。カードと今までの記録が読み込まれます。アーティファクト版を使っていない人は、管理者がこのページを一度開いたあとに開き直すと使えます。';
   const msg = el('migMsg');
   const tx = el('migTx') as HTMLTextAreaElement;
   el('mig').hidden = false;
   el('migGo').onclick = async () => {
-    const o = parseExported(tx.value);
-    if (!o || typeof o.key !== 'string') {
-      msg.textContent = o ? 'この文字には鍵が入っていません。アーティファクト版をいちど開き直してから書き出してください' : '書き出した記録の文字ではありません。すべてコピーできているか確かめてください';
+    const k = keyFromText(tx.value);
+    if (!k) {
+      msg.textContent = '鍵ではありません。アーティファクト版のいちばん上の「鍵をコピー」で写した文字を、そのまま貼り付けてください';
       return;
     }
     let bundle: Bundle;
     try {
-      bundle = await openBundle(buf, o.key);
+      bundle = await openBundle(buf, k);
     } catch {
-      msg.textContent = 'この文字ではカードを開けませんでした';
+      msg.textContent = 'この鍵ではカードを開けませんでした';
       return;
     }
-    lsSet(KEY_LS, o.key);
-    void keepKey(o.key);
-    lead.textContent = leadText;
+    lsSet(KEY_LS, k);
+    void keepKey(k);
     tx.value = '';
     msg.textContent = '';
-    window.__chiriPending = o;
+    el('mig').hidden = true;
     run(bundle);
   };
 }
