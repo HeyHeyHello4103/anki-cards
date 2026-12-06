@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 勉強ホームのアイコン：本としおり（濃い青）。デザイン案「勉強ホーム デザイン案」の案2・2026-12-05 -->
-  <rect width="512" height="512" rx="112" fill="#1C5AA6"/>
-  <path d="M256 150 C 210 120 150 112 100 122 L 100 382 C 150 372 210 380 256 410 Z" fill="#F6F5F2"/>
-  <path d="M256 150 C 302 120 362 112 412 122 L 412 382 C 362 372 302 380 256 410 Z" fill="#EAE4DC"/>
-  <path d="M300 128 L 300 250 L 326 228 L 352 250 L 352 118 Z" fill="#1C1B19"/>
+  <!-- 勉強ホーム（受験ホーム）のアイコン：ノートにチェック。デザイン案「勉強ホーム デザイン案」の案12-3b・2026-12-06 -->
+  <rect width="512" height="512" rx="112" fill="#2A78D6"/>
+  <rect x="130" y="116" width="250" height="300" rx="28" fill="#1F63B8" transform="rotate(-6 245 254)"/><g transform="rotate(-6 245 254)"><rect x="120" y="104" width="250" height="300" rx="28" fill="#FCFCFB"/><path d="M150 176 H340" stroke="#DCE7F5" stroke-width="10" stroke-linecap="round"/><path d="M150 226 H340" stroke="#DCE7F5" stroke-width="10" stroke-linecap="round"/><path d="M150 276 H340" stroke="#DCE7F5" stroke-width="10" stroke-linecap="round"/><path d="M150 326 H340" stroke="#DCE7F5" stroke-width="10" stroke-linecap="round"/><path d="M150 376 H340" stroke="#DCE7F5" stroke-width="10" stroke-linecap="round"/><path d="M170 270 L224 322 L314 214" fill="none" stroke="#2A78D6" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(318 210) rotate(40) scale(0.55)"><rect x="-40" y="-276" width="80" height="62" rx="22" fill="#E58FA3"/><rect x="-40" y="-220" width="80" height="30" fill="#C9CDD3"/><rect x="-40" y="-208" width="80" height="6" fill="#A7ACB4"/><rect x="-40" y="-190" width="40" height="110" fill="#F2C66D"/><rect x="0" y="-190" width="40" height="110" fill="#D9A43A"/><path d="M-40 -80 H40 L0 0 Z" fill="#EAD2B8"/><path d="M-15.6 -30 H15.6 L0 0 Z" fill="#1C1B19"/></g></g>
 </svg>
