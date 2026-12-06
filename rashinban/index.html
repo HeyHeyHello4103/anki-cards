@@ -90,7 +90,7 @@ header.top h1{margin:0;font-size:clamp(24px,6vw,30px);font-weight:900;letter-spa
 .tag.t-subj::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
 .tag.t-cont{border:1px solid var(--line);color:var(--ink);background:var(--surface)}
 
-/* 解答付き・分析付き・照合済み（この順に並べる）：ついていれば明るく点く */
+/* 文字起こし済み・解答付き・分析付き・照合済み（この順に並べる）：ついていれば明るく点く */
 .lamps{display:flex;flex-wrap:wrap;gap:6px}
 .lamp{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;letter-spacing:.02em;border:1px dashed var(--line);color:var(--muted);opacity:.6}
 .lamp::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5}
@@ -295,10 +295,11 @@ footer p{margin:0}
     var s = subjName(it), c = contName(it);
     return '<span class="tags2"><span class="tag t-subj ' + code(s) + '">' + esc(s) + '</span><span class="tag t-cont">' + esc(c) + '</span></span>';
   }
+  // 文字起こし済み：区切りの名前が「問題」で始まり、問題文が入っている（本人の希望・2026-12-06）。
   // 解答付き：名前に「解答・解法・解説・略解」があるか、分析の中に Claude の略解（要となる式・結果／答え一覧）があるか。
   // 分析付き：区切りの名前に「分析」。
   // 照合済み：本家の解答と照合が終わったもの（index の verified、または本文の verified）。
-  var AN_RE = /分析/, SOL_RE = /解答|解法|解説|略解/;
+  var AN_RE = /分析/, SOL_RE = /解答|解法|解説|略解/, TR_RE = /^問題/;
   var BRIEF_RE = /^・\*\*(要となる式・結果|答え一覧)\*\*/;
   var kindsCache = new Map();
   function hasBrief(t) { return String(t || '').split('\n').some(function (l) { return BRIEF_RE.test(l); }); }
@@ -306,6 +307,7 @@ footer p{margin:0}
   function flagsOf(e) {
     var secs = Array.isArray(e && e.sections) ? e.sections : [];
     return {
+      tr: secs.some(function (x) { return TR_RE.test(String(x.label || '')) && !!String(x.text || '').trim(); }),
       an: secs.some(function (x) { return AN_RE.test(String(x.label || '')); }),
       sol: secs.some(function (x) { return SOL_RE.test(String(x.label || '')) || hasBrief(x.text); }),
       ver: isVerified(e && e.verified)
@@ -316,6 +318,7 @@ footer p{margin:0}
     if (Array.isArray(it.kinds)) {
       var k = it.kinds.map(String);
       return {
+        tr: k.some(function (x) { return TR_RE.test(x); }),
         an: k.some(function (x) { return AN_RE.test(x); }),
         sol: typeof it.hasAnswer === 'boolean' ? it.hasAnswer : k.some(function (x) { return SOL_RE.test(x); }),
         ver: isVerified(it.verified)
@@ -329,7 +332,7 @@ footer p{margin:0}
   function lampsHTML(id, f) {
     var wait = !f;
     return '<span class="lamps" data-lamps="' + esc(id) + '">' +
-      lampHTML('解答付き', !!f && f.sol, wait) + lampHTML('分析付き', !!f && f.an, wait) + lampHTML('照合済み', !!f && f.sol && f.ver, wait) + '</span>';
+      lampHTML('文字起こし済み', !!f && f.tr, wait) + lampHTML('解答付き', !!f && f.sol, wait) + lampHTML('分析付き', !!f && f.an, wait) + lampHTML('照合済み', !!f && f.sol && f.ver, wait) + '</span>';
   }
   function fillMissingKinds(list) {
     list.forEach(function (it) {
