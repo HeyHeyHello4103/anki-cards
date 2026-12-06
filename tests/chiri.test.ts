@@ -33,3 +33,19 @@ describe('地理 一問一答カード：データの確かめ', () => {
     expect(() => check({ decks: [{ key: 'a', name: 'A', cards: [card('x', { ss: ['1'] })] }] }, maps)).toThrow();
   });
 });
+
+describe('地理 一問一答カード：重要度（A・B・C）', () => {
+  const m = /const IMP_SRC = \{\s*A: "([^"]*)",\s*B: "([^"]*)"\s*\};/.exec(page);
+  it('ページに A・B のカードIDが書いてあり、重なっていない', () => {
+    expect(m).not.toBeNull();
+    const a = m![1].split(' '), b = m![2].split(' ');
+    expect(a).toHaveLength(135);
+    expect(b).toHaveLength(340);
+    expect(new Set([...a, ...b]).size).toBe(a.length + b.length);
+    for (const x of [...a, ...b]) expect(x).toMatch(/^(\d\d-\d\d|map-[a-z]+)$/);
+  });
+  it('絞り込みの行がある', () => {
+    expect(page).toContain('id="impRow"');
+    expect(page).toContain('function basePool(dk){ const m = IMPS[dk];');
+  });
+});
