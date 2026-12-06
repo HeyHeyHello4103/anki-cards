@@ -24,3 +24,10 @@ describe('勉強ホーム：横にスライドする列', () => {
     expect([...SLIDE_GROUPS]).toEqual(['暗記カード']);
   });
 });
+
+describe('勉強ホーム：暗記カードの並び', () => {
+  it('和文英訳 → 古文単語330 → 地理 の順で、利用者みんなに出す', () => {
+    const g = portalGroups(false).find((x) => x.group === '暗記カード');
+    expect(g?.pages.map((p) => p.href)).toEqual(['./wabun/', './kobun330/', './chiri/']);
+  });
+});
