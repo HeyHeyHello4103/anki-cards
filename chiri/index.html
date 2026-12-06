@@ -212,11 +212,11 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
   #list.hideans .la{display:none}
   #list.hideans .lrow.open .la{display:block}
 }
-/* サイト版：勉強ホームへ戻るリンクと、記録の取り込み欄。カードを読み込むまでは見出しと案内だけ出す */
+/* サイト版：勉強ホームへ戻るリンクと、鍵を入れる欄。カードを読み込むまでは見出しと案内だけ出す */
 .home{display:inline-block; font-size:13px; color:var(--ink3); text-decoration:none; margin:0 0 4px}
 .mig{display:grid; gap:6px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
 .mig b{font-size:14px}
-.mig textarea{width:100%; min-height:5.5em; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink)}
+.mig textarea{width:100%; min-height:3em; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink)}
 .mig button{justify-self:start}
 body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!important}
 </style>
@@ -244,10 +244,10 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <h1>地理 一問一答カード</h1>
   <p class="sub">地理プリント一問一答・生産品の特徴・国の特徴・統計の指標を、忘れかけたころに出題します</p>
   <div class="mig" id="mig" hidden>
-    <b>今までの記録を取り込む</b>
-    <span id="migLead">アーティファクト版の下の「記録を書き出す」で出た文字を、すべてコピーして下に貼り付けてください。カードごとに新しいほうの記録を残すので、何度取り込んでも大丈夫です。</span>
-    <textarea id="migTx" aria-label="書き出した記録を貼り付ける" placeholder="{&quot;app&quot;:&quot;chiri-cards&quot;, …}"></textarea>
-    <span><button id="migGo" type="button">取り込む</button> <span id="migMsg" role="status"></span></span>
+    <b>カードを開く鍵を入れる（はじめの1回だけ）</b>
+    <span id="migLead">カードの中身は暗号化して置いているので、はじめて開くときだけ鍵が要ります。アーティファクト版のいちばん上の「鍵をコピー」で写した文字を貼り付けて「開く」を押してください。記録は引き継がず、最初から始まります。アーティファクト版を使っていない人は、管理者がこのページを一度開いたあとに開き直すと使えます。</span>
+    <textarea id="migTx" aria-label="鍵を貼り付ける" placeholder="鍵（英数字43文字）"></textarea>
+    <span><button id="migGo" type="button">開く</button> <span id="migMsg" role="status"></span></span>
   </div>
 
   <div id="decks"></div>
@@ -830,51 +830,6 @@ Promise.resolve([window.CHIRI.data, window.CHIRI.maps]).then(([o, m]) => {
   buildQueue(); render();
 }).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
 
-/* サイト版：アーティファクト版で書き出した記録を取り込む。
-   はじめて開いたときに貼り付けた文字は bridge.ts が預かっていて（window.__chiriPending）、ここで取り込む。
-   取り込んだら mark に印を付ける。取り込み欄は、URL の最後に #import を付けて開いたときにも出る
-   （アーティファクト版を使っていない人には取り込む記録がないので、ふだんは出さない）。
-   取り込みは、カードごとに last（最後に評価した時刻）が新しいほうを残す（何度取り込んでも、サイトで進めた分は消えない） */
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function importCards(cards){
-  let n = 0;
-  for (const k in cards) {
-    const r = cards[k];
-    if (!r || typeof r !== "object" || typeof r.due !== "number") continue;
-    if (!SRS[k] || (r.last || 0) > (SRS[k].last || 0)) { SRS[k] = r; n++; }
-  }
-  return n;
-}
-async function setupImport(mark){
-  const box = document.getElementById("mig"), tx = document.getElementById("migTx"), msg = document.getElementById("migMsg");
-  const importRecords = async o => {
-    msg.textContent = "取り込んでいます…";
-    try {
-      const cards = o && o.app === "chiri-cards" && o.cards;
-      if (!cards || typeof cards !== "object") throw new Error("format");
-      const total = Object.keys(cards).length, n = importCards(cards);
-      migrateOld();
-      lsSet(LSKEY, SRS);
-      for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await sleep(300); }
-      if (dirtyShards().size) throw new Error("save");
-      await mark.set({at: Date.now(), n: total});
-      msg.textContent = total ? total + "件の記録を読み、" + n + "件を取り込みました" : "カードを読み込みました";
-      if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
-      setTimeout(() => { box.hidden = true; msg.textContent = ""; }, 6000);
-    } catch(e) {
-      msg.textContent = e.message === "format" ? "書き出した記録の文字ではありません。すべてコピーできているか確かめてください" : "アカウントへの保存に失敗しました。電波のよい所で、もう一度取り込んでください";
-    }
-  };
-  document.getElementById("migGo").onclick = async () => {
-    let o = null; try { o = JSON.parse(tx.value.trim()); } catch(e) {}
-    tx.value = "";
-    await importRecords(o);
-  };
-  const pending = window.__chiriPending; window.__chiriPending = null;
-  if (pending) { box.hidden = false; await importRecords(pending); return; }
-  if (location.hash === "#import") box.hidden = false;
-}
-
 /* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
 (async () => {
   try {
@@ -895,7 +850,6 @@ async function setupImport(mark){
     shardRefs = refs;
     showSync(true);
     if (dirtyShards().size) pushRemote();
-    setupImport(db.doc("data/users/" + uid + "/imported"));
     /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
     document.addEventListener("visibilitychange", async () => {
       if (document.visibilityState !== "visible" || writing) return;

@@ -15,7 +15,11 @@ describe('地理 一問一答カード：ページ', () => {
     expect(page).not.toMatch(/getJSON\("chiri-data\.json"\)|fetch\("maps\.json"\)/);
     expect(page).toContain('window.CHIRI.data');
   });
-  it('取り込み欄と、勉強ホームへ戻るリンクがある', () => {
+  it('アーティファクト版の記録は取り込まない（サイトでは最初から始める）', () => {
+    expect(page).not.toContain('__chiriPending');
+    expect(page).not.toContain('setupImport');
+  });
+  it('鍵を入れる欄と、勉強ホームへ戻るリンクがある', () => {
     for (const id of ['mig', 'migLead', 'migTx', 'migGo', 'migMsg', 'sync']) expect(page).toContain(`id="${id}"`);
     expect(page).toContain('<a class="home" href="../">');
   });
