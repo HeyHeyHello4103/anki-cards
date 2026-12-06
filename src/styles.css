@@ -218,18 +218,11 @@ h3 {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-/* 入口を内容ごとに分ける見出し（2026-12-06） */
+/* 入口を内容ごとにまとめる（2026-12-06。見出しの文字は出さない） */
 .portal-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.portal-group-title {
-  margin: 6px 0 0;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-2);
 }
 .portal {
   display: grid;
@@ -267,9 +260,7 @@ h3 {
 }
 .portal-group-head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
 }
 .portal-arrows {
   display: flex;
@@ -368,7 +359,7 @@ h3 {
   gap: 8px;
 }
 /* 指で操作する端末ではスライドで動かすので、‹ › は出さない */
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .portal-arrows {
     display: none;
   }
