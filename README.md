@@ -6,6 +6,7 @@
 
 - 和文英訳 復習カード（`wabun/`）
 - 地理 一問一答カード（`chiri/`。[docs/CHIRI.md](docs/CHIRI.md)）
+- 古文単語330 復習カード（`kobun330/`。[docs/KOBUN330.md](docs/KOBUN330.md)）
 - 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
@@ -28,6 +29,7 @@
 
 和文英訳 復習カード（`wabun/`。和文英訳・英熟語・英単語の復習カード）は別のページです。[docs/WABUN.md](docs/WABUN.md) を見てください。
 地理 一問一答カード（`chiri/`。地理プリント一問一答・生産品の特徴・国の特徴・統計の指標）も別のページです。[docs/CHIRI.md](docs/CHIRI.md) を見てください。
+古文単語330 復習カード（`kobun330/`。単語・例文・付録）も別のページです。[docs/KOBUN330.md](docs/KOBUN330.md) を見てください。
 
 ## 構成
 
@@ -51,6 +53,7 @@ Firestore のデータの置き方：
 | `users/{uid}/states/{チャンクID}` | カードごとの学習状態 |
 | `users/{uid}/wabun/…` | 和文英訳 復習カードの学習記録など（[docs/WABUN.md](docs/WABUN.md)） |
 | `users/{uid}/chiri/…` | 地理 一問一答カードの学習記録など（[docs/CHIRI.md](docs/CHIRI.md)） |
+| `users/{uid}/kobun330/…` | 古文単語330 復習カードの学習記録（[docs/KOBUN330.md](docs/KOBUN330.md)） |
 | `users/{uid}/kakoset/{セットの id}` | 過去問セット（問題の一覧・点数の記録。[docs/KAKOSET.md](docs/KAKOSET.md)） |
 
 書き込み回数を抑えるため、回答は5枚ごと（または20秒後・画面を離れたとき）にまとめて保存します。
