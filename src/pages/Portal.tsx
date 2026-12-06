@@ -26,6 +26,8 @@ export const PAGES: PortalPage[] = [
   // 羅針盤の問題から自分で作る演習セット（docs/KAKOSET.md）。利用者みんなに出す
   { title: '過去問セット', href: '#/sets', icon: 'sets', group: '問題演習' },
   { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
+  // 地理プリント一問一答・生産品の特徴・国の特徴・統計の指標（docs/CHIRI.md）
+  { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
 ];

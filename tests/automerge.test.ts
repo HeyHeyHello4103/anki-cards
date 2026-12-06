@@ -9,14 +9,14 @@ describe('自動マージ：手でマージするファイルの判定', () => {
   it('画面やページ本体・データは自動でマージしてよい', () => {
     expect(
       manualFiles(
-        ['src/pages/Portal.tsx', 'src/styles.css', 'wabun/index.html', 'public/wabun/data.bin', 'rashinban/index.html', 'public/rashinban/enc/data/index.json.bin', 'docs/RASHINBAN.md'],
+        ['src/pages/Portal.tsx', 'src/styles.css', 'wabun/index.html', 'public/wabun/data.bin', 'rashinban/index.html', 'public/rashinban/enc/data/index.json.bin', 'docs/RASHINBAN.md', 'chiri/index.html', 'public/chiri/data.bin', 'docs/CHIRI.md'],
         list,
       ),
     ).toEqual([]);
   });
 
   it('ルール・記録の保存・鍵・依存パッケージ・この仕組みは手でマージする', () => {
-    const files = ['firestore.rules', 'src/lib/sync.ts', 'src/wabun/bridge.ts', 'src/rashinban/kke1.ts', 'package-lock.json', '.github/workflows/deploy.yml', '.github/automerge-manual.txt'];
+    const files = ['firestore.rules', 'src/lib/sync.ts', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'tools/chiri-data.mjs', 'src/rashinban/kke1.ts', 'package-lock.json', '.github/workflows/deploy.yml', '.github/automerge-manual.txt'];
     expect(manualFiles(files, list)).toEqual(files);
   });
 

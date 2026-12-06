@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>地理 一問一答カード</title>
+<meta name="robots" content="noindex">
+<!-- ログインの確認（Firebase）と記録の保存先へ先につないでおき、開くまでの待ち時間を減らす -->
+<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<script>
+/* サイト版の記録の保存先。ページはアーティファクト版と同じ window.claude.use("db" / "user") を呼び、
+   中身は src/chiri/bridge.ts がこのサイトのログインと Firestore につなぐ（docs/CHIRI.md） */
+(function(){ var ready = new Promise(function(r){ window.__chiriReady = r; });
+  window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
+</script>
+<script type="module" src="/src/chiri/bridge.ts"></script>
+<style>
+/* レイアウトは「和文英訳 復習カード」と同じ：上にデッキ（3群）、中央に1枚のカード、下に3段階の自己評価 */
+:root{
+  --bg:#faf9f7; --surface:#ffffff; --ink:#1c1b19; --ink2:#55524d; --ink3:#8a857e;
+  --line:#e6e2dc; --accent:#8a4b2a; --accent-bg:#f6efe9; --good:#3f6b45; --bad:#a2402f;
+  --radius:10px;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+  --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","MS PMincho",serif;
+  --sea:#dfe9f1; --landc:#f3efe6; --coast:#8f877a; --bord:#bdb5a7; --mk:#c0392b; --mk2:#2f6fb3;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#161513; --surface:#1f1e1b; --ink:#ece9e3; --ink2:#b4afa6; --ink3:#837e76;
+    --line:#332f2a; --accent:#d79a72; --accent-bg:#2a2320; --good:#8fc196; --bad:#e08d7b;
+    --sea:#1b2630; --landc:#2c2a26; --coast:#6f685e; --bord:#4d473f; --mk:#ff6b5b; --mk2:#6aa7ff;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#161513; --surface:#1f1e1b; --ink:#ece9e3; --ink2:#b4afa6; --ink3:#837e76;
+  --line:#332f2a; --accent:#d79a72; --accent-bg:#2a2320; --good:#8fc196; --bad:#e08d7b;
+  --sea:#1b2630; --landc:#2c2a26; --coast:#6f685e; --bord:#4d473f; --mk:#ff6b5b; --mk2:#6aa7ff;
+  color-scheme:dark;
+}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.85; -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:720px; margin:0 auto; padding:24px 18px 60px}
+h1{font-size:20px; margin:0 0 2px; letter-spacing:.02em; text-wrap:balance}
+.sub{margin:0; color:var(--ink3); font-size:13px}
+button{
+  font:inherit; font-size:13px; padding:6px 12px; border-radius:var(--radius);
+  border:1px solid var(--line); background:var(--surface); color:var(--ink2); cursor:pointer;
+}
+button:hover{border-color:var(--ink3)}
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--accent); color:var(--accent)}
+
+#decks{display:grid; gap:12px; margin:20px 0 14px}
+.dglab{margin:0 0 6px; font-size:12px; font-weight:600; color:var(--ink3); letter-spacing:.06em}
+.decks{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px}
+.deck{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; text-align:left; min-width:0}
+.deck .dn{font-size:14px; color:var(--ink); font-weight:600}
+.deck[aria-pressed="true"] .dn{color:var(--accent)}
+.deck .dc{font-size:12px; color:var(--ink3)}
+.deck .dc b{color:var(--bad); font-weight:600}
+
+.filters{display:grid; gap:8px; margin:0 0 12px}
+.frow{display:flex; gap:8px; align-items:baseline}
+.flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
+.secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
+.secs button{font-size:12px; padding:4px 10px}
+.bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
+.newper{font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px}
+.newper select{font:inherit; font-size:12px; padding:3px 6px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink2)}
+.count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
+.stats{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; color:var(--ink2); margin:0 0 12px}
+.stats b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+
+.prog{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:0 0 12px}
+.prow{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.plab{font-size:12.5px; color:var(--ink2)}
+.pbig{font-size:24px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink)}
+.psub{font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright{margin-left:auto; font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright b{color:var(--good); font-weight:600}
+.ptrack{display:flex; gap:2px; height:10px; margin:8px 0 6px}
+.ptrack span{display:block; height:100%; border-radius:3px; min-width:0}
+.s-solid{background:var(--good)} .s-learn{background:var(--accent)} .s-none{background:var(--line)}
+.plegend{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.plegend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px}
+.ptoday{display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.ptoday b{color:var(--ink); font-weight:600}
+.ttrack{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden}
+.ttrack span{display:block; height:100%; background:var(--accent); border-radius:3px}
+.ptoday.done b{color:var(--good)}
+.ptoday.done .ttrack span{background:var(--good)}
+
+.fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
+.fc:focus-visible{border-color:var(--accent)}
+.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--accent); letter-spacing:.04em; margin:0 0 14px}
+.fcid .st{color:var(--ink3); letter-spacing:0}
+.fcq{margin:0; overflow-wrap:anywhere}
+.fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
+.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
+.fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
+.fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
+.fctx{margin:0; font-size:15.5px; line-height:1.9; overflow-wrap:anywhere}
+.fctx.head{font-family:var(--mincho); font-size:21px; font-weight:400; line-height:1.7}   /* 答えは問題と同じ明朝・同じ太さ（本人の希望・2026-12-06） */
+.fctx.memo{font-size:13.5px; line-height:1.8; color:var(--ink2)}
+.fcq.ja.cq{font-size:28px; line-height:1.6}   /* 国の特徴：表は国名だけ（スマホ用の .fcq.ja より強く） */
+/* 国の特徴の裏：分野ごとに1項目1行 */
+.cf{display:grid; gap:0}
+.cfr{display:grid; grid-template-columns:3.4em minmax(0,1fr); gap:0 10px; padding:9px 0; border-top:1px solid var(--line)}
+.cfr:first-child{border-top:0; padding-top:0}
+.cfl{font-size:12.5px; font-weight:600; color:var(--accent); padding-top:4px}
+.cfr ul{margin:0; padding:0; list-style:none}
+.cfr li{font-family:var(--mincho); font-size:16px; line-height:1.65; padding-left:1em; text-indent:-1em; overflow-wrap:anywhere}
+.cfr li::before{content:"・"}
+/* 国の特徴（分野ごとの1枚）：表は国名と分野 */
+.cfk{display:inline-block; margin-right:4px; padding:0 9px; border-radius:999px; background:var(--accent-bg); color:var(--accent); font-weight:600; font-size:13.5px}
+/* 答えを1つずつ○×するカード（鉄壁の英和と同じ。本人の希望・2026-12-06）：✓＝言えた（緑）、×＝出てこなかった（赤）。評価前は薄い○ */
+.ss{display:grid; gap:6px; margin-top:4px}
+#card, .sn{-webkit-tap-highlight-color:transparent}   /* 項目をタップするたびにカード全体が光らないように */
+.sn{display:flex; align-items:baseline; gap:10px; width:100%; text-align:left; padding:8px 12px; font-family:var(--mincho); font-size:16px; line-height:1.6; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius)}
+.sn .mk{flex:none; width:1.1em; font-family:var(--sans); font-weight:700; color:var(--ink3)}
+.sn .sx{flex:1; min-width:0; overflow-wrap:anywhere}
+.sn[aria-pressed="true"]{background:var(--surface); color:var(--ink)}
+.sn[data-st="ok"]{border-color:var(--good); background:color-mix(in srgb, var(--good) 9%, var(--surface))}
+.sn[data-st="ok"] .mk{color:var(--good)}
+.sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
+.sn[data-st="x"] .mk{color:var(--bad)}
+.sn.off{border-style:dashed; color:var(--ink3)}
+.sn.off .mk{color:var(--ink3)}
+.sn .sd{flex:none; font-family:var(--sans); font-size:11.5px; color:var(--ink3)}
+.sn .kb{flex:none}
+.grade.multi{grid-template-columns:1fr}
+@media (hover:hover) and (pointer:fine){ .sn.cur, #gsub.cur{box-shadow:0 0 0 2px var(--accent)} }   /* キー操作で今つけている項目（全部つけたら「記録して次へ」） */
+/* 地図から答える（自然環境）：表にプリントの問題文 */
+.fcq.ja.mqt{font-size:17px; line-height:1.85; margin:0 0 12px}
+/* 人口ピラミッドの模式図 */
+.fcfig{margin-top:12px} .pyr{display:block; width:100%; max-width:340px; margin:0 auto}
+.py-m{fill:var(--mk2); opacity:.75} .py-f{fill:var(--mk); opacity:.7} .py-t{font-size:10px; fill:var(--ink3); font-family:var(--sans)}
+.lfig .pyr{max-width:150px; margin:0}
+/* 地図：白地図は1度だけ読み込み、カードでは <use> で使い回す */
+.map{display:block; width:100%; height:auto; border-radius:8px; background:var(--sea)}
+.fcmap .map{max-height:52vh}
+.fcq.mq{margin:0 0 12px}
+.m-sea{fill:var(--sea)} .m-land{fill:var(--landc); stroke:var(--coast); stroke-width:.5} .m-lake{fill:var(--sea); stroke:var(--coast); stroke-width:.3} .m-bord{fill:none; stroke:var(--bord); stroke-width:.5}
+.m-mk{fill:var(--mk); stroke:var(--surface); stroke-width:1.5}
+.m-ml{fill:none; stroke:var(--mk); stroke-linecap:round; stroke-linejoin:round; opacity:.85}
+.m-ml.blue{stroke:var(--mk2)}
+.m-ma{fill:color-mix(in srgb, var(--mk) 35%, transparent); stroke:var(--mk); stroke-width:1.5}
+.m-cty{fill:color-mix(in srgb, var(--mk) 30%, var(--landc)); stroke:color-mix(in srgb, var(--mk) 55%, var(--coast)); stroke-width:.5}
+.m-ll{stroke:var(--ink2); stroke-width:.7}
+.m-lb{fill:var(--ink); font-family:var(--sans); font-weight:600; paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round}
+.lmap{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; align-items:center}
+.lmap .map{border:1px solid var(--line)}
+.fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
+
+.grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.grade button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:12px 6px; font-size:14px}
+.grade small{font-size:11.5px; color:var(--ink3)}
+.grade .g0{border-color:var(--bad); color:var(--bad)}
+.grade .g2{border-color:var(--good); color:var(--good)}
+/* キーボード操作の目印（マウスのあるパソコンでだけ表示） */
+.kb{display:none}
+@media (hover:hover) and (pointer:fine){
+  .kb{display:inline-block; min-width:1.6em; margin-left:4px; padding:0 4px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--surface); color:var(--ink3); font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; text-align:center; vertical-align:1px}
+  .grade .kb{margin:3px 0 0}
+  #grade:not([hidden]) ~ .nav .kb{visibility:hidden}
+}
+.nav{display:flex; gap:10px; margin-top:12px}
+.nav button{flex:1; padding:12px; font-size:14px}
+.empty{margin:auto; text-align:center; color:var(--ink2); line-height:2}
+
+/* 一覧 */
+.lsearch{margin:0 0 14px}
+.lsearch input{width:100%; font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+#list{display:grid; gap:26px}
+.lhead{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
+.lhow{margin:0; font-size:12.5px; color:var(--ink2); line-height:1.8; flex:1 1 320px; min-width:0}
+.ltier h2{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; font-size:17px; margin:0; padding-bottom:6px; border-bottom:2px solid var(--ink)}
+.ltier h2 small{font-size:12.5px; font-weight:400; color:var(--ink2)}
+.lrow{display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:4px 20px; padding:10px 0; border-bottom:1px solid var(--line)}
+.ltier h3{font-size:13px; color:var(--accent); margin:18px 0 2px; letter-spacing:.04em}
+.lq{margin:0; font-size:14.5px; line-height:1.75; overflow-wrap:anywhere}
+.lq .ln{color:var(--accent); font-size:12px; margin-right:6px; font-variant-numeric:tabular-nums}
+.lmeta{margin:3px 0 0; font-size:11.5px; color:var(--ink3)}
+.la{min-width:0}
+.la p{margin:0 0 3px; font-size:13.5px; line-height:1.75; overflow-wrap:anywhere}
+.la .lk{font-size:11px; color:var(--ink3); margin-right:6px}
+.la .lm{font-weight:600; font-size:15px}
+#list.hideans .lrow{cursor:pointer}
+#list.hideans .la{visibility:hidden}
+#list.hideans .lrow.open .la{visibility:visible}
+.lnone{color:var(--ink3); font-size:13px}
+.note{font-size:12px; color:var(--ink3); text-align:center; margin:16px 0 0}
+.note button{font-size:12px; padding:3px 10px}
+.exp{display:grid; gap:6px; margin:10px 0 0; font-size:12.5px; color:var(--ink2)}
+.exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+@media (max-width:520px){
+  .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fc{padding:22px 18px}
+  .fcq.ja{font-size:18px}
+  .lrow{grid-template-columns:minmax(0,1fr)}
+  #list.hideans .la{display:none}
+  #list.hideans .lrow.open .la{display:block}
+}
+/* サイト版：勉強ホームへ戻るリンクと、記録の取り込み欄。カードを読み込むまでは見出しと案内だけ出す */
+.home{display:inline-block; font-size:13px; color:var(--ink3); text-decoration:none; margin:0 0 4px}
+.mig{display:grid; gap:6px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
+.mig b{font-size:14px}
+.mig textarea{width:100%; min-height:5.5em; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink)}
+.mig button{justify-self:start}
+body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!important}
+</style>
+</head>
+<body class="wl">
+<div class="wrap">
+  <a class="home" href="../">← ホーム</a>
+  <script>
+  /* ホームから来たときは「戻る」で帰る。ブラウザが残しておいたホームの画面がそのまま出るので、
+     ホームを読み込み直すより速い（残っていなければ、ふつうに読み込み直すのと同じ） */
+  (function(){
+    var a = document.currentScript.previousElementSibling;
+    a.addEventListener("click", function(e){
+      try {
+        var home = new URL(a.getAttribute("href"), location.href);
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.origin === location.origin && ref.pathname === home.pathname && history.length > 1) {
+          e.preventDefault();
+          history.back();
+        }
+      } catch (err) {}
+    });
+  })();
+  </script>
+  <h1>地理 一問一答カード</h1>
+  <p class="sub">地理プリント一問一答・生産品の特徴・国の特徴・統計の指標を、忘れかけたころに出題します</p>
+  <div class="mig" id="mig" hidden>
+    <b>今までの記録を取り込む</b>
+    <span id="migLead">アーティファクト版の下の「記録を書き出す」で出た文字を、すべてコピーして下に貼り付けてください。カードごとに新しいほうの記録を残すので、何度取り込んでも大丈夫です。</span>
+    <textarea id="migTx" aria-label="書き出した記録を貼り付ける" placeholder="{&quot;app&quot;:&quot;chiri-cards&quot;, …}"></textarea>
+    <span><button id="migGo" type="button">取り込む</button> <span id="migMsg" role="status"></span></span>
+  </div>
+
+  <div id="decks"></div>
+
+  <div class="filters">
+    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
+    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
+    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
+  </div>
+  <div class="bar">
+    <button id="mDue" aria-pressed="true">今日の復習</button>
+    <button id="mAll" aria-pressed="false">全カード</button>
+    <button id="mList" aria-pressed="false">一覧</button>
+    <label class="newper" for="newper">新規/日
+      <select id="newper"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select>
+    </label>
+    <span class="count" id="count"></span>
+  </div>
+  <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
+  <div class="stats" id="stats"></div>
+
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty" id="loading">カードを読み込んでいます…</div></div>
+  <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="問題・答えで検索" aria-label="一覧を検索"></div>
+  <div id="list" hidden></div>
+
+  <div class="grade" id="grade" hidden>
+    <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A</kbd></button>
+    <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
+    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D</kbd></button>
+    <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にしたものだけ早めにもう一度出ます</small><kbd class="kb">D・→</kbd></button>
+  </div>
+  <div class="nav" id="nav" hidden>
+    <button id="prev">前へ<kbd class="kb">A</kbd></button>
+    <button id="next">次へ<kbd class="kb">D</kbd></button>
+  </div>
+  <p class="note" id="sync">読み込んでいます…</p>
+  <p class="note">出典：地理プリント31枚（確認テスト11枚・一問一答20枚）。プリントの誤りは直してあり、直したカードは答えの面のメモに元の文を載せています。白地図は Natural Earth のデータから作りました。「生産品の特徴」は知識マップ帳から作り、統計は FAOSTAT・USGS・OICA・Energy Institute・Ember・米国農務省・財務省貿易統計など（主に2022〜2025年）です。「統計の指標」は世界銀行・国連・ILO・総務省・農林水産省などの最新値（2022〜2025年）で、数字は目安です（人口ピラミッドの図は模式図）。「国の特徴」は共通テストで問われやすい自然・社会・産業の特徴を国ごと・分野ごとにまとめたもので、生産物と資源は「生産品の特徴」と食い違いがないことを確かめてあります。</p>
+  <p class="note"><button id="exp" type="button">記録を書き出す</button></p>
+  <div class="exp" id="expBox" hidden>
+    <span>今までの記録の控えです。下の文字をすべてコピーして、どこかに保存しておけます。</span>
+    <textarea id="expTx" readonly aria-label="書き出した記録"></textarea>
+    <span><button id="expCopy" type="button">コピー</button> <span id="expMsg" role="status"></span></span>
+  </div>
+</div>
+
+<script type="text/x-chiri" id="app">
+/* カードの中身は chiri-data.json（サイト版では public/chiri/data.bin に暗号化して置き、bridge.ts が開く。docs/CHIRI.md）。地理プリントは31枚の文字起こし（誤りは直したもの）。デッキは1つで、区分は3分野（地図・自然環境／資源・産業／人口・都市）。
+   種類は「一問一答」と「地図から答える」（場所が問われるカード。白地図と印は maps.json） */
+let DECKS = [], MAPS = null;
+const GROUPS = ["地理"];
+
+const DAY = 86400000, LSKEY = "chiri-cards-v1", NPKEY = "chiri-cards-newper";
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+let NEWPER = lsGet(NPKEY);
+const deckOf = dk => DECKS.find(d => d.key === dk);
+const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 「地図から答える」は一問一答のデッキの一部として扱う
+const kidsOf = dk => DECKS.filter(d => d.parent === dk);
+const newLimit = dk => NEWPER[dk] || 10;
+const sk = c => c.id;   // 記録のキー（カードID）
+const SEC = {}, STA = {};
+const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
+const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
+/* 定着の基準：英熟語・英単語と同じく、7日以上あけても覚えていれば「定着」 */
+const SOLID_IV = 7;
+let listHide = false, listQ = "";
+/* 白地図（陸・湖・国境）を隠したSVGに1度だけ入れる */
+function injectMaps(){
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+  svg.setAttribute("aria-hidden", "true"); svg.style.position = "absolute";
+  const defs = document.createElementNS(NS, "defs");
+  for (const [id, r] of Object.entries(MAPS.regions)) {
+    const g = document.createElementNS(NS, "g"); g.id = "rg-" + id;
+    const rect = document.createElementNS(NS, "rect"); rect.setAttribute("width", r.w); rect.setAttribute("height", r.h); rect.setAttribute("class", "m-sea"); g.appendChild(rect);
+    [["land", "m-land"], ["lakes", "m-lake"], ["borders", "m-bord"]].forEach(([k, cls]) => {
+      const pa = document.createElementNS(NS, "path"); pa.setAttribute("d", r[k]); pa.setAttribute("class", cls); g.appendChild(pa);
+    });
+    defs.appendChild(g);
+  }
+  svg.appendChild(defs); document.body.prepend(svg);
+}
+const num = v => Number(v) || 0;
+const pts = s => String(s).replace(/[^0-9., -]/g, "");
+function mapSVG(key){
+  const it = MAPS && MAPS.items[key]; if (!it) return "";
+  const r = MAPS.regions[it.r];
+  let o = '<svg class="map" viewBox="0 0 ' + num(r.w) + ' ' + num(r.h) + '" role="img" aria-label="' + esc(r.name) + 'の地図"><use href="#rg-' + esc(it.r) + '"/>';
+  it.s.forEach(s => {
+    if (s.t === "cty") o += '<path class="m-cty" d="' + String(s.d).replace(/[^MLZ0-9., -]/g, "") + '"/>';
+    else if (s.t === "pt") o += '<circle class="m-mk" cx="' + num(s.x) + '" cy="' + num(s.y) + '" r="' + (num(s.r) || 5.5) + '"/>';
+    else if (s.t === "line") o += '<polyline class="m-ml' + (s.c === "blue" ? ' blue' : '') + '" points="' + pts(s.p) + '" style="stroke-width:' + num(s.w) + '"/>';
+    else o += '<polygon class="m-ma" points="' + pts(s.p) + '"/>';
+  });
+  /* 地名（重要な生産物の地図）：引き出し線、文字の順に描く */
+  (it.l || []).forEach(l => { if (l.ln) o += '<line class="m-ll" x1="' + num(l.ln[0]) + '" y1="' + num(l.ln[1]) + '" x2="' + num(l.ln[2]) + '" y2="' + num(l.ln[3]) + '"/>'; });
+  (it.l || []).forEach(l => {
+    const cx = num(l.x) + num(l.w) / 2, f = num(l.f) || 10;
+    o += '<text class="m-lb" text-anchor="middle" font-size="' + f + '">' + String(l.s).split("\n").map((t, i) =>
+      '<tspan x="' + cx + '" y="' + (num(l.y) + f * (i * 1.15 + 0.88)).toFixed(1) + '">' + esc(t) + '</tspan>').join("") + '</text>';
+  });
+  return o + '</svg>';
+}
+/* 人口ピラミッドの模式図（左が男性、右が女性。0〜4歳から85歳以上まで5歳ごと） */
+function pyrSVG(fig){
+  if (!fig || fig.t !== "pyr") return "";
+  const W = 300, H = 198, n = 18, bh = (H - 22) / n, cx = W / 2, mx = Math.max(...fig.m, ...fig.f) || 1, half = 120;
+  let o = '<svg class="pyr" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="人口ピラミッドの模式図">';
+  for (let i = 0; i < n; i++) {
+    const y = H - 18 - (i + 1) * bh, wm = num(fig.m[i]) / mx * half, wf = num(fig.f[i]) / mx * half;
+    o += '<rect class="py-m" x="' + (cx - 1 - wm).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + wm.toFixed(1) + '" height="' + (bh - 1).toFixed(1) + '"/>';
+    o += '<rect class="py-f" x="' + (cx + 1).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + wf.toFixed(1) + '" height="' + (bh - 1).toFixed(1) + '"/>';
+  }
+  [0, 4, 8, 12, 16].forEach(i => { o += '<text class="py-t" x="2" y="' + (H - 18 - i * bh - 2).toFixed(1) + '">' + (i * 5) + '歳</text>'; });
+  o += '<text class="py-t" x="' + (cx - 8) + '" y="' + (H - 3) + '" text-anchor="end">男性</text><text class="py-t" x="' + (cx + 8) + '" y="' + (H - 3) + '">女性</text>';
+  return o + '</svg>';
+}
+const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
+   アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
+let SRS = lsGet(LSKEY);
+const NSH = 4;
+const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
+const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const synced = Array.from({length: NSH}, () => ({}));
+let shardRefs = null, writing = false, dirty = false;
+function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
+function dirtyShards(){
+  const s = new Set();
+  for (const k in SRS) { const i = shardOf(k); if (!s.has(i) && synced[i][k] !== canon(SRS[k])) s.add(i); }
+  return s;
+}
+function showSync(ok){
+  document.getElementById("sync").textContent = ok
+    ? "記録はアカウントに保存され、どの端末からでも続きができます"
+    : "アカウントへの保存に失敗しました。次に評価したときに、もう一度保存します";
+}
+function mergeRemote(snap){
+  if (!snap || !snap.exists) return false;
+  const remote = (snap.data() || {}).cards || {};
+  for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
+  let changed = false;
+  for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed) lsSet(LSKEY, SRS);
+  return changed;
+}
+async function pushRemote(){
+  if (!shardRefs) return;
+  if (writing) { dirty = true; return; }
+  writing = true;
+  let ok = true;
+  for (const i of dirtyShards()) {
+    try {
+      mergeRemote(await shardRefs[i].get());   // 別の端末で進めた分を先に取り込む
+      const cards = shardCards(i);
+      await shardRefs[i].set({cards, updated: Date.now()});
+      for (const k in cards) synced[i][k] = canon(cards[k]);
+    } catch(e) { ok = false; }
+  }
+  writing = false;
+  showSync(ok);
+  if (dirty) { dirty = false; pushRemote(); }
+}
+function saveAll(){ lsSet(LSKEY, SRS); pushRemote(); }
+
+/* 復習の間隔（和文英訳 復習カードと同じ計算）：
+   できなかった＝10分後にもう一度・間隔は0から、あやしい＝1日（2回目からは前の間隔×1.2）、
+   できた＝1日→3日→前の間隔×易しさ（最初2.5、できなかった・あやしいで下がる） */
+function schedule(st, g, now){
+  const s = Object.assign({ef:2.5, iv:0, reps:0, due:0, lapses:0, first:now}, st || {});
+  if (g === 0) { s.reps = 0; s.iv = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.lapses++; s.due = now + 10*60*1000; }
+  else if (g === 1) { s.iv = s.reps === 0 ? 1 : Math.max(1, Math.round(s.iv * 1.2)); s.ef = Math.max(1.3, s.ef - 0.15); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : Math.round(s.iv * s.ef)); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  s.last = now; s.g = g; return s;
+}
+
+let deckKey = "";
+let mode = "due", queue = [], qpos = 0, allPos = 0;
+const deckAll = () => deckOf(deckKey);
+function basePool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => !s || c.sec === s); }
+/* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
+function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
+function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => !t || stOf(c) === t); }
+const deck = () => ({ name: deckAll().name, cards: pool(deckKey) });
+function dueIds(dk){
+  const cs = pool(dk), all = deckOf(dk).cards, now = Date.now(), today = startOfDay(now);
+  const due = cs.filter(c => SRS[sk(c)] && SRS[sk(c)].due <= now).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due);
+  const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
+  const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday));
+  return due.concat(fresh).map(c => c.id);
+}
+function buildQueue(){ if (!DECKS.length) return; queue = dueIds(deckKey); qpos = 0; }
+
+function chips(boxId, items, state){
+  const box = document.getElementById(boxId); box.innerHTML = "";
+  [["すべて", ""]].concat(items).forEach(([lb, v]) => {
+    const b = document.createElement("button"); b.textContent = lb;
+    b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
+    b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
+    box.appendChild(b);
+  });
+}
+function drawFilters(){
+  const all = deckAll().cards;
+  /* 種類：一問一答と地図から答えるを切りかえる（鉄壁の英和・和英と同じ） */
+  const fam = DECKS.filter(d => d.key === famOf(deckKey) || d.parent === famOf(deckKey));
+  const tkRow = document.getElementById("tkRow");
+  tkRow.hidden = fam.length < 2;
+  if (!tkRow.hidden) {
+    const box = document.getElementById("tks"); box.innerHTML = "";
+    fam.forEach(d => {
+      const b = document.createElement("button"); b.textContent = (d.label || d.name) + "（" + d.cards.length + "）";
+      b.setAttribute("aria-pressed", d.key === deckKey);
+      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      box.appendChild(b);
+    });
+  }
+  const secs = [...new Set(all.map(c => c.sec))];
+  document.getElementById("secRow").hidden = secs.length < 2;
+  chips("secs", secs.map(s => [s + "（" + all.filter(c => c.sec === s).length + "）", s]), SEC);
+  const base = basePool(deckKey);
+  chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
+  document.getElementById("newper").value = String(newLimit(deckKey));
+}
+function drawDecks(){
+  const box = document.getElementById("decks"); box.innerHTML = "";
+  GROUPS.forEach(label => {
+    const ds = DECKS.filter(d => d.group === label && !d.parent);
+    if (!ds.length) return;
+    const g = document.createElement("div");
+    g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
+    const grid = document.createElement("div"); grid.className = "decks";
+    ds.forEach(d => {
+      const b = document.createElement("button"); b.className = "deck";
+      const kids = kidsOf(d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
+      b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
+      const n = dueIds(d.key).length + kids.reduce((s, x) => s + dueIds(x.key).length, 0), pp = progressOf(fcs);
+      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全 ' + fcs.length + ' 枚　' + pp.pct + '%' + (n ? '　今日 <b>' + n + '</b>' : '') + '</span>';
+      b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      grid.appendChild(b);
+    });
+    g.appendChild(grid); box.appendChild(g);
+  });
+}
+function progressOf(cs){
+  const today = startOfDay(Date.now());
+  let solid = 0, learn = 0, doneToday = 0;
+  cs.forEach(c => {
+    const st = SRS[sk(c)];
+    if (!st) return;
+    if (st.iv >= SOLID_IV) solid++; else learn++;
+    if (st.last >= today) doneToday++;
+  });
+  const seen = solid + learn;
+  return { total: cs.length, seen, solid, learn, none: cs.length - seen, doneToday,
+           pct: cs.length ? Math.round(seen / cs.length * 100) : 0,
+           solidPct: cs.length ? Math.round(solid / cs.length * 100) : 0 };
+}
+function drawProgress(){
+  const box = document.getElementById("prog"), cs = deck().cards;
+  if (!cs.length || mode === "list") { box.hidden = true; return; }
+  box.hidden = false;
+  const p = progressOf(cs), sec = [SEC[deckKey] || "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
+  const left = dueIds(deckKey).length;
+  const todayTotal = p.doneToday + left;
+  const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
+  const w = n => (p.total ? (n / p.total * 100) : 0) + "%";
+  box.innerHTML =
+    '<div class="prow"><span class="plab">' + (sec ? esc(sec) + ' の' : '') + '解いたカード</span>' +
+      '<span class="pbig">' + p.pct + '%</span><span class="psub">' + p.seen + ' / ' + p.total + ' 枚</span>' +
+      '<span class="pright">定着 <b>' + p.solidPct + '%</b></span></div>' +
+    '<div class="ptrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.pct + '" aria-label="解いたカードの割合">' +
+      (p.solid ? '<span class="s-solid" style="width:' + w(p.solid) + '"></span>' : '') +
+      (p.learn ? '<span class="s-learn" style="width:' + w(p.learn) + '"></span>' : '') +
+      (p.none ? '<span class="s-none" style="flex:1"></span>' : '') + '</div>' +
+    '<div class="plegend"><span><i class="s-solid"></i>定着 ' + p.solid + '</span><span><i class="s-learn"></i>学習中 ' + p.learn + '</span><span><i class="s-none"></i>まだ解いていない ' + p.none + '</span></div>' +
+    '<div class="ptoday' + (left === 0 ? ' done' : '') + '"><span>今日の分</span>' +
+      '<span class="ttrack"><span style="width:' + tPct + '%"></span></span>' +
+      '<span>' + (left === 0 ? '<b>完了</b>' : '<b>' + p.doneToday + '</b> / ' + todayTotal + ' 枚') + '</span></div>';
+}
+function drawStats(){
+  const el = document.getElementById("stats");
+  if (mode === "list") { el.innerHTML = ""; return; }
+  const now = Date.now(), vals = deck().cards.map(c => SRS[sk(c)]).filter(Boolean);
+  const overdue = vals.filter(x => x.due <= now).length;
+  const weak = vals.filter(x => x.lapses >= 2).length, forgot = vals.filter(x => x.lapses >= 1).length;
+  el.innerHTML = "<span>期限切れ <b>" + overdue + "</b></span><span>一度でも忘れた <b>" + forgot + "</b></span><span>苦手（2回以上忘れた） <b>" + weak + "</b></span>";
+}
+function statusOf(c, now){
+  const st = SRS[sk(c)];
+  return !st ? '未学習' : (st.due <= now ? '復習の時期' : '間隔 ' + fmtIv(st.iv).replace('後', ''));
+}
+/* 一覧：区分（分野）ごと、その中はプリントごとに問題と答えを並べる */
+function drawList(){
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim().toLowerCase();
+  const cs = deck().cards.filter(c => !q || (c.q + " " + c.a + " " + c.sheet + " " + (c.n || "") + " " + (c.refs || []).map(r => r.q).join(" ")).toLowerCase().includes(q));
+  let h = '<div class="lhead"><p class="lhow">分野ごと・プリントごとに並べています。「答えを隠す」を押すと答えが隠れます。問題をタップすると、その答えだけ表示されます。</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  [...new Set(cs.map(c => c.sec))].forEach(s => {
+    const rows = cs.filter(c => c.sec === s);
+    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + ' 枚</small></h2>';
+    let sheet = "";
+    rows.forEach(c => {
+      if (c.sheet !== sheet) { sheet = c.sheet; h += '<h3>' + esc(sheet) + '（' + rows.filter(x => x.sheet === sheet).length + '）</h3>'; }
+      h += '<div class="lrow"><div' + (c.t === "map" ? ' class="lmap">' + mapSVG(c.map) + '<div' : '') + '><p class="lq">' + (c.t === "map" || !c.no ? '' : '<span class="ln">No.' + c.no + '</span>') + esc(c.q) + '</p>' +
+        (c.fig ? '<div class="lfig">' + pyrSVG(c.fig) + '</div>' : '') +
+        '<p class="lmeta">' + statusOf(c, now) + '</p></div>' + (c.t === "map" ? '</div>' : '') + '<div class="la">' +
+        '<p class="lm">' + (c.t === "cf" && c.ss ? c.ss.map(x => '・' + esc(x)).join('<br>') : c.rows ? c.rows.map(r => '<span class="lk">' + esc(r[0]) + '</span>' + esc(r[1].join("、"))).join('<br>') : esc(c.a)) + '</p>' +
+        (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : '') +
+        '</div></div>';
+    });
+    h += '</section>';
+  });
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + " 枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+
+const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
+const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
+const HINTS = KB ? {
+  one: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価"],
+  multi: ["頭の中で全部答えてから、クリックかWキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（Sで1つ戻る）。全部つけたらDか→で次へ"]
+} : {
+  one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
+  multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかったものをタップして×にして、下で記録"]
+};
+let HINT = HINTS.one;
+let flipped = false;
+
+/* 答えが2つ以上あるカード（c.ss）は、答えの面で1つずつ○×をつけ、記録も1つずつ持つ（鉄壁の英和と同じ仕組み。本人の希望・2026-12-06）。
+   項目ごとの記録のキーは「カードID~s番号」。カード自体の記録は項目ごとの記録のまとめ（復習日は一番早い項目、間隔は一番短い項目）で、
+   ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。項目に分ける前に解いたカードは、その記録をすべての項目に引き継ぐ */
+const senseKey = (c, i) => c.id + "~s" + i;
+const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+let msCard = null;   // 今出している、答えが2つ以上のカード（項目・記録・評価できる項目・×にした項目）
+function senseState(c){
+  const ss = c && c.ss; if (!ss || ss.length < 2) return null;
+  const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
+  const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
+  const open = recs.map(r => mode !== "due" || !r || r.due <= now);
+  if (!open.some(Boolean)) open.fill(true);
+  return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+}
+function senseHTML(ms){
+  return '<div><p class="fclab">答え（出てこなかったものを' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+    ms.ss.map((t, i) => ms.open[i]
+      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
+      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない</span></div>').join("") +
+    '</div></div>';
+}
+function paintSense(i){
+  const b = cardEl.querySelector('.sn[data-i="' + i + '"]'); if (!b) return;
+  const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
+  b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
+  b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
+}
+/* タップ・クリック・数字キー：×と評価前（＝記録すると○）を切りかえる */
+function toggleSense(i){
+  if (!msCard || msCard.done || !msCard.open[i]) return;
+  if (msCard.x.has(i)) msCard.x.delete(i); else { msCard.x.add(i); msCard.ok.delete(i); }
+  paintSense(i);
+}
+function setCur(i){
+  msCard.cur = i;
+  cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
+  document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
+}
+/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S＝1つ前に戻る。
+   全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
+function judgeSense(x){
+  const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
+  if (ms.cur >= ms.ss.length) { if (!x) submitSenses(); return; }
+  const i = ms.cur;
+  if (x) { ms.x.add(i); ms.ok.delete(i); } else { ms.ok.add(i); ms.x.delete(i); }
+  paintSense(i);
+  const nxt = ms.open.findIndex((o, j) => o && j > i);
+  setCur(nxt < 0 ? ms.ss.length : nxt);
+}
+function backSense(){
+  const ms = msCard; if (!ms || ms.done) return;
+  let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
+  if (p >= 0) setCur(p);
+}
+function submitSenses(){
+  const ms = msCard, c = ms && ms.c; if (!c || c !== curCard() || ms.done) return;
+  ms.done = true;
+  const now = Date.now(), prev = SRS[c.id];
+  let anyX = false, allX = true, graded = 0;
+  ms.ss.forEach((t, i) => {
+    const k = senseKey(c, i);
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = schedule(ms.recs[i], x ? 0 : 2, now); }
+    else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった項目も、引き継いだ記録を項目ごとの記録として残す
+  });
+  if (!graded) allX = false;
+  const g = anyX ? (allX ? 0 : 1) : 2;   // カードのまとめの評価：全部○＝できた、一部×＝あやしい、全部×＝できなかった
+  const rs = ms.ss.map((t, i) => SRS[senseKey(c, i)]).filter(Boolean);
+  const sum = Object.assign({}, prev || {}, {
+    due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
+    reps: Math.min(...rs.map(r => r.reps)), lapses: ((prev && prev.lapses) || 0) + (anyX ? 1 : 0), last: now, ms: now, g });
+  if (!prev) sum.first = now;
+  SRS[c.id] = sum;
+  saveAll();
+  if (mode === "due") { if (anyX) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+/* 国の特徴を分野ごとに分ける前（1か国1枚）に解いた記録を、分けたカードに引き継ぐ */
+function migrateOld(){
+  if (!DECKS.length) return false;
+  let ch = false;
+  DECKS.forEach(d => d.cards.forEach(c => {
+    if (c.old && !SRS[c.id] && SRS[c.old]) { SRS[c.id] = pickRec(SRS[c.old]); ch = true; }
+  }));
+  if (ch) saveAll();
+  return ch;
+}
+function curCard(){
+  if (mode === "due") { const id = queue[qpos]; return id ? (deckAll().cards.find(x => x.id === id) || null) : null; }
+  return deck().cards[allPos] || null;
+}
+function row(lab, html, cls){ return '<div><p class="fclab">' + esc(lab) + '</p><p class="fctx' + (cls ? ' ' + cls : '') + '">' + html + '</p></div>'; }
+function syncModes(){
+  document.getElementById("mDue").setAttribute("aria-pressed", mode === "due");
+  document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
+  document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
+}
+function render(){
+  if (!DECKS.length) return;
+  syncModes();
+  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true;
+  msCard = null; HINT = HINTS.one;
+  document.getElementById("nav").hidden = !(mode === "all" && deck().cards.length);
+  const cs = deck().cards, listEl = document.getElementById("list");
+  cardEl.hidden = mode === "list" && cs.length > 0; listEl.hidden = !cardEl.hidden;
+  document.getElementById("lsearch").hidden = listEl.hidden;
+  if (!cs.length) {
+    cardEl.innerHTML = '<div class="empty">この条件に合うカードはありません。</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  if (mode === "list") { drawList(); return; }
+  const c = curCard();
+  if (!c) {
+    const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
+    const w = next ? new Date(next) : null;
+    const left = cs.filter(x => !SRS[sk(x)]).length;
+    cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
+      (w ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
+      (left ? '<br>未学習があと ' + left + ' 枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  const st = SRS[sk(c)];
+  const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
+  msCard = senseState(c); HINT = msCard ? HINTS.multi : HINTS.one;
+  const nAsk = msCard ? '（' + msCard.ss.length + 'つ）' : '';
+  const ans = [msCard ? senseHTML(msCard) : row("答え", esc(c.a), "head")];
+  if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
+  if (c.t === "cf") {
+    /* 国の特徴：分野ごとに1枚（本人の希望・2026-12-06）。表は国名と分野、裏はその分野の特徴を1つずつ○× */
+    cardEl.innerHTML =
+      '<p class="fcid"><span>国の特徴　' + esc(c.sheet) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcq ja cq">' + esc(c.name) + '</p><p class="fcask"><span class="cfk">' + esc(c.f === "日本と" ? "日本との関係" : c.f) + '</span>' +
+      (c.f === "日本と" ? 'を言う（日本の輸入先など）' : 'の特徴を言う') + nAsk + '</p>' +
+      '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
+  } else if (c.t === "country") {
+    /* 国の特徴：表は国名、裏は分野ごとの特徴 */
+    cardEl.innerHTML =
+      '<p class="fcid"><span>' + esc(c.sheet) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcq ja cq">' + esc(c.q) + '</p><p class="fcask">自然・社会・産業などの特徴を、言えるだけ言う</p>' +
+      '<div class="fcans" hidden><div class="cf">' + c.rows.map(r => '<div class="cfr"><span class="cfl">' + esc(r[0]) + '</span><ul>' + r[1].map(x => '<li>' + esc(x) + '</li>').join("") + '</ul></div>').join("") + '</div></div><p class="fchint">' + HINT[0] + '</p>';
+  } else if (c.t === "map" && c.sec === "地図・自然環境" && (c.refs || []).length) {
+    /* 地図から答える（地形・気候など）：表にプリントの問題文と印のついた地図（本人の希望・2026-12-06） */
+    const main = c.refs.find(r => String(r.a).includes(c.a)) || c.refs[0];
+    c.refs.filter(r => r !== main).forEach(r => ans.push(row(r.sheet + "　No." + r.no, esc(r.q) + "<br>→ " + esc(r.a), "memo")));
+    if (c.n) ans.push(row("メモ", esc(c.n), "memo"));
+    cardEl.innerHTML =
+      '<p class="fcid"><span>地図　' + esc(main.sheet) + '　No.' + esc(main.no) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcq ja mqt">' + esc(main.q) + '</p><div class="fcmap">' + mapSVG(c.map) + '</div><p class="fcask">答えは地図の印の場所（' + esc(c.q.replace(/^印の/, "").replace(/は？$/, "")) + '）</p>' +
+      '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
+  } else if (c.t === "map") {
+    /* 地図から答える：表は印のついた地図、裏は答えとプリントの問題 */
+    (c.refs || []).forEach(r => ans.push(row(r.sheet + "　No." + r.no, esc(r.q) + "<br>→ " + esc(r.a), "memo")));
+    if (c.n) ans.push(row("メモ", esc(c.n), "memo"));
+    cardEl.innerHTML =
+      '<p class="fcid"><span>地図　' + esc(c.sheet) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcq ja mq">' + esc(c.q) + '</p><div class="fcmap">' + mapSVG(c.map) + '</div>' +
+      '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
+  } else {
+    if (c.n) ans.push(row("メモ", esc(c.n), "memo"));
+    if (c.map) ans.push('<div class="fcmap">' + mapSVG(c.map) + '</div>');
+    cardEl.innerHTML =
+      '<p class="fcid"><span>' + esc(c.sheet) + (c.no ? '　No.' + c.no : '') + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcq ja">' + esc(c.q) + '</p>' + (c.fig ? '<div class="fcfig">' + pyrSVG(c.fig) + '</div>' + (nAsk ? '<p class="fcask">答えは？' + nAsk + '</p>' : '') : '<p class="fcask">答えは？' + nAsk + '</p>') +
+      '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
+  }
+  const now = Date.now();
+  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = fmtIv(schedule(st, g, now).iv); });
+  grade.classList.toggle("multi", !!msCard);
+  grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
+  document.getElementById("gsub").hidden = !msCard;
+  document.getElementById("gsub").classList.remove("cur");
+  document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
+}
+function flip(){
+  const a = cardEl.querySelector(".fcans"); if (!a) return;
+  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped;
+  cardEl.querySelector(".fchint").textContent = HINT[flipped ? 1 : 0];
+}
+cardEl.onclick = e => {
+  const b = e.target && e.target.closest ? e.target.closest(".sn[data-i]") : null;
+  if (b) { e.stopPropagation(); toggleSense(+b.dataset.i); return; }
+  flip();
+};
+document.getElementById("gsub").onclick = submitSenses;
+cardEl.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } };
+grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
+  const g = +b.dataset.g, c = curCard(); if (!c) return;
+  SRS[sk(c)] = schedule(SRS[sk(c)], g, Date.now());
+  saveAll();
+  if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+});
+document.getElementById("prev").onclick = () => { const n = deck().cards.length; allPos = (allPos - 1 + n) % n; render(); };
+document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
+function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
+document.getElementById("newper").onchange = e => { NEWPER[deckKey] = +e.target.value; lsSet(NPKEY, NEWPER); buildQueue(); render(); };
+document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
+document.getElementById("mDue").onclick = () => setMode("due");
+document.getElementById("mAll").onclick = () => setMode("all");
+document.getElementById("mList").onclick = () => setMode("list");
+document.addEventListener("keydown", e => {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
+  if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
+  if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
+  if (mode === "all" && e.key === "ArrowRight") document.getElementById("next").click();
+  if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
+});
+/* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
+   「全カード」で答えを隠しているときは A＝前へ、D＝次へ。入力欄では効かない。押しっぱなしでは連続しない */
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
+  if (!k || mode === "list") return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === "w") { flip(); return; }
+  if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
+  if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
+  if (mode === "all" && k === "a") document.getElementById("prev").click();
+  if (mode === "all" && k === "d") document.getElementById("next").click();
+});
+/* 記録の書き出し（控え）：カードごとの記録をそのまま文字にする */
+document.getElementById("exp").onclick = () => {
+  const box = document.getElementById("expBox"), tx = document.getElementById("expTx");
+  if (!box.hidden) { box.hidden = true; return; }
+  tx.value = JSON.stringify({app: "chiri-cards", v: 1, exported: Date.now(), cards: SRS});
+  box.hidden = false; tx.focus(); tx.select();
+};
+document.getElementById("expCopy").onclick = async () => {
+  const tx = document.getElementById("expTx"), msg = document.getElementById("expMsg");
+  try { await navigator.clipboard.writeText(tx.value); msg.textContent = "コピーしました"; }
+  catch(e) { tx.focus(); tx.select(); msg.textContent = "コピーできなかったので、文字を選んだ状態にしました。長押しかCtrl+Cでコピーしてください"; }
+};
+/* サイト版：カードの中身は bridge.ts が data.bin を開いて window.CHIRI に入れてから、この本体を動かす */
+Promise.resolve([window.CHIRI.data, window.CHIRI.maps]).then(([o, m]) => {
+  MAPS = m; injectMaps();
+  DECKS = o.decks; deckKey = DECKS[0].key;
+  migrateOld();
+  buildQueue(); render();
+}).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
+
+/* サイト版：アーティファクト版で書き出した記録を取り込む。
+   はじめて開いたときに貼り付けた文字は bridge.ts が預かっていて（window.__chiriPending）、ここで取り込む。
+   取り込んだら mark に印を付ける。取り込み欄は、URL の最後に #import を付けて開いたときにも出る
+   （アーティファクト版を使っていない人には取り込む記録がないので、ふだんは出さない）。
+   取り込みは、カードごとに last（最後に評価した時刻）が新しいほうを残す（何度取り込んでも、サイトで進めた分は消えない） */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function importCards(cards){
+  let n = 0;
+  for (const k in cards) {
+    const r = cards[k];
+    if (!r || typeof r !== "object" || typeof r.due !== "number") continue;
+    if (!SRS[k] || (r.last || 0) > (SRS[k].last || 0)) { SRS[k] = r; n++; }
+  }
+  return n;
+}
+async function setupImport(mark){
+  const box = document.getElementById("mig"), tx = document.getElementById("migTx"), msg = document.getElementById("migMsg");
+  const importRecords = async o => {
+    msg.textContent = "取り込んでいます…";
+    try {
+      const cards = o && o.app === "chiri-cards" && o.cards;
+      if (!cards || typeof cards !== "object") throw new Error("format");
+      const total = Object.keys(cards).length, n = importCards(cards);
+      migrateOld();
+      lsSet(LSKEY, SRS);
+      for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await sleep(300); }
+      if (dirtyShards().size) throw new Error("save");
+      await mark.set({at: Date.now(), n: total});
+      msg.textContent = total ? total + "件の記録を読み、" + n + "件を取り込みました" : "カードを読み込みました";
+      if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
+      setTimeout(() => { box.hidden = true; msg.textContent = ""; }, 6000);
+    } catch(e) {
+      msg.textContent = e.message === "format" ? "書き出した記録の文字ではありません。すべてコピーできているか確かめてください" : "アカウントへの保存に失敗しました。電波のよい所で、もう一度取り込んでください";
+    }
+  };
+  document.getElementById("migGo").onclick = async () => {
+    let o = null; try { o = JSON.parse(tx.value.trim()); } catch(e) {}
+    tx.value = "";
+    await importRecords(o);
+  };
+  const pending = window.__chiriPending; window.__chiriPending = null;
+  if (pending) { box.hidden = false; await importRecords(pending); return; }
+  if (location.hash === "#import") box.hidden = false;
+}
+
+/* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const db = await claude.use("db"), user = await claude.use("user");
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const refs = Array.from({length: NSH}, (_, i) => db.doc("data/users/" + uid + "/chiri-srs-" + i));
+    const pullAll = async () => {
+      const snaps = await Promise.all(refs.map(r => r.get()));
+      let changed = false;
+      snaps.forEach(sn => { if (mergeRemote(sn)) changed = true; });
+      return changed;
+    };
+    await pullAll();
+    migrateOld();
+    if (!flipped && mode !== "list") { buildQueue(); render(); }
+    shardRefs = refs;
+    showSync(true);
+    if (dirtyShards().size) pushRemote();
+    setupImport(db.doc("data/users/" + uid + "/imported"));
+    /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible" || writing) return;
+      try { if (await pullAll() && !flipped && mode !== "list") { buildQueue(); render(); } } catch(e) {}
+    });
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
