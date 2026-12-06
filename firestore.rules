@@ -17,6 +17,7 @@ rules_version = '2';
 //   users/{uid}/chiri/…       … 地理 一問一答カードの記録（ルールは users/{uid}/** のまま。変えていない）
 //   catalog/kakomon           … 古文単語330 復習カード（kobun330/）も、この鍵でカードを開く（docs/KOBUN330.md）
 //   users/{uid}/kobun330/…    … 古文単語330 復習カードの記録（ルールは users/{uid}/** のまま。変えていない）
+//   users/{uid}/home/layout   … 勉強ホームの入口の並びと名前（本人だけに効く。ルールは users/{uid}/** のまま。変えていない）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点）。
 service cloud.firestore {

@@ -10,6 +10,7 @@
 - 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
+入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができます。自分の画面だけに効き、アカウントに保存します（`users/{uid}/home/layout`。`src/lib/homeLayout.ts`）。
 暗記カード本体（セット一覧・統計・設定）はメニューに出していません。`#/cards` などで開けば今までどおり使え、カードと記録も残っています。
 ホーム画面に追加したアイコンは、範囲（manifest の `scope`）をサイト全体（`/`）にしているので、3つのページを同じ画面の中で行き来できます。
 
@@ -54,6 +55,7 @@ Firestore のデータの置き方：
 | `users/{uid}/wabun/…` | 和文英訳 復習カードの学習記録など（[docs/WABUN.md](docs/WABUN.md)） |
 | `users/{uid}/chiri/…` | 地理 一問一答カードの学習記録など（[docs/CHIRI.md](docs/CHIRI.md)） |
 | `users/{uid}/kobun330/…` | 古文単語330 復習カードの学習記録（[docs/KOBUN330.md](docs/KOBUN330.md)） |
+| `users/{uid}/home/layout` | 勉強ホームの入口の並びと名前（本人だけに効く。`src/lib/homeLayout.ts`） |
 | `users/{uid}/kakoset/{セットの id}` | 過去問セット（問題の一覧・点数の記録。[docs/KAKOSET.md](docs/KAKOSET.md)） |
 
 書き込み回数を抑えるため、回答は5枚ごと（または20秒後・画面を離れたとき）にまとめて保存します。

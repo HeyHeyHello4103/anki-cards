@@ -24,6 +24,9 @@ src/lib/sync.ts
 src/lib/commit.ts
 src/lib/progress.ts
 
+# 勉強ホームの入口の並びと名前の保存先
+src/lib/homeLayout.ts
+
 # 利用者の名簿・招待コード・登録、設定の保存
 src/lib/invite.ts
 src/pages/Admin.tsx
