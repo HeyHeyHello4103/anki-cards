@@ -1,6 +1,6 @@
 import katex from 'katex';
 import 'katex/contrib/mhchem';
-import { descIndexes, figAnchor } from '../lib/figAnchor';
+import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
 
 /**
  * 羅針盤の本文（sections の text）を HTML にする。書き方は羅針盤のページ（rashinban/index.html の esc・inline・paras・fmt）と同じ：
@@ -132,8 +132,16 @@ function figOf(label: string, x: Section | null): Fig | null {
   };
 }
 
+/** 問題文の中の、文字での図の説明の段落は、開け閉めできる箱にする（はじめは閉じる。src/lib/figAnchor.ts の descHead） */
+function foldDesc(p: { raw: string; html: string }): string {
+  const d = descHead(p.raw);
+  if (!d) return p.html;
+  return `<details class="ks-figdesc"><summary>${inline(descSummary(d.name))}</summary><p>${inline(d.rest)}</p></details>`;
+}
+
 function pane(label: string, text: string, x: Section | null, brief = false): Pane {
-  const blocks: Block[] = parts(text).map((p) => ({ html: p.html }));
+  const fold = tabOf(label) === 'q' && /^問題/.test(label);
+  const blocks: Block[] = parts(text).map((p) => ({ html: fold ? foldDesc(p) : p.html }));
   const fig = figOf(label, x);
   if (fig) blocks.push({ fig });
   return { label, blocks, cls: brief ? 'brief' : NOTE_RE.test(label) ? 'note' : '' };

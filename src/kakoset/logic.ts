@@ -157,7 +157,7 @@ export function isWeak(set: KSet, id: string): boolean {
 export type GridRow = { key: string; u: string; y: number; cells: (Item | null)[] };
 export type Grid = { cols: number[]; rows: GridRow[] };
 
-/** 演習記録の表：行は「大学 年度」（大学の並び → 古い年度が上。過去問 演習記録（汎用）と同じ）、列は大問の番号 */
+/** 演習記録の表：行は「大学 年度」（大学の並び → 新しい年度が上。本人の希望・2026-12-06）、列は大問の番号 */
 export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
   const items = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
   const cols = [...new Set(items.map((it) => it.n))].sort((a, b) => a - b);
@@ -175,7 +175,7 @@ export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
   }
   return {
     cols,
-    rows: [...rows.values()].sort((a, b) => order.indexOf(a.u) - order.indexOf(b.u) || a.y - b.y),
+    rows: [...rows.values()].sort((a, b) => order.indexOf(a.u) - order.indexOf(b.u) || b.y - a.y),
   };
 }
 
@@ -359,4 +359,14 @@ export function mergeCond(a: Cond, b: Cond): Cond {
     n: [...new Set([...a.n, ...b.n])].sort((x, y) => x - y),
     kw: a.kw,
   };
+}
+
+/**
+ * 「追加」で条件が広がったときの新しい名前（本人の希望・2026-12-06「追加したら名前も自動変更」）。
+ * 名前が自動で付けた名前（defaultName）のままのときだけ付けかえ、自分で付けた名前は変えない（変えないときは null）
+ */
+export function renamedAfterAdd(name: string, before: Cond, after: Cond): string | null {
+  if (name !== defaultName(before)) return null;
+  const next = defaultName(after);
+  return next === name ? null : next;
 }

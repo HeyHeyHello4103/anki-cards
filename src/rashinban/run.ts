@@ -1,5 +1,5 @@
 import { decrypt } from './kke1';
-import { descIndexes, figAnchor } from '../lib/figAnchor';
+import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
 
 /**
  * 受験の羅針盤（rashinban/index.html）のデータの読み込み口。
@@ -66,6 +66,64 @@ export function relocateFigures(root: Element) {
   });
 }
 
+const FOLD_CSS = `
+details.rs-figdesc{margin:10px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.sec-b>details.rs-figdesc:first-child{margin-top:0}
+details.rs-figdesc+p{margin-top:10px}
+details.rs-figdesc>summary{cursor:pointer;padding:6px 12px;font-family:var(--font-ui);font-size:14px;line-height:1.6;color:var(--muted)}
+details.rs-figdesc[open]>summary{border-bottom:1px solid var(--line)}
+details.rs-figdesc>p{padding:10px 14px 12px;font-size:15.5px;line-height:1.85}`;
+
+/** 段落の頭から n 文字（textContent で数えて）を消し、空になった頭の要素と改行も消す */
+function dropHead(p: Element, n: number) {
+  const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  let left = n;
+  for (let t = walker.nextNode() as Text | null; t && left > 0; t = walker.nextNode() as Text | null) {
+    if (t.data.length <= left) {
+      left -= t.data.length;
+      t.data = '';
+    } else {
+      t.data = t.data.slice(left);
+      left = 0;
+    }
+  }
+  for (let c = p.firstChild; c; c = p.firstChild) {
+    const empty = c.nodeType === Node.TEXT_NODE ? !(c as Text).data.trim() : c.nodeName === 'BR' || !(c.textContent ?? '').trim();
+    if (!empty) break;
+    c.remove();
+  }
+  if (p.firstChild?.nodeType === Node.TEXT_NODE) (p.firstChild as Text).data = (p.firstChild as Text).data.replace(/^\s+/, '');
+}
+
+/**
+ * 問題文の中の、文字での図の説明の段落（「［図1−1］…」「［図1 の解説］…」）を開け閉めできる箱にする（はじめは閉じる。
+ * 本人の希望・2026-12-06）。見つけ方は src/lib/figAnchor.ts の descHead（過去問セットと同じ）。図を移した（relocateFigures）あとに呼ぶ
+ */
+export function foldFigureNotes(root: Element) {
+  let found = false;
+  root.querySelectorAll('[data-dpanel="q"] section.sec').forEach((sec) => {
+    if (!/^問題/.test(sec.querySelector('.sec-h')?.textContent ?? '')) return;
+    sec.querySelectorAll<HTMLParagraphElement>('.sec-b > p').forEach((p) => {
+      const d = descHead(p.textContent ?? '');
+      if (!d) return;
+      dropHead(p, d.head);
+      const box = document.createElement('details');
+      box.className = 'rs-figdesc';
+      const sum = document.createElement('summary');
+      sum.textContent = descSummary(d.name); // 名前の中の数式は、このあとページが MathJax で描く
+      p.before(box);
+      box.append(sum, p);
+      found = true;
+    });
+  });
+  if (found && !document.getElementById('rs-figdesc-css')) {
+    const st = document.createElement('style');
+    st.id = 'rs-figdesc-css';
+    st.textContent = FOLD_CSS;
+    document.head.append(st);
+  }
+}
+
 export function installData(key: CryptoKey) {
   const realFetch = window.fetch.bind(window);
 
@@ -126,13 +184,19 @@ export function installData(key: CryptoKey) {
       const q = s.includes('data-dpanel="q"');
       if (!s.includes(' src="data/')) {
         set.call(this, v);
-        if (q) relocateFigures(this as Element);
+        if (q) {
+          relocateFigures(this as Element);
+          foldFigureNotes(this as Element);
+        }
         return;
       }
       const h = holdImages(s);
       set.call(this, h.html);
       if (h.held) fill(this as Element);
-      if (q) relocateFigures(this as Element);
+      if (q) {
+        relocateFigures(this as Element);
+        foldFigureNotes(this as Element);
+      }
     },
   });
 }
