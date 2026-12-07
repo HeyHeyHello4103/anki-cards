@@ -272,6 +272,9 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <label class="newper" for="solidper" id="solidWrap">定着済み/日
       <select id="solidper"><option>10</option><option selected>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
     </label>
+    <label class="newper" for="revper" id="revWrap" hidden>復習/日
+      <select id="revper"><option>100</option><option>150</option><option selected>200</option><option>300</option><option>500</option><option value="9999">上限なし</option></select>
+    </label>
     <span class="count" id="count"></span>
   </div>
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
@@ -332,6 +335,11 @@ const newLimit = dk => NEWPER[npKey(dk)] || 10;
 const SPKEY = "wabun-cards-solidper";
 let SOLIDPER = lsGet(SPKEY);
 const solidLimit = dk => SOLIDPER[dk] || 20;
+/* 英熟語・英単語：1日に復習するカードはこの枚数まで（今日すでに復習した分も数える）。あふれた分は翌日以降へ回す。
+   一周目のあとの「今日の復習」が1000枚近くになったため（本人の希望・2026-12-07） */
+const RPKEY = "wabun-cards-revper";
+let REVPER = lsGet(RPKEY);
+const revLimit = dk => REVPER[npKey(dk)] || 200;
 /* 英熟語：わからなかった熟語は1回目からやり直す。ここに入れた熟語は、前の記録を使わず新規カードとして出題する */
 const JUKU_RESTART = new Set([]);
 /* 記録のキー：英熟語は形式（英→日／日→英）ごとに別の記録。やり直す熟語は別のキーで新しく始める */
@@ -759,6 +767,17 @@ function dueInfo(dk){
     held = Math.max(0, solid.length - keep);
     const kept = new Set(solid.slice(0, keep));
     due = due.filter(c => !isSolid(c) || kept.has(c));
+  } else if (revLimit(dk) < 9999) {
+    /* 英熟語・英単語：今日まだ見ていないカードは、上限までだけ出す。間違えたことのあるカードを先に、残りは期限の古い順。
+       今日いちど見て「できなかった」カード（今日のうちにもう一度出る）は上限に数えず、必ず出す */
+    const seenToday = c => (SRS[sk(c)].last || 0) >= today;
+    const doneRev = all.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
+    const keep = Math.max(0, revLimit(dk) - doneRev);
+    const weak = c => { const st = SRS[sk(c)]; return st.lapses > 0 || st.fg === 0 || st.fg === 1 ? 0 : 1; };
+    const rest = due.filter(c => !seenToday(c)).sort((a, b) => weak(a) - weak(b) || byDue(a, b));
+    held = Math.max(0, rest.length - keep);
+    const kept = new Set(rest.slice(0, keep));
+    due = due.filter(c => seenToday(c) || kept.has(c));
   }
   const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
   const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday)).map(c => c.id);
@@ -829,6 +848,8 @@ function drawFilters(){
   document.getElementById("newper").value = String(newLimit(deckKey));
   document.getElementById("solidWrap").hidden = j || t;
   document.getElementById("solidper").value = String(solidLimit(deckKey));
+  document.getElementById("revWrap").hidden = !(j || t);
+  document.getElementById("revper").value = String(revLimit(deckKey));
 }
 
 const GROUPS = [["wabun", "和文英訳"], ["juku", "英熟語"], ["tango", "英単語"]];
@@ -1011,7 +1032,9 @@ function render(){
     const w = next ? new Date(next) : null;
     const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
     cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
-      (held ? '<br>定着済みの復習があと ' + held + ' 枚ありますが、1日 ' + solidLimit(deckKey) + ' 枚までなので明日以降に回します。' : '') +
+      (held ? (kindOf(deckKey) === "wabun"
+        ? '<br>定着済みの復習があと ' + held + ' 枚ありますが、1日 ' + solidLimit(deckKey) + ' 枚までなので明日以降に回します。'
+        : '<br>復習があと ' + held + ' 枚ありますが、1日 ' + revLimit(deckKey) + ' 枚までなので明日以降に回します。「復習/日」を増やすと今日のうちに進められます。') : '') +
       (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
       (left ? '<br>未学習があと ' + left + ' 枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
     document.getElementById("count").textContent = ""; return;
@@ -1112,6 +1135,10 @@ document.getElementById("newper").onchange = e => {
 };
 document.getElementById("solidper").onchange = e => {
   SOLIDPER[deckKey] = +e.target.value; lsSet(SPKEY, SOLIDPER);
+  buildQueue(); render();
+};
+document.getElementById("revper").onchange = e => {
+  REVPER[npKey(deckKey)] = +e.target.value; lsSet(RPKEY, REVPER);
   buildQueue(); render();
 };
 document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
