@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <!-- 勉強ホームのアイコン：開いた本とチェック（白だけの絵。共通テスト過去問演習・暗記カードと同じ描き方）。2026-12-07 -->
 <defs>
-<filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+<filter id="sh" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
 <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0C2D5C" flood-opacity="0.35"/>
 </filter>
 </defs>
