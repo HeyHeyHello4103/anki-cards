@@ -781,3 +781,11 @@
 .kf textarea:focus {
   border-color: var(--accent);
 }
+
+/* 記録を取り込む（#/sets/import）：コードを貼る欄 */
+.ks-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 120px;
+}
