@@ -2,6 +2,7 @@ import { signOut } from 'firebase/auth';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
+import { useTheme, type Theme } from '../lib/theme';
 import {
   move,
   NAME_MAX,
@@ -434,6 +435,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           );
         })}
         <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更ができます（自分の画面だけ）</p>
+        <ThemeRow />
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
           <span className="spacer" />
@@ -519,6 +521,29 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           </form>
         </div>
       )}
+    </div>
+  );
+}
+
+const THEMES: { t: Theme; label: string }[] = [
+  { t: 'light', label: 'ライト' },
+  { t: 'dark', label: 'ダーク' },
+  { t: 'auto', label: '端末に合わせる' },
+];
+
+/** 表示の明るさ。共通テスト過去問演習・暗記カード・受験の羅針盤にも同じ設定が効く（src/lib/theme.ts） */
+function ThemeRow() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <div className="row small muted portal-theme">
+      <span>表示</span>
+      <div className="segmented three" role="group" aria-label="表示の明るさ">
+        {THEMES.map(({ t, label }) => (
+          <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

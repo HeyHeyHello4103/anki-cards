@@ -91,6 +91,8 @@ describe('受験の羅針盤：ページの作り直し', () => {
     expect(html.trimEnd().endsWith('</html>')).toBe(true);
     expect(html).not.toContain('charset=utf8');
     expect(html).toContain('<script type="module" src="/src/rashinban/bridge.ts"></script>');
+    // 表示の明るさ（勉強ホームと共通の kk:theme）を先頭で当てる
+    expect(html).toContain("localStorage.getItem('kk:theme')");
     // タブとホーム画面のアイコン（public/rashinban-icon.svg）
     expect(html).toContain('<link rel="icon" href="../rashinban-icon.svg" type="image/svg+xml">');
     expect(html).toContain('<script type="text/x-rashinban" id="rashinban-main">');
