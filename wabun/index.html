@@ -767,8 +767,38 @@ function dueInfo(dk){
     held = Math.max(0, solid.length - keep);
     const kept = new Set(solid.slice(0, keep));
     due = due.filter(c => !isSolid(c) || kept.has(c));
+  } else if (isT(dk)) {
+    /* 英単語（鉄壁）：区分（#1〜#5 など）ごとに分け、区分を順に1枚ずつ回して選び、その順に出す。
+       期限の順だけだと、最後のほうが最後の区分ばかりになるため（本人の希望・2026-12-07「だいたい同じ分類から同じくらいの割合で」）。
+       区分の中は、今日いちど見て「できなかった」カード → 間違えたことのあるカード → 期限の古い順。
+       上限（復習/日）は今日すでに復習した分も数え、今日いちど見たカードは上限に数えない */
+    const seenToday = c => (SRS[sk(c)].last || 0) >= today;
+    const weak = c => { const st = SRS[sk(c)]; return st.lapses > 0 || st.fg === 0 || st.fg === 1 ? 0 : 1; };
+    const rank = c => seenToday(c) ? -1 : weak(c);
+    const doneRev = all.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
+    const lim = revLimit(dk) < 9999 ? Math.max(0, revLimit(dk) - doneRev) : Infinity;
+    const secAt = new Map(); all.forEach((c, i) => { if (!secAt.has(c.sec || "")) secAt.set(c.sec || "", i); });
+    const groups = new Map();
+    due.forEach(c => { const k = c.sec || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+    const lists = [...groups.entries()].sort((a, b) => (secAt.get(a[0]) ?? 0) - (secAt.get(b[0]) ?? 0))
+      .map(([, l]) => l.sort((a, b) => rank(a) - rank(b) || byDue(a, b)));
+    // 選ぶ：区分を順に1枚ずつ回す（上限があっても、どの区分からも同じくらいの枚数になる）
+    const picks = lists.map(() => []); let used = 0;
+    for (let more = true; more; ) {
+      more = false;
+      lists.forEach((l, g) => {
+        while (l.length) {
+          const c = l.shift();
+          if (seenToday(c) || used < lim) { if (!seenToday(c)) used++; picks[g].push(c); more = true; break; }
+          held++;
+        }
+      });
+    }
+    // 並べる：区分ごとの枚数に合わせて全体に散らす（上限なしで区分の枚数に差があっても、最後が1つの区分に偏らない）
+    due = picks.flatMap((l, g) => l.map((c, i) => [c, (i + 0.5) / l.length, g]))
+      .sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
   } else if (revLimit(dk) < 9999) {
-    /* 英熟語・英単語：今日まだ見ていないカードは、上限までだけ出す。間違えたことのあるカードを先に、残りは期限の古い順。
+    /* 英熟語：今日まだ見ていないカードは、上限までだけ出す。間違えたことのあるカードを先に、残りは期限の古い順。
        今日いちど見て「できなかった」カード（今日のうちにもう一度出る）は上限に数えず、必ず出す */
     const seenToday = c => (SRS[sk(c)].last || 0) >= today;
     const doneRev = all.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
