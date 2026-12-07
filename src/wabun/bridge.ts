@@ -255,4 +255,30 @@ async function main() {
   await askForFile(user, buf);
 }
 
+/**
+ * 開いたままの画面やホーム画面のアプリ、戻る操作で出た前の画面が、古いページのまま残らないようにする
+ * （本人の報告・2026-12-07「前のがそのまま残ってる」）。画面に戻ったときに公開中の版（version.json）を確かめ、
+ * 新しくなっていたら読み込み直す。記録は評価するたびに保存しているので、読み込み直しても消えない
+ */
+function watchVersion() {
+  if (__APP_VERSION__ === 'dev') return;
+  const check = async () => {
+    try {
+      const r = await fetch('../version.json', { cache: 'no-store' });
+      if (!r.ok) return;
+      const { version } = (await r.json()) as { version?: string };
+      if (version && version !== __APP_VERSION__) location.reload();
+    } catch {
+      // 電波がないときは確かめない
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void check();
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) void check();
+  });
+}
+
+watchVersion();
 void main();
