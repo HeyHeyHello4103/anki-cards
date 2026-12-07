@@ -92,6 +92,8 @@ export function buildPage(src) {
     '<meta name="robots" content="noindex">',
     '<meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)">',
     '<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">',
+    '<link rel="icon" href="../rashinban-icon.svg" type="image/svg+xml">',
+    '<link rel="apple-touch-icon" href="../rashinban-apple-touch-icon.png">',
     '<script type="module" src="/src/rashinban/bridge.ts"></script>',
   ].join('\n');
   html = html.replace(charset, head);
