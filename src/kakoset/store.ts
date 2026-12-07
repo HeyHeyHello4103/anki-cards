@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Attempt, Cond, KSet } from './logic';
+import { IMPORT_FULL, type SubjectPlan } from './importRecs';
 
 /**
  * 過去問セットの保存先：Firestore の users/{uid}/kakoset/{セットの id}（本人が読み書き、管理者は読むだけ。firestore.rules の users/{uid}/** のまま）。
@@ -104,4 +105,21 @@ export function removeFromSet(uid: string, id: string, pid: string) {
 
 export function deleteSet(uid: string, id: string) {
   return deleteDoc(ref(uid, id));
+}
+
+/**
+ * 記録の取り込み（#/sets/import。importRecs.ts の planImport の1科目分）。前のセットがなければ記録ごと新しく作り、
+ * あれば問題を足して、変わる問題の記録をまとめて置きかえる（1回の書き込み）。作ったセットの id を返す
+ */
+export function importSubject(uid: string, p: SubjectPlan): { id: string; done: Promise<void> } {
+  const now = Date.now();
+  if (!p.set) {
+    const r = doc(col(uid));
+    const body = { name: p.name, full: IMPORT_FULL, cond: p.cond, ids: p.addIds, skip: [], rec: p.rec, redo: [], createdAt: now, updatedAt: now, v: 1 };
+    return { id: r.id, done: setDoc(r, body) };
+  }
+  const more: unknown[] = ['cond', p.cond];
+  if (p.addIds.length) more.push('ids', arrayUnion(...p.addIds), 'skip', arrayRemove(...p.addIds));
+  for (const [pid, list] of Object.entries(p.rec)) more.push(new FieldPath('rec', pid), list);
+  return { id: p.set.id, done: updateDoc(ref(uid, p.set.id), 'updatedAt', now, ...more) };
 }

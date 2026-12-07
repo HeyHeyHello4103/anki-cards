@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useRoute } from '../lib/router';
 import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
+import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import {
   daiList,
   defaultFull,
@@ -40,6 +41,7 @@ import {
   addToSet,
   createSet,
   deleteSet,
+  importSubject,
   renameSet,
   saveAttempts,
   setRedo,
@@ -52,6 +54,7 @@ import {
  * 過去問セット（#/sets。docs/KAKOSET.md）。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作り、点数を記録する。
  *   #/sets            … セットの一覧
  *   #/sets/new        … セットを作る
+ *   #/sets/import     … 演習記録（claude.ai）のコードから記録を取り込む
  *   #/sets/{id}       … 演習記録の表・類題
  *   #/sets/{id}/p/{問題の id} … 問題を解く
  */
@@ -118,6 +121,7 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (!loaded) body = <Spinner />;
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
+  else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
   else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} />;
@@ -137,6 +141,9 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       <div className="row">
         <h1 className="ks-h1">過去問セット</h1>
         <span className="spacer" />
+        <a className="btn" href="#/sets/import">
+          記録を取り込む
+        </a>
         <a className="btn primary" href="#/sets/new">
           作成
         </a>
@@ -195,6 +202,126 @@ function useFixNames(uid: string, sets: KSet[] | null | undefined, loaded: Loade
       report(renameSet(uid, s.id, next, s.full));
     }
   }, [uid, sets, loaded]);
+}
+
+/* ---------- 記録を取り込む（演習記録のコード。importRecs.ts） ---------- */
+
+const recName = (r: ImportRec) => `${r.s} ${r.y} 第${r.n}問`;
+
+function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
+  const { sets, error } = useSets(uid);
+  const [text, setText] = useState('');
+  const [recs, setRecs] = useState<ImportRec[] | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ name: string; id: string; added: number }[] | null>(null);
+  const plan: ImportPlan | null = useMemo(
+    () => (recs && sets ? planImport(loaded.data.items, recs, sets) : null),
+    [recs, sets, loaded],
+  );
+  const read = () => {
+    setErr('');
+    setDone(null);
+    try {
+      setRecs(parseImport(text));
+    } catch (e) {
+      setRecs(null);
+      setErr((e as Error).message);
+    }
+  };
+  const todo = plan ? plan.subjects.filter((p) => !p.set || p.added > 0 || p.addIds.length > 0) : [];
+  const run = async () => {
+    if (!plan || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const started = todo.map((p) => ({ p, ...importSubject(uid, p) }));
+      await Promise.all(started.map((x) => x.done));
+      setDone(started.map((x) => ({ name: x.p.name, id: x.id, added: x.p.added })));
+      setRecs(null);
+      setText('');
+    } catch (e) {
+      setErr(`取り込めませんでした：${(e as Error).message || 'もう一度試してください'}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack">
+      <a className="ks-back" href="#/sets">
+        ← 過去問セット
+      </a>
+      <h1 className="ks-h1">記録を取り込む</h1>
+      <p className="small muted ks-note">
+        claude.ai の「東大過去問 演習記録」の「サイトへ移す」で出したコードか、チャットで採点したあとに渡されたコードを貼りつけてください。
+        東大の数学・物理・化学の記録が、セット「東大 数学」「東大 物理」「東大 化学」に入ります（同じ名前のセットがあればそこに足し、同じ記録は二重に入りません）。
+      </p>
+      <label className="field">
+        <span>コード</span>
+        <textarea
+          className="ks-code"
+          rows={6}
+          value={text}
+          spellCheck={false}
+          placeholder='{"kind":"enshu-kako","v":1,"recs":[…]}'
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <div className="row">
+        <button type="button" className="btn" onClick={read} disabled={!text.trim() || busy}>
+          読む
+        </button>
+      </div>
+      {err && <div className="notice error">{err}</div>}
+      {error && <div className="notice error">セットを読み込めませんでした：{error}</div>}
+      {recs && !sets && <Spinner />}
+      {done && (
+        <div className="notice ok stack">
+          <span>取り込みました。</span>
+          <ul className="ks-list">
+            {done.map((r) => (
+              <li key={r.id}>
+                <a href={`#/sets/${encodeURIComponent(r.id)}`}>{r.name}</a>：記録 {r.added}件
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {plan && recs && (
+        <section className="panel stack">
+          <h2 className="ks-h2">取り込む内容（コードの記録 {recs.length}件）</h2>
+          {plan.subjects.length > 0 ? (
+            <ul className="ks-list">
+              {plan.subjects.map((p) => (
+                <li key={p.s}>
+                  <b>{p.name}</b>：{p.set ? '前からあるセットに足す' : `新しく作る（${p.cond.y0}–${p.cond.y1}年度・${p.addIds.length}題）`}
+                  {' ・ '}記録 {p.added}件（{p.problems}題、{p.years[0] === p.years[1] ? p.years[0] : `${p.years[0]}–${p.years[1]}`}年度）
+                  {p.dup > 0 && ` ・ すでに入っている ${p.dup}件は飛ばす`}
+                  {p.set && p.addIds.length > 0 && ` ・ 表に ${p.addIds.length}題を足す`}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">セットに入れられる記録がありません。</p>
+          )}
+          {plan.missing.length > 0 && (
+            <div className="notice warn">
+              羅針盤に問題が見つからない記録が {plan.missing.length}件 あります。セットに入れられないので取り込みません：
+              {plan.missing.map(recName).join('、')}
+            </div>
+          )}
+          {plan.other.length > 0 && (
+            <div className="notice info">東大の数学・物理・化学ではない記録 {plan.other.length}件は取り込みません。</div>
+          )}
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => void run()} disabled={busy || todo.length === 0}>
+              {busy ? '取り込み中…' : todo.length === 0 ? '新しい記録はありません' : '取り込む'}
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
 
 /* ---------- セットを作る ---------- */
@@ -1039,8 +1166,9 @@ function ScoreForm({
     else n[q] = v;
     setMarks(n);
   };
-  const nO = Object.values(marks).filter((x) => x === 'o').length;
-  const nX = Object.values(marks).filter((x) => x === 'x').length;
+  // 数えるのは今の設問だけ（取り込んだ記録には、演習記録の設問の名前で付いた ○× もある）
+  const nO = qs.filter((q) => marks[q] === 'o').length;
+  const nX = qs.filter((q) => marks[q] === 'x').length;
   const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), set.full) || redo);
   const pn = Number(p);
   const ok = p.trim() !== '' && validScore(pn, set.full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
