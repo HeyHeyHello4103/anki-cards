@@ -271,10 +271,10 @@
 .ks-sec.brief {
   border-left: 4px solid var(--accent);
 }
-@media (prefers-color-scheme: dark) {
-  .ks-sec.note {
-    border-left-color: #d79a72;
-  }
+/* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts が <html data-theme> を決める。
+   :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
+:where(:root[data-theme='dark']) .ks-sec.note {
+  border-left-color: #d79a72;
 }
 .ks-sec-h {
   margin: 0 0 8px;
@@ -640,65 +640,65 @@
 .kg-cell.yel .s {
   color: inherit;
 }
-@media (prefers-color-scheme: dark) {
-  .kg-cell.yel,
-  .kg-dash.yel,
-  .kg-legend i.yel {
-    background: #6b5714 !important;
-  }
-  .kg-cell.yel,
-  .kg-dash.yel {
-    color: #ffe58a !important;
-  }
-  .kg-cell.g5,
-  .kg-legend i.g5 {
-    background: #5fab9a;
-  }
-  .kg-cell.g5 {
-    color: #181e26;
-  }
-  .kg-cell.g4,
-  .kg-legend i.g4 {
-    background: #4c857a;
-  }
-  .kg-cell.g4 {
-    color: #181e26;
-  }
-  .kg-cell.g3,
-  .kg-legend i.g3 {
-    background: #3f6a65;
-  }
-  .kg-cell.g3 {
-    color: #e3e8ee;
-  }
-  .kg-cell.g2,
-  .kg-legend i.g2 {
-    background: #335352;
-  }
-  .kg-cell.g2 {
-    color: #6cc4ae;
-  }
-  .kg-cell.g1,
-  .kg-legend i.g1 {
-    background: #293f41;
-  }
-  .kg-cell.g1 {
-    color: #6cc4ae;
-  }
-  .kg-cell.g0,
-  .kg-legend i.g0 {
-    background: #202f34;
-  }
-  .kg-cell.g0 {
-    color: #6cc4ae;
-  }
-  .kg-cell.pk,
-  .kg-legend i.pk {
-    background: #4e2438;
-  }
-  .kg-cell.pk {
-    color: #ff8fbd;
-  }
+/* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts が <html data-theme> を決める。
+   :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
+:where(:root[data-theme='dark']) .kg-cell.yel,
+:where(:root[data-theme='dark']) .kg-dash.yel,
+:where(:root[data-theme='dark']) .kg-legend i.yel {
+  background: #6b5714 !important;
+}
+:where(:root[data-theme='dark']) .kg-cell.yel,
+:where(:root[data-theme='dark']) .kg-dash.yel {
+  color: #ffe58a !important;
+}
+:where(:root[data-theme='dark']) .kg-cell.g5,
+:where(:root[data-theme='dark']) .kg-legend i.g5 {
+  background: #5fab9a;
+}
+:where(:root[data-theme='dark']) .kg-cell.g5 {
+  color: #181e26;
+}
+:where(:root[data-theme='dark']) .kg-cell.g4,
+:where(:root[data-theme='dark']) .kg-legend i.g4 {
+  background: #4c857a;
+}
+:where(:root[data-theme='dark']) .kg-cell.g4 {
+  color: #181e26;
+}
+:where(:root[data-theme='dark']) .kg-cell.g3,
+:where(:root[data-theme='dark']) .kg-legend i.g3 {
+  background: #3f6a65;
+}
+:where(:root[data-theme='dark']) .kg-cell.g3 {
+  color: #e3e8ee;
+}
+:where(:root[data-theme='dark']) .kg-cell.g2,
+:where(:root[data-theme='dark']) .kg-legend i.g2 {
+  background: #335352;
+}
+:where(:root[data-theme='dark']) .kg-cell.g2 {
+  color: #6cc4ae;
+}
+:where(:root[data-theme='dark']) .kg-cell.g1,
+:where(:root[data-theme='dark']) .kg-legend i.g1 {
+  background: #293f41;
+}
+:where(:root[data-theme='dark']) .kg-cell.g1 {
+  color: #6cc4ae;
+}
+:where(:root[data-theme='dark']) .kg-cell.g0,
+:where(:root[data-theme='dark']) .kg-legend i.g0 {
+  background: #202f34;
+}
+:where(:root[data-theme='dark']) .kg-cell.g0 {
+  color: #6cc4ae;
+}
+:where(:root[data-theme='dark']) .kg-cell.pk,
+:where(:root[data-theme='dark']) .kg-legend i.pk {
+  background: #4e2438;
+}
+:where(:root[data-theme='dark']) .kg-cell.pk {
+  color: #ff8fbd;
 }
 .kg-grid .tot .tn {
   font-size: 16px;

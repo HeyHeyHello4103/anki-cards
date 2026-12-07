@@ -38,40 +38,39 @@
   -webkit-text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #121211;
-    --surface: #1a1a19;
-    --surface-2: #232321;
-    --border: #2f2f2c;
-    --text: #f0efec;
-    --text-2: #c3c2b7;
-    --text-3: #9a998f;
-    --accent: #3987e5;
-    --accent-ink: #ffffff;
-    --accent-soft: #15283f;
-    --danger: #ef6b6b;
-    --again: #ef6b6b;
-    --hard: #e3a43a;
-    --good: #4cc27a;
-    --warn-bg: #352a12;
-    --warn-ink: #f3d28b;
-    --error-bg: #3a1a1a;
-    --error-ink: #f5b5b5;
-    --ok-bg: #16301f;
-    --ok-ink: #a6e2bb;
-    --viz-track: #2c2c2a;
-    --viz-learning: #1c5cab;
-    --viz-mature: #6da7ec;
-    --viz-bar: #3987e5;
-    --heat-0: #2c2c2a;
-    --heat-1: #104281;
-    --heat-2: #1c5cab;
-    --heat-3: #3987e5;
-    --heat-4: #86b6ef;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  }
+/* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts と index.html の先頭が <html data-theme> を決める） */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface: #1a1a19;
+  --surface-2: #232321;
+  --border: #2f2f2c;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --text-3: #9a998f;
+  --accent: #3987e5;
+  --accent-ink: #ffffff;
+  --accent-soft: #15283f;
+  --danger: #ef6b6b;
+  --again: #ef6b6b;
+  --hard: #e3a43a;
+  --good: #4cc27a;
+  --warn-bg: #352a12;
+  --warn-ink: #f3d28b;
+  --error-bg: #3a1a1a;
+  --error-ink: #f5b5b5;
+  --ok-bg: #16301f;
+  --ok-ink: #a6e2bb;
+  --viz-track: #2c2c2a;
+  --viz-learning: #1c5cab;
+  --viz-mature: #6da7ec;
+  --viz-bar: #3987e5;
+  --heat-0: #2c2c2a;
+  --heat-1: #104281;
+  --heat-2: #1c5cab;
+  --heat-3: #3987e5;
+  --heat-4: #86b6ef;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 * {
@@ -407,19 +406,19 @@ h3 {
   background: #ecebe7;
   color: #3a3935;
 }
-@media (prefers-color-scheme: dark) {
-  .portal-icon.cards {
-    background: #2a2320;
-    color: #d79a72;
-  }
-  .portal-icon.exam {
-    background: #1b2633;
-    color: #8fb3dc;
-  }
-  .portal-icon.compass {
-    background: #2a2a27;
-    color: #d6d4cd;
-  }
+/* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts が <html data-theme> を決める。
+   :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
+:where(:root[data-theme='dark']) .portal-icon.cards {
+  background: #2a2320;
+  color: #d79a72;
+}
+:where(:root[data-theme='dark']) .portal-icon.exam {
+  background: #1b2633;
+  color: #8fb3dc;
+}
+:where(:root[data-theme='dark']) .portal-icon.compass {
+  background: #2a2a27;
+  color: #d6d4cd;
 }
 .portal-foot {
   margin-top: auto;
@@ -440,6 +439,20 @@ h3 {
 .portal-account {
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+.portal-theme {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.portal-theme .segmented {
+  flex: 1;
+  min-width: 240px;
+  max-width: 360px;
+}
+.portal-theme + .portal-account {
+  border-top: none;
+  padding-top: 0;
 }
 
 .small {
@@ -1653,6 +1666,14 @@ input[type='search'] {
   border-radius: 8px;
   cursor: pointer;
   color: var(--text-2);
+}
+
+.segmented.three {
+  grid-template-columns: 1fr 1fr 1.7fr;
+}
+.segmented.three button {
+  white-space: nowrap;
+  padding: 0 6px;
 }
 
 .segmented button[aria-pressed='true'] {

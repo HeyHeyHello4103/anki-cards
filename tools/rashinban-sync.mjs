@@ -72,6 +72,24 @@ function walk(dir, base = dir, out = []) {
   return out;
 }
 
+// 表示の明るさ（勉強ホーム・共通テスト過去問演習と共通の設定 kk:theme）を、ページを開いた直後に当てる
+const THEME_SCRIPT = `<script>
+// 表示の明るさ（勉強ホーム・共通テスト過去問演習と共通。localStorage の kk:theme、はじめはライト。src/lib/theme.ts）
+(function () {
+  function apply() {
+    var t = 'light';
+    try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
+    var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var ms = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+  }
+  apply();
+  window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
+  if (window.matchMedia) { var q = matchMedia('(prefers-color-scheme: dark)'); if (q.addEventListener) q.addEventListener('change', apply); }
+})();
+</script>`;
+
 /** アーティファクトの index.html → サイトのページ */
 export function buildPage(src) {
   const text = src.toString('utf8');
@@ -92,6 +110,7 @@ export function buildPage(src) {
     '<meta name="robots" content="noindex">',
     '<meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)">',
     '<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">',
+    THEME_SCRIPT,
     '<link rel="icon" href="../rashinban-icon.svg" type="image/svg+xml">',
     '<link rel="apple-touch-icon" href="../rashinban-apple-touch-icon.png">',
     '<script type="module" src="/src/rashinban/bridge.ts"></script>',
