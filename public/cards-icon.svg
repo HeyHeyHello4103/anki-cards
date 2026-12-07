@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- 暗記カード（和文英訳・古文単語330・地理）のアイコン：2枚のカードとめくる矢印（明るい緑 #4FC47C） -->
+<defs>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+<feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#184027" flood-opacity="0.35"/>
+</filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="#4FC47C"/>
+<rect x="88" y="168" width="168" height="224" rx="26" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="12" transform="rotate(-8 172.0 280.0)"/>
+<rect x="118" y="232" width="104" height="16" rx="8.0" fill="#FFFFFF" opacity="0.9" transform="rotate(-8 172 280)"/>
+<rect x="118" y="270" width="70" height="16" rx="8.0" fill="#FFFFFF" opacity="0.9" transform="rotate(-8 172 280)"/>
+<g filter="url(#sh)">
+<rect x="256" y="168" width="168" height="224" rx="26" fill="#FFFFFF" transform="rotate(8 340.0 280.0)"/>
+</g>
+<rect x="288" y="232" width="104" height="16" rx="8.0" fill="#4FC47C" opacity="0.55" transform="rotate(8 340 280)"/>
+<rect x="288" y="270" width="70" height="16" rx="8.0" fill="#4FC47C" opacity="0.55" transform="rotate(8 340 280)"/>
+<path d="M150,140 Q256,60 362,140" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+<polygon points="384,156 338,150 368,112" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+</svg>
