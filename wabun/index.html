@@ -771,25 +771,35 @@ function dueInfo(dk){
     /* 英単語（鉄壁）：区分（#1〜#5 など）ごとに分け、区分を順に1枚ずつ回して選び、その順に出す。
        期限の順だけだと、最後のほうが最後の区分ばかりになるため（本人の希望・2026-12-07「だいたい同じ分類から同じくらいの割合で」）。
        区分の中は、今日いちど見て「できなかった」カード → 間違えたことのあるカード → 期限の古い順。
-       上限（復習/日）は今日すでに復習した分も数え、今日いちど見たカードは上限に数えない */
+       上限（復習/日）は区分ごとに等分する（200枚・9区分なら1区分23枚）。区分ごとに今日すでに復習した枚数も数え、
+       その区分の分を使い切ったら、今日いちど見て「できなかった」カードも翌日以降に回す
+       （読み込み直したときに1つの区分の×ばかり並ばないように。本人の報告・2026-12-07「ずっと最後のが出続ける」）。
+       復習中に×をつけたカードは、今までどおり数枚あとにもう一度出る */
     const seenToday = c => (SRS[sk(c)].last || 0) >= today;
     const weak = c => { const st = SRS[sk(c)]; return st.lapses > 0 || st.fg === 0 || st.fg === 1 ? 0 : 1; };
     const rank = c => seenToday(c) ? -1 : weak(c);
     const doneRev = all.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
-    const lim = revLimit(dk) < 9999 ? Math.max(0, revLimit(dk) - doneRev) : Infinity;
-    const secAt = new Map(); all.forEach((c, i) => { if (!secAt.has(c.sec || "")) secAt.set(c.sec || "", i); });
+    const capped = revLimit(dk) < 9999;
+    const lim = capped ? Math.max(0, revLimit(dk) - doneRev) : Infinity;
+    const secOf = c => c.sec || "";
+    const secAt = new Map(); all.forEach((c, i) => { if (!secAt.has(secOf(c))) secAt.set(secOf(c), i); });
+    const studied = new Set(cs.filter(c => SRS[sk(c)]).map(secOf));
+    const share = capped ? Math.ceil(revLimit(dk) / Math.max(1, studied.size)) : Infinity;
+    const doneIn = new Map();
+    cs.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) >= today && (st.first || 0) < today) doneIn.set(secOf(c), (doneIn.get(secOf(c)) || 0) + 1); });
     const groups = new Map();
-    due.forEach(c => { const k = c.sec || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
-    const lists = [...groups.entries()].sort((a, b) => (secAt.get(a[0]) ?? 0) - (secAt.get(b[0]) ?? 0))
-      .map(([, l]) => l.sort((a, b) => rank(a) - rank(b) || byDue(a, b)));
-    // 選ぶ：区分を順に1枚ずつ回す（上限があっても、どの区分からも同じくらいの枚数になる）
+    due.forEach(c => { const k = secOf(c); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+    const entries = [...groups.entries()].sort((a, b) => (secAt.get(a[0]) ?? 0) - (secAt.get(b[0]) ?? 0));
+    const lists = entries.map(([, l]) => l.sort((a, b) => rank(a) - rank(b) || byDue(a, b)));
+    const room = entries.map(([k]) => share - (doneIn.get(k) || 0));
+    // 選ぶ：区分を順に1枚ずつ回す。区分ごとの分（room）と、全体の上限（lim。今日いちど見たカードは数えない）の中で
     const picks = lists.map(() => []); let used = 0;
     for (let more = true; more; ) {
       more = false;
       lists.forEach((l, g) => {
         while (l.length) {
-          const c = l.shift();
-          if (seenToday(c) || used < lim) { if (!seenToday(c)) used++; picks[g].push(c); more = true; break; }
+          const c = l.shift(), again = seenToday(c);
+          if (picks[g].length < room[g] && (again || used < lim)) { if (!again) used++; picks[g].push(c); more = true; break; }
           held++;
         }
       });
