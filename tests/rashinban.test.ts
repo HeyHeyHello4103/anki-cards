@@ -91,6 +91,8 @@ describe('受験の羅針盤：ページの作り直し', () => {
     expect(html.trimEnd().endsWith('</html>')).toBe(true);
     expect(html).not.toContain('charset=utf8');
     expect(html).toContain('<script type="module" src="/src/rashinban/bridge.ts"></script>');
+    // タブとホーム画面のアイコン（public/rashinban-icon.svg）
+    expect(html).toContain('<link rel="icon" href="../rashinban-icon.svg" type="image/svg+xml">');
     expect(html).toContain('<script type="text/x-rashinban" id="rashinban-main">');
     expect(html).toContain('<script>window.MathJax = {};</script>');
     expect(html).toContain(`sha256 ${sum}`);
