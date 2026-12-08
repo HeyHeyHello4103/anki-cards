@@ -184,6 +184,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 #list.hideans .lrow.open .la{visibility:visible}
 .lnone{color:var(--ink3); font-size:13px}
 .note{font-size:12px; color:var(--ink3); text-align:center; margin:16px 0 0}
+.expbtn{font:inherit; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:4px 12px; cursor:pointer}
 @media (max-width:520px){
   .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fc{padding:22px 18px}
@@ -295,6 +296,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button id="next">次へ<kbd class="kb">D</kbd></button>
   </div>
   <p class="note" id="sync">読み込んでいます…</p>
+  <p class="note"><button type="button" class="expbtn" id="expBtn">記録を書き出す</button></p>
 </div>
 
 <script type="text/x-wabun" id="app">
@@ -1338,6 +1340,19 @@ async function setupImport(mark){
   if (pending) { box.hidden = false; await importRecords(pending); return; }
   if (location.hash === "#import") box.hidden = false;
 }
+
+/* 記録の書き出し：今の記録（アカウントから取り込んだ分を含む）を1つのファイルに保存する。
+   形はアーティファクト版の wabun-records.json と同じ（app・cards）なので、上の「取り込む」でそのまま戻せる。
+   学習の進み具合を Claude に分析してもらうときにも、このファイルを渡す */
+document.getElementById("expBtn").onclick = () => {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  const name = "wabun-records-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+  const blob = new Blob([JSON.stringify({app: "wabun-cards", exported: d.getTime(), cards: SRS})], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
 
 /* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
 (async () => {
