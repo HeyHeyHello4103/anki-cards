@@ -450,6 +450,15 @@ h3 {
   min-width: 240px;
   max-width: 360px;
 }
+.portal-pw {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  max-width: 420px;
+}
+.portal-pw .link-btn {
+  align-self: flex-start;
+}
+.portal-pw + .portal-account,
 .portal-theme + .portal-account {
   border-top: none;
   padding-top: 0;

@@ -1,4 +1,5 @@
 import { signOut } from 'firebase/auth';
+import { PasswordSetup } from '../components/PasswordSetup';
 import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { useMemo, useState, type FormEvent } from 'react';
 import { downloadFile } from '../lib/csv';
@@ -330,6 +331,7 @@ export function Settings() {
           <div className="small muted">ログイン中のメールアドレス</div>
           <div>{d.email}</div>
         </div>
+        <PasswordSetup where="settings" />
         {!d.isAdmin && (
           <p className="small muted" style={{ margin: 0 }}>
             管理者は、あなたの学習状況の概要（最終学習日・回答数・科目別の定着率）を確認できます。一つ一つの回答内容は表示されません。

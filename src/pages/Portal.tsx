@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
+import { PasswordSetup } from '../components/PasswordSetup';
 import {
   move,
   NAME_MAX,
@@ -436,6 +437,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         })}
         <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更ができます（自分の画面だけ）</p>
         <ThemeRow />
+        <PasswordSetup where="portal" />
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
           <span className="spacer" />
