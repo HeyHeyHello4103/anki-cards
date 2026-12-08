@@ -7,6 +7,7 @@ rules_version = '2';
 //   catalog/kakomon          … 問題データの鍵（利用者は読むだけ、書くのは管理者）
 //   users/{uid}/kakomon_*/…   … 過去問演習の記録（本人が読み書き、管理者は読むだけ）
 //   invites/{コード}          … 招待コード（過去問演習の「アカウント」の窓で作る・止める）
+//   kakomon_teisei/{id}       … 過去問演習の「訂正」の報告（利用者が送る、だれでも読める、管理者が済みにする・消す）
 // ルールを変えるときは、これらの扱いを変えないこと。
 //
 // このサイト（anki-cards）の使い方：
@@ -19,7 +20,7 @@ rules_version = '2';
 //   users/{uid}/kobun330/…    … 古文単語330 復習カードの記録（ルールは users/{uid}/** のまま。変えていない）
 //   users/{uid}/home/layout   … 勉強ホームの入口の並びと名前（本人だけに効く。ルールは users/{uid}/** のまま。変えていない）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
-// このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点）。
+// このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08 に追加）。
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -69,6 +70,32 @@ service cloud.firestore {
     match /cards/{chunk} {
       allow read: if isMember();
       allow write: if isAdmin();
+    }
+
+    // 共通テスト過去問演習の「訂正」の報告（kyotsu-kakomon の docs/TEISEI.md）。名前・メール・uid は入れない。
+    // 読むのはだれでも（「訂正を反映して」と頼まれた AI がログインなしで読むため）。
+    // 送るのは利用者（決まった項目だけ・長さに上限）、済みにする（st だけ）・消すのは管理者
+    match /kakomon_teisei/{id} {
+      allow read: if true;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['eid', 'exam', 'subj', 'd', 'qid', 'ref', 'kind', 'text', 'pg', 'at', 'st'])
+        && request.resource.data.keys().hasAll(['eid', 'exam', 'subj', 'd', 'qid', 'ref', 'kind', 'text', 'pg', 'at', 'st'])
+        && request.resource.data.eid is string && request.resource.data.eid.size() <= 20
+        && request.resource.data.exam is string && request.resource.data.exam.size() <= 80
+        && request.resource.data.subj is string && request.resource.data.subj.size() <= 12
+        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 20
+        && request.resource.data.qid is string && request.resource.data.qid.size() <= 40
+        && request.resource.data.ref is string && request.resource.data.ref.size() <= 120
+        && request.resource.data.kind in ['ans', 'kk', 'img', 'tag', 'rev', 'other']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+        && request.resource.data.pg is int && request.resource.data.pg >= -1 && request.resource.data.pg <= 2000
+        && request.resource.data.at == request.time
+        && request.resource.data.st == 'new';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+        && request.resource.data.st in ['new', 'done'];
+      allow delete: if isAdmin();
     }
 
     // 学習記録。書けるのは本人だけ、読めるのは本人と管理者
