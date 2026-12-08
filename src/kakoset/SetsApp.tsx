@@ -5,6 +5,7 @@ import { go, useRoute } from '../lib/router';
 import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
+import { useRefPanel } from './RefPanel';
 import {
   daiList,
   defaultFull,
@@ -928,6 +929,8 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
   const timer = useTimer(`ks-timer:${setId}:${pid}`);
   const tabsRef = useRef<HTMLDivElement>(null);
+  // 原子量（化学）・数表（数学）：タイマーの帯の下に出して、画面についてくる（src/kakoset/RefPanel.tsx）
+  const ref = useRefPanel(it ?? { id: pid, s: '' });
 
   useEffect(() => {
     setEntry(null);
@@ -985,28 +988,32 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         {entry?.source && <p className="small muted ks-src">{entry.source}</p>}
       </header>
 
-      <div className="ks-timer row" role="group" aria-label="タイマー">
-        <span className="ks-clock" aria-live="off">
-          {clock(timer.sec)}
-        </span>
-        {timer.running ? (
-          <button type="button" className="btn small" onClick={timer.stop}>
-            止める
+      <div className="ks-timer">
+        <div className="row" role="group" aria-label="タイマー">
+          <span className="ks-clock" aria-live="off">
+            {clock(timer.sec)}
+          </span>
+          {timer.running ? (
+            <button type="button" className="btn small" onClick={timer.stop}>
+              止める
+            </button>
+          ) : (
+            <button type="button" className="btn small" onClick={timer.start}>
+              {timer.sec ? '続ける' : '始める'}
+            </button>
+          )}
+          <button type="button" className="btn small" onClick={timer.reset} disabled={!timer.sec || timer.running}>
+            リセット
           </button>
-        ) : (
-          <button type="button" className="btn small" onClick={timer.start}>
-            {timer.sec ? '続ける' : '始める'}
-          </button>
-        )}
-        <button type="button" className="btn small" onClick={timer.reset} disabled={!timer.sec || timer.running}>
-          リセット
-        </button>
-        <span className="spacer" />
-        {!form && (
-          <button type="button" className="btn small primary" onClick={() => openForm(null)}>
-            採点
-          </button>
-        )}
+          <span className="spacer" />
+          {ref.button}
+          {!form && (
+            <button type="button" className="btn small primary" onClick={() => openForm(null)}>
+              採点
+            </button>
+          )}
+        </div>
+        {ref.panel}
       </div>
 
       {list.length > 0 && (
