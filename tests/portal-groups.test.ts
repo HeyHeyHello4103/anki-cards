@@ -33,10 +33,14 @@ describe('勉強ホーム：暗記カードの並び', () => {
 });
 
 describe('勉強ホーム：リスニング', () => {
-  it('プレーヤーと復習ノートの入口があり、管理者にだけ出して新しいタブで開く', () => {
+  it('プレーヤー（サイトの listen/）と復習ノート（アーティファクト。新しいタブ）の入口があり、管理者にだけ出す', () => {
     const g = portalGroups(true).find((x) => x.group === 'リスニング');
     expect(g?.pages.map((p) => p.title)).toEqual(['リスニング プレーヤー', 'キムタツSuper 復習ノート']);
-    expect(g?.pages.every((p) => p.admin && p.external && p.href.startsWith('https://claude.ai/artifact/'))).toBe(true);
+    expect(g?.pages.every((p) => p.admin)).toBe(true);
+    expect(g?.pages.map((p) => [p.href, !!p.external])).toEqual([
+      ['./listen/', false],
+      ['https://claude.ai/artifact/VQD7AjFncbHvWsQTSaXadQ', true],
+    ]);
     expect(portalGroups(false).some((x) => x.group === 'リスニング')).toBe(false);
   });
 });

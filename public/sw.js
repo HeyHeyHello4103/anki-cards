@@ -17,10 +17,12 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // 東大リスニングの音声（kyotsu-kakomon-data の enc/listen/audio/。1本 1〜2MB で全部で約200MB）はここには保存しない（ブラウザに任せる）
+  if (url.pathname.includes('/enc/listen/audio/')) return;
 
   // ページ本体は最新を優先し、つながらなければ保存したものを使う。
   // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する。
-  // 和文英訳 復習カード（wabun/）・受験の羅針盤（rashinban/）・地理 一問一答カード（chiri/）・古文単語330 復習カード（kobun330/）は
+  // 和文英訳 復習カード（wabun/）・受験の羅針盤（rashinban/）・地理 一問一答カード（chiri/）・古文単語330 復習カード（kobun330/）・東大リスニング（listen/）は
   // 勉強ホームとは別のページなので、別の名前で保存する
   if (req.mode === 'navigate') {
     const page = url.pathname.includes('/wabun/')
@@ -31,7 +33,9 @@ self.addEventListener('fetch', (e) => {
           ? './chiri/'
           : url.pathname.includes('/kobun330/')
             ? './kobun330/'
-            : './';
+            : url.pathname.includes('/listen/')
+              ? './listen/'
+              : './';
     e.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {

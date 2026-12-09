@@ -26,7 +26,8 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1500,
     // 暗記カード本体と、和文英訳 復習カード（wabun/。docs/WABUN.md）、受験の羅針盤（rashinban/。docs/RASHINBAN.md）、
-    // 地理 一問一答カード（chiri/。docs/CHIRI.md）、古文単語330 復習カード（kobun330/。docs/KOBUN330.md）の5ページ
+    // 地理 一問一答カード（chiri/。docs/CHIRI.md）、古文単語330 復習カード（kobun330/。docs/KOBUN330.md）、
+    // 東大リスニング（listen/。docs/LISTEN.md）の6ページ
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
@@ -34,6 +35,7 @@ export default defineConfig({
         rashinban: fileURLToPath(new URL('./rashinban/index.html', import.meta.url)),
         chiri: fileURLToPath(new URL('./chiri/index.html', import.meta.url)),
         kobun330: fileURLToPath(new URL('./kobun330/index.html', import.meta.url)),
+        listen: fileURLToPath(new URL('./listen/index.html', import.meta.url)),
       },
     },
   },
