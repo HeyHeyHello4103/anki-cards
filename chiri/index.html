@@ -447,10 +447,10 @@ async function pushRemote(){
   showSync(ok);
   if (dirty) { dirty = false; pushRemote(); }
 }
-/* アカウントへの保存は、20枚ごと（または最初の未保存から1分後・画面を離れたとき）にまとめる。
+/* アカウントへの保存は、20枚ごと（または最初の未保存から30秒後・今日の分を終えたとき・画面を離れたとき）にまとめる。
    1回の保存で、変わった文書ごとに「読む＋書く」が1回ずつかかるため（無料枠は1日 読み5万・書き2万。2026-12-09 本人の了承）。
    端末（localStorage）にはすぐ保存するので、保存前に閉じても次に開いたときに送られる */
-const PUSH_EVERY = 20, PUSH_DELAY_MS = 60000;
+const PUSH_EVERY = 20, PUSH_DELAY_MS = 30000;
 let pushT = null, unsent = 0;
 function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
 function saveAll(){
@@ -757,6 +757,7 @@ function render(){
   if (mode === "list") { drawList(); return; }
   const c = curCard();
   if (!c) {
+    if (unsent) pushNow();   /* 今日の分を終えたら、枚数に届いていなくてもすぐアカウントへ保存する */
     const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
     const w = next ? new Date(next) : null;
     const left = cs.filter(x => !SRS[sk(x)]).length;
