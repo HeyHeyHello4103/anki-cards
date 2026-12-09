@@ -42,7 +42,7 @@ function useCommit() {
       setMsg({ kind: 'ok', text: done });
       return true;
     } catch (e) {
-      setMsg({ kind: 'error', text: `保存できませんでした: ${(e as Error).message}` });
+      setMsg({ kind: 'error', text: `保存できませんでした：${(e as Error).message}` });
       return false;
     } finally {
       setBusy(false);

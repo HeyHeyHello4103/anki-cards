@@ -111,7 +111,7 @@ export function Home() {
           <span className="spacer" />
           {examDays !== null && examDays >= 0 && (
             <span className="exam-chip">
-              入試まで あと <b>{examDays}</b> 日
+              入試まで あと<b>{examDays}</b>日
             </span>
           )}
         </div>
@@ -145,10 +145,10 @@ export function Home() {
                   <td>{subject.name}</td>
                   {IMPS.map((imp) => (
                     <td key={imp} className={`num ${byImpCount[imp] ? '' : 'zero'}`}>
-                      {byImpCount[imp] || '–'}
+                      {byImpCount[imp] || '—'}
                     </td>
                   ))}
-                  <td className={`num total ${total ? '' : 'zero'}`}>{total || '–'}</td>
+                  <td className={`num total ${total ? '' : 'zero'}`}>{total || '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -157,7 +157,7 @@ export function Home() {
                 <td>計</td>
                 {IMPS.map((imp) => (
                   <td key={imp} className={`num ${impTotals[imp] ? '' : 'zero'}`}>
-                    {impTotals[imp] || '–'}
+                    {impTotals[imp] || '—'}
                   </td>
                 ))}
                 <td className="num total">{totals.due}</td>

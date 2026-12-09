@@ -1,45 +1,20 @@
 /* 過去問セット（#/sets。docs/KAKOSET.md）。色はサイトの変数だけを使う（赤は使わない：点数の低いマスは茶色） */
 .ks {
-  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-top: calc(24px + env(safe-area-inset-top));
 }
+/* 一つ上の画面へ戻るリンク（「← 過去問セット」）。ホームへ戻るボタン（.home）と同じ位置・同じすき間 */
 .ks-back {
   display: inline-block;
+  align-self: flex-start;
   font-size: 13px;
   color: var(--text-2);
   text-decoration: none;
-  margin-top: 10px;
 }
 .ks-back:hover {
   color: var(--text);
 }
 .ks .stack > .ks-back {
-  margin-bottom: -6px;
-}
-/* 勉強ホームへ戻るボタン（枠つきの丸いボタン。2026-12-09 案A） */
-.ks-home {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 5px;
-  min-height: 30px;
-  margin-top: 10px;
-  padding: 0 12px 0 9px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-}
-.ks-home:hover {
-  background: var(--accent-soft);
-}
-.ks-home svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
+  margin-bottom: -4px;
 }
 .ks-h1 {
   margin: 0;
@@ -47,9 +22,18 @@
   line-height: 1.4;
   text-wrap: balance;
 }
+/* 題名とボタンの行：PC は題名の右にボタン、スマホは題名の下にボタンを横一列（一覧・セットの中とも同じ。ボタンは中 36px） */
+@media (max-width: 520px) {
+  .ks-headrow > .ks-h1 {
+    flex-basis: 100%;
+  }
+  .ks-headrow > .spacer {
+    display: none;
+  }
+}
 .ks-h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
 }
 .ks-sub,
 .ks-note,
@@ -77,7 +61,7 @@
   padding: 0 7px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   white-space: nowrap;
   vertical-align: 1px;
@@ -119,11 +103,7 @@
   text-decoration: none;
 }
 .ks-set b {
-  font-size: 16.5px;
-}
-.ks-del {
-  flex: none;
-  color: var(--text-2);
+  font-size: 17px;
 }
 .ks-set-meta {
   font-size: 13px;
@@ -152,7 +132,7 @@
   max-height: 60vh;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface);
   padding: 6px 10px;
 }
@@ -254,7 +234,7 @@
 .ks-aw th {
   background: var(--surface-2);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ks-aw tr:first-child td {
   font-weight: 700;
@@ -270,11 +250,12 @@
 .ks-ntbar {
   margin-bottom: 6px;
 }
+/* 小さな切り替え（.segmented と同じ形：外枠 36px・角丸10、中の1つ 30px・角丸7） */
 .ks-seg {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border-radius: 10px;
   background: var(--surface-2);
 }
@@ -282,12 +263,12 @@
   border: none;
   background: none;
   min-height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
+  padding: 0 12px;
+  border-radius: 7px;
   cursor: pointer;
   color: var(--text-2);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ks-seg button[aria-pressed='true'] {
   background: var(--surface);
@@ -300,7 +281,7 @@
   overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 6px 8px 8px;
 }
 .ks-ntttl {
@@ -321,7 +302,7 @@
 }
 .ks-ntt {
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
@@ -372,11 +353,17 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
+/* 時間の表示：共通テスト過去問演習のタイマーと同じ形（17px 太字・高さ 36px の薄い灰色の札・「分:秒」） */
 .ks-clock {
-  font-size: 22px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 17px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  min-width: 4.2em;
 }
 .ks-score .row {
   align-items: flex-end;
@@ -457,7 +444,7 @@
 .ks-sec {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 16px 18px 18px;
 }
 .ks-sec.note {
@@ -479,7 +466,7 @@
   color: var(--text-2);
 }
 .ks-sec-b {
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 1.9;
   overflow-wrap: anywhere;
 }
@@ -498,9 +485,9 @@
   margin: 12px 0 0;
   padding: 10px 12px;
   background: var(--surface-2);
-  border-radius: 8px;
+  border-radius: 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, 'Noto Sans Mono CJK JP', monospace;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
   overflow-x: auto;
   white-space: pre;
@@ -514,7 +501,7 @@
   margin: 14px auto 0;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   width: min(100%, 520px);
   height: auto;
 }
@@ -522,7 +509,7 @@
   margin: 14px auto 0;
   width: min(100%, 520px);
   height: 160px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface-2);
 }
 .ks-pn {
@@ -573,7 +560,7 @@
   background: var(--surface);
   color: var(--text-3);
   font: inherit;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -636,7 +623,7 @@
 .ks-figdesc {
   margin: 10px 0 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface-2);
 }
 .ks-sec-b > .ks-figdesc:first-child {
@@ -675,14 +662,14 @@
  */
 .kg-scale {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-2);
 }
 .kg-wrap {
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .kg-grid {
   width: 100%;
@@ -722,14 +709,6 @@
 }
 .kg-grid .tot {
   min-width: 54px;
-  border-left: 1.5px solid var(--text);
-}
-.kg-grid thead th.tot {
-  border-left: 1.5px solid var(--text);
-}
-.kg-grid tr.none th {
-  color: var(--text-2);
-  font-weight: 500;
 }
 .kg-cell,
 .kg-dash {
@@ -906,7 +885,7 @@
 }
 .kg-grid .tot .part {
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-2);
   line-height: 1.2;
 }
@@ -916,8 +895,8 @@
 .kg-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: -6px 0 0;
+  gap: 4px 14px;
+  margin: 0 0 -6px;
   padding: 0;
   list-style: none;
   font-size: 12px;
@@ -935,7 +914,7 @@
 .kg-legend .grad {
   display: inline-flex;
   vertical-align: -1px;
-  margin: 0 6px;
+  margin: 0 4px;
 }
 .kg-legend .grad i {
   margin: 0;
@@ -953,7 +932,7 @@
 /* 点数を記録する画面：過去問 演習記録（汎用）の「記録をつける」と同じ見た目（項目名は小さく太く、入れる所は高さ44px） */
 .kf .field > span:first-child,
 .kf .ks-marks > .row {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
 }
@@ -963,7 +942,7 @@
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   font-size: 16px;
 }
@@ -1081,7 +1060,7 @@
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 14px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
@@ -1115,11 +1094,11 @@
   border: none;
   background: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-2);
   padding: 2px 8px;
   min-height: 26px;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
 }
 .ks-fw-t[aria-pressed='true'] {
@@ -1146,7 +1125,7 @@
 .ks-fw-wait {
   height: 140px;
   background: var(--surface-2);
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .ks-fw-rs {
   position: absolute;

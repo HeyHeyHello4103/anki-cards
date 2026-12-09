@@ -1,8 +1,12 @@
 import 'katex/dist/katex.min.css';
 import './machigai.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DeleteButton } from '../components/DeleteButton';
+import { HomeLink } from '../components/HomeLink';
+import { SaveNote } from '../components/SaveNote';
+import { errText } from '../lib/errText';
 import { Rich } from '../components/Rich';
-import { GRADES, formatDue, type Grade } from '../lib/scheduler';
+import { GRADES, formatDue, gradeOfKey, type Grade } from '../lib/scheduler';
 import { go, useRoute } from '../lib/router';
 import { kakomonUrl, loadDrafts, loadExamDate } from './data';
 import {
@@ -36,9 +40,9 @@ export default function MachigaiApp({ uid }: { uid: string }) {
   const [drErr, setDrErr] = useState('');
   const [exam, setExam] = useState<string | null>(null);
 
-  useEffect(() => watchDoc(uid, setD, (e) => setErr(e.message)), [uid]);
+  useEffect(() => watchDoc(uid, setD, (e) => setErr(errText(e))), [uid]);
   useEffect(() => {
-    loadDrafts(uid).then(setDr, (e: Error) => setDrErr(e.message));
+    loadDrafts(uid).then(setDr, (e: Error) => setDrErr(errText(e)));
     loadExamDate(uid).then(setExam);
   }, [uid]);
 
@@ -49,39 +53,38 @@ export default function MachigaiApp({ uid }: { uid: string }) {
 
   return (
     <div className="app mc">
-     <div className="stack">
-      <a className="mc-back" href="#/">
-        ← ホーム
-      </a>
-      <h1 className="mc-h1">まちがいカード</h1>
-      <nav className="segmented three mc-tabs" aria-label="画面">
-        <button type="button" aria-pressed={tab === 'study'} onClick={() => go('/machigai')}>
-          復習{nDue > 0 && <span className="mc-n">{nDue}</span>}
-        </button>
-        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => go('/machigai/drafts')}>
-          下書き{nDraft > 0 && <span className="mc-n">{nDraft}</span>}
-        </button>
-        <button type="button" aria-pressed={tab === 'list'} onClick={() => go('/machigai/list')}>
-          一覧
-        </button>
-      </nav>
-      {err && <div className="notice error">読み込めませんでした：{err}</div>}
-      {!d ? (
-        <div className="spinner" aria-label="読み込み中" />
-      ) : tab === 'drafts' ? (
-        <DraftsView uid={uid} doc={doc} dr={dr} drErr={drErr} />
-      ) : tab === 'list' ? (
-        <ListView uid={uid} doc={doc} />
-      ) : (
-        <StudyView uid={uid} doc={doc} exam={exam} nWait={wait.length} nDraft={nDraft} />
-      )}
-     </div>
+      <div className="stack">
+        <HomeLink />
+        <h1 className="mc-h1">まちがいカード</h1>
+        <nav className="segmented three mc-tabs" aria-label="画面">
+          <button type="button" aria-pressed={tab === 'study'} onClick={() => go('/machigai')}>
+            復習{nDue > 0 && <span className="mc-n">{nDue}</span>}
+          </button>
+          <button type="button" aria-pressed={tab === 'drafts'} onClick={() => go('/machigai/drafts')}>
+            下書き{nDraft > 0 && <span className="mc-n">{nDraft}</span>}
+          </button>
+          <button type="button" aria-pressed={tab === 'list'} onClick={() => go('/machigai/list')}>
+            一覧
+          </button>
+        </nav>
+        {err && <div className="notice error">読み込めませんでした：{err}</div>}
+        {!d ? (
+          <div className="spinner" aria-label="読み込み中" />
+        ) : tab === 'drafts' ? (
+          <DraftsView uid={uid} doc={doc} dr={dr} drErr={drErr} />
+        ) : tab === 'list' ? (
+          <ListView uid={uid} doc={doc} />
+        ) : (
+          <StudyView uid={uid} doc={doc} exam={exam} nWait={wait.length} nDraft={nDraft} />
+        )}
+      </div>
+      <SaveNote />
     </div>
   );
 }
 
 function report(p: Promise<unknown>) {
-  p.catch((e: Error) => alert('保存できませんでした：' + (e.message || e)));
+  p.catch((e: Error) => alert('保存できませんでした：' + errText(e)));
 }
 
 function SrcLine({ src }: { src: { ref: string; h?: string } }) {
@@ -106,7 +109,31 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
     return () => clearInterval(t);
   }, []);
 
+  // キー：W（スペース）＝答えを見る・隠す、A・S・D（1・2・3）＝評価（カードのページと同じ）
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
   const total = Object.keys(doc.cards).length;
+  keyRef.current = (e) => {
+    if (!cur || fix || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('input, textarea, select')) return;
+    if (e.key === 'w' || e.key === 'W' || e.key === ' ') {
+      e.preventDefault();
+      setOpen((o) => !o);
+      return;
+    }
+    const g = open ? gradeOfKey(e.key) : undefined;
+    if (g) {
+      const t2 = Date.now();
+      report(putCard(uid, cur[0], { ...cur[1], s: nextState(cur[1], g.rating, t2, exam) }));
+      setNow(t2);
+    }
+  };
   if (!cur)
     return (
       <div className="panel stack">
@@ -138,22 +165,30 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
   return (
     <div className="stack">
       <p className="small muted" style={{ margin: 0 }}>
-        残り {due.length}枚
+        残り{due.length}枚
       </p>
-      <div className="panel mc-card">
+      {/* カードを押して答えを出す・隠す（和文英訳・地理・古文のカードと同じ。キーは W） */}
+      <div
+        className="panel mc-card"
+        role="button"
+        tabIndex={0}
+        aria-label={open ? '答えを隠す' : '答えを見る'}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a')) return;
+          setOpen(!open);
+        }}
+      >
         <Rich className="mc-q" text={c.q} />
-        {open ? (
+        {open && (
           <>
             <hr />
+            <p className="mc-lab2">答え</p>
             <Rich className="mc-a" text={c.a} />
             {c.n && <Rich className="mc-note" text={c.n} />}
             <SrcLine src={c.src} />
           </>
-        ) : (
-          <button type="button" className="btn block primary" onClick={() => setOpen(true)}>
-            答えを見る
-          </button>
         )}
+        <p className="tap-hint">{open ? '自分の答えと比べて、下で評価' : '頭の中で答えてから、タップして答えを表示'}</p>
       </div>
       {open && (
         <>
@@ -162,6 +197,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
               <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
                 <b>{g.label}</b>
                 <span>{preview(g.rating)}</span>
+                <kbd className="kb">{g.letter}</kbd>
               </button>
             ))}
           </div>
@@ -438,7 +474,6 @@ function DraftCardEdit({
 function ListView({ uid, doc }: { uid: string; doc: MDoc }) {
   const list = Object.entries(doc.cards).sort((a, b) => b[1].at - a[1].at);
   const [editing, setEditing] = useState<string | null>(null);
-  const [armDel, setArmDel] = useState<string | null>(null);
   if (!list.length) return <p className="muted">まだカードがありません。</p>;
   const now = Date.now();
   return (
@@ -465,17 +500,7 @@ function ListView({ uid, doc }: { uid: string; doc: MDoc }) {
               <button type="button" className="btn small" onClick={() => setEditing(id)}>
                 直す
               </button>
-              <button
-                type="button"
-                className="btn small danger"
-                onClick={() => {
-                  if (armDel !== id) return setArmDel(id);
-                  report(patch(uid, { cards: { [id]: del() } }));
-                  setArmDel(null);
-                }}
-              >
-                {armDel === id ? '本当に消す' : '消す'}
-              </button>
+              <DeleteButton onDelete={() => report(patch(uid, { cards: { [id]: del() } }))} />
             </div>
           </div>
         ),

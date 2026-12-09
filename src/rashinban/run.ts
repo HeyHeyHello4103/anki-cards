@@ -215,11 +215,12 @@ export function runPage(id = 'rashinban-main') {
 export function addHomeLink() {
   const top = document.querySelector<HTMLElement>('header.top');
   if (!top || document.querySelector('.rs-home')) return;
+  // 両サイト共通の「ホームへ戻る」（枠つきの丸いボタン。形は rashinban/index.html の .home、docs/DESIGN.md）
   const a = document.createElement('a');
-  a.className = 'rs-home';
+  a.className = 'rs-home home';
   a.href = '../';
-  a.textContent = '← ホーム';
-  a.style.cssText = 'display:inline-block;margin:26px 0 0;font-size:13px;color:var(--muted);text-decoration:none';
+  a.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る';
   top.before(a);
-  top.style.paddingTop = '8px'; // リンクの分だけ見出しの上を詰める
+  top.style.paddingTop = '12px'; // ボタンと見出しの間は 12px（ほかのページと同じ）
 }

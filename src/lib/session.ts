@@ -132,7 +132,7 @@ interface QueueState {
  * 次に出すカードを選ぶ。
  * 覚えている途中のカードは決められた時間（1分・10分）がたってから出す。
  * 残りが途中のカードだけなら current を null にして待つ（force のときだけ時間前でも出す）。
- * 時間前にすぐ出し直すと、「あいまい」を押すたびに同じカードがくり返し出てしまうため。
+ * 時間前にすぐ出し直すと、「あやしい」を押すたびに同じカードがくり返し出てしまうため。
  */
 export function pickNext<T extends QueueState>(s: T, now: number, force = false): T {
   const learn = [...s.learn].sort((a, b) => a.due - b.due);

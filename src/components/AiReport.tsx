@@ -82,11 +82,11 @@ export function AiReport(props: { uid: string; date: string; cards: CardPart }) 
         <h2 style={{ margin: 0 }}>AIに渡す学習記録</h2>
         <span className="spacer" />
         {text == null ? (
-          <button className="btn" onClick={make} disabled={busy}>
+          <button className="btn small primary" onClick={make} disabled={busy}>
             {busy ? '作っています…' : '作る'}
           </button>
         ) : (
-          <button className="btn" onClick={() => setText(null)}>
+          <button className="btn small" onClick={() => setText(null)}>
             閉じる
           </button>
         )}

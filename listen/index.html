@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#F6F5F2">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>東大リスニング</title>
 <meta name="robots" content="noindex">
@@ -13,11 +14,15 @@
   function apply() {
     var t = 'light';
     try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
-    var r = document.documentElement;
+    var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
     if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    // スマホの画面上端の色も背景に合わせる（和文英訳などと同じ）
+    var ms = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
+  if (window.matchMedia) { var q = matchMedia('(prefers-color-scheme: dark)'); if (q.addEventListener) q.addEventListener('change', apply); }
 })();
 </script>
 <!-- ログインの確認（Firebase）と記録の保存先へ先につないでおき、開くまでの待ち時間を減らす -->
@@ -49,11 +54,11 @@ button:focus-visible,.wave:focus-visible,input:focus-visible{outline:3px solid v
 .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:20px}
 h1{font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0;text-wrap:balance;font-weight:700}
 .sub{margin:0;opacity:.82}
-.player{background:var(--card);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 40px -18px rgba(10,50,90,.4)}
+.player{background:var(--card);border-radius:14px;padding:clamp(16px,3vw,28px);box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 40px -18px rgba(10,50,90,.4)}
 .now{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .title{font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;margin:0;white-space:nowrap}
 .title b{color:var(--deep);font-weight:600;margin-left:.3em}
-.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.tag{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
 .tag:empty{display:none}
 .done{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 .done input{width:22px;height:22px;accent-color:var(--red);margin:0}
@@ -62,31 +67,31 @@ h1{font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0;text-wrap:balance;fo
 .wave>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .wave .b{fill:var(--wave)}.wave .p{fill:var(--deep)}.wave .h{fill:var(--red)}
 .times{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mute)}
-.ghost{background:none;border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;font-size:13px;color:var(--mute)}
+.ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px;font-size:13px;color:var(--mute)}
 .ghost:hover{border-color:var(--deep);color:var(--deep)}
 .ctrls{display:flex;justify-content:center;align-items:center;gap:clamp(6px,2vw,16px);margin:16px 0 8px}
 .ic{width:48px;height:48px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;flex:none}
 .ic svg{width:22px;height:22px;fill:currentColor}
-.skip{min-width:60px;height:48px;border-radius:99px;border:0;background:var(--soft)}
+.skip{min-width:60px;height:48px;border-radius:999px;border:0;background:var(--soft)}
 .play{width:72px;height:72px;background:var(--deep);color:var(--on)}
 .play svg{width:30px;height:30px}
 .ic:hover,.skip:hover{filter:brightness(.95)}
 .opts{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:center;margin-top:12px}
 .opt{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
-.seg{display:flex;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;color:var(--ink)}
-.seg button{border:0;background:none;min-height:40px;min-width:44px;padding:0 10px;border-radius:9px;font-size:16px}
+.seg{display:flex;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px;color:var(--ink)}
+.seg button{border:0;background:none;min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;font-size:16px}
 .seg button[aria-pressed=true]{background:var(--deep);color:var(--on)}
 .status{min-height:1.55em;margin:12px 0 0;text-align:center;font-size:13px;color:var(--mute)}
 .gh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:16px}
-h2{font-size:20px;margin:0;line-height:1.3}
+h2{font-size:19px;margin:0;line-height:1.3}
 .count{color:var(--mute)}
 .gh #nextUn{margin-left:auto}
 .sheet{display:grid;grid-template-columns:4.2em repeat(3,minmax(0,1fr));gap:8px}
 .ch{font-size:13px;color:var(--mute);text-align:center;align-self:end}
-.yl{display:flex;align-items:center;font-size:20px;font-weight:600}
-.cell{position:relative;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px 12px;min-height:64px;display:flex;flex-direction:column;gap:2px}
+.yl{display:flex;align-items:center;font-size:19px;font-weight:600}
+.cell{position:relative;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px 12px;min-height:64px;display:flex;flex-direction:column;gap:2px}
 .cell:hover{border-color:var(--deep)}
-.cd{font-size:20px;font-weight:600;line-height:1.2}
+.cd{font-size:19px;font-weight:600;line-height:1.2}
 .cn{font-size:13px;color:var(--mute);line-height:1.3}
 .bar{margin-top:auto;height:4px;border-radius:2px;background:var(--wave);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--deep)}
@@ -103,7 +108,7 @@ kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .ah{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:10px}
 .ah h3{font-size:16px;margin:0}
 .ah .pg{font-size:13px;color:var(--mute)}
-.ah .sc{margin-left:auto;font-size:20px;font-weight:600;color:var(--deep)}
+.ah .sc{margin-left:auto;font-size:19px;font-weight:600;color:var(--deep)}
 .qs{display:grid;gap:6px}
 .q{display:flex;align-items:center;gap:8px}
 .qn{width:2.4em;flex:none;color:var(--mute)}
@@ -114,7 +119,7 @@ kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .mk{flex:none;font-weight:700;white-space:nowrap}
 .mk.ok{color:var(--deep)}.mk.ng{color:var(--red)}
 .abtn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}
-.go{background:var(--deep);color:var(--on);border:0;border-radius:99px;min-height:44px;padding:0 22px;font-weight:700}
+.go{background:var(--deep);color:var(--on);border:0;border-radius:999px;min-height:44px;padding:0 22px;font-weight:700}
 .go:hover{filter:brightness(1.08)}
 .abtn a{font-size:13px;color:var(--deep)}
 .cell .cn:empty{display:none}
@@ -131,7 +136,7 @@ kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .ms input[type=text][readonly]{opacity:.85}
 #msNote{font-size:13px;color:var(--mute)}
 .ms .q{flex-wrap:wrap}.ms .q .mk{white-space:normal}
-.scr{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.scr{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
 .scr h4{margin:0 0 8px;font-size:14px;color:var(--mute)}
 .scr p{margin:0 0 10px}
 .mini{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px -12px rgba(10,50,90,.35);padding:8px max(16px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom))}
@@ -168,34 +173,36 @@ body.has-mini{padding-bottom:84px}
 /* 見た目をサイトのほかのページ（和文英訳・古文単語330・羅針盤）にそろえる（本人の希望・2026-12-09「他のやつみたいな感じで揃えれんの」）。
    色は少しあたたかい白と黒・茶色、文字はサイトと同じ字体（Google Fonts は使わない）、空色の帯・大きな見出し・影はやめる。
    上の元の指定（アーティファクト版）はそのまま残し、ここで上書きする */
-:root{--sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;color-scheme:light;
---bg:#faf9f7;--ink:#1c1b19;--mute:#8a857e;--sky:#faf9f7;--card:#ffffff;--deep:#8a4b2a;--on:#ffffff;
---wave:#e6e2dc;--red:#a2402f;--line:#e6e2dc;--soft:#f6efe9;--ink2:#55524d}
+:root{--sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;color-scheme:light;
+--bg:#f6f5f2;--ink:#1c1b19;--mute:#75746f;--sky:#f6f5f2;--card:#fcfcfb;--deep:#2a78d6;--on:#ffffff;
+--wave:#e4e3df;--red:#c0392b;--line:#e4e3df;--soft:#e6f0fc;--ink2:#52514e;--seg:#f0efec}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
---bg:#161513;--ink:#ece9e3;--mute:#837e76;--sky:#161513;--card:#1f1e1b;--deep:#d79a72;--on:#161513;
---wave:#332f2a;--red:#e08d7b;--line:#332f2a;--soft:#2a2320;--ink2:#b4afa6}}
+--bg:#121211;--ink:#ece9e3;--mute:#9a998f;--sky:#121211;--card:#1a1a19;--deep:#3987e5;--on:#ffffff;
+--wave:#2f2f2c;--red:#ef6b6b;--line:#2f2f2c;--soft:#15283f;--ink2:#c3c2b7;--seg:#232321}}
 :root[data-theme="dark"]{color-scheme:dark;
---bg:#161513;--ink:#ece9e3;--mute:#837e76;--sky:#161513;--card:#1f1e1b;--deep:#d79a72;--on:#161513;
---wave:#332f2a;--red:#e08d7b;--line:#332f2a;--soft:#2a2320;--ink2:#b4afa6}
-body{font:15px/1.75 var(--sans);-webkit-text-size-adjust:100%}
+--bg:#121211;--ink:#ece9e3;--mute:#9a998f;--sky:#121211;--card:#1a1a19;--deep:#3987e5;--on:#ffffff;
+--wave:#2f2f2c;--red:#ef6b6b;--line:#2f2f2c;--soft:#15283f;--ink2:#c3c2b7;--seg:#232321}
+body{font:15px/1.7 var(--sans);-webkit-text-size-adjust:100%}
 .num{font-family:inherit}
-.band{padding:24px 18px}
+.band{padding:24px 16px}
 .band.top{padding-bottom:8px}
 .wrap{max-width:760px}
 .head{margin-bottom:14px}
-h1{font-size:20px;line-height:1.4;letter-spacing:.02em}
+h1{font-size:22px;font-weight:700;line-height:1.4;letter-spacing:.02em}
 .sub{color:var(--mute);font-size:13px;opacity:1}
-h2{font-size:16px}
-.player{border:1px solid var(--line);border-radius:12px;box-shadow:none;padding:16px 18px}
+h2{font-size:17px}
+.player{border:1px solid var(--line);border-radius:14px;box-shadow:none;padding:16px 18px}
 .title{font-size:26px}
 .yl,.cd{font-size:17px}
 .ah .sc{font-size:17px}
 .ic,.skip{background:var(--bg);border:1px solid var(--line);color:var(--ink2)}
 .ic:hover,.skip:hover{filter:none;border-color:var(--mute)}
 .play,.mini .play{background:var(--deep);border-color:var(--deep);color:var(--on)}
-.seg{background:var(--bg);border-radius:10px}
-.seg button{font-size:14px;min-height:36px;border-radius:8px;color:var(--ink2)}
-.seg button[aria-pressed=true]{background:var(--soft);color:var(--deep);box-shadow:inset 0 0 0 1px var(--deep)}
+/* 1つを選ぶ切り替え：勉強ホームの切り替えと同じ白く浮かせる形（外枠 36px・角丸10、中 30px・角丸7。docs/DESIGN.md） */
+.seg{background:var(--seg);border:0;border-radius:10px;padding:3px;gap:2px}
+.seg button{font-size:14px;min-height:30px;border-radius:7px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04)}
+.wtools .seg button{min-height:30px;font-size:14px}
 .cell{border-radius:10px}
 .cell[aria-current=true]{background:var(--soft);border-color:var(--deep);color:var(--ink)}
 .cell[aria-current=true] .cd{color:var(--deep)}
@@ -207,12 +214,15 @@ h2{font-size:16px}
 .wave .h{fill:var(--deep)}
 button:focus-visible,.wave:focus-visible,input:focus-visible{outline:2px solid var(--deep)}
 .mini{box-shadow:0 -6px 18px -12px rgba(0,0,0,.25)}
+/* ボタンの角丸は 10px（丸いのは再生まわりの丸ボタンだけ。docs/DESIGN.md） */
+.ghost,.go{border-radius:10px}
 /* 勉強ホームへ戻るリンク（和文英訳・古文単語330と同じ形） */
-.home{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 12px 0 9px;margin:0 0 10px;border:1px solid var(--deep);border-radius:999px;background:var(--card);color:var(--deep);font-size:13px;font-weight:500;line-height:1;text-decoration:none}
+.home{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 12px 0 9px;margin:0 0 12px;border:1px solid var(--deep);border-radius:999px;background:var(--card);color:var(--deep);font-size:13px;font-weight:500;line-height:1;text-decoration:none}
 .home:hover{background:var(--soft)}
 .home svg{width:15px;height:15px;flex:none}
 body.wl header,body.wl main,body.wl .mini{visibility:hidden}
-.sync{margin:0 auto;max-width:1040px;padding:0 max(5vw,16px) 24px;font-size:13px;color:var(--mute)}
+/* 保存の一言は中身と同じ幅の中に（左端をそろえる） */
+.sync{box-sizing:content-box;margin:0 auto;max-width:760px;padding:0 16px 24px;font-size:12px;color:var(--mute);text-align:center}
 .sync:empty{display:none}
 body.wl .sync{padding-top:48px;font-size:15px}
 </style>

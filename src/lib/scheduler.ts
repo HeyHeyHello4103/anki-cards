@@ -3,10 +3,10 @@ import type { SavedState } from './types';
 
 /**
  * 次に出す日の決め方。
- * 覚えた・あいまいは元の暗記カード（アーティファクト）と同じ：
- *   覚えた … 1日 → 3日 → その後は前回の間隔 × 易しさ係数（はじめ 2.5）
- *   あいまい … 前回の間隔 × 1.2（係数を 0.15 下げる）
- * もう一度（忘れた）だけは最初からやり直さず、10分後に覚え直してから、
+ * できた（旧「覚えた」）・あやしい（旧「あいまい」）は元の暗記カード（アーティファクト）と同じ：
+ *   できた … 1日 → 3日 → その後は前回の間隔 × 易しさ係数（はじめ 2.5）
+ *   あやしい … 前回の間隔 × 1.2（係数を 0.15 下げる）
+ * できなかった（忘れた）だけは最初からやり直さず、10分後に覚え直してから、
  * 前回の間隔に応じた日数（afterLapse）から再開する。
  */
 
@@ -16,19 +16,26 @@ export type State = (typeof State)[keyof typeof State];
 export const Rating = { Again: 1, Hard: 2, Good: 3 } as const;
 export type Grade = (typeof Rating)[keyof typeof Rating];
 
-export const GRADES: { rating: Grade; label: string; key: string; tone: 'again' | 'hard' | 'good' }[] = [
-  { rating: Rating.Again, label: 'もう一度', key: '1', tone: 'again' },
-  { rating: Rating.Hard, label: 'あいまい', key: '2', tone: 'hard' },
-  { rating: Rating.Good, label: '覚えた', key: '3', tone: 'good' },
+/**
+ * 評価ボタン。言葉とキーは和文英訳・地理・古文単語330のカードと同じ（本人の希望・2026-12-09。docs/DESIGN.md）。
+ * キーは A・S・D（カードのページと同じ）と 1・2・3 のどちらでも押せる。letter はボタンに出すキーの印
+ */
+export const GRADES: { rating: Grade; label: string; key: string; letter: string; tone: 'again' | 'hard' | 'good' }[] = [
+  { rating: Rating.Again, label: 'できなかった', key: '1', letter: 'A', tone: 'again' },
+  { rating: Rating.Hard, label: 'あやしい', key: '2', letter: 'S', tone: 'hard' },
+  { rating: Rating.Good, label: 'できた', key: '3', letter: 'D', tone: 'good' },
 ];
 
-/** 易しさ係数（「覚えた」で間隔を何倍に伸ばすか） */
+/** 押したキーに当たる評価（1・2・3 か A・S・D）。当たらなければ undefined */
+export const gradeOfKey = (key: string) => GRADES.find((g) => g.key === key || g.letter === key.toUpperCase());
+
+/** 易しさ係数（「できた」で間隔を何倍に伸ばすか） */
 export const EASE_START = 2.5;
 const EASE_MIN = 1.3;
 const EASE_HARD = 0.15;
 const EASE_AGAIN = 0.2;
 const HARD_FACTOR = 1.2;
-/** 初めてのカードで「もう一度」を押したとき、もう一度出すまで */
+/** 初めてのカードで「できなかった」を押したとき、もう一度出すまで */
 const NEW_AGAIN_MS = 60_000;
 /** 覚えていたカードを忘れたとき、覚え直すまで */
 const RELEARN_MS = 10 * 60_000;
@@ -137,7 +144,7 @@ export function previewNext(sch: Scheduler, prev: SavedState | undefined, now: n
       };
     }
     default: {
-      // 未学習・初めて見て「もう一度」を押したカード
+      // 未学習・初めて見て「できなかった」を押したカード
       const fresh = cur.st === State.New;
       return {
         [Rating.Again]: again(NEW_AGAIN_MS, State.Learning, fresh ? { e: clampEase(e - EASE_AGAIN) } : {}),

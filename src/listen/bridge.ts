@@ -190,7 +190,7 @@ function watch(uid: string, meta: Meta, first: string[]) {
     const cur = toDocs(lsGet);
     try {
       await Promise.all(names.map((n) => setDoc(doc(db, 'users', uid, 'listen', n), { v: cur[n] ?? '', at: meta.at[n] || Date.now() })));
-      say('記録はアカウントに保存しています');
+      say('記録はアカウントに保存され、どの端末からでも続きができます');
     } catch {
       for (const n of names) dirty.add(n);
       say('記録をアカウントに送れませんでした。この端末には残っています（つながったら送ります）');
@@ -253,7 +253,7 @@ async function run(uid: string, b: Bundle, key: CryptoKey) {
   const meta = readMeta(uid);
   const { push, ok } = await pull(uid, meta);
   watch(uid, meta, push);
-  say(ok ? '記録はアカウントに保存しています' : '電波がないため、記録はこの端末に保存しています（つながったら送ります）');
+  say(ok ? '記録はアカウントに保存され、どの端末からでも続きができます' : '電波がないため、記録はこの端末に保存しています（つながったら送ります）');
   document.body.classList.remove('wl');
   const s = document.createElement('script');
   s.textContent = document.getElementById('app')?.textContent ?? '';

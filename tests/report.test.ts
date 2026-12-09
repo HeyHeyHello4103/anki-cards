@@ -37,7 +37,7 @@ describe('AIに渡す学習記録（勉強ホーム）', () => {
   it('文章', () => {
     const t = buildHomeReport({ date: '2026-12-09', cards, sets: [set], byId });
     expect(t).toContain('# 学習記録（勉強ホーム）2026-12-09 時点');
-    expect(t).toContain('直近30日：10日学習、回答 400回（そのうち「もう一度」 14%）');
+    expect(t).toContain('直近30日：10日学習、回答 400回（そのうち「できなかった」 14%）');
     expect(t).toContain('| 化学 | 100 | 20 | 30 | 50 | 20% |');
     expect(t).toContain('化学 › 有機（7枚）');
     // 35点 / (3題×20点) = 58%

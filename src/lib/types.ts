@@ -53,7 +53,7 @@ export interface SavedState {
   st: number;
   /** 間隔（日）。覚え直し中は、覚え直したあとに使う間隔 */
   sd: number;
-  /** 易しさ係数（「覚えた」で間隔を何倍にするか）。以前の方式の記録にはない */
+  /** 易しさ係数（「できた」で間隔を何倍にするか）。以前の方式の記録にはない */
   e?: number;
   /** 続けて覚えていた回数（忘れると 0 に戻る） */
   r: number;
@@ -73,7 +73,7 @@ export interface SavedState {
 export interface DayAct {
   /** 回答数 */
   n: number;
-  /** 「もう一度」の数 */
+  /** 「できなかった」の数 */
   a: number;
   /** 新しく学習したカード数 */
   nw: number;
