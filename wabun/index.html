@@ -291,7 +291,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
     <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D</kbd></button>
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→</kbd></button>
-    <button id="gfix" class="gf"><span>定着済みにする</span><small id="gf"></small><kbd class="kb">F</kbd></button>
+    <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
@@ -380,7 +380,6 @@ function fixRec(c, prev, now){
   return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
 }
-const fmtDay = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -1166,14 +1165,6 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
-  {
-    const fr = msCard ? null : st, lapOf = (r, i) => msCard.open[i] && r && r.lapses;
-    const lap = msCard ? msCard.recs.some(lapOf) : !!(fr && fr.lapses), allLap = msCard && msCard.recs.every((r, i) => !msCard.open[i] || lapOf(r, i));
-    const fd = fmtDay(fixDue(c.id, now)), d20 = fmtIv(Math.max(20, solidIv(c)));
-    document.getElementById("gf").textContent = msCard
-      ? (allLap ? "○の意味は忘れたことがあるので " + d20 : "○の意味：本番前（" + fd + "）に1回確認" + (lap ? "（忘れたことのある意味は" + d20 + "）" : "")) + "・×は10分後"
-      : (lap ? "忘れたことがあるので " + d20 : "本番前（" + fd + "）に1回だけ確認");
-  }
   document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・×は10分後に出ます" : "×にした意味だけ早めにもう一度出ます";
   document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
 }
