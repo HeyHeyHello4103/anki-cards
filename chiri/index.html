@@ -235,7 +235,9 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
   #list.hideans .lrow.open .la{display:block}
 }
 /* サイト版：勉強ホームへ戻るリンクと、記録の取り込み欄。カードを読み込むまでは見出しと案内だけ出す */
-.home{display:inline-block; font-size:13px; color:var(--ink3); text-decoration:none; margin:0 0 4px}
+.home{display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px 0 11px; margin:0 0 8px; border:1.5px solid var(--accent); border-radius:999px; background:var(--surface); color:var(--accent); font-size:14.5px; font-weight:700; line-height:1; text-decoration:none}
+.home:hover{background:var(--accent-bg)}
+.home svg{width:17px; height:17px; flex:none}
 .mig{display:grid; gap:6px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
 .mig b{font-size:14px}
 .mig textarea{width:100%; min-height:5.5em; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink)}
@@ -245,7 +247,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 </head>
 <body class="wl">
 <div class="wrap">
-  <a class="home" href="../">← ホーム</a>
+  <a class="home" href="../"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る</a>
   <script>
   /* ホームから来たときは「戻る」で帰る。ブラウザが残しておいたホームの画面がそのまま出るので、
      ホームを読み込み直すより速い（残っていなければ、ふつうに読み込み直すのと同じ） */
