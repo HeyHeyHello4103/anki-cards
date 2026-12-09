@@ -147,6 +147,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
 
 .grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.grade .gf{grid-column:1 / -1; padding:8px 6px}   /* 定着済みにする（F）：3つの評価の下に横長で */
 .grade button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:12px 6px; font-size:14px}
 .grade small{font-size:11.5px; color:var(--ink3)}
 .grade .g0{border-color:var(--bad); color:var(--bad)}
@@ -290,6 +291,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
     <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D</kbd></button>
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→</kbd></button>
+    <button id="gfix" class="gf"><span>定着済みにする</span><small id="gf"></small><kbd class="kb">F</kbd></button>
   </div>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
@@ -361,6 +363,24 @@ function firstSolid(c, now){
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
 const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
+/* 「定着済みにする」（Fキー。本人の希望・2026-12-09）：押したカードは定着済みにして、ふだんの復習から外し、
+   本番前（2/11〜2/21。カードごとに日を分ける）に1回だけ確認が来る。確認のあとはふだんどおり。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後（和文英訳は定着の基準の21日後）にとどめる */
+const FIX_FROM_MD = [1, 11], FIX_DAYS = 11;   // 2月11日から11日間（2/11〜2/21）
+function fixDue(id, now){
+  const y = new Date(now).getFullYear();
+  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+}
+function fixRec(c, prev, now){
+  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
+  const due = lapses ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
+  return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+           due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+}
+const fmtDay = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -594,7 +614,9 @@ function senseState(c){
   const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
   const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
   const open = recs.map(r => mode !== "due" || !r || dueOf(r) <= now);
-  if (!open.some(Boolean)) open.fill(true);
+  /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い意味だけ評価する。
+     定着済みにした意味（本番前に確認）まで付け直して、予定がずれないように（2026-12-09） */
+  if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? dueOf(r) : 0)); recs.forEach((r, i) => { open[i] = (r ? dueOf(r) : 0) <= md; }); }
   return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
@@ -640,13 +662,13 @@ function backSense(){
   let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
   if (p >= 0) setCur(p);
 }
-function submitSenses(){
+function submitSenses(fix){
   const ms = msCard, c = ms && ms.c; if (!c || c !== curCard()) return;
   const now = Date.now(), prev = SRS[c.id];
   let anyX = false, allX = true, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった意味も、引き継いだ記録を意味ごとの記録として残す
   });
   if (!graded) allX = false;
@@ -1036,9 +1058,9 @@ function drawList(){
 const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINT = KB ? {
-  wabun: ["頭の中で英訳してから、クリックかWキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価"],
-  juku: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかWキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（Sで1つ戻る）。全部つけたらDか→で次へ"]
+  wabun: ["頭の中で英訳してから、クリックかWキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（もう覚えたならFで定着済みに）"],
+  juku: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（もう覚えたならFで定着済みに）"],
+  tsense: ["頭の中で全部の意味を答えてから、クリックかWキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（Sで1つ戻る）。全部つけたらDか→で次へ（Fで○の意味を定着済みに）"]
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
@@ -1144,6 +1166,14 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
+  {
+    const fr = msCard ? null : st, lapOf = (r, i) => msCard.open[i] && r && r.lapses;
+    const lap = msCard ? msCard.recs.some(lapOf) : !!(fr && fr.lapses), allLap = msCard && msCard.recs.every((r, i) => !msCard.open[i] || lapOf(r, i));
+    const fd = fmtDay(fixDue(c.id, now)), d20 = fmtIv(Math.max(20, solidIv(c)));
+    document.getElementById("gf").textContent = msCard
+      ? (allLap ? "○の意味は忘れたことがあるので " + d20 : "○の意味：本番前（" + fd + "）に1回確認" + (lap ? "（忘れたことのある意味は" + d20 + "）" : "")) + "・×は10分後"
+      : (lap ? "忘れたことがあるので " + d20 : "本番前（" + fd + "）に1回だけ確認");
+  }
   document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・×は10分後に出ます" : "×にした意味だけ早めにもう一度出ます";
   document.getElementById("count").textContent = mode === "due" ? "残り " + (queue.length - qpos) + " 枚" : (allPos + 1) + " / " + cs.length;
 }
@@ -1165,7 +1195,20 @@ cardEl.onkeydown = e => {
   if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
   flip();
 };
-document.getElementById("gsub").onclick = submitSenses;
+document.getElementById("gsub").onclick = () => submitSenses();
+function fixCard(){
+  const c = curCard(); if (!c || grade.hidden) return;
+  if (msCard) { if (!msCard.done) submitSenses(true); return; }
+  const k = sk(c), prev = SRS[k];
+  SRS[k] = fixRec(c, prev, Date.now());
+  if (c._t && !prev) SRS[k].fg = 2;
+  if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;
+  saveAll();
+  if (mode === "due") qpos++;
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+document.getElementById("gfix").onclick = fixCard;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
   const k = sk(c), prev = SRS[k];
@@ -1211,11 +1254,12 @@ document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
   if (!k || mode === "list") return;
   e.preventDefault();
   if (e.repeat) return;
   if (k === "w") { flip(); return; }
+  if (k === "f") { fixCard(); return; }   // 定着済みにする（答えを出しているときだけ）
   if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
   if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
   if (mode === "all" && k === "a") document.getElementById("prev").click();
