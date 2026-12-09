@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { db } from './firebase';
+import { errText } from './errText';
 import { normalize } from './scheduler';
 import { summarize } from './session';
 import { Syncer } from './sync';
@@ -79,7 +80,7 @@ export function DataProvider(props: { uid: string; email: string; displayName: s
   );
 
   useEffect(() => {
-    const fail = (e: Error) => setLoadError(e.message);
+    const fail = (e: Error) => setLoadError(errText(e));
     const unsubs = [
       onSnapshot(doc(db, 'catalog', 'main'), (s) => {
         setCatalog(s.exists() ? (s.data() as Catalog) : null);

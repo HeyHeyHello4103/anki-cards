@@ -103,7 +103,7 @@ function Cards() {
       setTable(null);
       setFileName('');
     } catch (e) {
-      setResult({ kind: 'error', text: `取り込みに失敗しました: ${(e as Error).message}` });
+      setResult({ kind: 'error', text: `取り込みに失敗しました：${(e as Error).message}` });
     } finally {
       setBusy(false);
     }
