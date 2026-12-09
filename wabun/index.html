@@ -610,11 +610,14 @@ function paintSense(i){
   b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
   b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
 }
-/* タップ・クリック・数字キー：×と評価前（＝記録すると○）を切りかえる */
+/* タップ・クリック・数字キー：×と✓（わかった）を切りかえる。評価前の意味は×になる。
+   ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。本人の報告・2026-12-09）。
+   キー操作の位置もその意味に移し、続けてD・Aで付け直せるようにする */
 function toggleSense(i){
   if (!msCard || msCard.done || !msCard.open[i]) return;
-  if (msCard.x.has(i)) msCard.x.delete(i); else { msCard.x.add(i); msCard.ok.delete(i); }
+  if (msCard.x.has(i)) { msCard.x.delete(i); msCard.ok.add(i); } else { msCard.x.add(i); msCard.ok.delete(i); }
   paintSense(i);
+  setCur(i);
 }
 function setCur(i){
   msCard.cur = i;
@@ -1154,7 +1157,14 @@ cardEl.onclick = e => {
   if (b) { e.stopPropagation(); toggleSense(+b.dataset.i); return; }
   flip();
 };
-cardEl.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } };
+/* 意味をクリックしたあと（ボタンにフォーカスが残っている）のスペース・Enterは何もしない。
+   答えが隠れたり、操作の位置と別の意味が切りかわったりしないように（本人の報告・2026-12-09） */
+cardEl.onkeydown = e => {
+  if (e.key !== " " && e.key !== "Enter") return;
+  e.preventDefault();
+  if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
+  flip();
+};
 document.getElementById("gsub").onclick = submitSenses;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
