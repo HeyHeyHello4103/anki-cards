@@ -1,6 +1,7 @@
 import { deleteField, doc, increment, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import type { DayAct, SavedState, SubjectSummary } from './types';
+import { errText } from './errText';
 
 /** この枚数ごと、または最後の回答からこの時間がたったらまとめて保存する（書き込み回数の節約） */
 const FLUSH_EVERY = 5;
@@ -103,7 +104,7 @@ export class Syncer {
     this.count = 0;
     // オフラインのときは端末に保存され、電波が戻ったときに送信される
     batch.commit().catch((e: Error) => {
-      this.error = e.message;
+      this.error = errText(e);
       this.emit();
     });
   }

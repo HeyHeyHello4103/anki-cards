@@ -2,6 +2,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useCallback, useEffect, useState } from 'react';
 import { auth, db } from './firebase';
+import { errText } from './errText';
 import type { MemberDoc } from './types';
 
 export type AuthState =
@@ -32,7 +33,7 @@ async function evaluate(user: User | null): Promise<AuthState> {
         return { status: 'notMember', user };
       }
     }
-    return { status: 'error', user, message: (e as Error).message };
+    return { status: 'error', user, message: errText(e) };
   }
 }
 

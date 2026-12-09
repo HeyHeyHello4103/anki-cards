@@ -10,6 +10,7 @@ import { impOf, isUsed, newLimitFor, sectionsOf, summarize, unitKey } from '../l
 import { useData } from '../lib/store';
 import type { Imp } from '../lib/types';
 import { APP_VERSION, BUILT_AT, formatBuiltAt } from '../lib/version';
+import { errText } from '../lib/errText';
 
 const IMPS: Imp[] = ['A', 'B', 'C'];
 
@@ -113,7 +114,7 @@ function ProgressImport() {
     try {
       setFile(parseProgressFile(await f.text()));
     } catch (e) {
-      setMsg({ kind: 'error', text: (e as Error).message });
+      setMsg({ kind: 'error', text: errText(e) });
     }
   };
 
@@ -132,7 +133,7 @@ function ProgressImport() {
       setMsg({ kind: 'ok', text: `${plan.imported}枚の学習記録を取り込みました` });
       setFile(null);
     } catch (e) {
-      setMsg({ kind: 'error', text: `取り込みに失敗しました: ${(e as Error).message}` });
+      setMsg({ kind: 'error', text: '取り込みに失敗しました：' + errText(e) });
     } finally {
       setBusy(false);
     }
@@ -284,7 +285,7 @@ export function Settings() {
     }
     // オフラインでも端末に保存され、電波が戻ったときに送信されるので、完了を待たない
     setDoc(doc(db, 'users', d.uid), { settings: { examDate: examDate || null, newPerDay: n } }, { merge: true }).catch(
-      (err: Error) => setMsg({ kind: 'error', text: `保存できませんでした: ${err.message}` }),
+      (err: Error) => setMsg({ kind: 'error', text: '保存できませんでした：' + errText(err) }),
     );
     setMsg({ kind: 'ok', text: '保存しました' });
   };
@@ -336,7 +337,7 @@ export function Settings() {
           </p>
         )}
         <div>
-          <button className="btn" onClick={() => signOut(auth)}>
+          <button className="btn small" onClick={() => signOut(auth)}>
             ログアウト
           </button>
         </div>
@@ -346,10 +347,10 @@ export function Settings() {
         <h2 style={{ margin: 0 }}>使い方</h2>
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           <li>カードの表を見て答えを思い出してから、タップして答えを確認します。</li>
-          <li>思い出せなければ「もう一度」、時間がかかった・一部だけなら「あいまい」、すぐ思い出せたら「覚えた」を押します。</li>
+          <li>思い出せなければ「できなかった」、時間がかかった・一部だけなら「あやしい」、すぐ思い出せたら「できた」を押します。</li>
           <li>
-            次に出す日は自動で決まります。「覚えた」が続くと 1日 → 3日 → 8日 → 20日 → 50日…と間隔が伸び、「あいまい」は少しだけ伸びます。
-            「もう一度」を押したカードは10分後に覚え直し、前の間隔に応じて数日後から再開します。毎日少しずつ続けるのが一番効果的です。
+            次に出す日は自動で決まります。「できた」が続くと 1日 → 3日 → 8日 → 20日 → 50日…と間隔が伸び、「あやしい」は少しだけ伸びます。
+            「できなかった」を押したカードは10分後に覚え直し、前の間隔に応じて数日後から再開します。毎日少しずつ続けるのが一番効果的です。
           </li>
           <li>1日の区切りは午前4時です。夜遅くの学習はその日の分として数えます。</li>
           <li>スマホではブラウザのメニューから「ホーム画面に追加」すると、アプリのように使えます。</li>
