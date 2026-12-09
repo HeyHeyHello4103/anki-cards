@@ -115,13 +115,13 @@ export function Stats() {
         <h2>学習カレンダー</h2>
         <Heatmap act={d.act} today={today} />
         <p className="small muted" style={{ margin: '8px 0 0' }}>
-          直近30日のうち {studiedDays} 日学習、合計 {last30.reduce((a, b) => a + b, 0)} 枚
+          直近30日のうち{studiedDays}日学習、合計{last30.reduce((a, b) => a + b, 0)}枚
         </p>
       </section>
 
       <section className="panel">
         <h2>科目別の定着状況</h2>
-        {rows.length ? <MasteryBars rows={rows} /> : <p className="muted">カードがまだありません</p>}
+        {rows.length ? <MasteryBars rows={rows} /> : <p className="muted">カードがまだありません。</p>}
         <p className="small muted" style={{ margin: 0 }}>
           「定着」は、記憶がおよそ3週間以上もつと見込まれるカードです。
         </p>

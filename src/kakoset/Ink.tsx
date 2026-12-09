@@ -15,6 +15,7 @@ import {
   type Tool,
 } from './ink';
 import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
+import { errText } from '../lib/errText';
 
 /**
  * 問題文への書き込み（手書き）。共通テスト過去問演習のサイトの書き込みと同じ使い勝手（本人の希望・2026-12-09）。
@@ -190,7 +191,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     setStatus('書き込みを保存しています');
     saveInk(uid, myId, S.strokes).then(
       () => st.current.id === myId && !st.current.dirty && setStatus('書き込みを保存しました'),
-      (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + (e.message || e)),
+      (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + errText(e)),
     );
   }, [uid]);
 
@@ -268,7 +269,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         bump();
         redraw();
       },
-      (e: Error) => alive && setStatus('書き込みを読み込めませんでした：' + (e.message || e)),
+      (e: Error) => alive && setStatus('書き込みを読み込めませんでした：' + errText(e)),
     );
     return () => {
       alive = false;
@@ -460,7 +461,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     redraw();
     const myId = S.id;
     archiveInk(uid, myId, n, s).catch((e: Error) => {
-      if (st.current.id === myId) setStatus('書き込みをしまえませんでした：' + (e.message || e));
+      if (st.current.id === myId) setStatus('書き込みをしまえませんでした：' + errText(e));
     });
   };
   /** n 回目の書き込みを読むだけで出す（null で今の書き込みに戻る） */
@@ -483,7 +484,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         st.current.view = s;
         redraw();
       },
-      (e: Error) => st.current.tok === tok && setStatus('前の書き込みを読み込めませんでした：' + (e.message || e)),
+      (e: Error) => st.current.tok === tok && setStatus('前の書き込みを読み込めませんでした：' + errText(e)),
     );
   };
 

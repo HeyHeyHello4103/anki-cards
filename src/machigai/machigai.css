@@ -1,13 +1,6 @@
 /* まちがいカード（#/machigai。docs/MACHIGAI.md）。色はサイトの変数だけを使う */
 .mc {
-  padding-top: calc(16px + env(safe-area-inset-top));
-}
-.mc-back {
-  display: inline-block;
-  font-size: 13px;
-  color: var(--text-2);
-  text-decoration: none;
-  margin: 10px 0 -6px;
+  padding-top: calc(24px + env(safe-area-inset-top));
 }
 .mc-h1 {
   margin: 0;
@@ -26,7 +19,7 @@
   min-width: 18px;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 11px;
@@ -38,6 +31,18 @@
   flex-direction: column;
   gap: 12px;
   min-height: 180px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mc-card .tap-hint {
+  margin-bottom: 0;
+  padding-top: 8px;
+}
+/* 答えの見出し（和文英訳・地理・古文のカードと同じ形） */
+.mc-lab2 {
+  margin: 0 0 -8px;
+  font-size: 12px;
+  color: var(--text-3);
 }
 .mc-card hr {
   width: 100%;
@@ -45,17 +50,15 @@
   border-top: 1px solid var(--border);
   margin: 0;
 }
-.mc-q {
-  font-size: 17px;
-  line-height: 1.8;
-}
+/* カードの表と答えは明朝 19px（和文英訳・地理・古文のカードと同じ。docs/DESIGN.md） */
+.mc-q,
 .mc-a {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.8;
+  font-family: var(--mincho);
+  font-size: 19px;
+  line-height: 1.9;
 }
 .mc-note {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-2);
 }
 .mc-src {
@@ -72,7 +75,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.4);
 }
 .mc-modal > .panel {
   width: min(480px, 100%);
@@ -98,10 +101,10 @@
   width: 100%;
   box-sizing: border-box;
   font: inherit;
-  font-size: 15px;
-  padding: 8px 10px;
+  font-size: 16px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--text);
 }
@@ -109,7 +112,7 @@
   padding: 8px 12px;
   border-left: 3px solid var(--border);
   background: var(--surface-2);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .mc-from p {
   margin: 4px 0 0;

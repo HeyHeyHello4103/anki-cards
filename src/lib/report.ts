@@ -13,7 +13,7 @@ export type CardPart = {
   /** 続けて学習した日数・これまでの回答数 */
   streak: number;
   allAnswers: number;
-  /** 直近30日：学習した日・回答数・「もう一度」の数 */
+  /** 直近30日：学習した日・回答数・「できなかった」の数 */
   days30: number;
   n30: number;
   again30: number;
@@ -119,7 +119,7 @@ export function buildHomeReport(m: HomeModel): string {
   if (!c.allAnswers && !c.rows.some((r) => r.learning + r.mature)) o.push('- まだ学習していません。');
   else {
     o.push(`- 続けて学習した日数：${c.streak}日`);
-    o.push(`- 直近30日：${c.days30}日学習、回答 ${c.n30.toLocaleString()}回（そのうち「もう一度」 ${pct(c.again30, c.n30)}）`);
+    o.push(`- 直近30日：${c.days30}日学習、回答 ${c.n30.toLocaleString()}回（そのうち「できなかった」 ${pct(c.again30, c.n30)}）`);
     o.push(`- これまでの回答：${c.allAnswers.toLocaleString()}回`);
     o.push('- 「定着」は記憶がおよそ3週間以上もつと見込まれるカード、「学習中」はそれ以外の学習したカードです。');
     o.push('', '| 科目 | カード | 定着 | 学習中 | まだ | 定着の割合 |', '|---|---|---|---|---|---|');

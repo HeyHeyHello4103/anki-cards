@@ -35,7 +35,7 @@ describe('勉強ホーム：暗記カードの並び', () => {
 describe('勉強ホーム：リスニング', () => {
   it('プレーヤー（サイトの listen/）の入口だけがあり、管理者にだけ出す', () => {
     const g = portalGroups(true).find((x) => x.group === 'リスニング');
-    expect(g?.pages.map((p) => [p.title, p.href, !!p.admin, !!p.external])).toEqual([['リスニング プレーヤー', './listen/', true, false]]);
+    expect(g?.pages.map((p) => [p.title, p.href, !!p.admin, !!p.external])).toEqual([['東大リスニング', './listen/', true, false]]);
     expect(portalGroups(false).some((x) => x.group === 'リスニング')).toBe(false);
   });
 });

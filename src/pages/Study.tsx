@@ -3,7 +3,7 @@ import { breakdown, SetBar, SetBarNums } from '../components/Breakdown';
 import { Rich } from '../components/Rich';
 import { dayKey, nextStudyDayStart } from '../lib/dates';
 import { go } from '../lib/router';
-import { formatDue, GRADES, levelOf, makeScheduler, previewNext, Rating, State, type Grade } from '../lib/scheduler';
+import { formatDue, GRADES, gradeOfKey, levelOf, makeScheduler, previewNext, Rating, State, type Grade } from '../lib/scheduler';
 import { buildQueue, impOf, inScope, newLimitFor, newStudiedToday, pickNext, sectionsOf, type Scope } from '../lib/session';
 import { useData } from '../lib/store';
 import type { SavedState } from '../lib/types';
@@ -169,11 +169,11 @@ export function Study({ scope }: { scope: Scope }) {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') go('/');
       else if (e.key === 'z') undo();
-      else if (!session.revealed && (e.key === ' ' || e.key === 'Enter')) {
+      else if (!session.revealed && (e.key === ' ' || e.key === 'Enter' || e.key === 'w' || e.key === 'W')) {
         e.preventDefault();
         reveal();
       } else if (session.revealed) {
-        const g = GRADES.find((x) => x.key === e.key);
+        const g = gradeOfKey(e.key);
         if (g) answer(g.rating);
       }
     };
@@ -214,7 +214,7 @@ export function Study({ scope }: { scope: Scope }) {
               <h2>{scope.kind === 'weak' ? '苦手カードはありません' : '今学習するカードはありません'}</h2>
               <p className="muted" style={{ margin: 0 }}>
                 {scope.kind === 'weak'
-                  ? '覚えたあとで忘れた（復習で「もう一度」を押した）カードがここに集まります。'
+                  ? '覚えたあとで忘れた（復習で「できなかった」を押した）カードがここに集まります。'
                   : 'このセットの今日の分は終わっています。'}
               </p>
             </>
@@ -308,26 +308,25 @@ export function Study({ scope }: { scope: Scope }) {
             {card.n && <Rich className="note" text={card.n} />}
           </>
         ) : (
-          <div className="tap-hint">タップ（またはスペースキー）で答えを見る</div>
+          <div className="tap-hint">頭の中で答えてから、タップして答えを表示</div>
         )}
+        {session.revealed && <div className="tap-hint">自分の答えと比べて、下で評価</div>}
       </div>
 
-      {session.revealed && options ? (
+      {/* 答えはカードを押して出す（和文英訳・地理・古文・まちがいカードと同じ） */}
+      {session.revealed && options && (
         <div className="grades">
           {GRADES.map((g) => (
             <button key={g.key} className={`grade ${g.tone}`} onClick={() => answer(g.rating)}>
               <b>{g.label}</b>
               <span>{formatDue(options[g.rating].due, now)}</span>
+              <kbd className="kb">{g.letter}</kbd>
             </button>
           ))}
         </div>
-      ) : (
-        <button className="btn primary big block" onClick={reveal}>
-          答えを見る
-        </button>
       )}
       <p className="kbd center" style={{ margin: 0 }}>
-        キーボード: スペース＝答えを見る／1・2・3＝評価／Z＝戻す／Esc＝やめる
+        キーボード：W（スペース）＝答えを見る／A・S・D（1・2・3）＝評価／Z＝戻す／Esc＝やめる
       </p>
     </div>
   );

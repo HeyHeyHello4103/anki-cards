@@ -1,19 +1,20 @@
+/* 色・角丸・文字の大きさの決まりは両サイト共通（docs/DESIGN.md。共通テスト過去問演習も同じ値） */
 :root {
   color-scheme: light;
   --bg: #f6f5f2;
   --surface: #fcfcfb;
   --surface-2: #f0efec;
   --border: #e4e3df;
-  --text: #0b0b0b;
+  --text: #1c1b19;
   --text-2: #52514e;
   --text-3: #75746f;
   --accent: #2a78d6;
   --accent-ink: #ffffff;
   --accent-soft: #e6f0fc;
-  --danger: #c23030;
-  --again: #c23030;
-  --hard: #a86300;
-  --good: #0a7a3a;
+  --danger: #c0392b;
+  --again: #c0392b;
+  --hard: #a8620a;
+  --good: #2c7a4b;
   --warn-bg: #fff6e0;
   --warn-ink: #6b4500;
   --error-bg: #fdecec;
@@ -32,9 +33,12 @@
   --heat-4: #1c5cab;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 16px rgba(0, 0, 0, 0.04);
   --radius: 14px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
-    'Yu Gothic UI', 'Meiryo', sans-serif;
-  line-height: 1.6;
+  --mincho: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  /* 書体・本文の大きさ・行間は両サイト共通（docs/DESIGN.md） */
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo,
+    system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -45,7 +49,7 @@
   --surface: #1a1a19;
   --surface-2: #232321;
   --border: #2f2f2c;
-  --text: #f0efec;
+  --text: #ece9e3;
   --text-2: #c3c2b7;
   --text-3: #9a998f;
   --accent: #3987e5;
@@ -54,7 +58,7 @@
   --danger: #ef6b6b;
   --again: #ef6b6b;
   --hard: #e3a43a;
-  --good: #4cc27a;
+  --good: #6fcf97;
   --warn-bg: #352a12;
   --warn-ink: #f3d28b;
   --error-bg: #3a1a1a;
@@ -128,7 +132,7 @@ h3 {
 
 .brand {
   font-weight: 700;
-  font-size: 17px;
+  font-size: 22px;
   letter-spacing: 0.02em;
   margin-right: auto;
   color: var(--text);
@@ -139,13 +143,17 @@ h3 {
   display: flex;
   gap: 2px;
   background: var(--surface-2);
-  border-radius: 999px;
+  border-radius: 10px;
   padding: 3px;
 }
 
+/* 切り替え（.segmented と同じ形：外枠 36px・角丸10、中の1つ 30px・角丸7） */
 .nav a {
-  padding: 6px 12px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
   text-decoration: none;
   color: var(--text-2);
   font-size: 14px;
@@ -176,6 +184,14 @@ h3 {
   flex: 1;
 }
 
+/* ページのいちばん下の「記録はアカウントに保存され…」（src/components/SaveNote.tsx）。和文英訳などの .note と同じ形 */
+.save-note {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: center;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -184,12 +200,42 @@ h3 {
 }
 
 .panel h2 {
-  font-size: 16px;
+  font-size: 17px;
   margin-bottom: 12px;
 }
 
 .muted {
   color: var(--text-2);
+}
+
+/* 勉強ホームへ戻るボタン（src/components/HomeLink.tsx）。両サイトの全ページで同じ形：高さ 30px・丸い枠・青。
+   ページの上から 24px、題名までのすき間 12px（docs/DESIGN.md） */
+.home {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+}
+.home:hover {
+  background: var(--accent-soft);
+}
+.home svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.stack > .home {
+  margin-bottom: -4px;
 }
 
 /* 共通ホームの入口（デザイン案A：タイルを大きく。2026-12-04） */
@@ -213,12 +259,13 @@ h3 {
   color: var(--text);
 }
 .portal-pill b {
-  font-size: 18px;
+  font-size: 17px;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 /* 入口を内容ごとにまとめる（2026-12-06。見出しの文字は出さない） */
 .portal-group {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -257,32 +304,51 @@ h3 {
     flex-basis: 80%;
   }
 }
+/* 入りきる列はスライドさせず、ほかの列と同じ幅で並べる（PC は2等分、スマホは1つなら全幅）。
+   どの列でも入口の幅と右端がそろい、入りきらない列（暗記カード）だけ次がのぞく幅になる */
+@media (min-width: 521px) {
+  .portal.slide:not(:has(> :nth-child(3))) > .portal-tile {
+    flex-basis: calc((100% - 14px) / 2);
+  }
+}
+@media (max-width: 520px) {
+  .portal.slide:not(:has(> :nth-child(2))) > .portal-tile {
+    flex-basis: 100%;
+  }
+}
+/* ‹ › は列の上に行を足さず、列の左右の端に重ねる（列と列の間をどこも同じにする） */
 .portal-group-head {
-  display: flex;
-  justify-content: flex-end;
+  position: absolute;
+  top: 50%;
+  left: -15px;
+  right: -15px;
+  z-index: 2;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .portal-arrows {
   display: flex;
-  gap: 6px;
+  justify-content: space-between;
 }
 .portal-arrows button {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 18px;
+  box-shadow: var(--shadow);
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
+  pointer-events: auto;
 }
 .portal-arrows button:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }
 .portal-arrows button:disabled {
-  opacity: 0.35;
-  cursor: default;
+  visibility: hidden;
 }
 /* 並べ替えているあいだは、止まる位置をそろえない（列を送るのとぶつかるため） */
 .portal.slide.dragging {
@@ -330,7 +396,7 @@ h3 {
   justify-content: center;
   padding: 16px;
   padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.4);
 }
 @media (min-width: 521px) {
   .portal-sheet-bg {
@@ -343,13 +409,13 @@ h3 {
   flex-direction: column;
   gap: 10px;
   padding: 18px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
 }
 .portal-sheet-title {
-  font-size: 16px;
+  font-size: 17px;
   color: var(--text);
 }
 .portal-sheet-row {
@@ -369,7 +435,7 @@ h3 {
   gap: 10px;
   min-height: 170px;
   padding: 22px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: inherit;
@@ -383,13 +449,13 @@ h3 {
   outline-offset: 2px;
 }
 .portal-tile b {
-  font-size: 18px;
+  font-size: 17px;
   color: var(--text);
 }
 .portal-icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -455,7 +521,7 @@ h3 {
 }
 .portal-theme .segmented {
   flex: 1;
-  min-width: 240px;
+  min-width: 330px;
   max-width: 360px;
 }
 .portal-theme + .portal-account {
@@ -480,10 +546,11 @@ h3 {
   gap: 6px;
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
+  font-size: 15px;
   font-weight: 600;
   text-decoration: none;
   color: var(--text);
@@ -513,20 +580,28 @@ h3 {
   color: var(--danger);
 }
 
+/* 削除の確かめ（src/components/DeleteButton.tsx）：もう一度押すと消える状態は赤く塗る */
+.btn.danger.armed {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
 .btn.block {
   width: 100%;
 }
 
+/* ボタンの高さは 大 44px・中 36px・小 30px の3段（docs/DESIGN.md）。いちばん大事な操作も 44px で、色で目立たせる */
 .btn.big {
-  min-height: 56px;
-  font-size: 17px;
+  min-height: 44px;
+  font-size: 16px;
 }
 
 .btn.small {
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
-  border-radius: 9px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  border-radius: 10px;
 }
 
 .link-btn {
@@ -570,7 +645,7 @@ button:focus-visible {
 }
 
 .notice {
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 12px 14px;
   font-size: 14px;
 }
@@ -615,7 +690,7 @@ button:focus-visible {
 }
 
 .count b {
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -794,7 +869,7 @@ button:focus-visible {
 }
 
 .set-due-main b {
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1.1;
 }
 
@@ -843,8 +918,8 @@ button:focus-visible {
 
 .imp-choice button {
   width: 36px;
-  height: 32px;
-  border-radius: 8px;
+  height: 30px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-2);
@@ -919,7 +994,7 @@ button:focus-visible {
 }
 
 .today-left b {
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -940,7 +1015,7 @@ button:focus-visible {
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 14px;
   box-shadow: var(--shadow);
   padding: 20px;
   min-height: 300px;
@@ -955,7 +1030,7 @@ button:focus-visible {
 }
 
 .face {
-  font-size: 21px;
+  font-size: 22px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
@@ -979,7 +1054,7 @@ button:focus-visible {
 }
 
 .answer {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 500;
 }
 
@@ -994,9 +1069,9 @@ button:focus-visible {
 
 .tap-hint {
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 18px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -1015,7 +1090,7 @@ button:focus-visible {
   justify-content: center;
   gap: 2px;
   min-height: 64px;
-  border-radius: 14px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
@@ -1023,25 +1098,52 @@ button:focus-visible {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 評価ボタン：和文英訳・地理・古文のカードと同じ形（できなかった＝赤の枠と字、あやしい＝ふつう、できた＝緑の枠と字） */
 .grade b {
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .grade span {
   font-size: 12px;
-  color: var(--text-2);
+  color: var(--text-3);
+}
+
+.grade.again {
+  border-color: var(--again);
 }
 
 .grade.again b {
   color: var(--again);
 }
 
-.grade.hard b {
-  color: var(--hard);
+.grade.good {
+  border-color: var(--good);
 }
 
 .grade.good b {
   color: var(--good);
+}
+
+/* キーの印（マウスのあるパソコンでだけ出す。カードのページの .kb と同じ形） */
+.kb {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kb {
+    display: inline-block;
+    min-width: 1.6em;
+    margin-top: 3px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text-3);
+    font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    text-align: center;
+  }
 }
 
 .grade:active {
@@ -1068,7 +1170,7 @@ button:focus-visible {
   gap: 10px;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 521px) {
   .tiles {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -1182,7 +1284,7 @@ button:focus-visible {
   color: var(--bg);
   font-size: 12px;
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: 7px;
   white-space: nowrap;
   z-index: 50;
   transform: translate(-50%, calc(-100% - 10px));
@@ -1264,8 +1366,9 @@ table.data th.num {
   white-space: nowrap;
 }
 
+/* 表は枠の幅いっぱい（グラフと同じ） */
 .due-table {
-  max-width: 460px;
+  width: 100%;
 }
 
 .due-table caption {
@@ -1341,7 +1444,7 @@ table.data th.num {
   font-size: 11px;
   font-weight: 700;
   padding: 1px 7px;
-  border-radius: 6px;
+  border-radius: 4px;
   margin-right: 6px;
 }
 
@@ -1448,7 +1551,7 @@ table.data th.num {
 .chips .chip {
   font: inherit;
   font-size: 13px;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -1457,16 +1560,12 @@ table.data th.num {
   cursor: pointer;
 }
 
-.chips .chip[aria-pressed='true'] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
-}
-
+/* 選んでいる絞り込み（いくつでも選べるもの）：薄い青＋青の枠。1つを選ぶ切り替えは .segmented、画面のタブは .tabs（docs/DESIGN.md） */
+.chips .chip[aria-pressed='true'],
 .btn[aria-pressed='true'] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .list-group {
@@ -1495,7 +1594,7 @@ table.data th.num {
   border-top: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 521px) {
   .list-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
@@ -1552,7 +1651,7 @@ table.data th.num {
   width: 18px;
   height: 18px;
   font-size: 11px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 .list-hidden {
@@ -1560,7 +1659,7 @@ table.data th.num {
   font-size: 13px;
   color: var(--accent);
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 4px 10px;
 }
 
@@ -1580,7 +1679,7 @@ table.data th.num {
 .set-editor {
   margin-top: 10px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface-2);
 }
 
@@ -1605,10 +1704,6 @@ textarea {
   background: var(--surface);
   width: 100%;
   resize: vertical;
-  padding: 8px 10px;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 8px;
-  background: var(--bg, transparent);
 }
 
 input[type='search'] {
@@ -1624,7 +1719,7 @@ input[type='search'] {
 .preview {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 12px;
 }
 
@@ -1644,7 +1739,7 @@ input[type='search'] {
 }
 
 .auth-box h1 {
-  font-size: 24px;
+  font-size: 22px;
   margin-bottom: 4px;
 }
 
@@ -1674,14 +1769,15 @@ input[type='search'] {
 .segmented button {
   border: none;
   background: none;
-  min-height: 36px;
-  border-radius: 8px;
+  min-height: 30px;
+  border-radius: 7px;
   cursor: pointer;
   color: var(--text-2);
+  font-size: 14px;
 }
 
 .segmented.three {
-  grid-template-columns: 1fr 1fr 1.7fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .segmented.three button {
   white-space: nowrap;
@@ -1726,7 +1822,7 @@ textarea.ai-report {
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   resize: vertical;
   padding: 8px 10px;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 8px;
-  background: var(--bg, transparent);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }

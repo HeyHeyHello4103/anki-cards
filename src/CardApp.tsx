@@ -10,6 +10,7 @@ import { SetStart } from './pages/SetStart';
 import { ProgressExport, Settings } from './pages/Settings';
 import { Stats } from './pages/Stats';
 import { Study } from './pages/Study';
+import { SaveNote } from './components/SaveNote';
 
 /*
  * 勉強ホーム（#/）以外の画面：管理と、暗記カード本体（メニューには出していない）。
@@ -42,7 +43,7 @@ function Shell() {
   if (d.loadError) {
     return (
       <div className="app">
-        <div className="auth-box notice error">データを読み込めませんでした: {d.loadError}</div>
+        <div className="auth-box notice error">データを読み込めませんでした：{d.loadError}</div>
       </div>
     );
   }
@@ -98,6 +99,7 @@ function Shell() {
           <Home />
         )}
       </main>
+      {page !== 'admin' && <SaveNote />}
     </div>
   );
 }

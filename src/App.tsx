@@ -51,9 +51,30 @@ export function App() {
   );
 }
 
+/** ブラウザのタブの名前とアイコン。ほかのページ（和文英訳など）と同じく、開いているページの名前を出す。
+ *  まちがいカードはカード系のページと同じアイコン（docs/DESIGN.md） */
+const PAGE_HEAD: Record<string, { title: string; icon?: string; touch?: string }> = {
+  sets: { title: '過去問セット' },
+  machigai: { title: 'まちがいカード', icon: './cards-icon.svg', touch: './cards-apple-touch-icon.png' },
+};
+function usePageHead(page: string) {
+  useEffect(() => {
+    const head = PAGE_HEAD[page];
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    // はじめの値（index.html のもの）を覚えておき、ほかの画面に戻ったら元に戻す
+    if (icon && !icon.dataset.base) icon.dataset.base = icon.getAttribute('href') || '';
+    if (touch && !touch.dataset.base) touch.dataset.base = touch.getAttribute('href') || '';
+    document.title = head ? head.title : '勉強ホーム';
+    if (icon) icon.setAttribute('href', head?.icon ?? icon.dataset.base ?? '');
+    if (touch) touch.setAttribute('href', head?.touch ?? touch.dataset.base ?? '');
+  }, [page]);
+}
+
 function AuthGate() {
   const [state, recheck] = useAuthState();
   const route = useRoute();
+  usePageHead(route[0] ?? '');
   /* 利用登録まで確かめたら、勉強ホームのログインとしてこの端末に覚えておく（src/lib/homeLogin.ts）。
      ログアウトした・利用登録が外れたときは消す。確かめている途中と、電波がなくて確かめられなかったときはそのまま */
   const ready = state.status === 'ready' ? state : null;
@@ -94,7 +115,7 @@ function AuthGate() {
     case 'error':
       return (
         <div className="app">
-          <div className="auth-box notice error">ログイン状態を確認できませんでした: {state.message}</div>
+          <div className="auth-box notice error">ログイン状態を確認できませんでした：{state.message}</div>
         </div>
       );
     case 'ready': {

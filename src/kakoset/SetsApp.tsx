@@ -2,6 +2,10 @@ import 'katex/dist/katex.min.css';
 import './kakoset.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useRoute } from '../lib/router';
+import { DeleteButton } from '../components/DeleteButton';
+import { HomeLink } from '../components/HomeLink';
+import { SaveNote } from '../components/SaveNote';
+import { errText } from '../lib/errText';
 import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
@@ -71,7 +75,7 @@ function useSetsData(uid: string): { loaded: Loaded | null; error: string } {
     let alive = true;
     loadSetsData(uid).then(
       (data) => alive && setLoaded({ data, byId: new Map(data.items.map((it) => [it.id, it])) }),
-      (e: Error) => alive && setError(e.message || '読み込めませんでした'),
+      (e: Error) => alive && setError(errText(e)),
     );
     return () => {
       alive = false;
@@ -83,20 +87,20 @@ function useSetsData(uid: string): { loaded: Loaded | null; error: string } {
 function useSets(uid: string) {
   const [sets, setSets] = useState<KSet[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => watchSets(uid, setSets, (e) => setError(e.message)), [uid]);
+  useEffect(() => watchSets(uid, setSets, (e) => setError(errText(e))), [uid]);
   return { sets, error };
 }
 
 function useSet(uid: string, id: string) {
   const [set, setSet] = useState<KSet | null | undefined>(undefined);
   const [error, setError] = useState('');
-  useEffect(() => watchSet(uid, id, setSet, (e) => setError(e.message)), [uid, id]);
+  useEffect(() => watchSet(uid, id, setSet, (e) => setError(errText(e))), [uid, id]);
   return { set, error };
 }
 
 /** 書き込みの失敗を知らせる（電波がないときは端末に保存され、あとで送られるので失敗にはならない） */
 function report(p: Promise<unknown>) {
-  p.catch((e: Error) => alert('保存できませんでした：' + (e.message || e)));
+  p.catch((e: Error) => alert('保存できませんでした：' + errText(e)));
 }
 
 const Spinner = () => <div className="spinner" aria-label="読み込み中" />;
@@ -128,7 +132,12 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} />;
-  return <div className="app ks">{body}</div>;
+  return (
+    <div className="app ks">
+      {body}
+      <SaveNote />
+    </div>
+  );
 }
 
 /* ---------- セットの一覧 ---------- */
@@ -138,20 +147,14 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
   useFixNames(uid, sets, loaded);
   return (
     <div className="stack">
-      <a className="ks-home" href="#/">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 11l9-7 9 7" />
-          <path d="M5 10v10h14V10" />
-        </svg>
-        ホームへ戻る
-      </a>
-      <div className="row">
+      <HomeLink />
+      <div className="row ks-headrow">
         <h1 className="ks-h1">過去問セット</h1>
         <span className="spacer" />
-        <a className="btn" href="#/sets/import">
+        <a className="btn small" href="#/sets/import">
           記録を取り込む
         </a>
-        <a className="btn primary" href="#/sets/new">
+        <a className="btn small primary" href="#/sets/new">
           作成
         </a>
       </div>
@@ -174,16 +177,7 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
                   </span>
                   {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
                 </a>
-                <button
-                  type="button"
-                  className="link-btn small ks-del"
-                  onClick={() => {
-                    if (!confirm(`セット「${s.name}」を消しますか？ このセットの記録も消え、元に戻せません。`)) return;
-                    report(deleteSet(uid, s.id));
-                  }}
-                >
-                  削除
-                </button>
+                <DeleteButton onDelete={() => report(deleteSet(uid, s.id))} />
               </div>
             );
           })}
@@ -233,7 +227,7 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
       setRecs(parseImport(text));
     } catch (e) {
       setRecs(null);
-      setErr((e as Error).message);
+      setErr(errText(e));
     }
   };
   const todo = plan ? plan.subjects.filter((p) => !p.set || p.added > 0 || p.addIds.length > 0) : [];
@@ -248,7 +242,7 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
       setRecs(null);
       setText('');
     } catch (e) {
-      setErr(`取り込めませんでした：${(e as Error).message || 'もう一度試してください'}`);
+      setErr('取り込めませんでした：' + errText(e));
     } finally {
       setBusy(false);
     }
@@ -598,7 +592,7 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
       <a className="ks-back" href="#/sets">
         ← 過去問セット
       </a>
-      <div className="row">
+      <div className="row ks-headrow">
         <h1 className="ks-h1">{set.name}</h1>
         <span className="spacer" />
         <a className="btn small" href={`#/sets/${encodeURIComponent(set.id)}/add`}>
@@ -669,7 +663,8 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
 
 /**
  * 演習記録の表。見た目は claude.ai のアーティファクト「過去問 演習記録（汎用）」の表と同じ
- * （本人の希望・2026-12-06「点数画面は元々あった汎用テンプレートをそのまま流用」）。色の段階・凡例も同じ。
+ * （本人の希望・2026-12-06「点数画面は元々あった汎用テンプレートをそのまま流用」）。色の段階も同じ。
+ * 凡例の並び・言葉・位置（表の上）と、線・太字の付け方は共通テスト過去問演習の得点表とそろえる（2026-12-09）。
  * 表の上の数字（終わった割合など）・まだの大問・各大問の点・「演習した年度だけ表示」は出さない（本人の希望・2026-12-06）。
  * マスを押すと、その大問の問題が開く（記録はそこで付ける）。
  */
@@ -680,6 +675,30 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const colLabel = (i: number) => grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? `第${grid.cols[i]}問`;
   return (
     <>
+      {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
+      <ul className="kg-legend" aria-label="表の見かた">
+        <li>
+          得点率 50%
+          <span className="grad" aria-hidden="true">
+            <i className="g0" />
+            <i className="g1" />
+            <i className="g2" />
+            <i className="g3" />
+            <i className="g4" />
+            <i className="g5" />
+          </span>
+          100%
+        </li>
+        <li>
+          <i className="pk" aria-hidden="true" />
+          50%未満
+        </li>
+        <li>
+          <i className="yel" aria-hidden="true" />
+          「もう一度解く」の印を付けた大問
+        </li>
+        <li>— まだ記録がない（押すと問題が開く）</li>
+      </ul>
       <div className="kg-wrap">
         <table className="kg-grid">
           <caption className="ks-sr">{set.name}の得点表（年度×大問）</caption>
@@ -713,7 +732,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
               const inRow = r.cells.filter(Boolean).length;
               const done = r.cells.filter((it) => it && latest(set, it.id)).length;
               return (
-                <tr key={r.key} className={done ? undefined : 'none'}>
+                <tr key={r.key}>
                   <th scope="row">{oneUniv ? r.y : r.key}</th>
                   {r.cells.map((it, i) => {
                     if (!it) return <td key={i} className="kg-empty" />;
@@ -757,28 +776,6 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
           </tbody>
         </table>
       </div>
-      <ul className="kg-legend" aria-label="表の見かた">
-        <li>
-          5 割以上：低
-          <span className="grad" aria-hidden="true">
-            <i className="g0" />
-            <i className="g1" />
-            <i className="g2" />
-            <i className="g3" />
-            <i className="g4" />
-            <i className="g5" />
-          </span>
-          高（濃いほど高得点）
-        </li>
-        <li>
-          <i className="pk" aria-hidden="true" />5 割未満：要復習
-        </li>
-        <li>
-          <i className="yel" aria-hidden="true" />
-          黄：「もう一度解く」の印を付けた大問
-        </li>
-        <li>— まだ記録がない（押すと問題が開く）</li>
-      </ul>
     </>
   );
 }
@@ -811,17 +808,14 @@ function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () 
           保存
         </button>
         <span className="spacer" />
-        <button
-          type="button"
-          className="btn danger"
-          onClick={() => {
-            if (!confirm(`セット「${set.name}」を消しますか？ このセットの記録も消え、元に戻せません。`)) return;
+        <DeleteButton
+          big
+          label="セットを削除"
+          onDelete={() => {
             report(deleteSet(uid, set.id));
             go('/sets');
           }}
-        >
-          セットを消す
-        </button>
+        />
       </div>
     </section>
   );
@@ -866,13 +860,8 @@ function useTimer(key: string) {
   };
 }
 
-const clock = (sec: number) => {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  const p = (x: number) => String(x).padStart(2, '0');
-  return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
-};
+/** 時間は「分:秒」（例 0:05・12:30・75:03）。共通テスト過去問演習のタイマーと同じ書き方（docs/DESIGN.md） */
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) {
   const [src, setSrc] = useState('');
@@ -949,7 +938,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     let alive = true;
     loadEntry(uid, it).then(
       (e) => alive && setEntry(e),
-      (e: Error) => alive && setEntryErr(e.message || '読み込めませんでした'),
+      (e: Error) => alive && setEntryErr(errText(e)),
     );
     return () => {
       alive = false;
@@ -990,7 +979,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start' }));
   };
   const redo = set.redo.includes(pid);
-  // 前の問題（表の並び：上の行から、左の大問から）
+  // 前の問（表の並び：上の行から、左の大問から）
   const order = gridOf(set, loaded.byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x).map((x) => x.id));
   const at = order.indexOf(pid);
   const link = (id: string) => `#/sets/${encodeURIComponent(setId)}/p/${encodeURIComponent(id)}`;
@@ -1011,11 +1000,11 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           </span>
           {timer.running ? (
             <button type="button" className="btn small" onClick={timer.stop}>
-              止める
+              一時停止
             </button>
           ) : (
             <button type="button" className="btn small" onClick={timer.start}>
-              {timer.sec ? '続ける' : '始める'}
+              {timer.sec ? '再開' : '始める'}
             </button>
           )}
           <button type="button" className="btn small" onClick={timer.reset} disabled={!timer.sec || timer.running}>
@@ -1026,7 +1015,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           {ref.button}
           {!form && (
             <button type="button" className="btn small primary" onClick={() => openForm(null)}>
-              採点
+              採点する
             </button>
           )}
         </div>
@@ -1075,19 +1064,10 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                     書き込み
                   </button>
                 )}
-                <button type="button" className="link-btn small" onClick={() => openForm(i)}>
+                <button type="button" className="btn small" onClick={() => openForm(i)}>
                   直す
                 </button>
-                <button
-                  type="button"
-                  className="link-btn small"
-                  onClick={() => {
-                    if (!confirm(`${i + 1}回目の記録を消しますか？`)) return;
-                    report(saveAttempts(uid, setId, pid, list.filter((_, j) => j !== i)));
-                  }}
-                >
-                  消す
-                </button>
+                <DeleteButton onDelete={() => report(saveAttempts(uid, setId, pid, list.filter((_, j) => j !== i)))} />
               </li>
             ))}
           </ul>
@@ -1139,7 +1119,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : !panes ? (
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
-          <p className="muted ks-locked">解答と分析は、「採点」を押して点数を付けるときに開きます。</p>
+          <p className="muted ks-locked">解答と分析は、「採点する」を押して点数を付けるときに開きます。</p>
         ) : panes[tab].length ? (
           tab === 'q' ? (
             <InkArea ink={ink}>
@@ -1180,10 +1160,10 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         />
       )}
 
-      <nav className="row ks-pn" aria-label="前の問題">
+      <nav className="row ks-pn" aria-label="前の問">
         {at > 0 && (
           <a className="btn small" href={link(order[at - 1])}>
-            ← 前の問題
+            ← 前の問
           </a>
         )}
       </nav>

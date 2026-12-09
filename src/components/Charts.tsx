@@ -150,7 +150,8 @@ function columnPath(x: number, y: number, w: number, h: number, r: number) {
 export function ForecastChart({ values, labels, titles }: { values: number[]; labels: string[]; titles: string[] }) {
   const { bind, node } = useTooltip();
   const [ref, boxWidth] = useWidth<HTMLDivElement>(320);
-  const W = Math.min(560, Math.max(240, boxWidth));
+  // 枠の幅いっぱいに広げる（左に寄せない）
+  const W = Math.max(240, boxWidth);
   const H = 150;
   const top = 18;
   const bottom = 24;

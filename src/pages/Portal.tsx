@@ -59,7 +59,7 @@ export const PAGES: PortalPage[] = [
   { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
   // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。プレーヤーはサイトに移した（listen/。docs/LISTEN.md。音声と設問は暗号化）。
   // 羅針盤と同じく自分で使うページなので、入口は管理者にだけ出す
-  { title: 'リスニング プレーヤー', href: './listen/', icon: 'listen', group: 'リスニング', admin: true },
+  { title: '東大リスニング', href: './listen/', icon: 'listen', group: 'リスニング', admin: true },
   // キムタツSuper 復習ノート（アーティファクト）の入口は外した（本人の希望・2026-12-09「Super復習ノートいらんから消して」）
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
@@ -389,7 +389,11 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         <a className="brand" href="#/">
           勉強ホーム
         </a>
+        {/* 上の帯は暗記カードの画面（CardApp）と同じ「ホーム｜管理」 */}
         <nav className="nav">
+          <a href="#/" aria-current="page">
+            ホーム
+          </a>
           {isAdmin && <a href="#/admin/members">管理</a>}
         </nav>
       </header>
@@ -401,7 +405,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
                 '今日は共通テスト'
               ) : (
                 <>
-                  共通テストまで <b>{days}</b> 日
+                  共通テストまで あと<b>{days}</b>日
                 </>
               )}
             </span>
