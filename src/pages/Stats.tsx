@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AiReport } from '../components/AiReport';
 import { ForecastChart, Heatmap, MasteryBars, type MasteryRow } from '../components/Charts';
 import { addDays, dayKey, formatDayJa, parseYmd } from '../lib/dates';
 import { plainText } from '../lib/render';
@@ -66,6 +67,16 @@ export function Stats() {
   const last30 = Array.from({ length: 30 }, (_, i) => d.act[addDays(today, -i)]?.n ?? 0);
   const studiedDays = last30.filter((n) => n > 0).length;
   const allAnswers = Object.values(d.act).reduce((n, a) => n + a.n, 0);
+  const again30 = Array.from({ length: 30 }, (_, i) => d.act[addDays(today, -i)]?.a ?? 0).reduce((a, b) => a + b, 0);
+  const aiCards = {
+    streak: streakOf(d.act, today),
+    allAnswers,
+    days30: studiedDays,
+    n30: last30.reduce((a, b) => a + b, 0),
+    again30,
+    rows: rows.map((r) => ({ name: r.name, total: r.total, learning: r.learning, mature: r.mature })),
+    weak: weakSets.map((g) => ({ name: `${d.subjectName(g.s)} › ${d.unitName(g.s, g.u)}`, cards: g.cards.length })),
+  };
 
   return (
     <div className="stack">
@@ -156,6 +167,8 @@ export function Stats() {
           ))
         )}
       </section>
+
+      <AiReport uid={d.uid} date={today} cards={aiCards} />
     </div>
   );
 }
