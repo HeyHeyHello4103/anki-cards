@@ -50,7 +50,7 @@ function getKey(uid: string, fresh = false): Promise<CryptoKey> {
   return keyP;
 }
 
-async function fetchPlain(uid: string, path: string): Promise<ArrayBuffer> {
+export async function fetchPlain(uid: string, path: string): Promise<ArrayBuffer> {
   const res = await fetch(path, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`データを読み込めませんでした（${res.status}）`);
   const body = await res.arrayBuffer();

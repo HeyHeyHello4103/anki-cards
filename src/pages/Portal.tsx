@@ -53,6 +53,8 @@ export const PAGES: PortalPage[] = [
   { title: '古文単語330 復習カード', href: './kobun330/', icon: 'cards', group: '暗記カード' },
   // 地理プリント一問一答・生産品の特徴・国の特徴・統計の指標（docs/CHIRI.md）
   { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
+  // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
+  { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
 ];
