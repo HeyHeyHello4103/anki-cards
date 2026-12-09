@@ -57,16 +57,10 @@ export const PAGES: PortalPage[] = [
   { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
   // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
   { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
-  // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。どちらも claude.ai のアーティファクトで、本人しか開けないので管理者にだけ出す。
-  // 音声（東大第3問・市販教材）は公開リポジトリに置かないため、サイトには入口だけを置く。記録は今のところアーティファクト側（ブラウザ内）に残る
-  {
-    title: 'リスニング プレーヤー',
-    href: 'https://claude.ai/artifact/HjJF9jHqzskQ8bHYr34ZSU',
-    icon: 'listen',
-    group: 'リスニング',
-    admin: true,
-    external: true,
-  },
+  // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。プレーヤーはサイトに移した（listen/。docs/LISTEN.md。音声と設問は暗号化）。
+  // 羅針盤と同じく自分で使うページなので、入口は管理者にだけ出す
+  { title: 'リスニング プレーヤー', href: './listen/', icon: 'listen', group: 'リスニング', admin: true },
+  // 復習ノートは claude.ai のアーティファクトのまま（本人しか開けない）。新しいタブで開く
   {
     title: 'キムタツSuper 復習ノート',
     href: 'https://claude.ai/artifact/VQD7AjFncbHvWsQTSaXadQ',
