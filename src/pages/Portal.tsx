@@ -60,15 +60,7 @@ export const PAGES: PortalPage[] = [
   // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。プレーヤーはサイトに移した（listen/。docs/LISTEN.md。音声と設問は暗号化）。
   // 羅針盤と同じく自分で使うページなので、入口は管理者にだけ出す
   { title: 'リスニング プレーヤー', href: './listen/', icon: 'listen', group: 'リスニング', admin: true },
-  // 復習ノートは claude.ai のアーティファクトのまま（本人しか開けない）。新しいタブで開く
-  {
-    title: 'キムタツSuper 復習ノート',
-    href: 'https://claude.ai/artifact/VQD7AjFncbHvWsQTSaXadQ',
-    icon: 'listen',
-    group: 'リスニング',
-    admin: true,
-    external: true,
-  },
+  // キムタツSuper 復習ノート（アーティファクト）の入口は外した（本人の希望・2026-12-09「Super復習ノートいらんから消して」）
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
 ];
