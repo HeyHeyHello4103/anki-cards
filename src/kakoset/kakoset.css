@@ -84,8 +84,6 @@
 .ks-set {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 16px 18px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -93,12 +91,14 @@
 .ks-set:hover {
   border-color: var(--accent);
 }
+/* 枠の中のどこを押してもセットが開く（一覧には削除を置かないので、枠いっぱいがリンク） */
 .ks-set-a {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding: 16px 18px;
   color: inherit;
   text-decoration: none;
 }
@@ -108,6 +108,20 @@
 .ks-set-meta {
   font-size: 13px;
   color: var(--text-2);
+}
+
+/* セットの削除（セットの画面のいちばん下だけ。線で区切って、ほかの操作から離す） */
+.ks-del {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ks-del p {
+  margin: 0;
 }
 
 /* セットを作る */
