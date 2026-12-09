@@ -695,6 +695,7 @@ footer p{margin:0}
   }
 
   function renderView() {
+    if (view.name === 'kagi') { showKey(); return; }
     var d = view.name === 'detail';
     el.top.hidden = d;
     el.listView.hidden = d;
@@ -754,9 +755,29 @@ footer p{margin:0}
     var nb = el.detailView.querySelector('[data-dtab="' + ks[i] + '"]'); if (nb) nb.focus();
   });
 
+  // #kagi：この端末が覚えている鍵（開くたびに勉強ホームのログインで受け取っているもの）を表示してコピーできるようにする。
+  // データを足す作業（docs/RASHINBAN.md）でパソコンに鍵のファイルがないとき、鍵を写すため（本人の希望・2026-12-09）。
+  // このページを開ける人はすでに同じ鍵を持っているので、見せる相手は増えない。
+  function showKey() {
+    var k = '';
+    try { Object.keys(localStorage).forEach(function (n) { if (!k && n.indexOf('rashinban-key:') === 0) k = localStorage.getItem(n) || ''; }); } catch (e) {}
+    el.top.hidden = true; el.listView.hidden = true; el.detailView.hidden = false;
+    el.detailView.innerHTML = '<a class="back" href="#ichiran">← 一覧へ</a>' + (k
+      ? '<div class="empty"><p><strong>データの鍵</strong>（暗号化と復号に使う。人に見せない）</p><p><code id="kagiText" style="word-break:break-all;font-size:15px">' + esc(k) + '</code></p><p><button type="button" id="kagiCopy" class="jump">コピーする</button> <span id="kagiDone"></span></p></div>'
+      : '<p class="empty">この端末には鍵がまだありません。一度、羅針盤を開いてからもう一度どうぞ。</p>');
+    var b = document.getElementById('kagiCopy');
+    if (b) b.addEventListener('click', function () {
+      var done = document.getElementById('kagiDone');
+      (navigator.clipboard ? navigator.clipboard.writeText(k) : Promise.reject()).then(function () { done.textContent = 'コピーしました'; }, function () {
+        var r = document.createRange(); r.selectNodeContents(document.getElementById('kagiText'));
+        var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); done.textContent = '選んだので、コピーしてください';
+      });
+    });
+  }
   function route() {
     var h = '';
     try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ''; }
+    if (h === 'kagi') { view = { name: 'kagi', id: null }; showKey(); return; }
     var nv = h.indexOf('e-') === 0 ? { name: 'detail', id: h.slice(2) } : { name: 'list', id: null };
     var changed = nv.name !== view.name || nv.id !== view.id;
     if (changed && view.name === 'list' && nv.name === 'detail') listScroll = window.scrollY;
