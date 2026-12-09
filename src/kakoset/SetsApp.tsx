@@ -6,6 +6,8 @@ import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
+import { InkArea, InkTools, useInk } from './Ink';
+import { figItems, useFigWin } from './FigWin';
 import {
   daiList,
   defaultFull,
@@ -881,7 +883,7 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
       alive = false;
     };
   }, [uid, path]);
-  if (failed) return <p className="small muted">（{alt}を読み込めませんでした）</p>;
+  if (failed) return <p className="small muted ks-fig-err">（{alt}を読み込めませんでした）</p>;
   return src ? <img className="ks-fig" src={src} alt={alt} loading="lazy" /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
 }
 
@@ -931,6 +933,8 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   const tabsRef = useRef<HTMLDivElement>(null);
   // 原子量（化学）・数表（数学）：タイマーの帯の下に出して、画面についてくる（src/kakoset/RefPanel.tsx）
   const ref = useRefPanel(it ?? { id: pid, s: '' });
+  // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）
+  const ink = useInk(uid, setId, pid);
 
   useEffect(() => {
     setEntry(null);
@@ -949,6 +953,14 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   }, [uid, pid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const panes = useMemo(() => (entry ? panesOf(entry) : null), [entry]);
+  // 問題の図を動かせる小窓に出す（src/kakoset/FigWin.tsx）
+  const figs = useMemo(() => (panes ? figItems(panes.q) : []), [panes]);
+  const fig = useFigWin(uid, pid, figs, (i) => {
+    setTab('q');
+    requestAnimationFrame(() =>
+      document.querySelectorAll('.ks-inkwrap .ks-fig, .ks-inkwrap .ks-fig-wait, .ks-inkwrap .ks-fig-err')[i]?.scrollIntoView({ block: 'center' }),
+    );
+  });
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   const back = (
@@ -1006,6 +1018,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
             リセット
           </button>
           <span className="spacer" />
+          {fig.button}
           {ref.button}
           {!form && (
             <button type="button" className="btn small primary" onClick={() => openForm(null)}>
@@ -1014,7 +1027,9 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           )}
         </div>
         {ref.panel}
+        {tab === 'q' && panes && panes.q.length > 0 && <InkTools ink={ink} />}
       </div>
+      {fig.win}
 
       {list.length > 0 && (
         <section className="panel ks-recs">
@@ -1042,6 +1057,20 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                 )}
                 {a.m && <span className="ks-rec-m">{a.m}</span>}
                 <span className="spacer" />
+                {ink.arch.includes(i + 1) && (
+                  <button
+                    type="button"
+                    className="link-btn small"
+                    aria-pressed={ink.viewN === i + 1}
+                    title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
+                    onClick={() => {
+                      setTab('q');
+                      ink.view(ink.viewN === i + 1 ? null : i + 1);
+                    }}
+                  >
+                    書き込み
+                  </button>
+                )}
                 <button type="button" className="link-btn small" onClick={() => openForm(i)}>
                   直す
                 </button>
@@ -1062,6 +1091,22 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
             <input type="checkbox" checked={redo} onChange={(e) => report(setRedo(uid, setId, pid, e.target.checked))} />
             <span>もう一度解く</span>
           </label>
+          {ink.hasInk && ink.viewN == null && !ink.arch.includes(list.length) && (
+            <p className="row small ks-fresh">
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  ink.archive(list.length);
+                  timer.reset();
+                  setTab('q');
+                }}
+              >
+                白紙から解き直す
+              </button>
+              <span className="muted">今の書き込みを{list.length}回目のものとしてしまい、白紙にします（上の「書き込み」から見られます）。</span>
+            </p>
+          )}
         </section>
       )}
 
@@ -1092,11 +1137,21 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : tab !== 'q' && !revealed ? (
           <p className="muted ks-locked">解答と分析は、「採点」を押して点数を付けるときに開きます。</p>
         ) : panes[tab].length ? (
-          <div className="ks-secs">
-            {panes[tab].map((p, i) => (
-              <PaneView key={i} uid={uid} p={p} />
-            ))}
-          </div>
+          tab === 'q' ? (
+            <InkArea ink={ink}>
+              <div className="ks-secs">
+                {panes.q.map((p, i) => (
+                  <PaneView key={i} uid={uid} p={p} />
+                ))}
+              </div>
+            </InkArea>
+          ) : (
+            <div className="ks-secs">
+              {panes[tab].map((p, i) => (
+                <PaneView key={i} uid={uid} p={p} />
+              ))}
+            </div>
+          )
         ) : (
           <p className="muted">{tab === 'sol' ? 'この問題には解答がありません。' : tab === 'an' ? 'この問題には分析がありません。' : '問題文がありません。'}</p>
         )}

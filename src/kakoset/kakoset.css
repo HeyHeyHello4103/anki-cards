@@ -958,3 +958,177 @@
   line-height: 1.5;
   min-height: 120px;
 }
+
+/* 書き込み（src/kakoset/Ink.tsx）：問題文の欄に重ねる。道具はタイマーの帯の中（問題タブのときだけ） */
+.ks-inkwrap {
+  position: relative;
+}
+.ks-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.ks-inkwrap.write {
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ks-inkbar {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  gap: 6px 8px;
+}
+.ks-archbar {
+  font-size: 14px;
+  color: var(--warn-ink);
+}
+.ks-pens {
+  display: inline-flex;
+  gap: 4px;
+}
+.ks-sw {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.ks-sw i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.ks-sw.k i {
+  background: var(--text);
+}
+.ks-sw.r i {
+  background: #c8352b;
+}
+.ks-sw.b i {
+  background: #2a56a6;
+}
+.ks-sw.y i {
+  background: rgba(255, 212, 0, 0.85);
+  border-radius: 3px;
+  width: 18px;
+  height: 10px;
+}
+.ks-sw.e i {
+  background: none;
+  border: 2px solid var(--text-3);
+  border-radius: 3px;
+  width: 16px;
+  height: 12px;
+}
+.ks-sw[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text) inset;
+}
+.ks-inkst {
+  min-width: 0;
+}
+.ks-fresh {
+  margin: 8px 0 0;
+  gap: 6px 10px;
+}
+
+/* 図の小窓（src/kakoset/FigWin.tsx）：画面に止まっていて、上の帯をつかんで動かす・右下の角で幅を変える */
+.ks-figwin {
+  position: fixed;
+  z-index: 20;
+  left: 12px;
+  top: 12px;
+  width: 360px;
+  max-width: calc(100vw - 8px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.ks-fw-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ks-fw-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ks-fw-ttl {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 6px;
+  color: var(--text-2);
+}
+.ks-fw-t,
+.ks-fw-b {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-2);
+  padding: 2px 8px;
+  min-height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ks-fw-t[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.ks-fw-x {
+  font-size: 16px;
+  line-height: 1;
+}
+.ks-fw-body {
+  padding: 6px;
+  background: #fff;
+}
+.ks-fw-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(85vh - 50px);
+  object-fit: contain;
+}
+.ks-fw-wait {
+  height: 140px;
+  background: var(--surface-2);
+  border-radius: 6px;
+}
+.ks-fw-rs {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--text-3) 50%, var(--text-3) 58%, transparent 58%, transparent 70%, var(--text-3) 70%, var(--text-3) 78%, transparent 78%);
+}

@@ -1,0 +1,609 @@
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  anchorStroke,
+  INK_MAX,
+  inkSize,
+  offsetOf,
+  PEN_COLOR,
+  PEN_NAME,
+  PEN_WIDTH,
+  PENS,
+  PW,
+  touches,
+  type Pen,
+  type Stroke,
+  type Tool,
+} from './ink';
+import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
+
+/**
+ * 問題文への書き込み（手書き）。共通テスト過去問演習のサイトの書き込みと同じ使い勝手（本人の希望・2026-12-09）。
+ * - 「読む」：ペン（Apple Pencil など）だけが書ける。指とマウスはふつうにスクロール・選択
+ * - 「書く」：指・マウスでも書ける（その間、問題文の上では指でスクロールしない）
+ * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
+ * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
+ * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。
+ * 読む・書くと選んだペンは、この端末だけに覚える（localStorage の ks:pmode・ks:pen）。
+ */
+
+const LS = { mode: 'ks:pmode', pen: 'ks:pen' } as const;
+type Mode = 'read' | 'write';
+const TOOLS: Tool[] = [...PENS, 'e'];
+
+/** 書き込みを段落に結びつけるときの段落（見出し・段落・図）。上から順に並ぶ */
+const ANCHORS = '.ks-sec-h, .ks-sec-b > *, .ks-fig, .ks-fig-wait, .ks-fig-err';
+
+function lsGet<T>(key: string, ok: (v: unknown) => v is T, init: T): T {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null') as unknown;
+    return ok(v) ? v : init;
+  } catch {
+    return init;
+  }
+}
+function lsSet(key: string, v: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    // 覚えておけなくても、この画面のあいだは動く
+  }
+}
+const isMode = (v: unknown): v is Mode => v === 'read' || v === 'write';
+const isTool = (v: unknown): v is Tool => typeof v === 'string' && (TOOLS as string[]).includes(v);
+
+function strokePath(ctx: CanvasRenderingContext2D, p: number[], dy: number) {
+  ctx.beginPath();
+  ctx.moveTo(p[0], p[1] + dy);
+  if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1] + dy);
+  for (let i = 2; i < p.length - 2; i += 2) {
+    const mx = (p[i] + p[i + 2]) / 2;
+    const my = (p[i + 1] + p[i + 3]) / 2 + dy;
+    ctx.quadraticCurveTo(p[i], p[i + 1] + dy, mx, my);
+  }
+  if (p.length > 2) ctx.lineTo(p[p.length - 2], p[p.length - 1] + dy);
+}
+
+/** 線の太さ（座標の単位）。狭い画面でも細くなりすぎないよう、ペンは 1.6px より細くしない */
+const lineW = (c: Pen, w: number, cssWidth: number) => (c === 'y' ? w : Math.max(w, (1.6 * PW) / (cssWidth || PW)));
+
+function drawOne(ctx: CanvasRenderingContext2D, c: Pen, w: number, p: number[], dy: number, ink: string) {
+  ctx.save();
+  ctx.lineCap = c === 'y' ? 'butt' : 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = c === 'k' ? ink : PEN_COLOR[c];
+  ctx.lineWidth = w;
+  strokePath(ctx, p, dy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
+
+export type InkCtl = ReturnType<typeof useInk>;
+
+export function useInk(uid: string, setId: string, pid: string) {
+  const id = inkId(setId, pid);
+  const [mode, setModeS] = useState<Mode>(() => lsGet(LS.mode, isMode, 'read'));
+  const [tool, setToolS] = useState<Tool>(() => lsGet(LS.pen, isTool, 'k'));
+  const [status, setStatus] = useState('');
+  const [arch, setArch] = useState<number[]>([]);
+  const [viewN, setViewN] = useState<number | null>(null);
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  const st = useRef({
+    id,
+    strokes: [] as Stroke[],
+    view: null as Stroke[] | null,
+    undo: [] as Stroke[][],
+    redo: [] as Stroke[][],
+    dirty: false,
+    timer: 0 as ReturnType<typeof setTimeout> | 0,
+    wrap: null as HTMLDivElement | null,
+    canvas: null as HTMLCanvasElement | null,
+    live: null as Live | null,
+    penDown: false,
+    mode,
+    tool,
+    tok: 0,
+  });
+  st.current.mode = mode;
+  st.current.tool = tool;
+
+  /* ---------- 描く ---------- */
+  const tops = useCallback((): number[] => {
+    const w = st.current.wrap;
+    if (!w) return [];
+    const r = w.getBoundingClientRect();
+    const u = PW / (r.width || 1);
+    return [...w.querySelectorAll<HTMLElement>(ANCHORS)].map((el) => (el.getBoundingClientRect().top - r.top) * u);
+  }, []);
+
+  const sizeCanvas = useCallback(() => {
+    const { wrap, canvas } = st.current;
+    if (!wrap || !canvas) return;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w * h * dpr * dpr > 6e6) dpr = Math.sqrt(6e6 / (w * h)); // 長い問題でも重くなりすぎないように
+    const cw = Math.max(1, Math.round(w * dpr));
+    const ch = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+  }, []);
+
+  const redraw = useCallback(() => {
+    const { wrap, canvas, view, strokes, live } = st.current;
+    if (!wrap || !canvas) return;
+    sizeCanvas();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const s = canvas.width / PW;
+    const ts = tops();
+    const ink = getComputedStyle(wrap).getPropertyValue('--text').trim() || PEN_COLOR.k;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const list = view ?? strokes;
+    // 蛍光ペンを先に（ほかの線の下に）
+    const cw = wrap.clientWidth;
+    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, x.p, offsetOf(x, ts), ink);
+    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), x.p, offsetOf(x, ts), ink);
+    if (live && !live.erase) live.base = null;
+  }, [sizeCanvas, tops]);
+
+  const drawLive = useCallback(() => {
+    const { canvas, live, wrap } = st.current;
+    if (!canvas || !live || live.erase || !wrap) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    if (!live.base) {
+      // 書き始めたときの絵をとっておき、その上に今の線だけを描き直す
+      const b = document.createElement('canvas');
+      b.width = canvas.width;
+      b.height = canvas.height;
+      b.getContext('2d')?.drawImage(canvas, 0, 0);
+      live.base = b;
+    }
+    const s = canvas.width / PW;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(live.base, 0, 0);
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const ink = getComputedStyle(wrap).getPropertyValue('--text').trim() || PEN_COLOR.k;
+    drawOne(ctx, live.c, lineW(live.c, PEN_WIDTH[live.c], wrap.clientWidth), live.p, 0, ink);
+  }, []);
+
+  /* ---------- 保存 ---------- */
+  const flush = useCallback(() => {
+    const S = st.current;
+    if (S.timer) clearTimeout(S.timer);
+    S.timer = 0;
+    if (!S.dirty) return;
+    if (inkSize(S.strokes) > INK_MAX) {
+      setStatus('書き込みが多すぎて保存できません。一部を消してください');
+      return;
+    }
+    S.dirty = false;
+    const myId = S.id;
+    setStatus('書き込みを保存しています');
+    saveInk(uid, myId, S.strokes).then(
+      () => st.current.id === myId && !st.current.dirty && setStatus('書き込みを保存しました'),
+      (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + (e.message || e)),
+    );
+  }, [uid]);
+
+  const changed = useCallback(
+    (before: Stroke[]) => {
+      const S = st.current;
+      S.undo.push(before);
+      if (S.undo.length > 80) S.undo.shift();
+      S.redo = [];
+      S.dirty = true;
+      setStatus('書き込みの保存待ち');
+      if (S.timer) clearTimeout(S.timer);
+      S.timer = setTimeout(flush, 900);
+      bump();
+    },
+    [flush],
+  );
+
+  const setStrokes = useCallback(
+    (next: Stroke[]) => {
+      const before = st.current.strokes;
+      st.current.strokes = next;
+      changed(before);
+      redraw();
+    },
+    [changed, redraw],
+  );
+
+  const undo = useCallback(() => {
+    const S = st.current;
+    if (S.view || !S.undo.length) return;
+    S.redo.push(S.strokes);
+    S.strokes = S.undo.pop() ?? [];
+    S.dirty = true;
+    if (S.timer) clearTimeout(S.timer);
+    S.timer = setTimeout(flush, 900);
+    setStatus('書き込みの保存待ち');
+    bump();
+    redraw();
+  }, [flush, redraw]);
+  const redo = useCallback(() => {
+    const S = st.current;
+    if (S.view || !S.redo.length) return;
+    S.undo.push(S.strokes);
+    S.strokes = S.redo.pop() ?? [];
+    S.dirty = true;
+    if (S.timer) clearTimeout(S.timer);
+    S.timer = setTimeout(flush, 900);
+    setStatus('書き込みの保存待ち');
+    bump();
+    redraw();
+  }, [flush, redraw]);
+
+  /* ---------- 問題が変わったら読み込む（前の問題の書き途中は先に保存） ---------- */
+  useEffect(() => {
+    const S = st.current;
+    S.id = id;
+    S.strokes = [];
+    S.view = null;
+    S.undo = [];
+    S.redo = [];
+    S.dirty = false;
+    S.live = null;
+    setViewN(null);
+    setArch([]);
+    setStatus('');
+    bump();
+    redraw();
+    let alive = true;
+    loadInk(uid, id).then(
+      (d) => {
+        if (!alive || st.current.dirty || st.current.undo.length) return; // 読み込む前に書き始めていたら、そちらを残す
+        st.current.strokes = d.s;
+        setArch(d.arch);
+        bump();
+        redraw();
+      },
+      (e: Error) => alive && setStatus('書き込みを読み込めませんでした：' + (e.message || e)),
+    );
+    return () => {
+      alive = false;
+      flush();
+    };
+  }, [uid, id, flush, redraw]);
+
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHide);
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHide);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [flush, undo, redo]);
+
+  /* ---------- ペンの操作（問題文の欄に付ける） ---------- */
+  const attach = useCallback(
+    (wrap: HTMLDivElement, canvas: HTMLCanvasElement) => {
+      const S = st.current;
+      S.wrap = wrap;
+      S.canvas = canvas;
+      const pt = (e: PointerEvent): [number, number] => {
+        const r = wrap.getBoundingClientRect();
+        const u = PW / (r.width || 1);
+        return [(e.clientX - r.left) * u, (e.clientY - r.top) * u];
+      };
+      const eraseAt = (p: [number, number]) => {
+        const L = S.live;
+        if (!L) return;
+        const kept = S.strokes.filter((x) => !touches(x, L.tops, p));
+        if (kept.length !== S.strokes.length) {
+          S.strokes = kept;
+          redraw();
+        }
+      };
+      const cancel = () => {
+        const L = S.live;
+        S.live = null;
+        if (L?.erase && L.before.length !== S.strokes.length) changed(L.before);
+        redraw();
+      };
+      const down = (e: PointerEvent) => {
+        if (S.view || e.button > 0) return;
+        if (e.pointerType === 'touch' && S.live) {
+          cancel(); // 2本目の指：書くのをやめる（拡大・スクロールのため）
+          return;
+        }
+        const pen = e.pointerType === 'pen';
+        if (S.mode === 'read' && !pen) return;
+        if (e.pointerType === 'touch' && S.penDown) return; // ペンで書いている間は、手のひらを無視
+        e.preventDefault();
+        try {
+          wrap.setPointerCapture(e.pointerId);
+        } catch {
+          // つかめなくても書ける
+        }
+        if (pen) S.penDown = true;
+        const p = pt(e);
+        const erase = S.tool === 'e';
+        S.live = { id: e.pointerId, erase, before: S.strokes, tops: tops(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
+        if (erase) eraseAt(p);
+        else drawLive();
+      };
+      const move = (e: PointerEvent) => {
+        const L = S.live;
+        if (!L || e.pointerId !== L.id) return;
+        const evs = e.getCoalescedEvents?.() ?? [e];
+        for (const ev of evs.length ? evs : [e]) {
+          const p = pt(ev);
+          if (L.erase) {
+            eraseAt(p);
+            continue;
+          }
+          const n = L.p.length;
+          const dx = p[0] - L.p[n - 2];
+          const dy = p[1] - L.p[n - 1];
+          if (dx * dx + dy * dy < 16) continue;
+          L.p.push(Math.round(p[0]), Math.round(p[1]));
+        }
+        if (!L.erase) drawLive();
+      };
+      const up = (e: PointerEvent) => {
+        const L = S.live;
+        if (e.pointerType === 'pen') S.penDown = false;
+        if (!L || e.pointerId !== L.id) return;
+        S.live = null;
+        if (L.erase) {
+          if (L.before.length !== S.strokes.length) changed(L.before);
+          return;
+        }
+        const before = S.strokes;
+        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops)];
+        changed(before);
+        redraw();
+      };
+      const cancelEv = (e: PointerEvent) => {
+        if (e.pointerType === 'pen') S.penDown = false;
+        if (S.live && e.pointerId === S.live.id) cancel();
+      };
+      // 「読む」のとき：ペンで書いている間は、画面がスクロールしないように
+      const stylus = (e: TouchEvent) => {
+        if (S.mode === 'write' || S.view) return;
+        for (const t of Array.from(e.touches)) {
+          if ((t as Touch & { touchType?: string }).touchType === 'stylus') {
+            e.preventDefault();
+            return;
+          }
+        }
+      };
+      // 「書く」のとき：問題文の中のボタン（図の文字での説明の箱など）は開け閉めしない
+      const click = (e: MouseEvent) => {
+        if (S.mode === 'write' && !S.view) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      };
+      let raf = 0;
+      const later = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!S.live) redraw();
+        });
+      };
+      const ro = new ResizeObserver(later);
+      ro.observe(wrap);
+      wrap.addEventListener('load', later, true); // 図が読み込まれて段落が動いたら描き直す
+      wrap.addEventListener('pointerdown', down);
+      wrap.addEventListener('pointermove', move);
+      wrap.addEventListener('pointerup', up);
+      wrap.addEventListener('pointercancel', cancelEv);
+      wrap.addEventListener('touchstart', stylus, { passive: false });
+      wrap.addEventListener('touchmove', stylus, { passive: false });
+      wrap.addEventListener('click', click, true);
+      redraw();
+      return () => {
+        if (raf) cancelAnimationFrame(raf);
+        ro.disconnect();
+        if (S.live) cancel();
+        wrap.removeEventListener('load', later, true);
+        wrap.removeEventListener('pointerdown', down);
+        wrap.removeEventListener('pointermove', move);
+        wrap.removeEventListener('pointerup', up);
+        wrap.removeEventListener('pointercancel', cancelEv);
+        wrap.removeEventListener('touchstart', stylus);
+        wrap.removeEventListener('touchmove', stylus);
+        wrap.removeEventListener('click', click, true);
+        if (S.wrap === wrap) {
+          S.wrap = null;
+          S.canvas = null;
+        }
+      };
+    },
+    [changed, drawLive, redraw, tops],
+  );
+
+  /* ---------- 前の回の書き込み ---------- */
+  /** 今の書き込みを n 回目としてしまい、白紙にする */
+  const archive = (n: number) => {
+    const S = st.current;
+    if (S.view) return;
+    if (S.timer) clearTimeout(S.timer);
+    S.timer = 0;
+    const s = S.strokes;
+    S.strokes = [];
+    S.undo = [];
+    S.redo = [];
+    S.dirty = false;
+    setArch((a) => [...new Set([...a, n])].sort((x, y) => x - y));
+    setStatus(`${n}回目の書き込みをしまいました`);
+    bump();
+    redraw();
+    const myId = S.id;
+    archiveInk(uid, myId, n, s).catch((e: Error) => {
+      if (st.current.id === myId) setStatus('書き込みをしまえませんでした：' + (e.message || e));
+    });
+  };
+  /** n 回目の書き込みを読むだけで出す（null で今の書き込みに戻る） */
+  const view = (n: number | null) => {
+    const S = st.current;
+    const tok = ++S.tok;
+    if (n == null) {
+      S.view = null;
+      setViewN(null);
+      redraw();
+      return;
+    }
+    flush();
+    S.view = [];
+    setViewN(n);
+    redraw();
+    loadArchive(uid, S.id, n).then(
+      (s) => {
+        if (st.current.tok !== tok) return;
+        st.current.view = s;
+        redraw();
+      },
+      (e: Error) => st.current.tok === tok && setStatus('前の書き込みを読み込めませんでした：' + (e.message || e)),
+    );
+  };
+
+  const setMode = (m: Mode) => {
+    setModeS(m);
+    lsSet(LS.mode, m);
+  };
+  const setTool = (t: Tool) => {
+    setToolS(t);
+    lsSet(LS.pen, t);
+    if (mode !== 'write') setMode('write'); // ペンを選んだら「書く」に（共通テスト過去問演習と同じ）
+  };
+  const clearAll = () => {
+    if (st.current.view || !st.current.strokes.length) return;
+    setStrokes([]);
+  };
+
+  return {
+    mode,
+    tool,
+    status,
+    arch,
+    viewN,
+    hasInk: st.current.strokes.length > 0,
+    canUndo: !viewN && st.current.undo.length > 0,
+    canRedo: !viewN && st.current.redo.length > 0,
+    setMode,
+    setTool,
+    undo,
+    redo,
+    clearAll,
+    archive,
+    view,
+    attach,
+  };
+}
+
+/** 問題文の欄。この上に書き込みを重ねる */
+export function InkArea({ ink, children }: { ink: InkCtl; children: ReactNode }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { attach } = ink;
+  useEffect(() => {
+    if (!wrap.current || !canvas.current) return;
+    return attach(wrap.current, canvas.current);
+  }, [attach]);
+  return (
+    <div ref={wrap} className={'ks-inkwrap' + (ink.mode === 'write' && ink.viewN == null ? ' write' : '')}>
+      {children}
+      <canvas ref={canvas} className="ks-ink" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** 書き込みの道具（タイマーの帯の中、問題タブのときだけ） */
+export function InkTools({ ink }: { ink: InkCtl }) {
+  const [arm, setArm] = useState(false);
+  useEffect(() => {
+    if (!arm) return;
+    const t = setTimeout(() => setArm(false), 3000);
+    return () => clearTimeout(t);
+  }, [arm]);
+  if (ink.viewN != null)
+    return (
+      <div className="row ks-inkbar ks-archbar" role="status">
+        <span>{ink.viewN}回目の書き込みを表示中（読むだけ）</span>
+        <span className="spacer" />
+        <button type="button" className="btn small" onClick={() => ink.view(null)}>
+          今の書き込みに戻る
+        </button>
+      </div>
+    );
+  return (
+    <div className="row ks-inkbar" role="toolbar" aria-label="書き込みの道具">
+      <div className="ks-seg" role="group" aria-label="モード">
+        <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="ペン（Apple Pencil など）だけで書く。指とマウスはスクロール">
+          読む
+        </button>
+        <button type="button" aria-pressed={ink.mode === 'write'} onClick={() => ink.setMode('write')} title="指・マウスでも書く">
+          書く
+        </button>
+      </div>
+      <div className="ks-pens" role="group" aria-label="ペン">
+        {TOOLS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={'ks-sw ' + t}
+            aria-pressed={ink.tool === t}
+            aria-label={PEN_NAME[t]}
+            title={PEN_NAME[t]}
+            onClick={() => ink.setTool(t)}
+          >
+            <i />
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className={'btn small' + (arm ? ' danger' : '')}
+        disabled={!ink.hasInk}
+        onClick={() => {
+          if (!arm) return setArm(true);
+          setArm(false);
+          ink.clearAll();
+        }}
+      >
+        {arm ? '本当に消す' : '全部消す'}
+      </button>
+      <button type="button" className="btn small" disabled={!ink.canUndo} onClick={ink.undo} title="一つ前に戻る（Ctrl+Z）" aria-label="一つ前に戻る">
+        ↶
+      </button>
+      <button type="button" className="btn small" disabled={!ink.canRedo} onClick={ink.redo} title="一つ先に進む（Ctrl+Shift+Z）" aria-label="一つ先に進む">
+        ↷
+      </button>
+      {ink.status && (
+        <span className="small muted ks-inkst" aria-live="polite">
+          {ink.status}
+        </span>
+      )}
+    </div>
+  );
+}
