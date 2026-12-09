@@ -270,19 +270,29 @@ h3 {
   flex-direction: column;
   gap: 10px;
 }
-.portal {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+/* 入口の幅は、どの列でも同じにする（本人の希望・2026-12-09「タブの横幅揃えて」）。
+   スライドする列で次の入口が少しのぞく幅（PC は 2.3 枚分、スマホは 80%）に、入りきる列・スライドしない列もそろえる。
+   入りきる列は右があくが、入口の幅と左端はどの列もそろう */
+.portal-home {
+  --portal-tile-w: calc((100% - 28px) / 2.3);
 }
 @media (max-width: 520px) {
-  .portal {
-    grid-template-columns: minmax(0, 1fr);
+  .portal-home {
+    --portal-tile-w: 80%;
   }
 }
-/* 横にスライドして見る列（問題演習・暗記カード。本人の希望・2026-12-06／2026-12-09）。次の入口が少しのぞく幅にして、止まる位置をそろえる */
-.portal.slide {
+.portal {
   display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.portal > .portal-tile {
+  flex: 0 0 var(--portal-tile-w);
+  min-width: 0;
+}
+/* 横にスライドして見る列（問題演習・暗記カード・リスニング。本人の希望・2026-12-06／2026-12-09）。止まる位置をそろえる */
+.portal.slide {
+  flex-wrap: nowrap;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -296,25 +306,7 @@ h3 {
   display: none;
 }
 .portal.slide > .portal-tile {
-  flex: 0 0 calc((100% - 28px) / 2.3);
   scroll-snap-align: start;
-}
-@media (max-width: 520px) {
-  .portal.slide > .portal-tile {
-    flex-basis: 80%;
-  }
-}
-/* 入りきる列はスライドさせず、ほかの列と同じ幅で並べる（PC は2等分、スマホは1つなら全幅）。
-   どの列でも入口の幅と右端がそろい、入りきらない列（暗記カード）だけ次がのぞく幅になる */
-@media (min-width: 521px) {
-  .portal.slide:not(:has(> :nth-child(3))) > .portal-tile {
-    flex-basis: calc((100% - 14px) / 2);
-  }
-}
-@media (max-width: 520px) {
-  .portal.slide:not(:has(> :nth-child(2))) > .portal-tile {
-    flex-basis: 100%;
-  }
 }
 /* ‹ › は列の上に行を足さず、列の左右の端に重ねる（列と列の間をどこも同じにする） */
 .portal-group-head {
@@ -451,6 +443,7 @@ h3 {
 .portal-tile b {
   font-size: 17px;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .portal-icon {
   width: 44px;
