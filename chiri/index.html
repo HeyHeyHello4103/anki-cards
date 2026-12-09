@@ -35,6 +35,7 @@
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
 <script type="module" src="/src/chiri/bridge.ts"></script>
+<script type="module" src="/src/lib/pageVersion.ts"></script>
 <style>
 /* レイアウトは「和文英訳 復習カード」と同じ：上にデッキ（3群）、中央に1枚のカード、下に3段階の自己評価 */
 :root{
@@ -655,7 +656,9 @@ function senseState(c){
   const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
   const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
   const open = recs.map(r => mode !== "due" || !r || r.due <= now);
-  if (!open.some(Boolean)) open.fill(true);
+  /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い項目だけ評価する。
+     さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
+  if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? r.due : 0)); recs.forEach((r, i) => { open[i] = (r ? r.due : 0) <= md; }); }
   return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
@@ -671,11 +674,14 @@ function paintSense(i){
   b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
   b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
 }
-/* タップ・クリック・数字キー：×と評価前（＝記録すると○）を切りかえる */
+/* タップ・クリック・数字キー：×と✓（わかった）を切りかえる。評価前の項目は×になる。
+   ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。和文英訳と同じ直し・2026-12-09）。
+   キー操作の位置もその項目に移し、続けてD・Aで付け直せるようにする */
 function toggleSense(i){
   if (!msCard || msCard.done || !msCard.open[i]) return;
-  if (msCard.x.has(i)) msCard.x.delete(i); else { msCard.x.add(i); msCard.ok.delete(i); }
+  if (msCard.x.has(i)) { msCard.x.delete(i); msCard.ok.add(i); } else { msCard.x.add(i); msCard.ok.delete(i); }
   paintSense(i);
+  setCur(i);
 }
 function setCur(i){
   msCard.cur = i;
@@ -833,7 +839,14 @@ cardEl.onclick = e => {
   flip();
 };
 document.getElementById("gsub").onclick = submitSenses;
-cardEl.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } };
+/* 項目をクリックしたあと（ボタンにフォーカスが残っている）のスペース・Enterは何もしない。
+   答えが隠れたり、操作の位置と別の項目が切りかわったりしないように（和文英訳と同じ直し・2026-12-09） */
+cardEl.onkeydown = e => {
+  if (e.key !== " " && e.key !== "Enter") return;
+  e.preventDefault();
+  if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
+  flip();
+};
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
   SRS[sk(c)] = gradeRec(SRS[sk(c)], g, Date.now());

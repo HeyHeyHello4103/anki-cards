@@ -203,6 +203,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .tuse{font-family:var(--serif); font-size:16px; color:var(--ink)}
 /* 鉄壁の英和：意味ごとの○×（本人の希望・2026-12-03） */
 .ss{display:grid; gap:6px; margin-top:4px}
+#card, .sn{-webkit-tap-highlight-color:transparent}   /* 項目をタップするたびにカード全体が光らないように（地理と同じ直し） */
 .sn{display:flex; align-items:baseline; gap:10px; width:100%; text-align:left; padding:8px 12px; font-size:15px; line-height:1.6; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius)}
 .sn .mk{flex:none; width:1.1em; font-weight:700; color:var(--ink3)}
 .sn .sx{flex:1; min-width:0; overflow-wrap:anywhere}
