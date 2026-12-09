@@ -21,7 +21,7 @@ describe('勉強ホームの入口の分け方', () => {
 describe('勉強ホーム：横にスライドする列', () => {
   it('暗記カードは横にスライドして見る（ほかの分け方は今までどおり）', async () => {
     const { SLIDE_GROUPS } = await import('../src/pages/Portal');
-    expect([...SLIDE_GROUPS]).toEqual(['問題演習', '暗記カード']);
+    expect([...SLIDE_GROUPS]).toEqual(['問題演習', '暗記カード', 'リスニング']);
   });
 });
 
