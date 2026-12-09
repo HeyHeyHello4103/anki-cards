@@ -11,6 +11,8 @@ import { Portal } from './pages/Portal';
 const MainApp = lazy(() => import('./CardApp'));
 /** 過去問セット（#/sets。docs/KAKOSET.md）。カードのデータは読まない */
 const SetsApp = lazy(() => import('./kakoset/SetsApp'));
+/** まちがいカード（#/machigai。docs/MACHIGAI.md） */
+const MachigaiApp = lazy(() => import('./machigai/MachigaiApp'));
 
 function SetupNeeded() {
   return (
@@ -117,6 +119,12 @@ function Ready({ uid, name, isAdmin, children }: { uid: string; name: string; is
     return (
       <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
         <SetsApp uid={uid} />
+      </Suspense>
+    );
+  if (route[0] === 'machigai')
+    return (
+      <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
+        <MachigaiApp uid={uid} />
       </Suspense>
     );
   return <>{children}</>;

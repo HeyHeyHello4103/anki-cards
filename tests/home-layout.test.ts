@@ -32,7 +32,7 @@ describe('勉強ホーム：並び', () => {
     const gs = portalGroups(true, sortPages(PAGES, order));
     expect(gs.map((g) => g.group)).toEqual(['問題演習', '暗記カード', '解説・資料']);
     expect(gs.flatMap((g) => g.pages)).toHaveLength(PAGES.length);
-    expect(gs.find((g) => g.group === '暗記カード')?.pages.map((p) => p.href)).toEqual(['./chiri/', './kobun330/', './wabun/']);
+    expect(gs.find((g) => g.group === '暗記カード')?.pages.map((p) => p.href)).toEqual(['#/machigai', './chiri/', './kobun330/', './wabun/']);
   });
 });
 

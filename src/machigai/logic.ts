@@ -1,0 +1,126 @@
+import { makeScheduler, previewNext, type Grade } from '../lib/scheduler';
+import type { SavedState } from '../lib/types';
+
+/**
+ * まちがいカード（#/machigai。docs/MACHIGAI.md）の形と計算。
+ *
+ * 流れ：共通テスト過去問演習で×を付けた「判断の根拠」の「カードにする」を押す
+ *   → 依頼が card_req（だれでも読める置き場）と本人の users/{uid}/mcard/main の reqs に入る
+ *   → 毎朝 AI が下書きを作り、public/machigai/drafts.json.bin（問題データの鍵で暗号化）に入れて公開する
+ *   → このページで下書きを見比べて「追加」（直してから追加もできる）か「使わない」
+ *   → 追加したカードは cards に入り、暗記カードと同じ間隔反復で出る。「変」を押すと直した下書きを頼める
+ */
+
+/** 根拠の出どころ（共通テスト過去問演習の設問と、根拠の番号） */
+export interface Src {
+  qid: string;
+  g: number;
+  ref: string;
+  /** 依頼したときの根拠の文 */
+  t: string;
+  /** 過去問演習でその問を開く URL の # 以降（q-<設問id> か b-<回>-<大問>） */
+  h?: string;
+}
+
+export interface Req extends Src {
+  kind: 'new' | 'bad';
+  at: number;
+  /** wait：下書き待ち・確かめ待ち、done：済み、drop：使わない・取り消した */
+  st: 'wait' | 'done' | 'drop';
+  /** kind が bad のとき、直すカード */
+  card?: string;
+  /** kind が bad のとき、変だと思った理由 */
+  why?: string;
+  /** 下書きのうち、追加・使わないを決めたもの（番号 → 'add' | 'no'） */
+  pick?: Record<string, 'add' | 'no'>;
+}
+
+export interface Card {
+  q: string;
+  a: string;
+  /** 補足（裏に小さく出す） */
+  n?: string;
+  src: Src;
+  at: number;
+  s?: SavedState;
+  /** 「変」の印（直した下書きを頼んでいる） */
+  bad?: { why: string; at: number; req: string };
+}
+
+export interface MDoc {
+  reqs: Record<string, Req>;
+  cards: Record<string, Card>;
+}
+
+export interface DraftCard {
+  q: string;
+  a: string;
+  n?: string;
+}
+
+export interface Draft {
+  /** 作った日（YYYY-MM-DD） */
+  at: string;
+  /** カードにしたもの。カードにしない（できない）ときは空で、why に理由 */
+  cards: DraftCard[];
+  why?: string;
+  /** 作るときに確かめたこと（答えが1つに決まるか・元の解説と食い違わないか など） */
+  chk?: string;
+  /** 元の問題の要点・正解など、見比べるための材料 */
+  p?: string;
+}
+
+export interface Drafts {
+  v: 1;
+  at: string;
+  drafts: Record<string, Draft>;
+}
+
+export const EMPTY: MDoc = { reqs: {}, cards: {} };
+
+/** 下書きの欄に出す依頼（新しい順） */
+export function waiting(d: MDoc): [string, Req][] {
+  return Object.entries(d.reqs)
+    .filter(([, r]) => r.st === 'wait')
+    .sort((a, b) => b[1].at - a[1].at);
+}
+
+/** 依頼のうち、下書きが届いているもの */
+export function readyCount(d: MDoc, dr: Drafts | null): number {
+  if (!dr) return 0;
+  return waiting(d).filter(([id]) => dr.drafts[id]).length;
+}
+
+/** 今出すカード（期限が来たもの。初めてのカードも含む）。期限の早い順 */
+export function dueCards(d: MDoc, now: number): [string, Card][] {
+  return Object.entries(d.cards)
+    .filter(([, c]) => !c.bad && (!c.s || c.s.due <= now))
+    .sort((a, b) => (a[1].s?.due ?? a[1].at) - (b[1].s?.due ?? b[1].at));
+}
+
+export function nextState(c: Card, g: Grade, now: number, examDate: string | null): SavedState {
+  return previewNext(makeScheduler(examDate, now), c.s, now)[g];
+}
+
+/** 依頼の下書きをすべて決め終えたか */
+export function allPicked(r: Req, dft: Draft): boolean {
+  return dft.cards.every((_, i) => r.pick?.[String(i)]);
+}
+
+/** 同じ設問・同じ根拠で、まだ済んでいない依頼があるか（同じものを二重に頼まない） */
+export function hasOpenReq(d: MDoc, qid: string, g: number): boolean {
+  return Object.values(d.reqs).some((r) => r.kind === 'new' && r.qid === qid && r.g === g && r.st === 'wait');
+}
+
+export function newId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+/** 保存した形を読む（足りないところは空に） */
+export function readDoc(x: unknown): MDoc {
+  const o = (x && typeof x === 'object' ? x : {}) as Partial<MDoc>;
+  return {
+    reqs: o.reqs && typeof o.reqs === 'object' ? o.reqs : {},
+    cards: o.cards && typeof o.cards === 'object' ? o.cards : {},
+  };
+}

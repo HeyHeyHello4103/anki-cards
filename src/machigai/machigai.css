@@ -1,0 +1,165 @@
+/* まちがいカード（#/machigai。docs/MACHIGAI.md）。色はサイトの変数だけを使う */
+.mc {
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+.mc-back {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--text-2);
+  text-decoration: none;
+  margin: 10px 0 -6px;
+}
+.mc-h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+}
+.mc-h2 {
+  margin: 8px 0 0;
+  font-size: 15px;
+}
+.mc-tabs.segmented.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.mc-n {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.mc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 180px;
+}
+.mc-card hr {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}
+.mc-q {
+  font-size: 17px;
+  line-height: 1.8;
+}
+.mc-a {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.8;
+}
+.mc-note {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.mc-src {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.mc-bad {
+  align-self: flex-end;
+}
+.mc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.mc-modal > .panel {
+  width: min(480px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+}
+.mc-why {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.mc-why label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mc-err {
+  color: var(--error-ink);
+  margin: 0;
+}
+.mc textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.mc-from {
+  padding: 8px 12px;
+  border-left: 3px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 6px;
+}
+.mc-from p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.mc-dc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.mc-face {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-face > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.mc-lab {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.mc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.mc-picked {
+  margin: 0;
+}
+.mc-wait p {
+  margin-top: 6px;
+}
+.mc-li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-li .mc-a {
+  font-size: 15px;
+}

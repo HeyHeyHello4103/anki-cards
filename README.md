@@ -7,6 +7,7 @@
 - 和文英訳 復習カード（`wabun/`）
 - 地理 一問一答カード（`chiri/`。[docs/CHIRI.md](docs/CHIRI.md)）
 - 古文単語330 復習カード（`kobun330/`。[docs/KOBUN330.md](docs/KOBUN330.md)）
+- まちがいカード（`#/machigai`。共通テスト過去問演習で×を付けた判断の根拠から AI が下書きを作り、確かめて追加する。[docs/MACHIGAI.md](docs/MACHIGAI.md)）
 - 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
@@ -56,6 +57,8 @@ Firestore のデータの置き方：
 | `users/{uid}/chiri/…` | 地理 一問一答カードの学習記録など（[docs/CHIRI.md](docs/CHIRI.md)） |
 | `users/{uid}/kobun330/…` | 古文単語330 復習カードの学習記録（[docs/KOBUN330.md](docs/KOBUN330.md)） |
 | `users/{uid}/home/layout` | 勉強ホームの入口の並びと名前（本人だけに効く。`src/lib/homeLayout.ts`） |
+| `users/{uid}/mcard/main` | まちがいカードの依頼とカード（[docs/MACHIGAI.md](docs/MACHIGAI.md)） |
+| `card_req/{id}` | まちがいカードの下書きの依頼（だれでも読める。名前などは入れない） |
 | `users/{uid}/kakoset/{セットの id}` | 過去問セット（問題の一覧・点数の記録。[docs/KAKOSET.md](docs/KAKOSET.md)） |
 
 書き込み回数を抑えるため、回答は5枚ごと（または20秒後・画面を離れたとき）にまとめて保存します。
