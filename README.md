@@ -12,6 +12,7 @@
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができます。自分の画面だけに効き、アカウントに保存します（`users/{uid}/home/layout`。`src/lib/homeLayout.ts`）。
+いちばん下の「要望を送る」で、サイトへの要望を送れます。届いた要望は自動では直さず、毎朝 AI が持ち主に1件ずつ確かめてから対応します（[docs/YOUBOU.md](docs/YOUBOU.md)）。
 暗記カード本体（セット一覧・統計・設定）はメニューに出していません。`#/cards` などで開けば今までどおり使え、カードと記録も残っています。
 ホーム画面に追加したアイコンは、範囲（manifest の `scope`）をサイト全体（`/`）にしているので、3つのページを同じ画面の中で行き来できます。
 
@@ -61,6 +62,7 @@ Firestore のデータの置き方：
 | `users/{uid}/mcard/main` | まちがいカードの依頼とカード（[docs/MACHIGAI.md](docs/MACHIGAI.md)） |
 | `card_req/{id}` | まちがいカードの下書きの依頼（だれでも読める。名前などは入れない） |
 | `users/{uid}/kakoset/{セットの id}` | 過去問セット（問題の一覧・点数の記録。[docs/KAKOSET.md](docs/KAKOSET.md)） |
+| `youbou/{id}` | 勉強ホームの「要望を送る」の要望（だれでも読める。名前などは入れない。[docs/YOUBOU.md](docs/YOUBOU.md)） |
 
 書き込み回数を抑えるため、回答は5枚ごと（または20秒後・画面を離れたとき）にまとめて保存します。
 

@@ -19,6 +19,7 @@ rules_version = '2';
 //   catalog/kakomon           … 古文単語330 復習カード（kobun330/）も、この鍵でカードを開く（docs/KOBUN330.md）
 //   users/{uid}/kobun330/…    … 古文単語330 復習カードの記録（ルールは users/{uid}/** のまま。変えていない）
 //   users/{uid}/home/layout   … 勉強ホームの入口の並びと名前（本人だけに効く。ルールは users/{uid}/** のまま。変えていない）
+//   youbou/{id}               … 勉強ホームの「要望を送る」の要望（利用者が送る、だれでも読める、管理者が済みにする・消す。docs/YOUBOU.md）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08 に追加）。
 service cloud.firestore {
@@ -70,6 +71,27 @@ service cloud.firestore {
     match /cards/{chunk} {
       allow read: if isMember();
       allow write: if isAdmin();
+    }
+
+    // 勉強ホームの「要望を送る」の要望（docs/YOUBOU.md。2026-12-10 に追加）。名前・メール・uid は入れない。
+    // 読むのはだれでも（毎朝、持ち主に確かめる AI がログインなしで読むため）。
+    // 送るのは利用者（決まった項目だけ・長さに上限）、済みにする（st だけ）・消すのは管理者
+    match /youbou/{id} {
+      allow read: if true;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['kind', 'page', 'text', 'at', 'st'])
+        && request.resource.data.keys().hasAll(['kind', 'page', 'text', 'at', 'st'])
+        && request.resource.data.kind in ['feature', 'fix', 'look', 'other']
+        && request.resource.data.page is string
+        && request.resource.data.page.size() >= 1 && request.resource.data.page.size() <= 40
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+        && request.resource.data.at == request.time
+        && request.resource.data.st == 'new';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+        && request.resource.data.st in ['new', 'done'];
+      allow delete: if isAdmin();
     }
 
     // 共通テスト過去問演習の「訂正」の報告（kyotsu-kakomon の docs/TEISEI.md）。名前・メール・uid は入れない。

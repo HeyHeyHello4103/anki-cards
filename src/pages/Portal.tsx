@@ -1,8 +1,10 @@
 import { signOut } from 'firebase/auth';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { YoubouSheet } from '../components/YoubouSheet';
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
+import { PAGE_ANY } from '../lib/youbou';
 import {
   move,
   NAME_MAX,
@@ -27,6 +29,7 @@ import {
  * 入口の幅はどの列でも同じ（本人の希望・2026-12-09「タブの横幅揃えて」。幅は styles.css の --portal-tile-w）。
  * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができる。
  * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
+ * いちばん下の「要望を送る」で、サイトへの要望を送れる（本人の希望・2026-12-10。docs/YOUBOU.md）。
  */
 
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
@@ -70,6 +73,15 @@ export const PAGES: PortalPage[] = [
 export function portalGroups(isAdmin: boolean, pages: PortalPage[] = PAGES) {
   const shown = pages.filter((p) => isAdmin || !p.admin);
   return GROUPS.map((g) => ({ group: g, pages: shown.filter((p) => p.group === g) })).filter((g) => g.pages.length > 0);
+}
+
+/** 要望の「どのページ」の選び肢（保存するのは元の名前）。決めない・勉強ホーム・見せている入口の順 */
+export function youbouPages(isAdmin: boolean, label: (p: PortalPage) => string = (p) => p.title) {
+  return [
+    { value: PAGE_ANY, label: PAGE_ANY },
+    { value: '勉強ホーム', label: '勉強ホーム' },
+    ...portalGroups(isAdmin).flatMap((g) => g.pages.map((p) => ({ value: p.title, label: label(p) }))),
+  ];
 }
 
 function TileIcon({ kind }: { kind: Icon }) {
@@ -231,6 +243,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
   const [drag, setDrag] = useState<Drag | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [youbou, setYoubou] = useState(false);
   const press = useRef<Press | null>(null);
   const suppressClick = useRef(false);
   /** メニューを開いた時刻。指を離した直後のクリックは、開いたばかりのメニューの背景に当たるので、そのあいだは閉じない */
@@ -457,6 +470,14 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           );
         })}
         <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更ができます（自分の画面だけ）</p>
+        {/* 要望を送る（本人の希望・2026-12-10。docs/YOUBOU.md）。表示・ログアウトと同じ並びの行 */}
+        <div className="row small muted portal-youbou">
+          <span>ほしい機能や、使いにくい所を送れます</span>
+          <span className="spacer" />
+          <button type="button" className="btn small" onClick={() => setYoubou(true)}>
+            要望を送る
+          </button>
+        </div>
         <ThemeRow />
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
@@ -513,6 +534,8 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           </div>
         </div>
       )}
+
+      <YoubouSheet open={youbou} onClose={() => setYoubou(false)} pages={youbouPages(isAdmin, (p) => nameOf(layout, p))} />
 
       {renamePage && (
         <div className="portal-sheet-bg" onClick={() => closeSoon() && setRenaming(null)}>
