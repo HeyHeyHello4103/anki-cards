@@ -552,7 +552,19 @@ async function pushRemote(){
   showSync(ok);
   if (dirty) { dirty = false; pushRemote(); }
 }
-function saveAll(){ lsSet(LSKEY, SRS); pushRemote(); }
+/* アカウントへの保存は、20枚ごと（または最初の未保存から1分後・画面を離れたとき）にまとめる。
+   1回の保存で、変わった文書ごとに「読む＋書く」が1回ずつかかるため（無料枠は1日 読み5万・書き2万。2026-12-09 本人の了承）。
+   端末（localStorage）にはすぐ保存するので、保存前に閉じても次に開いたときに送られる */
+const PUSH_EVERY = 20, PUSH_DELAY_MS = 60000;
+let pushT = null, unsent = 0;
+function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
+function saveAll(){
+  lsSet(LSKEY, SRS);
+  if (++unsent >= PUSH_EVERY) pushNow();
+  else if (!pushT) pushT = setTimeout(pushNow, PUSH_DELAY_MS);
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && unsent) pushNow(); });
+window.addEventListener("pagehide", () => { if (unsent) pushNow(); });
 /* 2026-11-18：定着済みの英熟語で「できた」を押すと18日後になっていた分を、1か月後に直す（11/18中に押した分だけ） */
 const JUKU_KNOWN_FIX_UNTIL = 1795014000000;   // 11/19 0:00
 const isJukuKey = k => /^[a-z][a-z0-9_]*(~r1)?(>je)?$/.test(k);
