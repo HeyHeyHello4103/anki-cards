@@ -1597,6 +1597,10 @@ textarea {
   background: var(--surface);
   width: 100%;
   resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  background: var(--bg, transparent);
 }
 
 input[type='search'] {
@@ -1704,4 +1708,17 @@ input[type='search'] {
     transition: none !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* AIに渡す学習記録（学習状況の画面） */
+textarea.ai-report {
+  width: 100%;
+  min-height: 220px;
+  margin: 10px 0 8px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  background: var(--bg, transparent);
 }
