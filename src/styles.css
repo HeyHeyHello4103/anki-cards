@@ -402,6 +402,10 @@ h3 {
   background: #e8eef5;
   color: #2f5b8a;
 }
+.portal-icon.listen {
+  background: #e7f1ec;
+  color: #2f6b4f;
+}
 .portal-icon.compass {
   background: #ecebe7;
   color: #3a3935;
@@ -415,6 +419,10 @@ h3 {
 :where(:root[data-theme='dark']) .portal-icon.exam {
   background: #1b2633;
   color: #8fb3dc;
+}
+:where(:root[data-theme='dark']) .portal-icon.listen {
+  background: #1c2a23;
+  color: #8fcfae;
 }
 :where(:root[data-theme='dark']) .portal-icon.compass {
   background: #2a2a27;
