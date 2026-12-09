@@ -1,0 +1,46 @@
+name: Firestore のルールを公開
+
+# main の firestore.rules が変わったら、Firebase に公開する（docs/RULES.md）。
+# firestore.rules は手でマージするファイル（.github/automerge-manual.txt）なので、公開されるのは持ち主がマージしたときだけ。
+# 鍵はリポジトリの Secrets の FIREBASE_RULES_KEY（ルールを公開するだけのサービスアカウントの鍵。docs/RULES.md）。
+# この workflow 自身を足した・変えたときも、今の main のルールを公開する（マージの順番によらず公開されるように）。
+on:
+  push:
+    branches: [main]
+    paths:
+      - firestore.rules
+      - .github/workflows/rules.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: 鍵があるか確かめる
+        env:
+          KEY: ${{ secrets.FIREBASE_RULES_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "鍵（Secrets の FIREBASE_RULES_KEY）がないので、ルールを公開できませんでした。docs/RULES.md の手順で鍵を登録して、この workflow を手で動かすか、Firebase コンソールに貼ってください。" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_RULES_KEY }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: ルールを公開する
+        run: npx --yes firebase-tools@15.38.1 deploy --only firestore:rules --project anki-cards-81b14 --non-interactive
+      - name: 公開したことを書く
+        run: echo "firestore.rules（$(git rev-parse --short HEAD)）を Firebase に公開しました。" | tee -a "$GITHUB_STEP_SUMMARY"

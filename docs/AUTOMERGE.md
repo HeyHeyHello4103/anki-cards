@@ -14,7 +14,7 @@
 
 データの設定とルールにかかわるものです。一覧は `.github/automerge-manual.txt`。
 
-- Firestore のルール、ログイン・Firebase の設定、利用者の名簿・招待コード
+- Firestore のルール（マージすると Firebase に自動で公開される。[docs/RULES.md](RULES.md)）、ログイン・Firebase の設定、利用者の名簿・招待コード
 - 記録の保存・同期（保存のキーや形）
 - 鍵と暗号、データの置き場
 - 依存するパッケージ（`package.json` など）
