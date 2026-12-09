@@ -180,6 +180,7 @@ header.top h1{margin:0;font-size:clamp(24px,6vw,30px);font-weight:900;letter-spa
 .sec-b{font-family:var(--font-paper);font-size:17px;line-height:1.9;overflow-wrap:anywhere}
 .sec-b p{margin:0}
 .sec-b p+p{margin-top:10px}
+.sec-b u{text-decoration-thickness:1px;text-underline-offset:3px}
 .sec-b pre.code{margin:12px 0 0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,"Noto Sans Mono CJK JP","Osaka-Mono",monospace;font-size:13.5px;line-height:1.5;overflow-x:auto;white-space:pre}
 .sec-b pre.code:first-child{margin-top:0}
 .sec-b pre.code+p{margin-top:12px}
@@ -279,7 +280,8 @@ footer p{margin:0}
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>'); }
+  // 英語の過去問の文字版：下線部は <u>…</u>、書名などの斜体は <i>…</i> と書いてあるので、この2つだけ下線・斜体にする（ほかの記号はそのまま文字で出す）
+  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;(u|i)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>').replace(/\n/g, '<br>'); }
   var MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
   function inline(s) {
     s = String(s == null ? '' : s);
