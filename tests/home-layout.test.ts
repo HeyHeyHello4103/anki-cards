@@ -30,7 +30,7 @@ describe('勉強ホーム：並び', () => {
   it('並べかえたあとも、ホームの見出しの分け方と入口の数は変わらない', () => {
     const order = [...PAGES.map((p) => p.href)].reverse();
     const gs = portalGroups(true, sortPages(PAGES, order));
-    expect(gs.map((g) => g.group)).toEqual(['問題演習', '暗記カード', '解説・資料']);
+    expect(gs.map((g) => g.group)).toEqual(['問題演習', '暗記カード', 'リスニング', '解説・資料']);
     expect(gs.flatMap((g) => g.pages)).toHaveLength(PAGES.length);
     expect(gs.find((g) => g.group === '暗記カード')?.pages.map((p) => p.href)).toEqual(['#/machigai', './chiri/', './kobun330/', './wabun/']);
   });

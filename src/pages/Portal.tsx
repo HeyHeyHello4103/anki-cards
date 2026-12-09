@@ -31,17 +31,18 @@ import {
 /** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
 export const KYOTSU_DATE = '2027-01-16';
 
-type Icon = 'cards' | 'exam' | 'compass';
+type Icon = 'cards' | 'exam' | 'compass' | 'listen';
 
 /** 入口を内容で分ける（本人の希望・2026-12-06「問題演習、暗記カードみたいな感じで」）。この順に並べる */
-export const GROUPS = ['問題演習', '暗記カード', '解説・資料'] as const;
+export const GROUPS = ['問題演習', '暗記カード', 'リスニング', '解説・資料'] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** 横にスライドして見る分け方（本人の希望・2026-12-06「暗記カードのやつ、縦に繋げずに横にスライド式に」）。
  *  次の入口が少しのぞくので、続きがあることが分かる。マウスで使う端末では列の右上に ‹ › も出す */
 export const SLIDE_GROUPS: ReadonlySet<Group> = new Set<Group>(['暗記カード']);
 
-export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean };
+/** external：サイトの外（claude.ai のアーティファクトなど）。新しいタブで開く */
+export type PortalPage = { title: string; href: string; icon: Icon; group: Group; admin?: boolean; external?: boolean };
 export const PAGES: PortalPage[] = [
   { title: '共通テスト過去問演習', href: '../kyotsu-kakomon/', icon: 'exam', group: '問題演習' },
   // 羅針盤の問題から自分で作る演習セット（docs/KAKOSET.md）。利用者みんなに出す。
@@ -55,6 +56,24 @@ export const PAGES: PortalPage[] = [
   { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
   // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
   { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
+  // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。どちらも claude.ai のアーティファクトで、本人しか開けないので管理者にだけ出す。
+  // 音声（東大第3問・市販教材）は公開リポジトリに置かないため、サイトには入口だけを置く。記録は今のところアーティファクト側（ブラウザ内）に残る
+  {
+    title: 'リスニング プレーヤー',
+    href: 'https://claude.ai/artifact/HjJF9jHqzskQ8bHYr34ZSU',
+    icon: 'listen',
+    group: 'リスニング',
+    admin: true,
+    external: true,
+  },
+  {
+    title: 'キムタツSuper 復習ノート',
+    href: 'https://claude.ai/artifact/VQD7AjFncbHvWsQTSaXadQ',
+    icon: 'listen',
+    group: 'リスニング',
+    admin: true,
+    external: true,
+  },
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },
 ];
@@ -82,6 +101,14 @@ function TileIcon({ kind }: { kind: Icon }) {
       <svg {...common}>
         <rect x="3" y="6" width="14" height="14" rx="2" />
         <path d="M7 3h12a2 2 0 0 1 2 2v12" />
+      </svg>
+    );
+  if (kind === 'listen')
+    return (
+      <svg {...common}>
+        <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+        <rect x="3" y="14" width="4" height="7" rx="1.5" />
+        <rect x="17" y="14" width="4" height="7" rx="1.5" />
       </svg>
     );
   if (kind === 'exam')
@@ -407,6 +434,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
                 'portal-tile' + (held === p.href && !drag ? ' is-held' : '') + (drag?.href === p.href ? ' is-placeholder' : '')
               }
               href={p.href}
+              {...(p.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               draggable={false}
               onPointerDown={(e) => begin(e, p.href, g.group)}
               onClick={(e) => {
