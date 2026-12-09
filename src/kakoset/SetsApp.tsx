@@ -164,6 +164,7 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       ) : sets.length === 0 ? (
         <p className="muted">まだセットがありません。「作成」から、大学・科目・年度を選んで作ってください。</p>
       ) : (
+        // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）
         <div className="ks-sets">
           {sets.map((s) => {
             const sm = summary(s);
@@ -177,7 +178,6 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
                   </span>
                   {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
                 </a>
-                <DeleteButton onDelete={() => report(deleteSet(uid, s.id))} />
               </div>
             );
           })}
@@ -657,6 +657,18 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
           ))}
         </section>
       )}
+
+      {/* セットの削除は、セットを開いたこの画面のいちばん下だけに置く（一覧や「設定」には置かない。本人の希望・2026-12-10「削除が手軽すぎる」） */}
+      <section className="ks-del">
+        <p className="small muted">セットを削除すると、中の記録（点数・○×・メモ）もすべて消え、元に戻せません。</p>
+        <DeleteButton
+          label="セットを削除"
+          onDelete={() => {
+            report(deleteSet(uid, set.id));
+            go('/sets');
+          }}
+        />
+      </section>
     </div>
   );
 }
@@ -807,15 +819,6 @@ function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () 
         >
           保存
         </button>
-        <span className="spacer" />
-        <DeleteButton
-          big
-          label="セットを削除"
-          onDelete={() => {
-            report(deleteSet(uid, set.id));
-            go('/sets');
-          }}
-        />
       </div>
     </section>
   );
