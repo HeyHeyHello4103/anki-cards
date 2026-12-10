@@ -684,7 +684,7 @@ function setCur(i){
   document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
 }
 /* キー操作（本人の希望・2026-12-03）：上から順に、D＝わかった（✓）・A＝出てこなかった（×）で評価して次の意味へ。
-   S＝1つ前の意味に戻る。全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
+   S・Backspace＝1つ前の意味に戻る。全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
 function judgeSense(x){
   const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
   if (ms.cur >= ms.ss.length) { if (!x) submitSenses(); return; }
@@ -1097,7 +1097,7 @@ const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine
 const HINT = KB ? {
   wabun: ["頭の中で英訳してから、クリックかWキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（もう覚えたならFで定着済みに）"],
   juku: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（もう覚えたならFで定着済みに）"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかWキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（Sで1つ戻る）。全部つけたらDか→で次へ（Fで○の意味を定着済みに）"]
+  tsense: ["頭の中で全部の意味を答えてから、クリックかWキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る）。全部つけたらDか→で次へ（Fで○の意味を定着済みに）"]
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
@@ -1284,6 +1284,14 @@ document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  /* Backspace・Delete（Mac の delete）：S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。本人の希望・2026-12-10）。
+     答えの面で1つずつ○×をつけているときだけ効く */
+  if (e.key === "Backspace" || e.key === "Delete") {
+    if (grade.hidden || !msCard || mode === "list") return;
+    e.preventDefault();
+    if (!e.repeat) backSense();
+    return;
+  }
   const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
   if (!k || mode === "list") return;
   e.preventDefault();
