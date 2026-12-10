@@ -389,11 +389,35 @@ function firstSolid(c, now){
   const iv = solidIv(c);
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
-const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
+/* 英単語（鉄壁）：復習の日を分散する（本人の希望・2026-12-10「負担分散させながらできんかな」）。
+   次の復習が7日以上先になるときだけ、予定日の前後（間隔の1割。最低1日。20日後なら±2日）のうち、
+   鉄壁で期限が来るカードがいちばん少ない日に置く。同じ枚数なら予定日に近い日、さらに同じなら早い日。
+   翌日・3日後など7日未満の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる */
+const SPREAD_MIN_IV = 7;
+function spreadRec(c, rec, now){
+  if (!c._t || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
+  const today = startOfDay(now), target = startOfDay(rec.due), r = Math.max(1, Math.round(rec.iv / 10));
+  const days = [];
+  for (let i = -r; i <= r; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
+  const load = new Map(days.map(d => [d, 0]));
+  DECKS.forEach(dk => { if (dk.kind === "tango") dk.cards.forEach(x => {
+    if (x.id === c.id) return;
+    const st = SRS[sk(x)]; if (!st || !st.due) return;
+    const d = startOfDay(st.due); if (load.has(d)) load.set(d, load.get(d) + 1);
+  }); });
+  let best = target;
+  days.forEach(d => { const a = load.get(d), b = load.has(best) ? load.get(best) : Infinity;
+    if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d; });
+  if (best === target) return rec;
+  return Object.assign({}, rec, { due: best, iv: Math.round((best - today) / DAY) });
+}
+const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j), now);
 /* 「定着済みにする」（Fキー。本人の希望・2026-12-09）：押したカードは定着済みにして、ふだんの復習から外し、
-   本番前（2/11〜2/21。カードごとに日を分ける）に1回だけ確認が来る。確認のあとはふだんどおり。
-   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後（和文英訳は定着の基準の21日後）にとどめる */
-const FIX_FROM_MD = [1, 11], FIX_DAYS = 11;   // 2月11日から11日間（2/11〜2/21）
+   本番前（2/1〜2/20。カードごとに日を分ける）に1回だけ確認が来る。確認のあとはふだんどおり。
+   確認の期間は、はじめ 2/11〜2/21 だったのを、本番直前の負担を分散するため 2/1〜2/20 に広げた（本人の希望・2026-12-10）。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後（和文英訳は定着の基準の21日後）にとどめる
+   （鉄壁は、その前後2日のうち空いている日に置く：spreadRec） */
+const FIX_FROM_MD = [1, 1], FIX_DAYS = 20;   // 2月1日から20日間（2/1〜2/20）
 function fixDue(id, now){
   const y = new Date(now).getFullYear();
   let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
@@ -404,8 +428,9 @@ function fixDue(id, now){
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
   const due = lapses ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
-  return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+  const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+  return lapses ? spreadRec(c, rec, now) : rec;
 }
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
