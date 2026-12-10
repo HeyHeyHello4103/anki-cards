@@ -655,7 +655,7 @@ const cardEl = document.getElementById("card"), grade = document.getElementById(
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINTS = KB ? {
   one: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価"],
-  multi: ["頭の中で全部答えてから、クリックかWキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（Sで1つ戻る）。全部つけたらDか→で次へ"]
+  multi: ["頭の中で全部答えてから、クリックかWキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（SかBackspaceで1つ戻る）。全部つけたらDか→で次へ"]
 } : {
   one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
   multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかったものをタップして×にして、下で記録"]
@@ -706,7 +706,7 @@ function setCur(i){
   cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
   document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
 }
-/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S＝1つ前に戻る。
+/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S・Backspace＝1つ前に戻る。
    全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
 function judgeSense(x){
   const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
@@ -895,6 +895,14 @@ document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  /* Backspace・Delete（Mac の delete）：S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。本人の希望・2026-12-10）。
+     答えの面で1つずつ○×をつけているときだけ効く */
+  if (e.key === "Backspace" || e.key === "Delete") {
+    if (grade.hidden || !msCard || mode === "list") return;
+    e.preventDefault();
+    if (!e.repeat) backSense();
+    return;
+  }
   const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
   if (!k || mode === "list") return;
   e.preventDefault();
