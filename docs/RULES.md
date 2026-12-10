@@ -18,24 +18,15 @@ Firebase コンソールに貼る手間はなくなります。
 
 ## 最初に1回だけ：準備（持ち主）
 
-1. Google Cloud コンソールでプロジェクト `anki-cards-81b14` を開き、右上の「Cloud Shell をアクティブにする」（`>_` の形）を押す（初めてなら「承認」を押す）
-2. 下の命令をまとめて貼って Enter（1分ほど。「already exists」と出たものは、もうできているので大丈夫）
+1. Google Cloud コンソールでプロジェクト `anki-cards-81b14` を開き、右上の「Cloud Shell をアクティブにする」（`>_` の形）を押す（初めてなら「承認」を押す）。スマホでもできる
+2. 下の1行を貼って Enter（1分ほど。最後に「✅ 準備が終わりました」と出れば完了。何度動かしても同じ結果になる）
 
 ```bash
-P=anki-cards-81b14
-R=HeyHeyHello4103/anki-cards
-SA=firestore-rules-deploy@$P.iam.gserviceaccount.com
-gcloud config set project $P
-gcloud services enable iamcredentials.googleapis.com sts.googleapis.com
-gcloud iam service-accounts create firestore-rules-deploy --display-name="Firestore rules deploy (GitHub Actions)"
-gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" --role=roles/firebaserules.admin --condition=None
-gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" --role=roles/serviceusage.serviceUsageConsumer --condition=None
-gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
-gcloud iam workload-identity-pools providers create-oidc anki-cards --location=global --workload-identity-pool=github --display-name="anki-cards" --issuer-uri="https://token.actions.githubusercontent.com" --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" --attribute-condition="assertion.repository_owner_id=='349654292' && assertion.repository=='$R' && assertion.ref=='refs/heads/main'"
-gcloud iam service-accounts add-iam-policy-binding $SA --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/projects/860542568212/locations/global/workloadIdentityPools/github/attribute.repository/$R"
+bash <(curl -fsSL https://raw.githubusercontent.com/HeyHeyHello4103/anki-cards/main/tools/rules-setup.sh)
 ```
 
-（`860542568212` はこのプロジェクトの番号。`src/firebaseConfig.ts` の `messagingSenderId` と同じ。`349654292` は持ち主の GitHub のアカウントの番号で、同じ名前のリポジトリを別の人が作っても入れないようにしている）
+中身は `tools/rules-setup.sh`（使う機能を有効にする・ルールの公開だけのアカウントを作る・権限を付ける・GitHub からの入口を作る・anki-cards の main からだけ入れるようにする）。
+`860542568212` はこのプロジェクトの番号（`src/firebaseConfig.ts` の `messagingSenderId` と同じ）、`349654292` は持ち主の GitHub のアカウントの番号で、同じ名前のリポジトリを別の人が作っても入れないようにしている。
 
 準備のあとは、`firestore.rules` を変えた PR をマージすれば公開されます。Actions の「Firestore のルールを公開」を「Run workflow」（main で）で動かしても、今の `main` のルールが公開されます。
 
