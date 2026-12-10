@@ -44,7 +44,7 @@
 1. Firestore Database の **ルール** タブを開きます。
 2. 中身をすべて消して、このリポジトリの [`firestore.rules`](../firestore.rules) の内容を貼り付け、「公開」を押します。
 
-最初の1回はここで貼ります。そのあとは、`firestore.rules` を変えたプルリクエストをマージすると自動で公開されます（[docs/RULES.md](RULES.md)。鍵の登録が要ります）。
+最初の1回はここで貼ります。そのあとは、`firestore.rules` を変えたプルリクエストをマージすると自動で公開されます（[docs/RULES.md](RULES.md)。最初に1回だけ準備が要ります）。
 
 このルールにより、次のようになります。
 
