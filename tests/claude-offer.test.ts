@@ -126,3 +126,25 @@ describe('トークンの上限', () => {
     expect(startUsage(null, 'total', 1000, 'total')).toMatchObject({ used: 0, period: 'total' });
   });
 });
+
+describe('平日・休日の上限', () => {
+  it('要約の行から今日の平日・休日を読む。なければ土日で決める', () => {
+    const text = '## 勉強ホームの要約\n\n# 平日と休日\n\n- 2026-12-11（金）：平日（上限 8時間）\n- 2026-12-14（月）：休日（上限 16時間）（本人が選んだ）';
+    expect(core.dayKind('2026-12-14', text)).toBe('h');
+    expect(core.dayKind('2026-12-11', text)).toBe('w');
+    expect(core.dayKind('2026-12-12', '')).toBe('h');
+    expect(core.dayKind('2026-12-15', 'なし')).toBe('w');
+    expect(core.DAY_CAP).toEqual({ w: 480, h: 960 });
+  });
+  it('依頼文に平日・休日と上限を書く', () => {
+    expect(core.userPrompt('2026-12-12', '要約', 'h')).toContain('休日です');
+    expect(core.userPrompt('2026-12-12', '要約', 'h')).toContain('16時間（960分）以内');
+    expect(core.userPrompt('2026-12-11', '要約')).toContain('8時間（480分）以内');
+  });
+  it('上限を超える項目は順に落とす（先頭は残す）', () => {
+    const raw = { items: [{ text: 'A', minutes: 300 }, { text: 'B', minutes: 200 }, { text: 'C', minutes: 150 }, { text: 'D', minutes: 0 }], note: '' };
+    expect(core.cleanOffer(raw, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['A', 'C', 'D'], mins: [300, 150, 0] });
+    expect(core.cleanOffer(raw, '2026-12-12', 960)?.items).toEqual(['A', 'B', 'C', 'D']);
+    expect(core.cleanOffer({ items: [{ text: 'X', minutes: 600 }, { text: 'Y', minutes: 10 }] }, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['X'], mins: [480] });
+  });
+});

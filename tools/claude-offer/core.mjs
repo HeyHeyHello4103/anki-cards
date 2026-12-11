@@ -98,6 +98,7 @@ export const SYSTEM = [
   '- 項目は3〜6個。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
   '- 並び順がそのまま優先度になる。本人が書いた長期の目標・仕上げたいこと（期限があればその近さ）に役立つものを先にする。',
   '- minutes はその項目の目安時間（分、整数）。過去問はかかった時間の平均、暗記カードは今日の残り枚数とこれまでの進み方、前の日までの今日やることの済み具合から見積もる。記録がなければ、ふつうの受験生が解く時間で見積もる。',
+  '- 目安の合計は、その日の上限（平日は8時間、休日は16時間。依頼文に書く）を超えない。休日だから上限いっぱいにする必要はない。',
   '- 前の日までに済まなかった項目や、目安の合計が多すぎて残った日があれば、それを踏まえて量を決める。',
   '- 暗記カードの行（要約の今日やることにある名前）を入れるときは、その名前のまま書く。',
   '- 要約の「「＋ 追加」に出ている候補」にある名前は、一字も変えずにそのまま書く（そうすると記録から自動で済みが付く）。',
@@ -124,29 +125,49 @@ export const SCHEMA = {
   additionalProperties: false,
 };
 
-export function userPrompt(today, text) {
-  return `今日の学習日は ${today} です（朝4時区切り）。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
+/** 目安の合計の上限（分）。本人の希望（2026-12-11）：平日はおよそ8時間、休日はおよそ16時間 */
+export const DAY_CAP = { w: 480, h: 960 };
+
+/**
+ * その日が平日か休日か。勉強ホームの要約の「平日と休日」の行（- 2026-12-12（土）：休日 …）を読む。
+ * 要約にその日がなければ、土日を休日とする（祝日は要約の側で見ている）
+ */
+export function dayKind(today, text) {
+  const m = typeof text === 'string' ? text.match(new RegExp(`^- ${today}（.）：(平日|休日)`, 'm')) : null;
+  if (m) return m[1] === '休日' ? 'h' : 'w';
+  const w = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return w === 0 || w === 6 ? 'h' : 'w';
+}
+
+export function userPrompt(today, text, kind = 'w') {
+  const cap = DAY_CAP[kind] ?? DAY_CAP.w;
+  return `今日の学習日は ${today} で、${kind === 'h' ? '休日' : '平日'}です（朝4時区切り）。目安の合計は ${cap / 60}時間（${cap}分）以内にしてください。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
 }
 
 /**
  * firestore.rules の inbox に合う形に整える（1〜8個、1つ60字まで、note は200字まで）。
  * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
+ * cap（分）を渡すと、目安の合計がそれを超える項目は並びの順に落とす（先頭の1つは残す）。
  * 古い形（items が文字列の並び）も受ける
  */
-export function cleanOffer(raw, today) {
+export function cleanOffer(raw, today, cap = Infinity) {
   if (!raw || !Array.isArray(raw.items)) return null;
   const seen = new Set();
   const items = [];
   const mins = [];
+  let total = 0;
   for (const it of raw.items) {
     const text = typeof it === 'string' ? it : it && typeof it.text === 'string' ? it.text : null;
     if (text === null) continue;
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!t || seen.has(t)) continue;
+    const r = it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
+    const m = r > 0 ? Math.min(r, 480) : 0;
+    if (items.length && total + m > cap) continue;
     seen.add(t);
+    total += m;
     items.push(t);
-    const m = it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
-    mins.push(m > 0 ? Math.min(m, 480) : 0);
+    mins.push(m);
     if (items.length === 8) break;
   }
   if (!items.length) return null;
