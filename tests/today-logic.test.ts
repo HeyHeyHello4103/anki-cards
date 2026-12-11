@@ -109,6 +109,10 @@ describe('kakoCandidates', () => {
     const s = set({ c1: [at('2026-12-01')], c2: [at('2026-12-01')], b1: [at('2026-12-03')], b2: [at('2026-12-03')] });
     expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2014]);
   });
+  it('年度をとびとびに解いていても、いちばん新しい解いた年度の次を出す', () => {
+    const s = set({ b1: [at('2026-12-01')], b2: [at('2026-12-01')], a1: [at('2026-12-05')], a2: [at('2026-12-05')] });
+    expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2016]);
+  });
   it('記録がなければいちばん古い年度', () => {
     expect(kakoCandidates([set({})], byId, []).map((c) => c.y)).toEqual([2014]);
   });
