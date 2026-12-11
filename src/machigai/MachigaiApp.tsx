@@ -5,6 +5,7 @@ import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
 import { SaveNote } from '../components/SaveNote';
 import { errText } from '../lib/errText';
+import { pageName } from '../lib/pageName';
 import { Rich } from '../components/Rich';
 import { GRADES, formatDue, gradeOfKey, type Grade } from '../lib/scheduler';
 import { go, useRoute } from '../lib/router';
@@ -55,7 +56,8 @@ export default function MachigaiApp({ uid }: { uid: string }) {
     <div className="app mc">
       <div className="stack">
         <HomeLink />
-        <h1 className="mc-h1">まちがいカード</h1>
+        {/* ホームで入口の名前を変えていれば、その名前（src/lib/pageName.ts） */}
+        <h1 className="mc-h1">{pageName(uid, '#/machigai', 'まちがいカード')}</h1>
         <nav className="segmented three mc-tabs" aria-label="画面">
           <button type="button" aria-pressed={tab === 'study'} onClick={() => go('/machigai')}>
             復習{nDue > 0 && <span className="mc-n">{nDue}</span>}

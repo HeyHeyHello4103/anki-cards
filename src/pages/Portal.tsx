@@ -1,6 +1,6 @@
 import { signOut } from 'firebase/auth';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { daysUntil, formatDayJa } from '../lib/dates';
+import { Countdowns } from '../components/Countdowns';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
 import {
@@ -11,6 +11,8 @@ import {
   rename,
   reorderGroup,
   saveLayout,
+  setHidden,
+  shownPages,
   sortPages,
   syncLayout,
   type HomeLayout,
@@ -25,11 +27,12 @@ import {
  * 入口は内容ごと（問題演習・暗記カード・解説・資料）にまとめて並べる（本人の希望・2026-12-06）。見出しの文字は出さない（本人の希望・2026-12-06）。
  * 暗記カード・問題演習・リスニングは縦に並べず、横にスライドして見る（本人の希望・2026-12-06／2026-12-09。SLIDE_GROUPS）。
  * 入口の幅はどの列でも同じ（本人の希望・2026-12-09「タブの横幅揃えて」。幅は styles.css の --portal-tile-w）。
- * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更（指を離すと出るメニュー）ができる。
+ * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更・非表示（指を離すと出るメニュー）ができる。
+ * 非表示にした入口は、入口の下の「非表示の一覧（n）」から戻す（本人の希望・2026-12-11）。
  * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
  */
 
-/** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
+/** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない。自分で足す目標は src/lib/homeGoals.ts */
 export const KYOTSU_DATE = '2027-01-16';
 
 type Icon = 'cards' | 'exam' | 'compass' | 'listen';
@@ -202,7 +205,6 @@ type Press = {
 type Drag = { group: Group; href: string; ids: string[]; x: number; y: number; w: number; h: number };
 
 export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name: string; isAdmin: boolean; sync?: boolean }) {
-  const days = daysUntil(KYOTSU_DATE, Date.now());
   const [layout, setLayout] = useState<HomeLayout>(() => readLocalLayout(uid));
   // ログインの確認が終わってから（sync）アカウントと合わせる。確認の前は、この端末の写しで出す
   useEffect(() => {
@@ -221,28 +223,33 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
   const commit = (next: HomeLayout) => {
     setLayout(next);
     saveLayout(uid, next).then(
-      (v) => setLayout((cur) => (cur.order === next.order && cur.names === next.names ? v : cur)),
+      (v) => setLayout((cur) => (cur.order === next.order && cur.names === next.names && cur.hidden === next.hidden ? v : cur)),
       () => {},
     );
   };
 
-  const groups = portalGroups(isAdmin, sortPages(PAGES, layout.order));
+  const sorted = sortPages(PAGES, layout.order);
+  // 並べ替えは隠した入口も含めた並びで保存する（隠した入口の位置を残し、戻すと元の場所に出るように）
+  const allHrefs = portalGroups(isAdmin, sorted).flatMap((g) => g.pages.map((p) => p.href));
+  const groups = portalGroups(isAdmin, shownPages(sorted, layout.hidden));
+  const hiddenSet = new Set(layout.hidden);
+  const hiddenPages = portalGroups(isAdmin, sorted).flatMap((g) => g.pages.filter((p) => hiddenSet.has(p.href)));
   const [held, setHeld] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
   const press = useRef<Press | null>(null);
   const suppressClick = useRef(false);
   /** メニューを開いた時刻。指を離した直後のクリックは、開いたばかりのメニューの背景に当たるので、そのあいだは閉じない */
   const openedAt = useRef(0);
   const closeSoon = () => performance.now() - openedAt.current > 400;
-  const live = useRef({ groups, layout });
-  live.current = { groups, layout };
+  const live = useRef({ groups, layout, allHrefs });
+  live.current = { groups, layout, allHrefs };
 
   /** 見出し1つの中の並びを ids にして保存する */
   const commitGroup = (ids: string[]) => {
-    const { groups: gs, layout: l } = live.current;
-    const all = gs.flatMap((g) => g.pages.map((p) => p.href));
+    const { layout: l, allHrefs: all } = live.current;
     commit({ ...l, order: reorderGroup(all, ids) });
   };
 
@@ -363,18 +370,19 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
     window.addEventListener('touchmove', onTouchMove, { passive: false });
   };
 
-  // メニュー・名前の欄は Esc で閉じる
+  // メニュー・名前の欄・非表示の一覧は Esc で閉じる
   useEffect(() => {
-    if (!menu && !renaming) return;
+    if (!menu && !renaming && !showHidden) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenu(null);
         setRenaming(null);
+        setShowHidden(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu, renaming]);
+  }, [menu, renaming, showHidden]);
 
   const pageOf = (href: string | null) => PAGES.find((p) => p.href === href) ?? null;
   const menuPage = pageOf(menu);
@@ -399,22 +407,8 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         </nav>
       </header>
       <main className="stack portal-home">
-        {days >= 0 && (
-          <p className="portal-count">
-            <span className="portal-pill">
-              {days === 0 ? (
-                '今日は共通テスト'
-              ) : (
-                <>
-                  共通テストまで あと<b>{days}</b>日
-                </>
-              )}
-            </span>
-            <span>
-              {KYOTSU_DATE.slice(0, 4)}年{formatDayJa(KYOTSU_DATE)}
-            </span>
-          </p>
-        )}
+        {/* 共通テストと自分で足した目標までの日数（src/components/Countdowns.tsx） */}
+        <Countdowns uid={uid} sync={sync} kyotsu={KYOTSU_DATE} />
         {groups.map((g) => {
           const dragging = drag?.group === g.group;
           const pages = dragging ? drag.ids.map((h) => g.pages.find((p) => p.href === h)).filter((p): p is PortalPage => !!p) : g.pages;
@@ -456,7 +450,12 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             </section>
           );
         })}
-        <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更ができます（自分の画面だけ）</p>
+        <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更・非表示ができます（自分の画面だけ）</p>
+        {hiddenPages.length > 0 && (
+          <button type="button" className="portal-hidden-link small" onClick={() => setShowHidden(true)}>
+            非表示の一覧（{hiddenPages.length}）
+          </button>
+        )}
         <ThemeRow />
         <div className="row small muted portal-account">
           <span>{name} でログイン中</span>
@@ -507,7 +506,39 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
                 元の名前に戻す
               </button>
             )}
+            <button
+              type="button"
+              className="btn block"
+              onClick={() => {
+                commit(setHidden(layout, menuPage.href, true));
+                setMenu(null);
+              }}
+            >
+              非表示にする
+            </button>
             <button type="button" className="btn block" onClick={() => setMenu(null)}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showHidden && hiddenPages.length > 0 && (
+        <div className="portal-sheet-bg" onClick={() => setShowHidden(false)}>
+          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label="非表示の一覧" onClick={(e) => e.stopPropagation()}>
+            <b className="portal-sheet-title">非表示の一覧</b>
+            <span className="small muted">戻すと、元の場所に出ます。記録は消えていません。</span>
+            <ul className="portal-hidden-list">
+              {hiddenPages.map((p) => (
+                <li key={p.href}>
+                  <span>{nameOf(layout, p)}</span>
+                  <button type="button" className="btn small" onClick={() => commit(setHidden(layout, p.href, false))}>
+                    戻す
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn block" onClick={() => setShowHidden(false)}>
               閉じる
             </button>
           </div>
