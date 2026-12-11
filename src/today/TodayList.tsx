@@ -31,6 +31,7 @@ import {
   kakoBrowse,
   deckPicks,
   FREE_SUBJ,
+  yearHead,
   kyotsuEntry,
   kyotsuState,
   daiText,
@@ -796,8 +797,8 @@ export function TodayList({ uid }: { uid: string }) {
                         <div className="today-years">
                           {kyModeCur?.list.map((it) => (
                             <button key={it.k} type="button" className={'today-year' + (it.w === 2 ? ' done' : '')} disabled={it.have} onClick={() => addEntries([kyotsuEntry(it)])}>
-                              <span>{it.e ?? it.l}</span>
-                              <small>{it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''}</small>
+                              <span>{yearHead(it.e ?? it.l)[0]}</span>
+                              <small>{[yearHead(it.e ?? it.l)[1], it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''].filter(Boolean).join(' ・ ')}</small>
                             </button>
                           ))}
                         </div>
