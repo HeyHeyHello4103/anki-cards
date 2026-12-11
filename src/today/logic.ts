@@ -111,8 +111,9 @@ export type KakoCandidate = { set: string; u: string; y: number; label: string }
 
 /**
  * 候補：セットと大学ごとに「次の年度」。大問の半分より多く記録がある年度を「解いた年度」とし、
- * 解いた年度のうちいちばん最近解いた年度の次から、まだ解いていない最初の年度を出す（新しい年度へ進む人向け）。
+ * 解いた年度のうちいちばん新しい年度の次から、まだ解いていない最初の年度を出す（古い年度から進む人向け）。
  * その先がなければ、その年度より前でいちばん近い、まだ解いていない年度（新しい年度から戻る人向け）。
+ * 「最近解いた年度」を基準にすると、年度をとびとびに解く人で古い年度に戻ってしまうので、いちばん新しい年度を基準にする。
  * 解いた年度がなければ、いちばん最近記録のある年度（途中の年度）。記録がなければいちばん古い年度。
  * 1題だけ試しに解いた年度に引っぱられないように、半分を境にしている。すでにリストに入っている年度は出さない
  */
@@ -135,7 +136,7 @@ export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: E
       const worked = mine.filter((r) => r.worked);
       let next: (typeof mine)[number] | undefined;
       if (worked.length) {
-        const anchor = latest(worked)!.y;
+        const anchor = Math.max(...worked.map((r) => r.y));
         next = mine.find((r) => r.y > anchor && !r.worked) ?? [...mine].reverse().find((r) => r.y < anchor && !r.worked);
       } else {
         next = latest(mine.filter((r) => r.last)) ?? mine[0];
