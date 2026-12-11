@@ -110,8 +110,11 @@ export function kakoProgress(set: KSet, byId: Map<string, Item>, e: KakoEntry, d
 export type KakoCandidate = { set: string; u: string; y: number; label: string };
 
 /**
- * 候補：セットごとに「次の年度」。いちばん新しく記録のある年度がまだ途中ならその年度、済んでいればその後で
- * まだ記録のない大問がある最初の年度（なければ、まだ記録のない大問がある最初の年度）。すでにリストに入っている年度は出さない
+ * 候補：セットと大学ごとに「次の年度」。大問の半分より多く記録がある年度を「解いた年度」とし、
+ * 解いた年度のうちいちばん最近解いた年度の次から、まだ解いていない最初の年度を出す（新しい年度へ進む人向け）。
+ * その先がなければ、その年度より前でいちばん近い、まだ解いていない年度（新しい年度から戻る人向け）。
+ * 解いた年度がなければ、いちばん最近記録のある年度（途中の年度）。記録がなければいちばん古い年度。
+ * 1題だけ試しに解いた年度に引っぱられないように、半分を境にしている。すでにリストに入っている年度は出さない
  */
 export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: Entry[]): KakoCandidate[] {
   const have = new Set(entries.map((e) => e.id));
@@ -119,13 +122,24 @@ export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: E
   for (const set of sets) {
     const rows = gridOf(set, byId).rows;
     for (const u of [...new Set(rows.map((r) => r.u))]) {
-      const mine = rows.filter((r) => r.u === u).sort((a, b) => a.y - b.y);
-      const cells = (r: (typeof mine)[number]) => r.cells.filter((c): c is Item => !!c);
-      const hasRec = (it: Item) => (set.rec[it.id] ?? []).length > 0;
-      const full = (r: (typeof mine)[number]) => cells(r).every(hasRec);
-      const touched = mine.filter((r) => cells(r).some(hasRec)).map((r) => r.y);
-      const last = touched.length ? Math.max(...touched) : -Infinity;
-      const next = mine.find((r) => r.y >= last && !full(r)) ?? mine.find((r) => !full(r));
+      const mine = rows
+        .filter((r) => r.u === u)
+        .map((r) => {
+          const ps = r.cells.filter((c): c is Item => !!c);
+          const days = ps.flatMap((it) => (set.rec[it.id] ?? []).map((a) => a.d));
+          const recorded = ps.filter((it) => (set.rec[it.id] ?? []).length > 0).length;
+          return { y: r.y, worked: recorded * 2 > ps.length, last: days.length ? days.reduce((a, b) => (a > b ? a : b)) : '' };
+        })
+        .sort((a, b) => a.y - b.y);
+      const latest = (list: typeof mine) => list.reduce<(typeof mine)[number] | null>((best, r) => (!best || r.last > best.last || (r.last === best.last && r.y > best.y) ? r : best), null);
+      const worked = mine.filter((r) => r.worked);
+      let next: (typeof mine)[number] | undefined;
+      if (worked.length) {
+        const anchor = latest(worked)!.y;
+        next = mine.find((r) => r.y > anchor && !r.worked) ?? [...mine].reverse().find((r) => r.y < anchor && !r.worked);
+      } else {
+        next = latest(mine.filter((r) => r.last)) ?? mine[0];
+      }
       if (!next || have.has(kakoId(set.id, u, next.y))) continue;
       out.push({ set: set.id, u, y: next.y, label: kakoLabel(set, byId, u, next.y) });
     }

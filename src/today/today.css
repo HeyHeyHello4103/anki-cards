@@ -128,12 +128,35 @@ button.today-mark {
   background: var(--surface-2);
 }
 .today-sheet {
-  gap: 14px;
+  gap: 0;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.today-sheet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
 }
 .today-part {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.today-part-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.today-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.today-sheet > .btn.block {
+  margin-top: 4px;
 }
 .today-chips {
   display: flex;
@@ -141,18 +164,30 @@ button.today-mark {
   gap: 8px;
 }
 .today-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 14px 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .today-chip:hover {
-  background: var(--surface-2);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.today-chip-plus {
+  color: var(--accent);
+  font-weight: 700;
 }
 .today-free {
   display: flex;
@@ -161,6 +196,14 @@ button.today-mark {
 .today-free input {
   flex: 1 1 auto;
   min-width: 0;
+}
+.today-free .btn {
+  flex: none;
+  min-width: 76px;
+  white-space: nowrap;
+}
+.today-make {
+  align-self: flex-start;
 }
 .today-hidden {
   display: flex;
