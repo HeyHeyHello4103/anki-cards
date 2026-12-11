@@ -263,6 +263,41 @@ h3 {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/* 自分で足す目標の札と「＋」（本人の希望・2026-12-11。src/components/Countdowns.tsx）。押すと変更・削除の窓 */
+.portal-pill-btn {
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.portal-pill-btn:hover {
+  background: var(--surface-2);
+}
+.portal-pill-add {
+  color: var(--accent);
+  font-weight: 600;
+}
+.portal-goal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.portal-goal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.portal-goal-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-goal-err {
+  color: var(--danger);
+}
 /* 入口を内容ごとにまとめる（2026-12-06。見出しの文字は出さない） */
 .portal-group {
   position: relative;
@@ -378,6 +413,34 @@ h3 {
 }
 .portal-hint {
   margin: 4px 0 0;
+}
+.portal-hidden-link {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.portal-hidden-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.portal-hidden-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.portal-hidden-list li > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
 }
 .portal-sheet-bg {
   position: fixed;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_LAYOUT, move, nameOf, newer, parseLayout, rename, reorderGroup, sortPages } from '../src/lib/homeLayout';
+import { EMPTY_LAYOUT, move, nameOf, newer, parseLayout, rename, reorderGroup, setHidden, shownPages, sortPages } from '../src/lib/homeLayout';
 import { PAGES, portalGroups } from '../src/pages/Portal';
 
 // 勉強ホームの入口の並びと名前（自分の画面だけ・アカウントに保存。src/lib/homeLayout.ts）
@@ -50,9 +50,10 @@ describe('勉強ホーム：名前', () => {
 
 describe('勉強ホーム：保存した形を読む', () => {
   it('形が違うところは捨てる（重なった href・空の名前・数でない時刻）', () => {
-    expect(parseLayout({ order: ['a', 'a', 3, '', 'b'], names: { a: ' x ', b: '', c: 5 }, at: 'x' })).toEqual({
+    expect(parseLayout({ order: ['a', 'a', 3, '', 'b'], names: { a: ' x ', b: '', c: 5 }, hidden: ['c', 'c', 1], at: 'x' })).toEqual({
       order: ['a', 'b'],
       names: { a: 'x' },
+      hidden: ['c'],
       at: 0,
     });
     expect(parseLayout(null)).toEqual(EMPTY_LAYOUT);
@@ -62,5 +63,26 @@ describe('勉強ホーム：保存した形を読む', () => {
     expect(newer(l(1), l(2))).toBe('remote');
     expect(newer(l(3), l(2))).toBe('local');
     expect(newer(l(2), l(2))).toBe(null);
+  });
+});
+
+describe('勉強ホーム：入口を隠す', () => {
+  it('隠した入口を出さず、戻すとまた出す', () => {
+    const l1 = setHidden(EMPTY_LAYOUT, 'c', true);
+    expect(shownPages(pages, l1.hidden).map((p) => p.href)).toEqual(['a', 'b', 'd']);
+    expect(setHidden(l1, 'c', true).hidden).toEqual(['c']);
+    expect(setHidden(l1, 'c', false).hidden).toEqual([]);
+  });
+  it('hidden がない古い保存は、何も隠していないとして読む', () => {
+    expect(parseLayout({ order: ['a'], names: {}, at: 5 }).hidden).toEqual([]);
+  });
+  it('隠した入口があっても、並べ替えで隠した入口の位置は変えない（戻すと元の場所に出る）', () => {
+    // a b c d のうち b を隠し、見えている a c d の見出しで c を先頭へ
+    expect(reorderGroup(['a', 'b', 'c', 'd'], ['c', 'a', 'd'])).toEqual(['c', 'b', 'a', 'd']);
+  });
+  it('暗記カードの入口を全部隠すと、その見出しは出ない', () => {
+    const cards = PAGES.filter((p) => p.group === '暗記カード').map((p) => p.href);
+    const gs = portalGroups(true, shownPages(PAGES, cards));
+    expect(gs.map((g) => g.group)).not.toContain('暗記カード');
   });
 });

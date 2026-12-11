@@ -10,12 +10,14 @@ import { db } from './firebase';
  * - 入口は href で見分ける。並びは入口の href の並び（見出しをまたいだ1列。見出しの中ではこの順に並べる）。
  *   あとから足した入口（並びにない href）は、もとの並びのまま後ろに付く。もうない href は無視する。
  * - 名前は表示だけを変える（リンク先・記録は変わらない）。空にすると元の名前に戻る。
- * キーの名前と形（order・names・at）を変えると、保存した並びと名前が読めなくなるので変えない。
+ * - 使わない入口は隠せる（本人の希望・2026-12-11「日本史選択者だったら地理カードいらない」）。hidden は隠した入口の href。
+ *   隠しても並びの中の位置は残すので、戻すと元の場所に出る。記録は消さない。hidden がない古い保存は「何も隠していない」として読む。
+ * キーの名前と形（order・names・hidden・at）を変えると、保存した並び・名前・隠した入口が読めなくなるので変えない。
  */
 
-export type HomeLayout = { order: string[]; names: Record<string, string>; at: number };
+export type HomeLayout = { order: string[]; names: Record<string, string>; hidden: string[]; at: number };
 
-export const EMPTY_LAYOUT: HomeLayout = { order: [], names: {}, at: 0 };
+export const EMPTY_LAYOUT: HomeLayout = { order: [], names: {}, hidden: [], at: 0 };
 /** 名前の長さの上限 */
 export const NAME_MAX = 30;
 
@@ -26,7 +28,9 @@ const ref = (uid: string) => doc(db, 'users', uid, 'home', 'layout');
 export function parseLayout(raw: unknown): HomeLayout {
   if (!raw || typeof raw !== 'object') return EMPTY_LAYOUT;
   const r = raw as Partial<Record<keyof HomeLayout, unknown>>;
-  const order = Array.isArray(r.order) ? [...new Set(r.order.filter((h): h is string => typeof h === 'string' && h !== ''))] : [];
+  const hrefs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((h): h is string => typeof h === 'string' && h !== ''))] : []);
+  const order = hrefs(r.order);
+  const hidden = hrefs(r.hidden);
   const names: Record<string, string> = {};
   if (r.names && typeof r.names === 'object') {
     for (const [h, n] of Object.entries(r.names as Record<string, unknown>)) {
@@ -34,7 +38,7 @@ export function parseLayout(raw: unknown): HomeLayout {
       if (h && t) names[h] = t;
     }
   }
-  return { order, names, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : 0 };
+  return { order, names, hidden, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : 0 };
 }
 
 /** 入口を保存した並びに並べかえる。並びにない入口は、もとの並びのまま後ろに付ける */
@@ -79,6 +83,18 @@ export function rename(layout: HomeLayout, href: string, name: string, original:
   return { ...layout, names };
 }
 
+/** 入口を隠す・戻す（hidden を変えるだけ。並びの中の位置はそのまま） */
+export function setHidden(layout: HomeLayout, href: string, hide: boolean): HomeLayout {
+  const rest = layout.hidden.filter((h) => h !== href);
+  return { ...layout, hidden: hide ? [...rest, href] : rest };
+}
+
+/** 隠していない入口だけにする */
+export function shownPages<T extends { href: string }>(pages: T[], hidden: string[]): T[] {
+  const set = new Set(hidden);
+  return pages.filter((p) => !set.has(p.href));
+}
+
 /** この端末に置いた写し */
 export function readLocalLayout(uid: string): HomeLayout {
   try {
@@ -119,9 +135,9 @@ export async function syncLayout(uid: string, local: HomeLayout): Promise<HomeLa
   return null;
 }
 
-/** 並びと名前を保存する（この端末とアカウント。電波がなければ、つながったときに送られる） */
+/** 並び・名前・隠した入口を保存する（この端末とアカウント。電波がなければ、つながったときに送られる） */
 export async function saveLayout(uid: string, layout: HomeLayout): Promise<HomeLayout> {
-  const v: HomeLayout = { order: layout.order, names: layout.names, at: Date.now() };
+  const v: HomeLayout = { order: layout.order, names: layout.names, hidden: layout.hidden, at: Date.now() };
   writeLocal(uid, v);
   await setDoc(ref(uid), v);
   return v;

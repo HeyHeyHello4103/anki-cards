@@ -38,6 +38,7 @@
 </script>
 <script type="module" src="/src/chiri/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
+<script type="module" src="/src/lib/pageNameApply.ts"></script>
 <style>
 /* レイアウトは「和文英訳 復習カード」と同じ：上にデッキ（3群）、中央に1枚のカード、下に3段階の自己評価 */
 :root{
@@ -316,8 +317,8 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <div class="grade" id="grade" hidden>
     <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A</kbd></button>
     <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
-    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D</kbd></button>
-    <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にしたものだけ早めにもう一度出ます</small><kbd class="kb">D・→</kbd></button>
+    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D・Enter</kbd></button>
+    <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にしたものだけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
   </div>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
@@ -654,8 +655,8 @@ function drawList(){
 const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINTS = KB ? {
-  one: ["頭の中で答えてから、クリックかWキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価"],
-  multi: ["頭の中で全部答えてから、クリックかWキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（Sで1つ戻る）。全部つけたらDか→で次へ"]
+  one: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」）"],
+  multi: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"]
 } : {
   one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
   multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかったものをタップして×にして、下で記録"]
@@ -706,7 +707,7 @@ function setCur(i){
   cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
   document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
 }
-/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S＝1つ前に戻る。
+/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S・Backspace＝1つ前に戻る。
    全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
 function judgeSense(x){
   const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
@@ -721,6 +722,20 @@ function backSense(){
   const ms = msCard; if (!ms || ms.done) return;
   let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
   if (p >= 0) setCur(p);
+}
+/* Enter＝1つ進む（Backspace の逆。本人の希望・2026-12-10「例文暗記、消すボタンで戻るからエンターで進めるように」）。
+   答えを隠しているときは答えを出す。答えが1つのカードでは「できた」で次へ（D と同じ）。
+   意味（答え）ごとの○×では、付けた○×は変えずに次へ（まだ付けていなければ✓）、「記録して次へ」の位置では記録して次のカードへ */
+function goNext(){
+  if (grade.hidden) { flip(); return; }
+  const ms = msCard;
+  if (!ms) { const b = grade.querySelectorAll("button[data-g]")[2]; if (b) b.click(); return; }
+  if (ms.done || ms.cur < 0) return;
+  if (ms.cur >= ms.ss.length) { submitSenses(); return; }
+  const i = ms.cur;
+  if (!ms.x.has(i)) { ms.ok.add(i); paintSense(i); }
+  const nxt = ms.open.findIndex((o, j) => o && j > i);
+  setCur(nxt < 0 ? ms.ss.length : nxt);
 }
 function submitSenses(){
   const ms = msCard, c = ms && ms.c; if (!c || c !== curCard() || ms.done) return;
@@ -857,10 +872,11 @@ cardEl.onclick = e => {
   flip();
 };
 document.getElementById("gsub").onclick = submitSenses;
-/* 項目をクリックしたあと（ボタンにフォーカスが残っている）のスペース・Enterは何もしない。
-   答えが隠れたり、操作の位置と別の項目が切りかわったりしないように（和文英訳と同じ直し・2026-12-09） */
+/* 項目をクリックしたあと（ボタンにフォーカスが残っている）のスペースは何もしない。
+   答えが隠れたり、操作の位置と別の項目が切りかわったりしないように（和文英訳と同じ直し・2026-12-09）。
+   Enter は下のキー操作で「1つ進む」に使う（2026-12-10） */
 cardEl.onkeydown = e => {
-  if (e.key !== " " && e.key !== "Enter") return;
+  if (e.key !== " ") return;
   e.preventDefault();
   if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
   flip();
@@ -890,11 +906,28 @@ document.addEventListener("keydown", e => {
   if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
 });
 /* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
-   「全カード」で答えを隠しているときは A＝前へ、D＝次へ。入力欄では効かない。押しっぱなしでは連続しない */
+   「全カード」で答えを隠しているときは A＝前へ、D＝次へ。Enter＝1つ進む・Backspace＝1つ戻る。入力欄では効かない。押しっぱなしでは連続しない */
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  /* Backspace・Delete（Mac の delete）：1つ戻る（本人の希望・2026-12-10）。答えを出しているときだけ効く。
+     意味（答え）ごとの○×では S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。いちばん上では何もしない）。
+     答えが1つのカードでは答えを隠して問題に戻る（Enter の逆） */
+  if (e.key === "Backspace" || e.key === "Delete") {
+    if (grade.hidden || mode === "list") return;
+    e.preventDefault();
+    if (!e.repeat) { if (msCard) backSense(); else flip(); }
+    return;
+  }
+  /* Enter：1つ進む（goNext）。ボタンを押したあと（フォーカスが残っている）でも、そのボタンをもう一度押さずにこちらを使う。
+     一覧・カードがないとき・リンクと記録の書き出しの欄では、ふだんの Enter のまま */
+  if (e.key === "Enter") {
+    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox"))) return;
+    e.preventDefault();
+    if (!e.repeat) goNext();
+    return;
+  }
   const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
   if (!k || mode === "list") return;
   e.preventDefault();
