@@ -6,6 +6,7 @@ import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
 import { SaveNote } from '../components/SaveNote';
 import { errText } from '../lib/errText';
+import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
 import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
@@ -149,7 +150,8 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
     <div className="stack">
       <HomeLink />
       <div className="row ks-headrow">
-        <h1 className="ks-h1">過去問セット</h1>
+        {/* ホームで入口の名前を変えていれば、その名前（src/lib/pageName.ts） */}
+        <h1 className="ks-h1">{pageName(uid, '#/sets', '過去問セット')}</h1>
         <span className="spacer" />
         <a className="btn small" href="#/sets/import">
           記録を取り込む

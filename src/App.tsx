@@ -3,6 +3,7 @@ import { useAuthState, emailOf } from './lib/auth';
 import { configured } from './lib/firebase';
 import { useRoute } from './lib/router';
 import { readHomeLogin, writeHomeLogin } from './lib/homeLogin';
+import { pageName } from './lib/pageName';
 import { useUpdateAvailable } from './lib/version';
 import { Login, NotMember, VerifyEmail } from './pages/Login';
 import { Portal } from './pages/Portal';
@@ -52,12 +53,13 @@ export function App() {
 }
 
 /** ブラウザのタブの名前とアイコン。ほかのページ（和文英訳など）と同じく、開いているページの名前を出す。
+ *  ホームで入口の名前を変えていれば、その名前を出す（href は勉強ホームの入口と同じ。src/lib/pageName.ts）。
  *  まちがいカードはカード系のページと同じアイコン（docs/DESIGN.md） */
-const PAGE_HEAD: Record<string, { title: string; icon?: string; touch?: string }> = {
-  sets: { title: '過去問セット' },
-  machigai: { title: 'まちがいカード', icon: './cards-icon.svg', touch: './cards-apple-touch-icon.png' },
+const PAGE_HEAD: Record<string, { title: string; href: string; icon?: string; touch?: string }> = {
+  sets: { title: '過去問セット', href: '#/sets' },
+  machigai: { title: 'まちがいカード', href: '#/machigai', icon: './cards-icon.svg', touch: './cards-apple-touch-icon.png' },
 };
-function usePageHead(page: string) {
+function usePageHead(page: string, uid: string) {
   useEffect(() => {
     const head = PAGE_HEAD[page];
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
@@ -65,16 +67,15 @@ function usePageHead(page: string) {
     // はじめの値（index.html のもの）を覚えておき、ほかの画面に戻ったら元に戻す
     if (icon && !icon.dataset.base) icon.dataset.base = icon.getAttribute('href') || '';
     if (touch && !touch.dataset.base) touch.dataset.base = touch.getAttribute('href') || '';
-    document.title = head ? head.title : '勉強ホーム';
+    document.title = head ? pageName(uid || readHomeLogin()?.uid, head.href, head.title) : '勉強ホーム';
     if (icon) icon.setAttribute('href', head?.icon ?? icon.dataset.base ?? '');
     if (touch) touch.setAttribute('href', head?.touch ?? touch.dataset.base ?? '');
-  }, [page]);
+  }, [page, uid]);
 }
 
 function AuthGate() {
   const [state, recheck] = useAuthState();
   const route = useRoute();
-  usePageHead(route[0] ?? '');
   /* 利用登録まで確かめたら、勉強ホームのログインとしてこの端末に覚えておく（src/lib/homeLogin.ts）。
      ログアウトした・利用登録が外れたときは消す。確かめている途中と、電波がなくて確かめられなかったときはそのまま */
   const ready = state.status === 'ready' ? state : null;
@@ -82,6 +83,7 @@ function AuthGate() {
   const readyEmail = ready ? emailOf(ready.user) : '';
   const readyName = ready ? ready.member.name || ready.user.displayName || readyEmail.split('@')[0] : '';
   const readyAdmin = ready ? ready.member.role === 'admin' : false;
+  usePageHead(route[0] ?? '', readyUid);
   useEffect(() => {
     if (state.status === 'ready') writeHomeLogin({ uid: readyUid, email: readyEmail, name: readyName, isAdmin: readyAdmin });
     else if (state.status !== 'loading' && state.status !== 'error') writeHomeLogin(null);
