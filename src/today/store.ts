@@ -1,6 +1,6 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { CARD_SOURCES, readDay, readOffer, readReport, type CardReport, type CardSource, type DayList, type Offer } from './logic';
+import { CARD_SOURCES, readDay, readKyotsuSum, readOffer, readReport, type CardReport, type CardSource, type DayList, type KyotsuSum, type Offer } from './logic';
 
 /**
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
@@ -9,6 +9,9 @@ import { CARD_SOURCES, readDay, readOffer, readReport, type CardReport, type Car
  * - users/{uid}/home/offer … 朝の案の合言葉（code）。本人が作る
  * - users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（day・items・note）。ここでは読むだけ。
  *   ログインなしで書けるのは firestore.rules の inbox の決まりだけ（合言葉が合い、形が合うとき）
+ * - users/{uid}/kakomon_home/sum … 共通テスト過去問演習（kyotsu-kakomon）が書く、次の回の候補と今日の進み（ここでは読むだけ）
+ * - users/{uid}/digest/{合言葉} … 毎朝の Claude が読む要約。ここは home、共通テスト側は kyotsu を書く（merge）。
+ *   ログインなしで読めるのは firestore.rules の digest の決まりだけ（合言葉が合うときの get）
  * キーの名前と形を変えると、保存したリストと各ページの知らせが読めなくなるので変えない。
  */
 const dayRef = (uid: string, day: string) => doc(db, 'users', uid, 'today', day);
@@ -55,4 +58,16 @@ export function watchOffer(uid: string, code: string, cb: (o: Offer | null) => v
     (s) => cb(readOffer(s.exists() ? s.data() : null)),
     () => cb(null),
   );
+}
+
+export function watchKyotsuSum(uid: string, cb: (s: KyotsuSum | null) => void) {
+  return onSnapshot(
+    doc(db, 'users', uid, 'kakomon_home', 'sum'),
+    (s) => cb(readKyotsuSum(s.exists() ? s.data() : null)),
+    () => cb(null),
+  );
+}
+
+export function saveDigest(uid: string, code: string, day: string, text: string): Promise<void> {
+  return setDoc(doc(db, 'users', uid, 'digest', code), { home: { day, at: Date.now(), text } }, { merge: true });
 }

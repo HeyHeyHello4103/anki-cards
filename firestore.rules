@@ -22,8 +22,10 @@ rules_version = '2';
 //   users/{uid}/today/…       … 勉強ホームの「今日やること」（docs/TODAY.md。ルールは users/{uid}/** のまま）
 //   users/{uid}/home/offer    … 朝の案の合言葉（code）。本人が作る（ルールは users/{uid}/** のまま）
 //   users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（下の inbox。2026-12-11 に追加）
+//   users/{uid}/digest/{合言葉} … 毎朝の Claude がログインなしで読む要約（下の digest。2026-12-11 に追加）
+//   users/{uid}/kakomon_home/sum … 共通テスト過去問演習が書く、今日やることの候補と進み（ルールは users/{uid}/** のまま）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
-// このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08、users/{uid}/inbox は 2026-12-11 に追加）。
+// このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08、users/{uid}/inbox・digest は 2026-12-11 に追加）。
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -127,6 +129,14 @@ service cloud.firestore {
           && request.resource.data.items.size() <= 8
           && (!('note' in request.resource.data)
             || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
+      }
+
+      // 毎朝の Claude が読む要約（docs/TODAY.md）。勉強ホームが home、共通テスト過去問演習が kyotsu を書く（書くのは上の決まりのまま本人だけ）。
+      // ログインなしで読めるのは、合言葉が合う1件の get だけ（一覧は読めない）。
+      match /digest/{code} {
+        allow get: if code.size() >= 24
+          && exists(/databases/$(database)/documents/users/$(uid)/home/offer)
+          && get(/databases/$(database)/documents/users/$(uid)/home/offer).data.code == code;
       }
     }
   }

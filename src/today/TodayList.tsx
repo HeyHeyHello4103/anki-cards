@@ -10,11 +10,17 @@ import {
   cardRows,
   EMPTY_DAY,
   FREE_MAX,
+  homeDigest,
   kakoCandidates,
   kakoId,
+  kakoOverview,
   kakoProgress,
+  kyotsuCandidates,
+  kyotsuEntry,
+  kyotsuProgress,
   machigaiRow,
   matchKako,
+  matchKyotsu,
   newEntryId,
   newOfferCode,
   offerLeft,
@@ -25,9 +31,10 @@ import {
   type DayList,
   type Entry,
   type KakoCandidate,
+  type KyotsuSum,
   type Offer,
 } from './logic';
-import { saveDay, saveOfferCode, watchDay, watchOffer, watchOfferCode, watchReports } from './store';
+import { saveDay, saveDigest, saveOfferCode, watchDay, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -105,6 +112,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [code, setCode] = useState<string | null | undefined>(undefined);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
+  const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
 
   useEffect(() => {
     setList(EMPTY_DAY);
@@ -114,6 +122,7 @@ export function TodayList({ uid }: { uid: string }) {
   useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
   useEffect(() => watchDoc(uid, setMdoc, () => {}), [uid]);
   useEffect(() => watchOfferCode(uid, setCode, () => setCode(null)), [uid]);
+  useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
   useEffect(() => {
     setOffer(null);
     if (!code) return;
@@ -161,9 +170,12 @@ export function TodayList({ uid }: { uid: string }) {
     const fresh: Entry[] = [];
     for (const t of ts) {
       const k = byId ? matchKako(t, sets, byId) : null;
+      const kt = k ? null : matchKyotsu(t, kyotsu);
       const e: Entry = k
         ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
-        : { id: newEntryId(), k: 'free', t, done: false };
+        : kt
+          ? kyotsuEntry(kt)
+          : { id: newEntryId(), k: 'free', t, done: false };
       if (have.has(e.id)) continue;
       have.add(e.id);
       fresh.push(e);
@@ -192,6 +204,7 @@ export function TodayList({ uid }: { uid: string }) {
 
   const setOf = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
   const candidates = byId ? kakoCandidates(sets, byId, list.items) : [];
+  const ktCands = kyotsuCandidates(kyotsu, list.items);
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide),
     ...(() => {
@@ -222,6 +235,19 @@ export function TodayList({ uid }: { uid: string }) {
       removeLabel: '外す',
     });
   }
+  for (const e of list.items) {
+    if (e.k !== 'kyotsu') continue;
+    const p = kyotsuProgress(kyotsu, e, day);
+    rows.push({
+      key: e.id,
+      label: e.label,
+      sub: `${p.done}/${p.total} ${e.u} ・ 共通テスト過去問`,
+      done: p.total > 0 && p.done >= p.total,
+      href: '../kyotsu-kakomon/',
+      remove: () => removeEntry(e.id),
+      removeLabel: '外す',
+    });
+  }
   for (const c of cards) {
     rows.push({
       key: c.key,
@@ -246,6 +272,42 @@ export function TodayList({ uid }: { uid: string }) {
     });
   }
   const doneN = rows.filter((r) => r.done).length;
+
+  // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く
+  const digest =
+    code && (!hasSets || byId)
+      ? homeDigest({
+          day,
+          rows: rows.map((r) => ({ label: r.label, sub: r.sub, done: r.done })),
+          kako: candidates.map((c) => c.label),
+          kyotsu: ktCands.map((c) => c.l),
+          overview: byId ? kakoOverview(sets, byId) : [],
+        })
+      : '';
+  useEffect(() => {
+    if (!code || !digest) return;
+    const key = `today:digest:${uid}`;
+    let last = '';
+    try {
+      last = sessionStorage.getItem(key) || '';
+    } catch {
+      /* 覚えられなければ毎回書く */
+    }
+    if (last === digest) return;
+    const id = window.setTimeout(() => {
+      saveDigest(uid, code, day, digest).then(
+        () => {
+          try {
+            sessionStorage.setItem(key, digest);
+          } catch {
+            /* 次も書くだけ */
+          }
+        },
+        () => {},
+      );
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [uid, code, day, digest]);
 
   const addFree = () => {
     const t = text.trim().slice(0, FREE_MAX);
@@ -381,6 +443,21 @@ export function TodayList({ uid }: { uid: string }) {
                 ) : (
                   <span className="today-hint">どのセットも、次の年度はもう入っています。</span>
                 )}
+              </div>
+            )}
+            {ktCands.length > 0 && (
+              <div className="today-part">
+                <span className="today-part-title">共通テスト過去問の次の回</span>
+                <div className="today-chips">
+                  {ktCands.map((c) => (
+                    <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
+                      <span className="today-chip-plus" aria-hidden="true">
+                        ＋
+                      </span>
+                      {c.l}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             <form
