@@ -28,7 +28,7 @@ import {
  * 暗記カード・問題演習・リスニングは縦に並べず、横にスライドして見る（本人の希望・2026-12-06／2026-12-09。SLIDE_GROUPS）。
  * 入口の幅はどの列でも同じ（本人の希望・2026-12-09「タブの横幅揃えて」。幅は styles.css の --portal-tile-w）。
  * 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更・非表示（指を離すと出るメニュー）ができる。
- * 隠した入口は、入口の下の「隠した入口（n）」から戻す（本人の希望・2026-12-11）。
+ * 非表示にした入口は、入口の下の「非表示の入口（n）」から戻す（本人の希望・2026-12-11）。
  * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
  */
 
@@ -370,7 +370,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
     window.addEventListener('touchmove', onTouchMove, { passive: false });
   };
 
-  // メニュー・名前の欄・隠した入口の一覧は Esc で閉じる
+  // メニュー・名前の欄・非表示の入口の一覧は Esc で閉じる
   useEffect(() => {
     if (!menu && !renaming && !showHidden) return;
     const onKey = (e: KeyboardEvent) => {
@@ -453,7 +453,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更・非表示ができます（自分の画面だけ）</p>
         {hiddenPages.length > 0 && (
           <button type="button" className="portal-hidden-link small" onClick={() => setShowHidden(true)}>
-            隠した入口（{hiddenPages.length}）
+            非表示の入口（{hiddenPages.length}）
           </button>
         )}
         <ThemeRow />
@@ -525,8 +525,8 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
 
       {showHidden && hiddenPages.length > 0 && (
         <div className="portal-sheet-bg" onClick={() => setShowHidden(false)}>
-          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label="隠した入口" onClick={(e) => e.stopPropagation()}>
-            <b className="portal-sheet-title">隠した入口</b>
+          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label="非表示の入口" onClick={(e) => e.stopPropagation()}>
+            <b className="portal-sheet-title">非表示の入口</b>
             <span className="small muted">戻すと、元の場所に出ます。記録は消えていません。</span>
             <ul className="portal-hidden-list">
               {hiddenPages.map((p) => (
