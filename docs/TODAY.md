@@ -26,6 +26,8 @@
 案の文が過去問セットの年度の名前（「東大 物理 2015」のように、セットの名前から後ろの年度を落とした名前と年度。大学が複数のセットは大学の名前も入る）と同じなら、その年度の項目になって自動で済みが付きます。
 共通テストの回の名前（「共テ 物理 2020 本試（設問別）」のように、下の要約の候補に出ている名前）と同じときも同じです。ほかは自由に書いた項目になります。
 
+持ち主の組織の Claude API でサーバー側が毎朝作る形もあります（「毎朝自動でClaudeの案を受け取る」をオン。docs/CLAUDE-OFFER.md）。
+
 1. 「＋ 追加」の中の「Claudeの案の宛先」で「宛先を作る」を押すと、合言葉（推測されない長さの英数字）ができ、`users/{uid}/home/offer` に入ります。
 2. 表示される宛先（`{uid}/{合言葉}`）を毎朝の Claude に伝えます。
 3. 毎朝の Claude は、ログインなしで `users/{uid}/inbox/{合言葉}` に書きます（Firestore の REST。下の例）。書けるのは合言葉が合い、形が合うときだけです（firestore.rules の inbox）。
@@ -58,7 +60,7 @@ curl "https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(d
 | 場所 | 中身 |
 | --- | --- |
 | `users/{uid}/today/{学習日 YYYY-MM-DD}` | `items`（過去問セットの年度・自由に書いた項目）、`hide`（今日は外した自動の項目のキー）、`off`（朝の案への返事：`sig`・`took`・`skip`）、`at` |
-| `users/{uid}/home/offer` | 朝の案の合言葉 `code` |
+| `users/{uid}/home/offer` | 朝の案の合言葉 `code`、毎朝自動で受け取るか `auto`（docs/CLAUDE-OFFER.md） |
 | `users/{uid}/inbox/{合言葉}` | 毎朝の Claude が書く今日の案：`{ day, items: 文字列の並び, note? }` |
 | `users/{uid}/digest/{合言葉}` | 毎朝の Claude が読む要約：`home: { day, at, text }`（勉強ホーム）、`kyotsu: { day, at, md }`（共通テスト過去問演習） |
 | `users/{uid}/kakomon_home/sum` | 共通テスト過去問演習が書く候補と今日の進み：`{ v, day, at, items: [{ k, l, u, n, t, c }] }`（k は `d:回のid`・`t:回のid`、c は候補なら1） |

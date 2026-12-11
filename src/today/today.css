@@ -269,3 +269,16 @@ button.today-mark {
 .today-offer-acts .primary {
   flex: 1;
 }
+
+.today-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.today-auto input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}

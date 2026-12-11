@@ -34,7 +34,7 @@ import {
   type KyotsuSum,
   type Offer,
 } from './logic';
-import { saveDay, saveDigest, saveOfferCode, watchDay, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { saveDay, saveDigest, saveOfferAuto, saveOfferCode, watchDay, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -110,6 +110,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [open, setOpen] = useState(readOpen);
   const [text, setText] = useState('');
   const [code, setCode] = useState<string | null | undefined>(undefined);
+  const [auto, setAuto] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
@@ -121,7 +122,18 @@ export function TodayList({ uid }: { uid: string }) {
   useEffect(() => watchReports(uid, (src, r) => setReports((cur) => ({ ...cur, [src]: r }))), [uid]);
   useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
   useEffect(() => watchDoc(uid, setMdoc, () => {}), [uid]);
-  useEffect(() => watchOfferCode(uid, setCode, () => setCode(null)), [uid]);
+  useEffect(
+    () =>
+      watchOfferCode(
+        uid,
+        (c, a) => {
+          setCode(c);
+          setAuto(a);
+        },
+        () => setCode(null),
+      ),
+    [uid],
+  );
   useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
   useEffect(() => {
     setOffer(null);
@@ -189,6 +201,12 @@ export function TodayList({ uid }: { uid: string }) {
   };
   const makeCode = () => {
     saveOfferCode(uid, newOfferCode()).then(
+      () => setError(''),
+      (e) => setError(errText(e)),
+    );
+  };
+  const toggleAuto = (on: boolean) => {
+    (code ? saveOfferAuto(uid, on) : on ? saveOfferCode(uid, newOfferCode(), true) : Promise.resolve()).then(
       () => setError(''),
       (e) => setError(errText(e)),
     );
@@ -491,6 +509,21 @@ export function TodayList({ uid }: { uid: string }) {
                 ))}
               </div>
             )}
+            <div className="today-part">
+              <span className="today-part-title">毎朝自動でClaudeの案を受け取る</span>
+              <label className="today-auto">
+                <input
+                  type="checkbox"
+                  checked={auto}
+                  disabled={code === undefined}
+                  onChange={(e) => toggleAuto(e.currentTarget.checked)}
+                />
+                <span>{auto ? 'オン' : 'オフ'}</span>
+              </label>
+              <span className="today-hint">
+                オンにすると、毎朝5時半ごろ、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
+              </span>
+            </div>
             <div className="today-part">
               <span className="today-part-title">Claudeの案の宛先</span>
               <span className="today-hint">毎朝の Claude にこの宛先を伝えると、その日の案がリストの上に届きます。</span>

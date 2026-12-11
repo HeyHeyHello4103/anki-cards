@@ -37,7 +37,12 @@ export function Admin({ tab }: { tab: string }) {
           </a>
         ))}
       </nav>
-      {tab === 'members' ? <Members /> : tab === 'progress' ? <Progress /> : tab === 'edit' ? <AdminEdit /> : <Cards />}
+      {tab === 'members' ? <Members /> : tab === 'progress' ? (
+        <>
+          <ClaudeUsage />
+          <Progress />
+        </>
+      ) : tab === 'edit' ? <AdminEdit /> : <Cards />}
     </div>
   );
 }
@@ -459,6 +464,70 @@ function Invites() {
         </button>
       </div>
       {msg && <div className="notice error">{msg}</div>}
+    </section>
+  );
+}
+
+type OfferStats = {
+  period?: string;
+  mode?: string;
+  limit?: number;
+  used?: number;
+  calls?: number;
+  model?: string;
+  at?: number;
+  last?: { day?: string; made?: number; failed?: number; stopped?: number; targets?: number; why?: string };
+};
+
+/** 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（stats/claude-offer。docs/CLAUDE-OFFER.md） */
+function ClaudeUsage() {
+  const [st, setSt] = useState<OfferStats | null | undefined>(undefined);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'stats', 'claude-offer'),
+        (s) => setSt(s.exists() ? (s.data() as OfferStats) : null),
+        () => setSt(null),
+      ),
+    [],
+  );
+  if (st === undefined) return null;
+  const limit = Number(st?.limit) || 0;
+  const used = Number(st?.used) || 0;
+  const left = limit > 0 ? Math.max(0, Math.round((1 - used / limit) * 1000) / 10) : null;
+  const last = st?.last;
+  const why = last?.why === 'nolimit' ? '上限が決まっていないので止めました' : last?.why === 'nokey' ? '鍵がないので止めました' : last?.why === 'auth' ? '鍵が使えませんでした' : '';
+  return (
+    <section className="panel stack">
+      <h2 style={{ margin: 0 }}>Claudeの案（毎朝の自動）</h2>
+      {!st ? (
+        <p className="muted">まだ一度も動いていません（docs/CLAUDE-OFFER.md）。</p>
+      ) : (
+        <>
+          <div>
+            <strong style={{ fontSize: 22 }}>{left === null ? '—' : `残り ${left}%`}</strong>
+            <div className="muted small">
+              {st.mode === 'total' ? 'これまでの合計' : `${st.period ?? ''} の月`}：{used.toLocaleString('ja-JP')} / {limit ? limit.toLocaleString('ja-JP') : '上限なし'} トークン
+              {st.calls ? `（${st.calls}回）` : ''}
+            </div>
+            {limit > 0 && (
+              <div className="claude-usage-bar" role="img" aria-label={`残り ${left}%`}>
+                <span style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+              </div>
+            )}
+          </div>
+          {last && (
+            <div className="muted small">
+              最後に動いた日 {last.day}：作った {last.made ?? 0}人
+              {last.failed ? `／うまくいかなかった ${last.failed}人` : ''}
+              {last.stopped ? `／作らずに止めた ${last.stopped}人` : ''}
+              {why ? `（${why}）` : ''}
+              {st.at ? ` ・ ${new Date(st.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+            </div>
+          )}
+          <div className="muted small">数えているのはこの仕組みが使った分だけです。上限は GitHub の Variables の CLAUDE_TOKEN_LIMIT で決めます。</div>
+        </>
+      )}
     </section>
   );
 }
