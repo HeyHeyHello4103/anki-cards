@@ -163,6 +163,10 @@ describe('共通テストの回は目安を付けない（本人が時間を入�
     expect(core.cleanOffer(raw, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['東大 化学 2014', '共テ 化学 2021 本試（設問別）', '共テ地理の解き直し'], mins: [300, 0, 30] });
     expect(core.KY_LABEL.test('共テ 物理 2025 本試（通し）')).toBe(true);
     expect(core.KY_LABEL.test('共テ地理の解き直し')).toBe(false);
+    expect(core.KY_LABEL.test('共テ 地理総合，地理探究（解き直し）')).toBe(true);
+    const r2 = core.cleanOffer({ items: [{ text: '共テ 国語（解き直し）', minutes: 40 }] }, '2026-12-11', 480);
+    expect(r2.items).toEqual(['共テ 国語（解き直し）']);
+    expect(r2.mins).toBeUndefined();
   });
   it('頼み方に、共テの回は中身で選び minutes を 0 にすることを書く', () => {
     expect(core.SYSTEM).toContain('minutes は 0');

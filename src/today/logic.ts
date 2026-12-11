@@ -443,8 +443,38 @@ export function kyotsuState(
   return { plan: null, need: p.total, done: p.done, isDone: p.total > 0 && p.done >= p.total, total: p.total, noDs: !ds };
 }
 
-/** 共通テストの回の名前の形（共通テスト側の src/home-sum.js が付ける「共テ … （設問別・大問別・通し）」） */
-export const KY_LABEL = /^共テ .+（(設問別|大問別|通し)）$/;
+/** 共通テストの回・解き直しの名前の形（共通テスト側の src/home-sum.js が付ける「共テ … （設問別・大問別・通し・解き直し）」） */
+export const KY_LABEL = /^共テ .+（(設問別|大問別|通し|解き直し)）$/;
+/** 今日の解き直し（共通テスト側のキーが r: で始まる。名前は「共テ 科目（解き直し）」）。ds の n は問の順の番号 */
+export const isKyRedo = (key: string) => key.startsWith('r:');
+
+/**
+ * 解き直しの案を自由な文で書いたとき（「共テ地理の解き直し（今日の76問…）」など）、科目が1つに決まればその科目の解き直し。
+ * 科目名の区切り（，・）ごとの頭の2文字が文に入っている解き直しが、ちょうど1つのときだけ（「国語・物理」のように2つなら決めない）
+ */
+export function matchKyRedo(t: string, sum: KyotsuSum | null): KyotsuItem | null {
+  const s = t.trim();
+  if (!sum || !/^共テ/.test(s) || !/解き直し|復習/.test(s)) return null;
+  const hit = sum.items.filter((it) => {
+    if (!isKyRedo(it.k)) return false;
+    const name = it.l.replace(/^共テ\s*/, '').replace(/（解き直し）$/, '');
+    return name.split(/[，,・]/).some((p) => p.trim().length >= 2 && s.includes(p.trim().slice(0, 2)));
+  });
+  return hit.length === 1 ? hit[0] : null;
+}
+
+/** 共通テストの案の行（時間を本人が入れる行）か：回・解き直しの名前、または「共テ」で始まる解き直し・復習の文 */
+export function isKyOfferText(t: string, sum: KyotsuSum | null): boolean {
+  const s = t.trim();
+  return !!matchKyotsu(s, sum) || KY_LABEL.test(s) || (/^共テ/.test(s) && /解き直し|復習/.test(s));
+}
+
+/** 時間に見合うノルマの文（回は「第1〜3問（3大問）」、解き直しは「3問」）。まとめに大問ごとの記録がなければ null */
+export function kyQuota(sum: KyotsuSum | null, it: KyotsuItem, mins: number, day: string): string | null {
+  const st = kyotsuState(sum, { ...kyotsuEntry(it), mins }, day);
+  if (!st.plan) return null;
+  return isKyRedo(it.k) ? `${st.need}${it.u}` : `${daiText(st.plan)}（${st.need}大問）`;
+}
 
 /** 案の文が共通テストの回の名前（「共テ 物理 2020 本試（設問別）」など）と同じなら、その回 */
 export function matchKyotsu(t: string, sum: KyotsuSum | null): KyotsuItem | null {
@@ -537,7 +567,7 @@ export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; 
     }
   } else out.push('- まだ何も入っていません');
   if (p.history?.length) out.push('', '## 前の日までの今日やること（新しい順。[x] は済み、目安は朝に決めた分）', ...p.history);
-  out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回は目安を付けません。本人がその日の時間を入れると、それに見合う大問数が出ます）');
+  out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回と解き直しは目安を付けません。本人がその日の時間を入れると、それに見合う大問数・問題数が出ます）');
   const cands = [...p.kako, ...p.kyotsu];
   if (cands.length) for (const c of cands) out.push(`- ${c}`);
   else out.push('- なし');

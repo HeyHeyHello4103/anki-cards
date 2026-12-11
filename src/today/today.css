@@ -475,3 +475,22 @@ button.today-mark {
 .today-sum > div.is-over b {
   color: var(--danger);
 }
+/* 案の共通テストの行：本人が入れる時間と、それに見合うノルマ */
+.today-plan-ky {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.today-plan-ky input {
+  width: 64px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font-size: 14px;
+  text-align: right;
+}
+.today-plan-quota {
+  font-size: 12px;
+  color: var(--text-2);
+}
