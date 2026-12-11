@@ -23,6 +23,7 @@ rules_version = '2';
 //   users/{uid}/home/offer    … 朝の案の合言葉（code）。本人が作る（ルールは users/{uid}/** のまま）
 //   users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（下の inbox。2026-12-11 に追加）
 //   users/{uid}/digest/{合言葉} … 毎朝の Claude がログインなしで読む要約（下の digest。2026-12-11 に追加）
+//   adminkeys/listen          … 東大リスニングのキムタツ2冊の音声の鍵（管理者だけ読み書き。docs/LISTEN.md。2026-12-11 に追加）
 //   users/{uid}/kakomon_home/sum … 共通テスト過去問演習が書く、今日やることの候補と進み（ルールは users/{uid}/** のまま）
 //   stats/claude-offer        … 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（docs/CLAUDE-OFFER.md。管理者が読むだけ。2026-12-11 に追加）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
@@ -72,6 +73,10 @@ service cloud.firestore {
     match /catalog/{id} {
       allow read: if isMember();
       allow write: if isAdmin();
+    }
+    // 管理者だけが読める鍵（東大リスニングのキムタツ2冊の音声。docs/LISTEN.md）。読むのも書くのも管理者だけ
+    match /adminkeys/{id} {
+      allow read, write: if isAdmin();
     }
     match /cards/{chunk} {
       allow read: if isMember();
