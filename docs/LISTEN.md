@@ -5,7 +5,8 @@ claude.ai のアーティファクト「リスニング」（東大 第3問 2001
 
 - 開き方：勉強ホームの「リスニング」の欄、または `https://（サイト）/listen/`
 - ログインは勉強ホームと共通です（ホームでログインしていれば、そのまま開きます）
-- 勉強ホームの入口は管理者にだけ出します。鍵は利用者みんなが読める `catalog/kakomon` なので、URL を知っている利用者は開けます（受験の羅針盤と同じ）
+- 勉強ホームの入口は利用者みんなに出します（2026-12-11、本人の希望）。東大過去問は利用者みんなが聞けます
+- キムタツ2冊（新キムタツ・キムタツSuper）は管理者だけです。音声は管理者だけが読める鍵（`adminkeys/listen`）で暗号化してあり、管理者でないときはトラック一覧・見出し・注記からキムタツを出しません（下の「キムタツ2冊は管理者だけ」）
 - 画面と動き（プレーヤー・トラック一覧・設問・マークシート・書き込み・キムタツの解答欄）は移したときのアーティファクト版と同じで、変わったのはデータの読み込み方と記録の保存先だけです
 
 ## ファイル
@@ -17,7 +18,7 @@ claude.ai のアーティファクト「リスニング」（東大 第3問 2001
 | `src/listen/sync.ts` | 記録をこの端末とアカウントで合わせる決まり（テストは `tests/listen.test.ts`） |
 | `public/listen/data.bin` | 東大の設問（2007〜2025年）と放送文（暗号化） |
 | `tools/listen-data.mjs` | data.bin の作り直し・書き出しと、音声の暗号化 |
-| （別のリポジトリ）`kyotsu-kakomon-data` の `enc/listen/audio/` | 音声（暗号化）。`2001-3A.mp3.bin`、`kb/1-A.mp3.bin`、`ks/1-A.mp3.bin` など138本 |
+| （別のリポジトリ）`kyotsu-kakomon-data` の `enc/listen/audio/` と `enc/listen/admin/` | 音声（暗号化）。東大は `audio/2001-3A.mp3.bin` など75本、キムタツ2冊は管理者の鍵で `admin/kb/1-A.mp3.bin`・`admin/ks/1-A.mp3.bin` など63本 |
 
 ## データと音声は暗号化して置く
 
@@ -29,6 +30,17 @@ claude.ai のアーティファクト「リスニング」（東大 第3問 2001
 - 音声は全部で約200MBあり、GitHub Pages は1つのサイトが1GBまでなので、共通テスト過去問演習の音声と同じ置き場（`kyotsu-kakomon-data`）に置きます。
   同じオリジン（`heyheyhello4103.github.io`）なので、ページから `/kyotsu-kakomon-data/enc/listen/audio/…` をそのまま読めます。
 - 音声は選んだときに1本ずつ読み込んで復号し、次の1本も先に用意します。サービスワーカーには保存しません（`public/sw.js`）。
+
+## キムタツ2冊は管理者だけ
+
+2026-12-11 から、キムタツ2冊（`kb/`・`ks/`）の音声は東大過去問とは別の鍵で暗号化しています。
+
+- 鍵は Firestore の `adminkeys/listen` の `key`。ルールで読み書きできるのは管理者だけです（`firestore.rules`）
+- 音声は `kyotsu-kakomon-data` の `enc/listen/admin/{kb,ks}/<名前>.mp3.bin`。前の置き場（`enc/listen/audio/{kb,ks}/`）からは消しました
+- 作り直しは GitHub Actions の「東大リスニングのキムタツを管理者の鍵にする」（`.github/workflows/listen-admin-key.yml`、手で動かす）。
+  前の鍵で開いて管理者の鍵で暗号化し直したものを成果物（listen-admin、1日で消える）に出すので、それを `enc/listen/admin/` に置きます
+- ページ（`src/listen/bridge.ts`）は管理者の鍵が読めたときだけ `LISTEN.kimutatsu` を true にし、キムタツの一覧を出します。管理者の鍵もこの端末に覚えます（localStorage の `listen-key2:{uid}`）
+- 前の鍵で暗号化したキムタツの音声は、`kyotsu-kakomon-data` の Git の履歴には残っています。利用者の鍵と履歴を使えば取り出せるので、完全には防げていません
 
 ## 記録の保存先
 

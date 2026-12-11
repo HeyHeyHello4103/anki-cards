@@ -106,9 +106,18 @@ export function isRecordKey(key: string): boolean {
 /** 音声の置き場（共通テスト過去問演習の音声と同じリポジトリ kyotsu-kakomon-data。サイトは同じオリジン heyheyhello4103.github.io の下） */
 export const AUDIO_BASE = '/kyotsu-kakomon-data/enc/listen/audio/';
 
-/** rel はページの url() の値（audio/2001-3A.mp3・audio/kb/1-A.mp3）。置き場では audio/ を除いた名前に .bin を付ける */
+/** キムタツ2冊（kb・ks）の音声の置き場。管理者だけが読める鍵（adminkeys/listen）で暗号化してある（2026-12-11。docs/LISTEN.md） */
+export const ADMIN_AUDIO_BASE = '/kyotsu-kakomon-data/enc/listen/admin/';
+
+/** キムタツ2冊の音声か（管理者だけが聞ける） */
+export function isAdminAudio(rel: string): boolean {
+  return /^(?:audio\/)?k[bs]\//.test(rel);
+}
+
+/** rel はページの url() の値（audio/2001-3A.mp3・audio/kb/1-A.mp3）。置き場では audio/ を除いた名前に .bin を付ける。
+ *  東大はみんなの鍵の置き場（AUDIO_BASE）、キムタツ2冊は管理者の鍵の置き場（ADMIN_AUDIO_BASE） */
 export function audioPath(rel: string): string {
   const name = rel.replace(/^audio\//, '');
   if (!/^(?:\d{4}-3[ABC]|kb\/(?:\d{1,2}-[ABC]|Ex-\d)|ks\/\d{1,2}-[ABC])\.mp3$/.test(name)) throw new Error('音声の名前が違います: ' + rel);
-  return AUDIO_BASE + name + '.bin';
+  return (isAdminAudio(name) ? ADMIN_AUDIO_BASE : AUDIO_BASE) + name + '.bin';
 }

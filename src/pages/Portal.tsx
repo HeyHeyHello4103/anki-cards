@@ -66,8 +66,8 @@ export const PAGES: PortalPage[] = [
   // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
   { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
   // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。プレーヤーはサイトに移した（listen/。docs/LISTEN.md。音声と設問は暗号化）。
-  // 羅針盤と同じく自分で使うページなので、入口は管理者にだけ出す
-  { title: '東大リスニング', href: './listen/', icon: 'listen', group: 'リスニング', admin: true },
+  // 入口は利用者みんなに出す（本人の希望・2026-12-11「管理者以外も見れるようにして」）。キムタツ2冊は管理者だけ（src/listen/bridge.ts）
+  { title: '東大リスニング', href: './listen/', icon: 'listen', group: 'リスニング' },
   // キムタツSuper 復習ノート（アーティファクト）の入口は外した（本人の希望・2026-12-09「Super復習ノートいらんから消して」）
   // 管理者が自分で使うページなので、入口は管理者にだけ出す（docs/RASHINBAN.md）
   { title: '受験の羅針盤', href: './rashinban/', icon: 'compass', group: '解説・資料', admin: true },

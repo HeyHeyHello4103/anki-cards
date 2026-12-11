@@ -106,7 +106,14 @@ describe('東大リスニング：音声の置き場', () => {
   it('ページの url() の値から、暗号化した音声の場所を作る', async () => {
     const { audioPath } = await import('../src/listen/sync');
     expect(audioPath('audio/2001-3A.mp3')).toBe('/kyotsu-kakomon-data/enc/listen/audio/2001-3A.mp3.bin');
-    expect(audioPath('audio/kb/Ex-1.mp3')).toBe('/kyotsu-kakomon-data/enc/listen/audio/kb/Ex-1.mp3.bin');
+    expect(audioPath('audio/kb/Ex-1.mp3')).toBe('/kyotsu-kakomon-data/enc/listen/admin/kb/Ex-1.mp3.bin');
+    expect(audioPath('audio/ks/10-C.mp3')).toBe('/kyotsu-kakomon-data/enc/listen/admin/ks/10-C.mp3.bin');
     expect(() => audioPath('audio/../x.mp3')).toThrow();
+  });
+  it('キムタツ2冊だけが管理者の音声', async () => {
+    const { isAdminAudio } = await import('../src/listen/sync');
+    expect(isAdminAudio('audio/kb/1-A.mp3')).toBe(true);
+    expect(isAdminAudio('audio/ks/1-A.mp3')).toBe(true);
+    expect(isAdminAudio('audio/2001-3A.mp3')).toBe(false);
   });
 });
