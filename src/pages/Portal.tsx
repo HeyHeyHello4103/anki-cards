@@ -370,7 +370,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
     window.addEventListener('touchmove', onTouchMove, { passive: false });
   };
 
-  // メニュー・名前の欄・非表示の一覧の一覧は Esc で閉じる
+  // メニュー・名前の欄・非表示の一覧は Esc で閉じる
   useEffect(() => {
     if (!menu && !renaming && !showHidden) return;
     const onKey = (e: KeyboardEvent) => {
