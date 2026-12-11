@@ -106,8 +106,9 @@ export function isRecordKey(key: string): boolean {
 /** 音声の置き場（共通テスト過去問演習の音声と同じリポジトリ kyotsu-kakomon-data。サイトは同じオリジン heyheyhello4103.github.io の下） */
 export const AUDIO_BASE = '/kyotsu-kakomon-data/enc/listen/audio/';
 
-/** キムタツ2冊（kb・ks）の音声の置き場。管理者だけが読める鍵（adminkeys/listen）で暗号化してある（2026-12-11。docs/LISTEN.md） */
-export const ADMIN_AUDIO_BASE = '/kyotsu-kakomon-data/enc/listen/admin/';
+/** キムタツ2冊（kb・ks）の音声の置き場（このサイトの listen/admin/。ページからの相対）。
+ *  管理者だけが読める鍵（adminkeys/listen）で暗号化してある（2026-12-11。docs/LISTEN.md） */
+export const ADMIN_AUDIO_BASE = 'admin/';
 
 /** キムタツ2冊の音声か（管理者だけが聞ける） */
 export function isAdminAudio(rel: string): boolean {
