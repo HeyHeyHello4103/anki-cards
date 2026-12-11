@@ -114,6 +114,7 @@ export function buildPage(src) {
     '<link rel="icon" href="../rashinban-icon.svg" type="image/svg+xml">',
     '<link rel="apple-touch-icon" href="../rashinban-apple-touch-icon.png">',
     '<script type="module" src="/src/rashinban/bridge.ts"></script>',
+    '<script type="module" src="/src/lib/pageNameApply.ts"></script>',
   ].join('\n');
   html = html.replace(charset, head);
   if (!html.includes('</head>')) throw new Error('index.html に </head> がありません');
