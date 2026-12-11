@@ -414,6 +414,34 @@ h3 {
 .portal-hint {
   margin: 4px 0 0;
 }
+.portal-hidden-link {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.portal-hidden-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.portal-hidden-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.portal-hidden-list li > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
 .portal-sheet-bg {
   position: fixed;
   inset: 0;
