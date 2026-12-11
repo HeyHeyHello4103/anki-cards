@@ -20,6 +20,7 @@ import {
 
 /** 今日やること（docs/TODAY.md）。過去問セットの一覧の読み込みなどを含むので、入口とは別に読み込む */
 const TodayList = lazy(() => import('../today/TodayList').then((m) => ({ default: m.TodayList })));
+const ClaudeLeft = lazy(() => import('../components/ClaudeLeft').then((m) => ({ default: m.ClaudeLeft })));
 
 /**
  * 共通ホーム（#/）。同じログイン・同じ利用者の名簿を使うページへの入口。
@@ -416,6 +417,12 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         {sync && (
           <Suspense fallback={null}>
             <TodayList uid={uid} />
+          </Suspense>
+        )}
+        {/* 毎朝の Claude の案のトークンの残り。管理者だけ（src/components/ClaudeLeft.tsx） */}
+        {sync && isAdmin && (
+          <Suspense fallback={null}>
+            <ClaudeLeft />
           </Suspense>
         )}
         {groups.map((g) => {

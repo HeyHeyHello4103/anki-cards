@@ -15,6 +15,7 @@ import {
 } from '../lib/importer';
 import { commitPlan } from '../lib/commit';
 import { useData } from '../lib/store';
+import { offerLeft, useOfferStats } from '../lib/claudeUsage';
 import { AdminEdit } from './AdminEdit';
 import { newInviteCode } from '../lib/invite';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
@@ -468,33 +469,11 @@ function Invites() {
   );
 }
 
-type OfferStats = {
-  period?: string;
-  mode?: string;
-  limit?: number;
-  used?: number;
-  calls?: number;
-  model?: string;
-  at?: number;
-  last?: { day?: string; made?: number; failed?: number; stopped?: number; targets?: number; why?: string };
-};
-
 /** 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（stats/claude-offer。docs/CLAUDE-OFFER.md） */
 function ClaudeUsage() {
-  const [st, setSt] = useState<OfferStats | null | undefined>(undefined);
-  useEffect(
-    () =>
-      onSnapshot(
-        doc(db, 'stats', 'claude-offer'),
-        (s) => setSt(s.exists() ? (s.data() as OfferStats) : null),
-        () => setSt(null),
-      ),
-    [],
-  );
+  const st = useOfferStats();
   if (st === undefined) return null;
-  const limit = Number(st?.limit) || 0;
-  const used = Number(st?.used) || 0;
-  const left = limit > 0 ? Math.max(0, Math.round((1 - used / limit) * 1000) / 10) : null;
+  const { used, limit, left } = offerLeft(st);
   const last = st?.last;
   const why = last?.why === 'nolimit' ? '上限が決まっていないので止めました' : last?.why === 'nokey' ? '鍵がないので止めました' : last?.why === 'auth' ? '鍵が使えませんでした' : '';
   return (
