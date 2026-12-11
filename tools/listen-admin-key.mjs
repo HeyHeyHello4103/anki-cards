@@ -4,7 +4,7 @@
 //   - いまの音声は利用者みんなが読める鍵（catalog/kakomon の key）で暗号化してあり、kyotsu-kakomon-data の enc/listen/audio/{kb,ks}/ にある
 //   - 管理者だけが読める鍵 adminkeys/listen の key を読む（なければ作る）。ルールで読めるのは管理者だけ（firestore.rules）
 //   - 音声を1本ずつ前の鍵で開き、管理者の鍵で暗号化し直して out/listen-admin/{kb,ks}/<名前>.mp3.bin に書く
-//     （kyotsu-kakomon-data の enc/listen/admin/ に置くもの。置くのは別の手順）
+//     （workflow がこのサイトの public/listen/admin/ に入れる）
 //   - リポジトリは公開なので、ログには本数だけを出す（鍵は出さない）
 //
 // 環境変数：GCP_TOKEN（Google Cloud の短い期限の証明書。サービスアカウント claude-offer）、GITHUB_TOKEN（一覧を読むだけ）
