@@ -395,7 +395,7 @@ describe('平日と休日（目安の合計の上限）', () => {
   });
 });
 
-import { daiText, kyotsuPlan, kyotsuState, type KyotsuEntry } from '../src/today/logic';
+import { daiText, isKyOfferText, isKyRedo, KY_LABEL, kyQuota, kyotsuPlan, kyotsuState, matchKyRedo, type KyotsuEntry } from '../src/today/logic';
 
 describe('共通テスト：入れた時間に見合う大問数', () => {
   const ds = [
@@ -432,6 +432,35 @@ describe('共通テスト：入れた時間に見合う大問数', () => {
     const sum = readKyotsuSum({ day: '2026-12-11', items: [{ k: 't:p25', l: '共テ 物理 2025 本試（通し）', u: '大問', n: 4, t: 4, c: 0 }] });
     const e: KyotsuEntry = { id: 'kt:t:p25', k: 'kyotsu', key: 't:p25', label: 'x', u: '大問', n: 4, mins: 30 };
     expect(kyotsuState(sum, e, '2026-12-11')).toMatchObject({ plan: null, noDs: true, isDone: true });
+  });
+  it('解き直し：並びの上から時間に見合う数。今日解き直した数がそこまで届いたら済み（どの問でもよい）', () => {
+    const rd = (t: number[]) => readKyotsuSum({ day: '2026-12-11', items: [{ k: 'r:geo', l: '共テ 地理総合，地理探究（解き直し）', u: '問', n: 4, t: t.length, c: 1, ds: [5, 9, 12, 20].map((n) => ({ n, m: 2, w: 0, t: t.includes(n) ? 1 : 0 })) }] });
+    const e: KyotsuEntry = { id: 'kt:r:geo', k: 'kyotsu', key: 'r:geo', label: '共テ 地理総合，地理探究（解き直し）', u: '問', n: 4, mins: 5 };
+    expect(kyotsuState(rd([12]), e, '2026-12-11')).toMatchObject({ plan: [5, 9], need: 2, done: 1, isDone: false });
+    expect(kyotsuState(rd([12, 20]), e, '2026-12-11')).toMatchObject({ need: 2, done: 2, isDone: true });
+    expect(isKyRedo('r:geo')).toBe(true);
+    expect(isKyRedo('d:c21')).toBe(false);
+    expect(KY_LABEL.test('共テ 国語（解き直し）')).toBe(true);
+  });
+  it('案の行：自由な文の共テの解き直しは、科目が1つに決まればその解き直し。時間に見合うノルマの文', () => {
+    const sum = readKyotsuSum({
+      day: '2026-12-11',
+      items: [
+        { k: 'r:geo', l: '共テ 地理総合，地理探究（解き直し）', u: '問', n: 3, t: 0, c: 1, ds: [1, 4, 8].map((n) => ({ n, m: 10, w: 0, t: 0 })) },
+        { k: 'r:jp', l: '共テ 国語（解き直し）', u: '大問', n: 2, t: 0, c: 1, ds: [2, 30].map((n) => ({ n, m: 20, w: 0, t: 0 })) },
+        { k: 'r:ph', l: '共テ 物理（解き直し）', u: '問', n: 1, t: 0, c: 1, ds: [{ n: 5, m: 3, w: 0, t: 0 }] },
+        { k: 'd:c21', l: '共テ 化学 2021 本試（設問別）', u: '問', n: 30, t: 0, c: 1, ds: [1, 2, 3].map((n) => ({ n, m: 10, w: 0, t: 0 })) },
+      ],
+    });
+    expect(matchKyRedo('共テ地理の解き直し（今日の76問、自然災害・防災から優先）', sum)?.k).toBe('r:geo');
+    expect(matchKyRedo('共テ国語・物理の解き直し（国語3大問・物理4問）', sum)).toBeNull();
+    expect(matchKyRedo('東大 地理の解き直し', sum)).toBeNull();
+    expect(isKyOfferText('共テ国語・物理の解き直し', sum)).toBe(true);
+    expect(isKyOfferText('共テ 化学 2021 本試（設問別）', sum)).toBe(true);
+    expect(isKyOfferText('東大 化学 2014', sum)).toBe(false);
+    expect(kyQuota(sum, sum!.items[0], 30, '2026-12-11')).toBe('3問');
+    expect(kyQuota(sum, sum!.items[1], 20, '2026-12-11')).toBe('1大問');
+    expect(kyQuota(sum, sum!.items[3], 20, '2026-12-11')).toBe('第1〜2問（2大問）');
   });
   it('入れた時間は保存した形から読み戻せる', () => {
     const d = readDay({ items: [{ id: 'kt:d:c21', k: 'kyotsu', key: 'd:c21', label: 'x', u: '問', n: 30, mins: 45 }, { id: 'kt:d:c22', k: 'kyotsu', key: 'd:c22', label: 'y', u: '問', n: 30 }] });

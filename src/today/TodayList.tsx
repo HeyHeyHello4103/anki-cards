@@ -30,7 +30,10 @@ import {
   kyotsuEntry,
   kyotsuState,
   daiText,
-  KY_LABEL,
+  isKyRedo,
+  isKyOfferText,
+  matchKyRedo,
+  kyQuota,
   machigaiRow,
   makeSnap,
   matchCardKey,
@@ -76,7 +79,7 @@ type Row = {
   /** 朝に決めた目安の分と順番（logic の RowMeta） */
   mins?: number;
   p?: number;
-  /** 共通テストの項目：本人が入れる時間（分）。入れると、それに見合う大問数が出る */
+  /** 共通テストの項目：本人が入れる時間（分）。入れると、それに見合う大問数（解き直しは問題数）が出る */
   ky?: { mins?: number; set: (m: number | undefined) => void };
 };
 
@@ -176,6 +179,8 @@ export function TodayList({ uid }: { uid: string }) {
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
   /** 朝の案の行ごとの ○（やる）・×（やらない）。全部選ぶと決められる */
   const [pick, setPick] = useState<Record<string, boolean>>({});
+  // 案の共通テストの行に本人が入れる時間（分）。「決める」で項目の時間になる
+  const [kyMins, setKyMins] = useState<Record<string, string>>({});
   const [goal, setGoal] = useState<string | undefined>(undefined);
   const [goalText, setGoalText] = useState('');
   const [goalSaved, setGoalSaved] = useState(false);
@@ -331,6 +336,8 @@ export function TodayList({ uid }: { uid: string }) {
   for (const e of list.items) {
     if (e.k !== 'kyotsu') continue;
     const st = kyotsuState(kyotsu, e, day);
+    const redo = isKyRedo(e.key);
+    const what = redo ? '問題数' : '大問数';
     const setMins = (m: number | undefined) =>
       save({
         ...list,
@@ -345,10 +352,12 @@ export function TodayList({ uid }: { uid: string }) {
       key: e.id,
       label: e.label,
       sub: st.plan
-        ? `${daiText(st.plan)}（${st.need}大問）・ 今日 ${st.done}/${st.need} 大問`
+        ? redo
+          ? `今日の解き直しの上から${st.need}${e.u} ・ 今日 ${st.done}/${st.need} ${e.u}`
+          : `${daiText(st.plan)}（${st.need}大問）・ 今日 ${st.done}/${st.need} 大問`
         : e.mins && st.noDs
-          ? `共通テスト過去問演習を一度開くと大問数が出ます ・ ${st.done}/${st.total} ${e.u}`
-          : `時間を入れると大問数が出ます ・ ${st.done}/${st.total} ${e.u}`,
+          ? `共通テスト過去問演習を一度開くと${what}が出ます ・ ${st.done}/${st.total} ${e.u}`
+          : `時間を入れると${what}が出ます ・ ${st.done}/${st.total} ${e.u}`,
       done: st.isDone,
       href: '../kyotsu-kakomon/',
       remove: () => removeEntry(e.id),
@@ -400,10 +409,15 @@ export function TodayList({ uid }: { uid: string }) {
       return r ? [r] : [];
     })(),
   ];
-  // 共通テストの回は、案では目安を出さない（○×は中身で選び、時間は決めたあとに本人が入れる）
-  const isKyOffer = (t: string) => !!matchKyotsu(t, kyotsu) || KY_LABEL.test(t.trim());
+  // 共通テストの回・解き直しは、案に目安を出さず、本人がその場で時間を入れる（○×は中身で選ぶ。入れた時間に見合うノルマが出る）
+  const isKyOffer = (t: string) => isKyOfferText(t, kyotsu);
+  const kyItemOf = (t: string) => matchKyotsu(t, kyotsu) ?? matchKyRedo(t, kyotsu);
+  const kyIn = (t: string) => {
+    const n = Math.round(Number(kyMins[t]));
+    return Number.isFinite(n) && n >= 1 && n <= 480 ? n : undefined;
+  };
   const offerMins = (t: string) => {
-    if (isKyOffer(t)) return null;
+    if (isKyOffer(t)) return kyIn(t) ?? null;
     const i = offer ? offer.items.indexOf(t) : -1;
     return i >= 0 ? (offer?.mins[i] ?? null) : null;
   };
@@ -417,7 +431,10 @@ export function TodayList({ uid }: { uid: string }) {
     const fresh: Entry[] = [];
     const meta: Record<string, RowMeta> = { ...list.meta };
     let hideList = list.hide;
+    let items = list.items;
     picked.forEach((t, i) => {
+      const km = isKyOffer(t) ? kyIn(t) : undefined;
+      let isKy = false;
       const cardKey = matchCardKey(t, allCards);
       let key: string;
       if (cardKey) {
@@ -425,25 +442,33 @@ export function TodayList({ uid }: { uid: string }) {
         hideList = hideList.filter((h) => h !== cardKey);
       } else {
         const k = byId ? matchKako(t, sets, byId) : null;
-        const kt = k ? null : matchKyotsu(t, kyotsu);
+        const kt = k ? null : kyItemOf(t);
+        isKy = !!kt;
         // 選び直したときは、同じ文の「自分で書く」項目をもう一度入れない
         const sameFree = !k && !kt ? list.items.find((x) => x.k === 'free' && x.t === t) : undefined;
         const e: Entry = k
           ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
           : kt
-            ? kyotsuEntry(kt)
+            ? km
+              ? { ...kyotsuEntry(kt), mins: km }
+              : kyotsuEntry(kt)
             : (sameFree ?? { id: newEntryId() + i, k: 'free', t, done: false });
         key = e.id;
         if (!have.has(e.id)) {
           have.add(e.id);
           fresh.push(e);
+        } else if (kt && km) {
+          // もう入っている共通テストの項目は、案で入れた時間に入れ替える
+          items = items.map((x) => (x.id === e.id && x.k === 'kyotsu' ? { ...x, mins: km } : x));
         }
       }
-      const m = offerMins(t);
+      // 共通テストの項目の時間は項目の mins に持つ（目安の印は付けない）。自由な文の共テの行は、入れた時間を目安にする
+      const m = isKyOffer(t) ? (isKy ? undefined : km) : offerMins(t);
       meta[key] = m ? { m, p: i + 1 } : { p: i + 1 };
     });
-    save({ ...list, items: [...list.items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
+    save({ ...list, items: [...items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
     setPick({});
+    setKyMins({});
   };
 
   // 「今日はもう決めた」を取り消して、今日届いている案をもう一度出す（Claude は呼ばない）
@@ -603,12 +628,36 @@ export function TodayList({ uid }: { uid: string }) {
               <ol className="today-plan">
                 {offerItems.map((t, i) => {
                   const v = pick[t];
-                  const m = offerMins(t);
+                  const ky = isKyOffer(t);
+                  const m = ky ? null : offerMins(t);
+                  const kit = ky ? kyItemOf(t) : null;
+                  const km = ky ? kyIn(t) : undefined;
+                  const quota = kit && km ? kyQuota(kyotsu, kit, km, day) : null;
                   return (
                     <li key={t} className={'today-plan-row' + (v === false ? ' is-off' : '')}>
                       <span className="today-num">{i + 1}</span>
-                      <span className="today-plan-text">{t}</span>
-                      {m ? <span className="today-mins">{fmtMins(m)}</span> : isKyOffer(t) ? <span className="today-mins today-mins-later">時間はあとで</span> : null}
+                      <span className="today-plan-text">
+                        {t}
+                        {ky && v !== false && (
+                          <span className="today-plan-ky">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              max={480}
+                              step={5}
+                              value={kyMins[t] ?? ''}
+                              onChange={(ev) => setKyMins({ ...kyMins, [t]: ev.target.value })}
+                              placeholder="分"
+                              aria-label={`${t}に使う時間（分）`}
+                            />
+                            <span className="today-plan-quota">
+                              {!km ? '時間を入れるとノルマが出ます' : quota ? `今日のノルマ ${quota}` : kit ? '共通テスト過去問演習を一度開くとノルマが出ます' : `${fmtMins(km)}（時間で区切ります）`}
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                      {m ? <span className="today-mins">{fmtMins(m)}</span> : null}
                       <span className="today-ox" role="group" aria-label={t}>
                         <button type="button" className={'today-o' + (v === true ? ' on' : '')} aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
                           ○
