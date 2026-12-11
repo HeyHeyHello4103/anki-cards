@@ -520,7 +520,7 @@ function dueIds(dk){
 }
 /* 勉強ホームの「今日やること」に、今日の復習の残りを知らせる（docs/TODAY.md。本人の希望・2026-12-11）。
    デッキごと（子のデッキは親にまとめる。デッキの「今日」の数と同じ数え方）に、今日の残り（left）と最後に解いた時刻（last）を
-   users/{uid}/chiri/today に書く。まだ1枚も解いていないデッキは入れない。
+   users/{uid}/chiri/today に書く。まだ1枚も解いていないデッキも last 0 で入れる（ホームの「＋ 追加」のその他から全部の教材を足せるように。2026-12-11）。
    書く回数を抑えるため、残りが0になった・0でなくなった・デッキが増えた・日が変わったときはすぐ、それ以外は1分に1回まで */
 let todayRef = null, todaySent = null, todayT = null;
 function todayDecks(){
@@ -529,7 +529,6 @@ function todayDecks(){
     const fam = [d].concat(kidsOf(d.key));
     let last = 0;
     fam.forEach(x => x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; }));
-    if (!last) return;
     out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + dueIds(x.key).length, 0), last };
   });
   return out;

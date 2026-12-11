@@ -12,7 +12,8 @@ import { gridOf, type Item, type KSet } from '../kakoset/logic';
  */
 
 export type KakoEntry = { id: string; k: 'kako'; set: string; u: string; y: number; label: string };
-export type FreeEntry = { id: string; k: 'free'; t: string; done: boolean };
+/** a：勉強ホームのページ（APPS のキー）。あれば「開く」を出す（東大リスニングなど、残りを数えない教材） */
+export type FreeEntry = { id: string; k: 'free'; t: string; done: boolean; a?: string };
 /** 共通テスト過去問演習の1回分（key は d:回のid・t:回のid。u は数える単位、n はその数） */
 export type KyotsuEntry = { id: string; k: 'kyotsu'; key: string; label: string; u: string; n: number; mins?: number };
 export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
@@ -36,15 +37,18 @@ export type DayList = { items: Entry[]; hide: string[]; show: string[]; off: Off
 export const EMPTY_DAY: DayList = { items: [], hide: [], show: [], off: NO_OFFER_STATE, meta: {}, snap: [], at: 0 };
 export const SNAP_MAX = 30;
 
-/** 暗記カードのページが書く今日の残り。decks はデッキ（子は親にまとめる）ごと。n 名前・left 今日の残り・last 最後に解いた時刻 */
+/** 暗記カードのページが書く今日の残り。decks はデッキごと（鉄壁の英和・和英、古文単語の日本語訳・例文は別。まだ解いていないデッキは last 0）。n 名前・left 今日の残り・last 最後に解いた時刻 */
 export type DeckReport = { n: string; left: number; last: number };
 export type CardReport = { day: string; at: number; decks: Record<string, DeckReport> };
 
 export const CARD_SOURCES = [
-  { src: 'wabun', short: '和文英訳', href: './wabun/' },
-  { src: 'kobun330', short: '古文単語330', href: './kobun330/' },
-  { src: 'chiri', short: '地理', href: './chiri/' },
+  { src: 'wabun', short: '和文英訳', app: '英語系暗記カード', href: './wabun/' },
+  { src: 'kobun330', short: '古文単語330', app: '古漢系暗記カード', href: './kobun330/' },
+  { src: 'chiri', short: '地理', app: '地理 一問一答カード', href: './chiri/' },
 ] as const;
+/** 残りを数えない勉強ホームの教材。「＋ 追加」のその他から、手で済みにする項目として足す（本人の希望・2026-12-11） */
+export const APPS = [{ key: 'listen', label: '東大リスニング', href: './listen/' }] as const;
+export const appHref = (a?: string) => APPS.find((x) => x.key === a)?.href;
 export type CardSource = (typeof CARD_SOURCES)[number]['src'];
 
 /** 暗記カードを出す、最後に解いてからの日数 */
@@ -71,7 +75,9 @@ export function readDay(raw: unknown): DayList {
       if (km) ke.mins = km;
       items.push(ke);
     } else if (e.k === 'free' && typeof e.t === 'string' && e.t.trim()) {
-      items.push({ id: e.id, k: 'free', t: e.t.trim().slice(0, FREE_MAX), done: e.done === true });
+      const fe: FreeEntry = { id: e.id, k: 'free', t: e.t.trim().slice(0, FREE_MAX), done: e.done === true };
+      if (typeof e.a === 'string' && APPS.some((x) => x.key === e.a)) fe.a = e.a;
+      items.push(fe);
     } else continue;
     seen.add(e.id);
   }
@@ -278,13 +284,13 @@ export type DeckPick = { key: string; label: string; group: string; href: string
 export function deckPicks(reports: Partial<Record<CardSource, CardReport | null>>, now: number, dayStart: number, hide: string[], show: string[]): DeckPick[] {
   const on = new Set(cardRows(reports, now, dayStart, hide, show).map((r) => r.key));
   const out: DeckPick[] = [];
-  for (const { src, short, href } of CARD_SOURCES) {
+  for (const { src, app, href } of CARD_SOURCES) {
     const r = reports[src];
     if (!r) continue;
     const decks = Object.entries(r.decks).sort((a, b) => b[1].last - a[1].last);
     for (const [dk, d] of decks) {
       const key = `${src}:${dk}`;
-      out.push({ key, label: d.n, group: short, href, state: on.has(key) ? 'on' : hide.includes(key) ? 'hidden' : 'off' });
+      out.push({ key, label: d.n, group: app, href, state: on.has(key) ? 'on' : hide.includes(key) ? 'hidden' : 'off' });
     }
   }
   return out;
@@ -324,12 +330,13 @@ export function machigaiRow(
   cards: Record<string, { bad?: unknown; s?: { due: number; lr: number | null } }>,
   now: number,
   hide: string[],
+  show: string[] = [],
 ): CardRow | null {
   const key = 'machigai';
   if (hide.includes(key)) return null;
   const list = Object.values(cards).filter((c) => !c.bad);
   const last = Math.max(0, ...list.map((c) => c.s?.lr ?? 0));
-  if (last < now - RECENT_DAYS * DAY_MS) return null;
+  if (last < now - RECENT_DAYS * DAY_MS && !show.includes(key)) return null;
   const left = list.filter((c) => !c.s || c.s.due <= now).length;
   return { key, label: 'まちがいカード', href: '#/machigai', left, done: left === 0 };
 }

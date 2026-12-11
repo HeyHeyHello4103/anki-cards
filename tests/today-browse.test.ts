@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
-import { cardRows, deckPicks, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead } from '../src/today/logic';
+import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead } from '../src/today/logic';
 
 /* 「＋ 追加」を共通テスト・二次試験・その他に分けて、科目と年度から選ぶ（本人の希望・2026-12-11） */
 
@@ -130,5 +130,33 @@ describe('yearHead', () => {
     expect(yearHead('2019 本試 地理B')).toEqual(['2019 本試', '地理B']);
     expect(yearHead('2026 追試 地理総合，地理探究')).toEqual(['2026 追試', '地理総合，地理探究']);
     expect(yearHead('2021')).toEqual(['2021', '']);
+  });
+});
+
+describe('その他：勉強ホームの教材を全部（本人の希望・2026-12-11）', () => {
+  const now = Date.parse('2026-12-11T10:00:00Z');
+  const dayStart = Date.parse('2026-12-10T19:00:00Z');
+  const rep = { day: '2026-12-11', at: now, decks: { tep: { n: '鉄壁 英和', left: 0, last: now - 1000 }, tepj: { n: '鉄壁 和英', left: 44, last: now - 500 }, never: { n: '構文', left: 10, last: 0 } } };
+  it('まだ解いていない教材（last 0）は、その他には並ぶが今日の行には出ない', () => {
+    expect(deckPicks({ wabun: rep }, now, dayStart, [], []).map((d) => [d.key, d.state, d.group])).toEqual([
+      ['wabun:tepj', 'on', '英語系暗記カード'],
+      ['wabun:tep', 'on', '英語系暗記カード'],
+      ['wabun:never', 'off', '英語系暗記カード'],
+    ]);
+    expect(cardRows({ wabun: rep }, now, dayStart, []).map((r) => r.label)).toEqual(['和文英訳 鉄壁 英和', '和文英訳 鉄壁 和英']);
+  });
+  it('まちがいカードは、1週間使っていなくても show にあれば出る', () => {
+    const cards = { a: { s: { due: 0, lr: now - 30 * 86_400_000 } } };
+    expect(machigaiRow(cards, now, [])).toBeNull();
+    expect(machigaiRow(cards, now, [], ['machigai'])?.left).toBe(1);
+  });
+  it('東大リスニングは、ページのキーつきの手で済みにする項目', () => {
+    const d = readDay({ items: [{ id: 'f1', k: 'free', t: '東大リスニング', done: false, a: 'listen' }, { id: 'f2', k: 'free', t: 'x', done: false, a: 'nope' }] });
+    expect(d.items).toEqual([
+      { id: 'f1', k: 'free', t: '東大リスニング', done: false, a: 'listen' },
+      { id: 'f2', k: 'free', t: 'x', done: false },
+    ]);
+    expect(appHref('listen')).toBe('./listen/');
+    expect(appHref(undefined)).toBeUndefined();
   });
 });
