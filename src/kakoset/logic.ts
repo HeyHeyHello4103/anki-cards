@@ -130,8 +130,16 @@ export function matches(items: Item[], c: Cond): Item[] {
     .sort((a, b) => us.indexOf(a.u) - us.indexOf(b.u) || b.y - a.y || a.n - b.n);
 }
 
-/** セットの名前の初め（例：東大 物理 2010–2026） */
+/**
+ * セットの名前の初め（例：東大 物理）。年度は名前に入れない（取り込んだセット「東大 物理」とそろえる。
+ * 本人の希望・2026-12-11「年度表示いらん」）
+ */
 export function defaultName(c: Cond): string {
+  return [c.u.join('・'), c.s, c.kw.trim()].filter(Boolean).join(' ');
+}
+
+/** 前の付け方の名前（年度入り。例：東大 物理 2010–2026）。前に自動で付いた名前を見分けて直すためだけに使う */
+export function yearName(c: Cond): string {
   const years = c.y0 === c.y1 ? `${c.y0}` : `${c.y0}–${c.y1}`;
   return [c.u.join('・'), c.s, years, c.kw.trim()].filter(Boolean).join(' ');
 }
@@ -365,22 +373,32 @@ export function mergeCond(a: Cond, b: Cond): Cond {
 const inCond = (it: Item, c: Cond) =>
   c.u.includes(it.u) && it.s === c.s && it.y >= c.y0 && it.y <= c.y1 && c.n.includes(it.n) && matchKw(it, c.kw);
 
-/**
- * 自動で付けるセットの名前。大学と年度は、セットに実際に入っている問題（条件に合うもの。類題で入れた問題は数えない）から取る。
- * 例：京大 2000〜2026 と打っても、羅針盤の京大が 2007 年度からなら「京大 物理 2007–2026」（本人の希望・2026-12-06）。
- * 合う問題がなければ打ち込んだ条件のまま（defaultName）
- */
-export function autoName(c: Cond, items: Item[]): string {
+/** セットに実際に入っている問題（条件に合うもの。類題で入れた問題は数えない）で、大学と年度をしぼった条件 */
+function actualCond(c: Cond, items: Item[]): Cond | null {
   const xs = items.filter((it) => inCond(it, c));
-  if (!xs.length) return defaultName(c);
+  if (!xs.length) return null;
   const us = new Set(xs.map((it) => it.u));
   const ys = xs.map((it) => it.y);
-  return defaultName({ ...c, u: c.u.filter((u) => us.has(u)), y0: Math.min(...ys), y1: Math.max(...ys) });
+  return { ...c, u: c.u.filter((u) => us.has(u)), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 
-/** 名前が自動で付けた名前のままか（今の付け方か、前の付け方＝打ち込んだ年度そのまま）。自分で付けた名前なら false */
+/**
+ * 自動で付けるセットの名前（年度なし。例：東大 物理）。大学は、セットに実際に入っている問題から取る
+ * （東大・京大で作っても京大の問題が入らなければ「東大 物理」）。合う問題がなければ打ち込んだ条件のまま（defaultName）
+ */
+export function autoName(c: Cond, items: Item[]): string {
+  return defaultName(actualCond(c, items) ?? c);
+}
+
+/** 前に自動で付いた名前（年度入り）。打ち込んだ年度そのままの付け方と、実際の問題の年度の付け方の両方 */
+function oldAutoNames(c: Cond, items: Item[]): string[] {
+  const a = actualCond(c, items);
+  return a ? [yearName(c), yearName(a)] : [yearName(c)];
+}
+
+/** 名前が自動で付けた名前のままか（今の付け方か、前の年度入りの付け方）。自分で付けた名前なら false */
 export function isAutoName(name: string, c: Cond, items: Item[]): boolean {
-  return name === autoName(c, items) || name === defaultName(c);
+  return name === autoName(c, items) || name === defaultName(c) || oldAutoNames(c, items).includes(name);
 }
 
 /**
@@ -393,9 +411,13 @@ export function renamedAfterAdd(name: string, before: Cond, beforeItems: Item[],
   return next === name ? null : next;
 }
 
-/** 前の付け方（打ち込んだ年度そのまま）の名前で、実際の問題と合っていないとき、直した名前（直さなくてよければ null） */
+/**
+ * 前の付け方で自動に付いた名前（年度入り、または実際の問題と大学が合わない名前）を、今の付け方（年度なし）に直したもの。
+ * 一覧かセットを開いたときに1回だけ直す（本人の希望・2026-12-11）。自分で付けた名前と、問題を読めていないときは直さない（null）
+ */
 export function fixedName(name: string, c: Cond, items: Item[]): string | null {
-  if (!items.length || name !== defaultName(c)) return null;
+  if (!items.length) return null;
+  if (name !== defaultName(c) && !oldAutoNames(c, items).includes(name)) return null;
   const next = autoName(c, items);
   return next === name ? null : next;
 }

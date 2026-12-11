@@ -154,6 +154,15 @@ describe('planImport', () => {
     expect(chem.rec['c02-1'].map((a) => a.d)).toEqual(['2026-11-17', '2026-11-20', '2026-12-01']);
   });
 
+  it('同じ名前のセットが何個かあれば、東大だけ・キーワードなしのセットに足す（年度なしの名前で重なっても別のセットに入らない）', () => {
+    const kw = set({ id: 'KW', cond: { u: ['東大'], s: '化学', y0: 2001, y1: 2002, n: [1, 2, 3], kw: '平衡' }, ids: ['c01-1', 'c01-2', 'c01-3', 'c02-1', 'c02-2', 'c02-3', 'x'] });
+    const mix = set({ id: 'MIX', cond: { u: ['東大', '京大'], s: '化学', y0: 2001, y1: 2002, n: [1, 2, 3], kw: '' } });
+    const plain = set({ id: 'PLAIN', ids: ['c01-1'] });
+    expect(planImport(items, recs, [kw, mix, plain]).subjects.find((p) => p.s === '化学')!.set?.id).toBe('PLAIN');
+    // 東大だけのセットが2つなら問題の多いほう
+    const big = set({ id: 'BIG' });
+    expect(planImport(items, recs, [plain, big]).subjects.find((p) => p.s === '化学')!.set?.id).toBe('BIG');
+  });
   it('全部取り込みずみなら、書きかえる記録はない', () => {
     const first = planImport(items, [recs[0]], []).subjects[0];
     const again = planImport(items, [recs[0]], [set({ rec: first.rec })]).subjects[0];

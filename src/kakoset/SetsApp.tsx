@@ -190,8 +190,8 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
 }
 
 /**
- * 前の付け方（打ち込んだ年度そのまま）で自動に付いた名前を、実際に入っている問題の年度に直す（1回だけ。本人の希望・2026-12-06
- * 「京大 2000 から始めたら 2007 からしかないのに、名前が 2000 からなのは良くない」）。自分で付けた名前は変えない
+ * 前の付け方（年度入り）で自動に付いた名前を、今の付け方（年度なし。本人の希望・2026-12-11「年度表示いらん」）に直す（1回だけ）。
+ * 自分で付けた名前は変えない
  */
 function useFixNames(uid: string, sets: KSet[] | null | undefined, loaded: Loaded) {
   const done = useRef(new Set<string>());

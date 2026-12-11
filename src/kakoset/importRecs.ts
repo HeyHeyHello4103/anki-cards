@@ -188,7 +188,13 @@ export function planImport(items: Item[], recs: ImportRec[], sets: KSet[]): Impo
     });
     if (!found.length) continue;
     const name = `${IMPORT_UNIV} ${s}`;
-    const set = sets.find((x) => x.name === name) ?? null;
+    // 自分で作ったセットも「東大 物理」の名前になったので（年度なし・2026-12-11）、同じ名前が何個かあれば、
+    // 東大だけ・キーワードなしの同じ科目のセットを先に、その中では問題の多いほうを選ぶ
+    const set =
+      sets
+        .filter((x) => x.name === name)
+        .map((x) => ({ x, plain: x.cond.s === s && x.cond.u.length === 1 && x.cond.u[0] === IMPORT_UNIV && !x.cond.kw.trim() ? 1 : 0 }))
+        .sort((a, b) => b.plain - a.plain || b.x.ids.length - a.x.ids.length)[0]?.x ?? null;
     const all = items.filter((it) => it.u === IMPORT_UNIV && it.s === s);
     const y0 = Math.min(...found.map((f) => f.it.y));
     const y1 = Math.max(...all.map((it) => it.y));
