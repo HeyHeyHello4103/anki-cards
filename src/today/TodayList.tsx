@@ -84,6 +84,9 @@ type Row = {
 };
 
 /** 共通テストの項目の時間を入れる欄（本人の希望・2026-12-11） */
+/** 時間の欄：数字だけ残す（全角の数字も半角に） */
+const digits = (v: string) => v.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '').slice(0, 3);
+
 function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (m: number | undefined) => void }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(mins ? String(mins) : '');
@@ -106,7 +109,7 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
         setEdit(false);
       }}
     >
-      <input type="number" inputMode="numeric" min={5} max={480} step={5} value={v} onChange={(e) => setV(e.target.value)} placeholder="分" aria-label={`${label}に使う時間（分）`} />
+      <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={v} onChange={(e) => setV(digits(e.target.value))} placeholder="分" aria-label={`${label}に使う時間（分）`} />
       <button type="submit" className="btn small" disabled={!ok}>
         決める
       </button>
@@ -642,13 +645,12 @@ export function TodayList({ uid }: { uid: string }) {
                         {ky && v !== false && (
                           <span className="today-plan-ky">
                             <input
-                              type="number"
+                              type="text"
                               inputMode="numeric"
-                              min={5}
-                              max={480}
-                              step={5}
+                              pattern="[0-9]*"
+                              maxLength={3}
                               value={kyMins[t] ?? ''}
-                              onChange={(ev) => setKyMins({ ...kyMins, [t]: ev.target.value })}
+                              onChange={(ev) => setKyMins({ ...kyMins, [t]: digits(ev.target.value) })}
                               placeholder="分"
                               aria-label={`${t}に使う時間（分）`}
                             />
