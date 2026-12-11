@@ -446,3 +446,32 @@ button.today-mark {
   color: var(--accent);
   font-weight: 600;
 }
+/* 共通テストの項目の時間（本人が入れる。入れた時間に見合う大問数が出る） */
+.today-kytime {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.today-kytime input {
+  width: 64px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font-size: 14px;
+  text-align: right;
+}
+.today-mins-btn {
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  background: none;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.today-mins-later {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.today-sum > div.is-over b {
+  color: var(--danger);
+}

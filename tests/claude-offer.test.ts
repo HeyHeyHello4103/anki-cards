@@ -148,3 +148,23 @@ describe('平日・休日の上限', () => {
     expect(core.cleanOffer({ items: [{ text: 'X', minutes: 600 }, { text: 'Y', minutes: 10 }] }, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['X'], mins: [480] });
   });
 });
+
+describe('共通テストの回は目安を付けない（本人が時間を入れる）', () => {
+  it('共テの回は minutes を 0 にし、上限では1つ60分と見込む', () => {
+    const raw = {
+      items: [
+        { text: '東大 化学 2014', minutes: 300 },
+        { text: '共テ 化学 2021 本試（設問別）', minutes: 60 },
+        { text: '和文英訳 鉄壁', minutes: 150 },
+        { text: '共テ地理の解き直し', minutes: 30 },
+      ],
+      note: '',
+    };
+    expect(core.cleanOffer(raw, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['東大 化学 2014', '共テ 化学 2021 本試（設問別）', '共テ地理の解き直し'], mins: [300, 0, 30] });
+    expect(core.KY_LABEL.test('共テ 物理 2025 本試（通し）')).toBe(true);
+    expect(core.KY_LABEL.test('共テ地理の解き直し')).toBe(false);
+  });
+  it('頼み方に、共テの回は中身で選び minutes を 0 にすることを書く', () => {
+    expect(core.SYSTEM).toContain('minutes は 0');
+  });
+});

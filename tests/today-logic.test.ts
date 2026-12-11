@@ -394,3 +394,48 @@ describe('平日と休日（目安の合計の上限）', () => {
     expect(t).toContain('- 2026-12-12（土）：休日');
   });
 });
+
+import { daiText, kyotsuPlan, kyotsuState, type KyotsuEntry } from '../src/today/logic';
+
+describe('共通テスト：入れた時間に見合う大問数', () => {
+  const ds = [
+    { n: 1, m: 15, w: false, t: false },
+    { n: 2, m: 12, w: false, t: false },
+    { n: 3, m: 20, w: false, t: false },
+    { n: 4, m: 13, w: false, t: false },
+  ];
+  it('目安を足して、時間の1割増しまでに収まる大問（少なくとも1つ）', () => {
+    expect(kyotsuPlan(ds, 30)).toEqual([1, 2]);
+    expect(kyotsuPlan(ds, 45)).toEqual([1, 2, 3]);
+    expect(kyotsuPlan(ds, 60)).toEqual([1, 2, 3, 4]);
+    expect(kyotsuPlan(ds, 5)).toEqual([1]);
+  });
+  it('前に解いた大問はあとに回す。今日解いた大問は先の組に残るので、選ぶ大問は変わらない', () => {
+    const d2 = ds.map((d) => (d.n <= 2 ? { ...d, w: true } : d));
+    expect(kyotsuPlan(d2, 35)).toEqual([3, 4]);
+    const d3 = d2.map((d) => (d.n === 3 ? { ...d, w: true, t: true } : d));
+    expect(kyotsuPlan(d3, 35)).toEqual([3, 4]);
+  });
+  it('大問の番号の書き方', () => {
+    expect(daiText([3, 1, 2])).toBe('第1〜3問');
+    expect(daiText([1, 3])).toBe('第1・3問');
+    expect(daiText([2])).toBe('第2問');
+  });
+  it('時間を入れると、その数を今日解いたら済み。まとめの日が今日でなければ今日は0', () => {
+    const sum = readKyotsuSum({ day: '2026-12-11', items: [{ k: 'd:c21', l: '共テ 化学 2021 本試（設問別）', u: '問', n: 30, t: 9, c: 1, ds: ds.map((d) => ({ ...d, w: d.n <= 2 ? 1 : 0, t: d.n <= 2 ? 1 : 0 })) }] });
+    const e: KyotsuEntry = { id: 'kt:d:c21', k: 'kyotsu', key: 'd:c21', label: '共テ 化学 2021 本試（設問別）', u: '問', n: 30, mins: 30 };
+    expect(kyotsuState(sum, e, '2026-12-11')).toMatchObject({ plan: [1, 2], need: 2, done: 2, isDone: true });
+    expect(kyotsuState(sum, { ...e, mins: 60 }, '2026-12-11')).toMatchObject({ need: 4, done: 2, isDone: false });
+    expect(kyotsuState(sum, e, '2026-12-12')).toMatchObject({ done: 0, isDone: false });
+  });
+  it('時間がない・大問ごとの記録がないときは、今までどおり回の全部で済み', () => {
+    const sum = readKyotsuSum({ day: '2026-12-11', items: [{ k: 't:p25', l: '共テ 物理 2025 本試（通し）', u: '大問', n: 4, t: 4, c: 0 }] });
+    const e: KyotsuEntry = { id: 'kt:t:p25', k: 'kyotsu', key: 't:p25', label: 'x', u: '大問', n: 4, mins: 30 };
+    expect(kyotsuState(sum, e, '2026-12-11')).toMatchObject({ plan: null, noDs: true, isDone: true });
+  });
+  it('入れた時間は保存した形から読み戻せる', () => {
+    const d = readDay({ items: [{ id: 'kt:d:c21', k: 'kyotsu', key: 'd:c21', label: 'x', u: '問', n: 30, mins: 45 }, { id: 'kt:d:c22', k: 'kyotsu', key: 'd:c22', label: 'y', u: '問', n: 30 }] });
+    expect(d.items[0]).toMatchObject({ mins: 45 });
+    expect('mins' in d.items[1]).toBe(false);
+  });
+});

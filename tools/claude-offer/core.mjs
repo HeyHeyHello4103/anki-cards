@@ -102,6 +102,7 @@ export const SYSTEM = [
   '- 前の日までに済まなかった項目や、目安の合計が多すぎて残った日があれば、それを踏まえて量を決める。',
   '- 暗記カードの行（要約の今日やることにある名前）を入れるときは、その名前のまま書く。',
   '- 要約の「「＋ 追加」に出ている候補」にある名前は、一字も変えずにそのまま書く（そうすると記録から自動で済みが付く）。',
+  '- 共通テスト過去問の回（「共テ」で始まり「（設問別）」「（大問別）」「（通し）」で終わる候補の名前）は、時間で区切らず中身で選ぶ。minutes は 0 にする。本人がその日に使える時間を入れると、それに見合う大問数が出る。ほかの項目の目安の合計は、共テの回1つにつき1時間ほど残して上限に収める。',
   '- 今日やることにすでに入っていて済んでいない項目は、重ねて出さない。',
   '- 記録から読み取れないこと（体調・予定など）は決めつけない。',
   '- note には、今日の進め方のひとことを80字以内で書く。',
@@ -144,10 +145,16 @@ export function userPrompt(today, text, kind = 'w') {
   return `今日の学習日は ${today} で、${kind === 'h' ? '休日' : '平日'}です（朝4時区切り）。目安の合計は ${cap / 60}時間（${cap}分）以内にしてください。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
 }
 
+/** 共通テスト過去問の回の名前（共通テスト側の src/home-sum.js が付ける形）。目安は付けず、本人が時間を入れる */
+export const KY_LABEL = /^共テ .+（(設問別|大問別|通し)）$/;
+/** 上限の計算で、共テの回1つに見込んでおく分 */
+export const KY_RESERVE = 60;
+
 /**
  * firestore.rules の inbox に合う形に整える（1〜8個、1つ60字まで、note は200字まで）。
  * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
  * cap（分）を渡すと、目安の合計がそれを超える項目は並びの順に落とす（先頭の1つは残す）。
+ * 共通テストの回（KY_LABEL）は目安を 0 にし、上限の計算では1つ KY_RESERVE 分と見込む（本人が入れる時間の分を残す）。
  * 古い形（items が文字列の並び）も受ける
  */
 export function cleanOffer(raw, today, cap = Infinity) {
@@ -161,11 +168,13 @@ export function cleanOffer(raw, today, cap = Infinity) {
     if (text === null) continue;
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!t || seen.has(t)) continue;
-    const r = it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
+    const ky = KY_LABEL.test(t);
+    const r = !ky && it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
     const m = r > 0 ? Math.min(r, 480) : 0;
-    if (items.length && total + m > cap) continue;
+    const w = ky ? KY_RESERVE : m;
+    if (items.length && total + w > cap) continue;
     seen.add(t);
-    total += m;
+    total += w;
     items.push(t);
     mins.push(m);
     if (items.length === 8) break;
