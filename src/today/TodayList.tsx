@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { dayKey, studyDayStart } from '../lib/dates';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { addDays, dayKey, studyDayStart } from '../lib/dates';
 import { errText } from '../lib/errText';
 import { loadSetsData } from '../kakoset/data';
 import type { Item, KSet } from '../kakoset/logic';
@@ -9,10 +9,11 @@ import type { MDoc } from '../machigai/logic';
 import {
   byPriority,
   cardRows,
-  cleanMins,
   EMPTY_DAY,
   fmtMins,
   FREE_MAX,
+  GOAL_MAX,
+  historyLines,
   homeDigest,
   kakoCandidates,
   kakoId,
@@ -22,30 +23,27 @@ import {
   kyotsuEntry,
   kyotsuProgress,
   machigaiRow,
+  makeSnap,
+  matchCardKey,
   matchKako,
   matchKyotsu,
   newEntryId,
   newOfferCode,
   offerLeft,
   offerSig,
-  prefKey,
-  PRIO_LABEL,
-  setMeta,
   sumMins,
-  wantLabel,
   type CardReport,
   type CardRow,
   type CardSource,
   type DayList,
+  type DigestRow,
   type Entry,
   type KakoCandidate,
   type KyotsuSum,
   type Offer,
-  type Prio,
   type RowMeta,
-  type Want,
 } from './logic';
-import { saveDay, saveDigest, saveOfferAuto, saveOfferCode, savePrefMins, watchDay, watchKyotsuSum, watchOffer, watchOfferCode, watchPrefMins, watchReports } from './store';
+import { loadDays, saveDay, saveDigest, saveGoal, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -66,16 +64,13 @@ type Row = {
   /** 外す（自動の暗記カードは今日だけ外す） */
   remove: () => void;
   removeLabel: string;
-  /** 目安を覚える種類のキー（logic の prefKey） */
-  pk: string;
-  /** 目安の分（その日に書いた分、なければ覚えている分） */
+  /** 朝に決めた目安の分と順番（logic の RowMeta） */
   mins?: number;
-  p?: Prio;
-  w?: Want;
+  p?: number;
 };
 
-/** 目安のすぐ押せるボタン（分） */
-const QUICK_MINS = [15, 30, 45, 60, 90, 120];
+/** 前の日までの記録を要約に入れる日数 */
+const HISTORY_DAYS = 7;
 
 const CHECK = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -121,6 +116,10 @@ export function TodayList({ uid }: { uid: string }) {
   const dayStart = studyDayStart(now);
 
   const [list, setList] = useState<DayList>(EMPTY_DAY);
+  /** その日の文書を一度でも読んだか（読む前に写しを書いて上書きしないため） */
+  const [dayLoaded, setDayLoaded] = useState(false);
+  const listRef = useRef(list);
+  listRef.current = list;
   const [reports, setReports] = useState<Partial<Record<CardSource, CardReport | null>>>({});
   const [sets, setSets] = useState<KSet[]>([]);
   const [byId, setById] = useState<Map<string, Item> | null>(null);
@@ -134,14 +133,25 @@ export function TodayList({ uid }: { uid: string }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
-  const [prefMins, setPrefMins] = useState<Record<string, number>>({});
-  /** 目安・優先度・気持ちを書いている行のキー */
-  const [editing, setEditing] = useState<string | null>(null);
-  const [minsText, setMinsText] = useState('');
+  /** 朝の案の行ごとの ○（やる）・×（やらない）。全部選ぶと決められる */
+  const [pick, setPick] = useState<Record<string, boolean>>({});
+  const [goal, setGoal] = useState<string | undefined>(undefined);
+  const [goalText, setGoalText] = useState('');
+  const [goalSaved, setGoalSaved] = useState(false);
+  const [history, setHistory] = useState<{ day: string; rows: DigestRow[] }[]>([]);
 
   useEffect(() => {
     setList(EMPTY_DAY);
-    return watchDay(uid, day, setList, (e) => setError(errText(e)));
+    setDayLoaded(false);
+    return watchDay(
+      uid,
+      day,
+      (d) => {
+        setList(d);
+        setDayLoaded(true);
+      },
+      (e) => setError(errText(e)),
+    );
   }, [uid, day]);
   useEffect(() => watchReports(uid, (src, r) => setReports((cur) => ({ ...cur, [src]: r }))), [uid]);
   useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
@@ -159,7 +169,25 @@ export function TodayList({ uid }: { uid: string }) {
     [uid],
   );
   useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
-  useEffect(() => watchPrefMins(uid, setPrefMins), [uid]);
+  useEffect(
+    () =>
+      watchGoal(uid, (t) => {
+        setGoal(t);
+        setGoalText(t);
+      }),
+    [uid],
+  );
+  // 前の日までの今日やること（その日の行の写し）。日が変わったときに1回だけ読む
+  useEffect(() => {
+    let alive = true;
+    loadDays(uid, addDays(day, -HISTORY_DAYS), day).then(
+      (ds) => alive && setHistory(ds.map((d) => ({ day: d.day, rows: d.list.snap.map((r) => ({ label: r.l, sub: '', done: r.d, mins: r.m, p: r.p })) }))),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, day]);
   useEffect(() => {
     setOffer(null);
     if (!code) return;
@@ -203,31 +231,6 @@ export function TodayList({ uid }: { uid: string }) {
   const offerItems = offerLeft(offer, day, list.off);
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
-  const takeOffer = (ts: string[]) => {
-    if (!offer) return;
-    const sig = offerSig(offer);
-    const prev = list.off.sig === sig ? list.off.took : [];
-    const have = new Set(list.items.map((e) => e.id));
-    const fresh: Entry[] = [];
-    for (const t of ts) {
-      const k = byId ? matchKako(t, sets, byId) : null;
-      const kt = k ? null : matchKyotsu(t, kyotsu);
-      const e: Entry = k
-        ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
-        : kt
-          ? kyotsuEntry(kt)
-          : { id: newEntryId(), k: 'free', t, done: false };
-      if (have.has(e.id)) continue;
-      have.add(e.id);
-      fresh.push(e);
-    }
-    save({ ...list, items: [...list.items, ...fresh], off: { sig, took: [...new Set([...prev, ...ts])], skip: false } });
-  };
-  const skipOffer = () => {
-    if (!offer) return;
-    const sig = offerSig(offer);
-    save({ ...list, off: { sig, took: list.off.sig === sig ? list.off.took : [], skip: true } });
-  };
   const makeCode = () => {
     saveOfferCode(uid, newOfferCode()).then(
       () => setError(''),
@@ -280,7 +283,6 @@ export function TodayList({ uid }: { uid: string }) {
       href: set ? `#/sets/${encodeURIComponent(set.id)}` : undefined,
       remove: () => removeEntry(e.id),
       removeLabel: '外す',
-      pk: prefKey(e),
     });
   }
   for (const e of list.items) {
@@ -294,7 +296,6 @@ export function TodayList({ uid }: { uid: string }) {
       href: '../kyotsu-kakomon/',
       remove: () => removeEntry(e.id),
       removeLabel: '外す',
-      pk: prefKey(e),
     });
   }
   for (const c of cards) {
@@ -306,7 +307,6 @@ export function TodayList({ uid }: { uid: string }) {
       href: c.href,
       remove: () => hide(c.key),
       removeLabel: '今日は外す',
-      pk: prefKey({ k: 'card', key: c.key }),
     });
   }
   for (const e of list.items) {
@@ -319,50 +319,93 @@ export function TodayList({ uid }: { uid: string }) {
       toggle: () => save({ ...list, items: list.items.map((x) => (x.id === e.id && x.k === 'free' ? { ...x, done: !x.done } : x)) }),
       remove: () => removeEntry(e.id),
       removeLabel: '外す',
-      pk: prefKey(e),
     });
   }
   for (const r of rows) {
-    const m: RowMeta = list.meta[r.key] ?? {};
-    r.mins = m.m ?? prefMins[r.pk];
-    r.p = m.p;
-    r.w = m.w;
+    const m: RowMeta | undefined = list.meta[r.key];
+    r.mins = m?.m;
+    r.p = m?.p;
   }
   const sorted = byPriority(rows, list.meta);
   const doneN = rows.filter((r) => r.done).length;
   const sum = sumMins(rows);
-  const edit = editing ? rows.find((r) => r.key === editing) ?? null : null;
 
-  const openEdit = (r: Row) => {
-    setEditing(r.key);
-    setMinsText(r.mins ? String(r.mins) : '');
+  // 朝の案を決める：印を付けた案を、案の順（優先度の順）に今日の項目にし、目安と順番を付ける。決めたらその日は変えない
+  const allCards = [
+    ...cardRows(reports, now, dayStart, []),
+    ...(() => {
+      const r = mdoc ? machigaiRow(mdoc.cards, now, []) : null;
+      return r ? [r] : [];
+    })(),
+  ];
+  const offerMins = (t: string) => {
+    const i = offer ? offer.items.indexOf(t) : -1;
+    return i >= 0 ? (offer?.mins[i] ?? null) : null;
   };
-  const putMeta = (key: string, patch: Partial<Record<keyof RowMeta, number | null>>) => save({ ...list, meta: setMeta(list.meta, key, patch) });
-  /** 目安を決める（空なら消す）。その日の分と、同じ種類の覚えの両方に書く */
-  const putMins = (r: Row, v: number | null) => {
-    const m = v === null ? null : (cleanMins(v) ?? null);
-    setMinsText(m ? String(m) : '');
-    if (m === (list.meta[r.key]?.m ?? null) && m === (prefMins[r.pk] ?? null)) return;
-    putMeta(r.key, { m });
-    savePrefMins(uid, r.pk, m).catch((e) => setError(errText(e)));
+  const picked = offerItems.filter((t) => pick[t] === true);
+  const allPicked = offerItems.every((t) => pick[t] !== undefined);
+  const pickedMins = picked.reduce((a, t) => a + (offerMins(t) ?? 0), 0);
+  const decideOffer = () => {
+    if (!offer) return;
+    const sig = offerSig(offer);
+    const have = new Set(list.items.map((e) => e.id));
+    const fresh: Entry[] = [];
+    const meta: Record<string, RowMeta> = { ...list.meta };
+    let hideList = list.hide;
+    picked.forEach((t, i) => {
+      const cardKey = matchCardKey(t, allCards);
+      let key: string;
+      if (cardKey) {
+        key = cardKey;
+        hideList = hideList.filter((h) => h !== cardKey);
+      } else {
+        const k = byId ? matchKako(t, sets, byId) : null;
+        const kt = k ? null : matchKyotsu(t, kyotsu);
+        const e: Entry = k
+          ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
+          : kt
+            ? kyotsuEntry(kt)
+            : { id: newEntryId() + i, k: 'free', t, done: false };
+        key = e.id;
+        if (!have.has(e.id)) {
+          have.add(e.id);
+          fresh.push(e);
+        }
+      }
+      const m = offerMins(t);
+      meta[key] = m ? { m, p: i + 1 } : { p: i + 1 };
+    });
+    save({ ...list, items: [...list.items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
+    setPick({});
   };
-  const commitMinsText = (r: Row) => {
-    const t = minsText.trim();
-    if (!t) return putMins(r, null);
-    const n = Number(t.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
-    if (Number.isFinite(n) && n > 0) putMins(r, n);
-    else setMinsText(r.mins ? String(r.mins) : '');
-  };
+
+  // その日の行の写し（次の日からの要約で使う）。中身が変わったときだけ書く
+  const snap = makeSnap(sorted);
+  const snapKey = JSON.stringify(snap);
+  const savedSnapKey = JSON.stringify(list.snap);
+  useEffect(() => {
+    if (!dayLoaded || snapKey === savedSnapKey) return;
+    const id = window.setTimeout(() => {
+      // 待つ間にほかの変更が入っていても、最新の中身に写しだけを足す
+      const cur = listRef.current;
+      if (JSON.stringify(cur.snap) !== snapKey) save({ ...cur, snap: JSON.parse(snapKey) });
+    }, 3000);
+    return () => clearTimeout(id);
+    // save は毎回作り直されるが、中身は uid と day だけで決まる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayLoaded, snapKey, savedSnapKey]);
 
   // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く
   const digest =
-    code && (!hasSets || byId)
+    code && (!hasSets || byId) && goal !== undefined
       ? homeDigest({
           day,
-          rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p, w: r.w })),
+          rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
           kako: candidates.map((c) => c.label),
           kyotsu: ktCands.map((c) => c.l),
           overview: byId ? kakoOverview(sets, byId) : [],
+          goal,
+          history: historyLines(history),
         })
       : '';
   useEffect(() => {
@@ -415,20 +458,17 @@ export function TodayList({ uid }: { uid: string }) {
               </span>
             )}
             <span className="today-text">
-              <span className="today-label">{r.label}</span>
-              <span className="today-sub">{r.sub}</span>
-              <button type="button" className="today-tags" aria-label={`${r.label}の目安・優先度・気持ちを変える`} onClick={() => openEdit(r)}>
-                {r.p || r.mins || r.w ? (
-                  <>
-                    {r.p && <span className={`today-tag prio-${r.p}`}>優先 {PRIO_LABEL[r.p]}</span>}
-                    {r.mins && <span className="today-tag">目安 {fmtMins(r.mins)}</span>}
-                    {r.w && <span className={'today-tag ' + (r.w === 1 ? 'want-yes' : 'want-no')}>{wantLabel(r.w)}</span>}
-                  </>
-                ) : (
-                  <span className="today-tag is-empty">＋ 目安・優先度を書く</span>
+              <span className="today-label">
+                {r.p !== undefined && (
+                  <span className="today-num" aria-label={`${r.p}番目`}>
+                    {r.p}
+                  </span>
                 )}
-              </button>
+                {r.label}
+              </span>
+              <span className="today-sub">{r.sub}</span>
             </span>
+            {r.mins !== undefined && <span className="today-mins">{fmtMins(r.mins)}</span>}
             {r.href && !r.done && (
               <a className="today-open" href={r.href}>
                 開く →
@@ -478,133 +518,51 @@ export function TodayList({ uid }: { uid: string }) {
       {error && <div className="notice error">今日やることを保存できませんでした：{error}</div>}
       {open && (
         <div id="today-body" className="today-body">
-          {sum.counted > 0 && (
-            <div className="today-sum">
-              <div className="today-sum-box">
-                <span>目安の合計</span>
-                <b>{fmtMins(sum.total)}</b>
-              </div>
-              <div className="today-sum-box is-left">
-                <span>まだの分</span>
-                <b>{fmtMins(sum.left)}</b>
-              </div>
-              {sum.counted < rows.length && <span className="today-hint today-sum-note">目安のない {rows.length - sum.counted} 項目は合計に入っていません。</span>}
-            </div>
-          )}
           {offerItems.length > 0 && (
             <div className="today-offer" role="group" aria-label="Claudeの案">
-              <div className="today-offer-head">
-                <b>Claudeの案</b>
-                <span className="small">追加した分だけ入ります</span>
-              </div>
-              {offer?.note && <span className="small today-offer-note">{offer.note}</span>}
-              {offerItems.map((t) => (
-                <div key={t} className="today-offer-row">
-                  <span>{t}</span>
-                  <button type="button" className="btn small" disabled={!offerReady} onClick={() => takeOffer([t])}>
-                    追加
-                  </button>
-                </div>
-              ))}
+              <b className="today-offer-title">Claudeの案</b>
+              <ol className="today-plan">
+                {offerItems.map((t, i) => {
+                  const v = pick[t];
+                  const m = offerMins(t);
+                  return (
+                    <li key={t} className={'today-plan-row' + (v === false ? ' is-off' : '')}>
+                      <span className="today-num">{i + 1}</span>
+                      <span className="today-plan-text">{t}</span>
+                      {m && <span className="today-mins">{fmtMins(m)}</span>}
+                      <span className="today-ox" role="group" aria-label={t}>
+                        <button type="button" className={'today-o' + (v === true ? ' on' : '')} aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
+                          ○
+                        </button>
+                        <button type="button" className={'today-x2' + (v === false ? ' on' : '')} aria-pressed={v === false} aria-label="やらない" onClick={() => setPick({ ...pick, [t]: false })}>
+                          ×
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
               <div className="today-offer-acts">
-                {offerItems.length > 1 && (
-                  <button type="button" className="btn small primary" disabled={!offerReady} onClick={() => takeOffer(offerItems)}>
-                    全部追加
-                  </button>
-                )}
-                <button type="button" className="btn small" onClick={skipOffer}>
-                  今日はいらない
+                <span className="today-plan-sum">{pickedMins > 0 && <>合計 <b>{fmtMins(pickedMins)}</b></>}</span>
+                <button type="button" className="btn small primary" disabled={!offerReady || !allPicked} onClick={decideOffer}>
+                  決める
                 </button>
               </div>
             </div>
           )}
           {body}
-        </div>
-      )}
-
-      {edit && (
-        <div
-          className="portal-sheet-bg"
-          onClick={() => {
-            commitMinsText(edit);
-            setEditing(null);
-          }}
-        >
-          <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label={`${edit.label}の目安・優先度・気持ち`} onClick={(e) => e.stopPropagation()}>
-            <div className="today-sheet-head">
-              <b className="portal-sheet-title">{edit.label}</b>
-              <span className="today-hint">今日のこの項目の目安・優先度・気持ち</span>
-            </div>
-            <form
-              className="today-part"
-              onSubmit={(e) => {
-                e.preventDefault();
-                commitMinsText(edit);
-              }}
-            >
-              <label className="today-part-title" htmlFor="today-mins">
-                目安時間
-              </label>
-              <div className="today-mins">
-                <input
-                  id="today-mins"
-                  type="text"
-                  inputMode="numeric"
-                  value={minsText}
-                  maxLength={4}
-                  placeholder="なし"
-                  onChange={(e) => setMinsText(e.target.value)}
-                  onBlur={() => commitMinsText(edit)}
-                />
-                <span>分</span>
-                {edit.mins && edit.mins >= 60 && <span className="today-hint">（{fmtMins(edit.mins)}）</span>}
-                {edit.mins && (
-                  <button type="button" className="btn small" onClick={() => putMins(edit, null)}>
-                    消す
-                  </button>
-                )}
+          {sum.counted > 0 && (
+            <div className="today-sum" aria-label="目安">
+              <div>
+                <span className="today-sum-k">合計</span>
+                <b>{fmtMins(sum.total)}</b>
               </div>
-              <div className="today-chips">
-                {QUICK_MINS.map((m) => (
-                  <button key={m} type="button" className={'today-chip' + (edit.mins === m ? ' is-on' : '')} aria-pressed={edit.mins === m} onClick={() => putMins(edit, m)}>
-                    {fmtMins(m)}
-                  </button>
-                ))}
-              </div>
-              <span className="today-hint">同じ種類の項目（同じ過去問セット・同じ暗記カードなど）には、次の日から同じ目安が最初から入ります。</span>
-            </form>
-            <div className="today-part">
-              <span className="today-part-title">優先度</span>
-              <div className="today-seg" role="group" aria-label="優先度">
-                {([1, 2, 3] as Prio[]).map((p) => (
-                  <button key={p} type="button" className={'prio-' + p} aria-pressed={(edit.p ?? 2) === p} onClick={() => putMeta(edit.key, { p: p === 2 ? null : p })}>
-                    {PRIO_LABEL[p]}
-                  </button>
-                ))}
+              <div>
+                <span className="today-sum-k">残り</span>
+                <b>{fmtMins(sum.left)}</b>
               </div>
             </div>
-            <div className="today-part">
-              <span className="today-part-title">気持ち</span>
-              <div className="today-seg" role="group" aria-label="気持ち">
-                {([1, 0, -1] as const).map((w) => (
-                  <button key={w} type="button" className={w === 1 ? 'want-yes' : w === -1 ? 'want-no' : ''} aria-pressed={(edit.w ?? 0) === w} onClick={() => putMeta(edit.key, { w: w === 0 ? null : w })}>
-                    {w === 0 ? 'ふつう' : wantLabel(w)}
-                  </button>
-                ))}
-              </div>
-              <span className="today-hint">毎朝のClaudeの案は、この優先度と気持ち、目安時間も見て考えます。</span>
-            </div>
-            <button
-              type="button"
-              className="btn block primary"
-              onClick={() => {
-                commitMinsText(edit);
-                setEditing(null);
-              }}
-            >
-              閉じる
-            </button>
-          </div>
+          )}
         </div>
       )}
 
@@ -669,6 +627,40 @@ export function TodayList({ uid }: { uid: string }) {
               </div>
               <span className="today-hint">丸を押すと済みになります。</span>
             </form>
+            <form
+              className="today-part"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveGoal(uid, goalText).then(
+                  () => {
+                    setError('');
+                    setGoalSaved(true);
+                  },
+                  (err) => setError(errText(err)),
+                );
+              }}
+            >
+              <label className="today-part-title" htmlFor="today-goal">
+                長期の目標
+              </label>
+              <textarea
+                id="today-goal"
+                className="today-goal"
+                rows={4}
+                value={goalText}
+                maxLength={GOAL_MAX}
+                onChange={(e) => {
+                  setGoalText(e.target.value);
+                  setGoalSaved(false);
+                }}
+                placeholder="例：化学の有機を12月末までに仕上げたい。英作文は毎日1題。"
+              />
+              <div className="today-goal-acts">
+                <button type="submit" className="btn" disabled={goal === undefined || goalText.trim() === (goal ?? '').trim()}>
+                  {goalSaved ? '保存しました' : '保存'}
+                </button>
+              </div>
+            </form>
             {hiddenCards.length > 0 && (
               <div className="today-part">
                 <span className="today-part-title">今日は外した暗記カード</span>
@@ -694,7 +686,7 @@ export function TodayList({ uid }: { uid: string }) {
                 <span>{auto ? 'オン' : 'オフ'}</span>
               </label>
               <span className="today-hint">
-                オンにすると、毎朝5時半ごろ、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
+                オンにすると、毎朝5時半ごろ、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合・長期の目標・前の日までの記録）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
               </span>
             </div>
             <div className="today-part">

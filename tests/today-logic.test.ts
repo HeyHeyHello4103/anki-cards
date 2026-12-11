@@ -53,7 +53,9 @@ describe('readDay', () => {
       { id: 'z', k: 'kako', set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' },
     ]);
     expect(d.hide).toEqual(['wabun:a']);
-    expect(d.off).toEqual({ sig: '', took: [], skip: false });
+    expect(d.off).toEqual({ sig: '', took: [], skip: false, fix: false });
+    expect(d.meta).toEqual({});
+    expect(d.snap).toEqual([]);
     expect(d.at).toBe(5);
   });
   it('中身がなければ空', () => {
@@ -169,7 +171,7 @@ describe('machigaiRow', () => {
 describe('朝の案', () => {
   const raw = { day: '2026-12-11', items: ['東大  物理 2015', '数学を1題', '数学を1題', 3, ''], note: ' 化学は昨日やったので物理 ' };
   it('readOffer は形を整え、重複と文字列でないものを捨てる', () => {
-    expect(readOffer(raw)).toEqual({ day: '2026-12-11', items: ['東大 物理 2015', '数学を1題'], note: '化学は昨日やったので物理' });
+    expect(readOffer(raw)).toEqual({ day: '2026-12-11', items: ['東大 物理 2015', '数学を1題'], mins: [null, null], note: '化学は昨日やったので物理' });
     expect(readOffer({ day: '2026-12-11', items: [] })).toBeNull();
     expect(readOffer({ items: ['a'] })).toBeNull();
     expect(readOffer({ day: 'x', items: Array.from({ length: 12 }, (_, i) => `案${i}`) })?.items).toHaveLength(8);
@@ -177,12 +179,14 @@ describe('朝の案', () => {
   it('offerLeft は今日の案のうち、まだ答えていないものを返す', () => {
     const o = readOffer(raw)!;
     const sig = offerSig(o);
-    expect(offerLeft(o, '2026-12-11', { sig: '', took: [], skip: false })).toEqual(o.items);
-    expect(offerLeft(o, '2026-12-12', { sig: '', took: [], skip: false })).toEqual([]);
-    expect(offerLeft(o, '2026-12-11', { sig, took: ['数学を1題'], skip: false })).toEqual(['東大 物理 2015']);
-    expect(offerLeft(o, '2026-12-11', { sig, took: [], skip: true })).toEqual([]);
+    expect(offerLeft(o, '2026-12-11', { sig: '', took: [], skip: false, fix: false })).toEqual(o.items);
+    expect(offerLeft(o, '2026-12-12', { sig: '', took: [], skip: false, fix: false })).toEqual([]);
+    expect(offerLeft(o, '2026-12-11', { sig, took: ['数学を1題'], skip: false, fix: false })).toEqual(['東大 物理 2015']);
+    expect(offerLeft(o, '2026-12-11', { sig, took: [], skip: true, fix: false })).toEqual([]);
     // 同じ日に案が書き直されたら、もう一度出す
-    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], skip: true })).toEqual(o.items);
+    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], skip: true, fix: false })).toEqual(o.items);
+    // 朝に決めたら、あとから届いた案も出さない
+    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], skip: false, fix: true })).toEqual([]);
   });
   it('matchKako は過去問セットの年度の名前と同じ案を、その年度にする', () => {
     expect(matchKako('東大 物理  2015', [set({})], byId)).toEqual({ set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' });
@@ -196,8 +200,16 @@ describe('朝の案', () => {
 });
 
 import {
+  byPriority,
+  fmtMins,
+  historyLines,
   homeDigest,
   kakoOverview,
+  makeSnap,
+  matchCardKey,
+  readMeta,
+  readSnap,
+  sumMins,
   kyotsuCandidates,
   kyotsuEntry,
   kyotsuProgress,
@@ -259,61 +271,84 @@ describe('毎朝の Claude に渡す要約', () => {
   });
 });
 
-import { byPriority, fmtMins, prefKey, readMeta, readPrefMins, setMeta, sumMins } from '../src/today/logic';
-
-describe('目安・優先度・気持ち', () => {
-  it('形の違う値は捨てる。分は丸めて上限まで', () => {
-    expect(readMeta({ a: { m: 29.6, p: 1, w: -1 }, b: { m: 0, p: 5, w: 2 }, c: 'x', d: { m: 99999 } })).toEqual({ a: { m: 30, p: 1, w: -1 }, d: { m: 960 } });
-    expect(readDay({ items: [], meta: { a: { p: 3 } } }).meta).toEqual({ a: { p: 3 } });
-    expect(readDay(undefined).meta).toEqual({});
+describe('目安と順番（朝に決めたもの）', () => {
+  it('readOffer は目安を案と同じ並びにそろえる（重複を捨てた分もずらさない）', () => {
+    const o = readOffer({ day: 'd', items: ['A', 'B', 'A', 7, 'C', 'D'], mins: [30, 0, 99, 99, 600, 'x'] })!;
+    expect(o.items).toEqual(['A', 'B', 'C', 'D']);
+    expect(o.mins).toEqual([30, null, 480, null]);
+    expect(readOffer({ day: 'd', items: ['A'], mins: 'bad' })?.mins).toEqual([null]);
   });
-  it('書きかえ：null で消し、空になった行は消す', () => {
-    const m1 = setMeta({}, 'a', { m: 45 });
-    expect(m1).toEqual({ a: { m: 45 } });
-    const m2 = setMeta(m1, 'a', { p: 1, w: 1 });
-    expect(m2).toEqual({ a: { m: 45, p: 1, w: 1 } });
-    expect(setMeta(m2, 'a', { m: null, p: null, w: null })).toEqual({});
-    expect(m1).toEqual({ a: { m: 45 } });
+  it('readDay は目安・順番・写しを読み、形の違うものを捨てる', () => {
+    const d = readDay({
+      meta: { a: { m: 44.6, p: 2 }, b: { m: -3, p: 0 }, c: 'x', e: { p: 1.5 }, f: { m: 9999 } },
+      snap: [{ l: '英作文', d: true, m: 20, p: 1 }, { l: '' }, 3, { l: '数学', m: 0, p: 200 }],
+      off: { sig: 's', took: [], skip: false, fix: true },
+    });
+    expect(d.meta).toEqual({ a: { m: 45, p: 2 }, f: { m: 480 } });
+    expect(d.snap).toEqual([{ l: '英作文', d: true, m: 20, p: 1 }, { l: '数学', d: false }]);
+    expect(d.off.fix).toBe(true);
+    expect(readMeta(null)).toEqual({});
+    expect(readSnap(Array.from({ length: 40 }, (_, i) => ({ l: `x${i}` })))).toHaveLength(30);
   });
-  it('覚えの読み取り', () => {
-    expect(readPrefMins({ mins: { 'wabun:d': 30, x: -1, y: 'a' } })).toEqual({ 'wabun:d': 30 });
-    expect(readPrefMins(null)).toEqual({});
+  it('byPriority は順番のある行を先に、ほかは元の順', () => {
+    const rows = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+    expect(byPriority(rows, { c: { p: 1 }, a: { p: 2 }, d: { m: 30 } }).map((r) => r.key)).toEqual(['c', 'a', 'b', 'd']);
+    expect(byPriority(rows, {}).map((r) => r.key)).toEqual(['a', 'b', 'c', 'd']);
   });
-  it('種類のキー：過去問は年度を、共通テストは年度と本試・追試を落とす', () => {
-    expect(prefKey({ id: 'kako:s1:東大:2015', k: 'kako', set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' })).toBe('kako:s1:東大');
-    const kt = (label: string) => prefKey({ id: 'kt:x', k: 'kyotsu', key: 'd:x', label, u: '問', n: 20 });
-    expect(kt('共テ 物理 2020 本試（設問別）')).toBe(kt('共テ 物理 2023 追試（設問別）'));
-    expect(kt('共テ 物理 2020 本試（設問別）')).not.toBe(kt('共テ 物理 2020 本試（通し）'));
-    expect(prefKey({ k: 'card', key: 'wabun:東大' })).toBe('wabun:東大');
-    expect(prefKey({ id: 'f1', k: 'free', t: '予習', done: false })).toBe('free:予習');
+  it('sumMins は目安のある行だけを足し、済んでいない分も出す', () => {
+    expect(sumMins([{ done: true, mins: 30 }, { done: false, mins: 45 }, { done: false }])).toEqual({ total: 75, left: 45, counted: 2 });
+    expect(sumMins([])).toEqual({ total: 0, left: 0, counted: 0 });
   });
-  it('並び：優先度（なしは中）→ もとの順', () => {
-    const rows = ['a', 'b', 'c', 'd'].map((key) => ({ key }));
-    expect(byPriority(rows, { c: { p: 1 }, a: { p: 3 }, d: { p: 2 } }).map((r) => r.key)).toEqual(['c', 'b', 'd', 'a']);
-  });
-  it('合計とまだの分（目安のない行は数えない）', () => {
-    expect(sumMins([{ done: false, mins: 120 }, { done: true, mins: 30 }, { done: false }, { done: false, mins: 45 }])).toEqual({ total: 195, left: 165, counted: 3 });
-  });
-  it('時間の書き方', () => {
+  it('fmtMins', () => {
     expect(fmtMins(45)).toBe('45分');
     expect(fmtMins(60)).toBe('1時間');
     expect(fmtMins(195)).toBe('3時間15分');
+    expect(fmtMins(0)).toBe('0分');
   });
-  it('要約に目安・優先度・気持ちと合計を書く', () => {
+  it('matchCardKey は暗記カードの行の名前と同じ案を、その行にする', () => {
+    const rows = [{ key: 'wabun:a', label: '和文英訳 東大' }];
+    expect(matchCardKey(' 和文英訳  東大 ', rows)).toBe('wabun:a');
+    expect(matchCardKey('和文英訳', rows)).toBeNull();
+  });
+  it('makeSnap は行の名前・済み・目安・順番を写す', () => {
+    expect(makeSnap([{ label: 'A', done: true, mins: 30, p: 1 }, { label: 'B', done: false }])).toEqual([{ l: 'A', d: true, m: 30, p: 1 }, { l: 'B', d: false }]);
+  });
+  it('historyLines は新しい日から、済みと目安を書く', () => {
+    const t = historyLines([
+      { day: '2026-12-09', rows: [{ label: '古い日', sub: '', done: true }] },
+      { day: '2026-12-10', rows: [{ label: '化学', sub: '', done: true, mins: 60 }, { label: '英作文', sub: '', done: false, mins: 30 }] },
+      { day: '2026-12-08', rows: [] },
+    ]);
+    expect(t).toEqual([
+      '- 2026-12-10：1/2 済み（目安 1時間30分、済んでいない分 30分）',
+      '  - [x] 化学（目安 1時間）',
+      '  - [ ] 英作文（目安 30分）',
+      '- 2026-12-09：1/1 済み',
+      '  - [x] 古い日',
+    ]);
+  });
+  it('homeDigest は目標を先頭に、順番と目安、前の日までの記録を書く', () => {
     const t = homeDigest({
       day: '2026-12-11',
-      rows: [
-        { label: '東大 物理 2015', sub: '0/2 大問', done: false, mins: 120, p: 1, w: 1 },
-        { label: '予習', sub: '自分で書いた項目', done: true, mins: 30, w: -1 },
-        { label: '和文英訳', sub: '残り 3枚', done: false },
-      ],
+      rows: [{ label: '化学', sub: '自分で書いた項目', done: false, mins: 90, p: 1 }],
       kako: [],
       kyotsu: [],
       overview: [],
+      goal: '  化学の有機を12月末までに仕上げたい  ',
+      history: ['- 2026-12-10：0/1 済み'],
     });
-    expect(t).toContain('- [ ] 東大 物理 2015（0/2 大問） ／ 優先 高・目安 2時間・やりたい');
-    expect(t).toContain('- [x] 予習（自分で書いた項目） ／ 目安 30分・やりたくない');
-    expect(t).toContain('- [ ] 和文英訳（残り 3枚）\n');
-    expect(t).toContain('目安の合計 2時間30分（まだの分 2時間。目安が書かれた 2/3 項目の分）');
+    expect(t.startsWith('# 本人が書いた長期の目標・仕上げたいこと\n\n化学の有機を12月末までに仕上げたい\n')).toBe(true);
+    expect(t).toContain('- [ ] 化学（自分で書いた項目） ／ 順番 1・目安 1時間30分');
+    expect(t).toContain('## 前の日までの今日やること');
+    expect(t).toContain('- 2026-12-10：0/1 済み');
+    expect(homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [], goal: '  ' })).not.toContain('長期の目標');
+  });
+  it('kakoOverview は記録の時間から、大問1つと1年度の平均を出す', () => {
+    const tt = (d: string, t: number): Attempt => ({ p: 20, d, t, m: '' });
+    // 2014 は2題とも時間あり（20分＋40分＝1年度60分）、2015 は1題だけ（年度の平均には入れない）
+    const s = set({ a1: [tt('2026-12-01', 1200)], a2: [tt('2026-12-01', 2400)], b1: [tt('2026-12-05', 1800)] });
+    expect(kakoOverview([s], byId)).toEqual([
+      '- 東大 物理：解いた年度 2014（1/3年度）、途中 2015、最後に解いた日 2026-12-05、かかった時間の平均 大問1つ 30分（3回）・1年度 1時間（1年度）',
+    ]);
   });
 });

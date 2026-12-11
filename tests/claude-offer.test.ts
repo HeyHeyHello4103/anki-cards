@@ -89,6 +89,15 @@ describe('答えの整え方（firestore.rules の inbox の形）', () => {
     expect(cleanOffer(null, '2026-12-12')).toBeNull();
     expect('note' in cleanOffer({ items: ['a'], note: ' ' }, '2026-12-12')).toBe(false);
   });
+  it('目安つきの項目：並びはそのまま、mins は同じ並び（わからない分は 0、上限 480）', () => {
+    const r = cleanOffer({ items: [{ text: '東大 化学 2016', minutes: 100.4 }, { text: '東大 化学 2016', minutes: 5 }, { text: '和文英訳 東大', minutes: 0 }, { text: '通し', minutes: 900 }], note: '' }, '2026-12-12');
+    expect(r.items).toEqual(['東大 化学 2016', '和文英訳 東大', '通し']);
+    expect(r.mins).toEqual([100, 0, 480]);
+    expect('mins' in cleanOffer({ items: ['a', 'b'], note: '' }, '2026-12-12')).toBe(false);
+  });
+  it('項目は text と minutes', () => {
+    expect(SCHEMA.properties.items.items.required).toEqual(['text', 'minutes']);
+  });
   it('スキーマは items と note', () => {
     expect(SCHEMA.required).toEqual(['items', 'note']);
     expect(SCHEMA.additionalProperties).toBe(false);

@@ -1,11 +1,11 @@
-import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, doc, documentId, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { CARD_SOURCES, readDay, readPrefMins, readKyotsuSum, readOffer, readReport, type CardReport, type CardSource, type DayList, type KyotsuSum, type Offer } from './logic';
+import { CARD_SOURCES, GOAL_MAX, readDay, readKyotsuSum, readOffer, readReport, type CardReport, type CardSource, type DayList, type KyotsuSum, type Offer } from './logic';
 
 /**
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
  * - users/{uid}/today/{学習日 YYYY-MM-DD} … その日のリスト（items・hide・off・meta・at）
- * - users/{uid}/home/todayPref … 目安の覚え（mins：種類のキー → 分）。同じ種類の項目に次の日から同じ目安を入れる
+ * - users/{uid}/home/goal … 本人が書く長期の目標（text）。毎朝の Claude が読む要約に入れる
  * - users/{uid}/{wabun|kobun330|chiri}/today … 暗記カードの各ページが書く今日の残り（ここでは読むだけ）
  * - users/{uid}/home/offer … 朝の案の合言葉（code）と、毎朝自動で受け取るか（auto。docs/CLAUDE-OFFER.md）。本人が作る
  * - users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（day・items・note）。ここでは読むだけ。
@@ -22,7 +22,7 @@ export function watchDay(uid: string, day: string, cb: (d: DayList) => void, onE
 }
 
 export function saveDay(uid: string, day: string, d: DayList): Promise<void> {
-  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, off: d.off, meta: d.meta, at: Date.now() });
+  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, off: d.off, meta: d.meta, snap: d.snap, at: Date.now() });
 }
 
 export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | null) => void): () => void {
@@ -79,17 +79,26 @@ export function saveDigest(uid: string, code: string, day: string, text: string)
   return setDoc(doc(db, 'users', uid, 'digest', code), { home: { day, at: Date.now(), text } }, { merge: true });
 }
 
-const prefRef = (uid: string) => doc(db, 'users', uid, 'home', 'todayPref');
+/** from 以上、to より前の日のリスト（前の日までの記録を要約に入れるため。1回読むだけ） */
+export async function loadDays(uid: string, from: string, to: string): Promise<{ day: string; list: DayList }[]> {
+  const q = query(collection(db, 'users', uid, 'today'), where(documentId(), '>=', from), where(documentId(), '<', to));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ day: d.id, list: readDay(d.data()) }));
+}
 
-export function watchPrefMins(uid: string, cb: (m: Record<string, number>) => void) {
+const goalRef = (uid: string) => doc(db, 'users', uid, 'home', 'goal');
+
+export function watchGoal(uid: string, cb: (text: string) => void) {
   return onSnapshot(
-    prefRef(uid),
-    (s) => cb(readPrefMins(s.exists() ? s.data() : null)),
-    () => cb({}),
+    goalRef(uid),
+    (s) => {
+      const t = s.exists() ? s.data().text : '';
+      cb(typeof t === 'string' ? t.slice(0, GOAL_MAX) : '');
+    },
+    () => cb(''),
   );
 }
 
-/** 目安を覚える（mins が null なら忘れる）。ほかの種類の覚えはそのまま */
-export function savePrefMins(uid: string, key: string, mins: number | null): Promise<void> {
-  return setDoc(prefRef(uid), { mins: { [key]: mins ?? deleteField() }, at: Date.now() }, { merge: true });
+export function saveGoal(uid: string, text: string): Promise<void> {
+  return setDoc(goalRef(uid), { text: text.trim().slice(0, GOAL_MAX), at: Date.now() });
 }
