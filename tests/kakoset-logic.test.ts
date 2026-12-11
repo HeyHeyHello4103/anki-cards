@@ -4,6 +4,7 @@ import {
   daiList,
   defaultFull,
   defaultName,
+  yearName,
   fmtTime,
   gridOf,
   isWeak,
@@ -91,8 +92,10 @@ describe('過去問セット：選ぶ', () => {
     expect(matches(items, { ...c, kw: 'コンデンサー 誘電体' }).map((x) => x.id)).toEqual(['t19-2']);
   });
   it('名前と満点の初め（東大は20点、ほかは50点）', () => {
-    expect(defaultName({ u: ['東大'], s: '物理', y0: 2010, y1: 2026, n: [1], kw: '' })).toBe('東大 物理 2010–2026');
-    expect(defaultName({ u: ['東大', '京大'], s: '物理', y0: 2019, y1: 2019, n: [1], kw: '交流' })).toBe('東大・京大 物理 2019 交流');
+    // 年度は名前に入れない（取り込んだセット「東大 物理」とそろえる。本人の希望・2026-12-11）
+    expect(defaultName({ u: ['東大'], s: '物理', y0: 2010, y1: 2026, n: [1], kw: '' })).toBe('東大 物理');
+    expect(defaultName({ u: ['東大', '京大'], s: '物理', y0: 2019, y1: 2019, n: [1], kw: '交流' })).toBe('東大・京大 物理 交流');
+    expect(yearName({ u: ['東大'], s: '物理', y0: 2010, y1: 2026, n: [1], kw: '' })).toBe('東大 物理 2010–2026');
     expect(defaultFull({ u: ['東大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(20);
     expect(defaultFull({ u: ['東大', '京大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(50);
   });
@@ -233,23 +236,31 @@ describe('過去問セット：あとから足す', () => {
     const before = [byId.get('t19-1')!, byId.get('t19-2')!];
     const b = mergeCond(a, { ...a, y0: 2020, y1: 2020 });
     const after = [...before, byId.get('t20-1')!];
-    expect(renamedAfterAdd('東大 物理 2019', a, before, b, after)).toBe('東大 物理 2019–2020');
+    // 年度は名前に入らないので、同じ大学の年度を足しても名前は変わらない
+    expect(renamedAfterAdd('東大 物理', a, before, b, after)).toBeNull();
     const c = mergeCond(a, { ...a, u: ['京大'], y0: 2000, y1: 2020 });
-    expect(renamedAfterAdd('東大 物理 2019', a, before, c, [...before, byId.get('k14-2')!])).toBe('東大・京大 物理 2014–2019');
+    expect(renamedAfterAdd('東大 物理', a, before, c, [...before, byId.get('k14-2')!])).toBe('東大・京大 物理');
+    // 前の付け方（年度入り）のままの名前も自動の名前として付けかえる
+    expect(renamedAfterAdd('東大 物理 2019', a, before, b, after)).toBe('東大 物理');
+    expect(renamedAfterAdd('東大 物理 2019', a, before, c, [...before, byId.get('k14-2')!])).toBe('東大・京大 物理');
     expect(renamedAfterAdd('夏の演習', a, before, b, after)).toBeNull();
-    expect(renamedAfterAdd('東大 物理 2019', a, before, b, before)).toBeNull(); // 名前が変わらない
   });
-  it('自動の名前の年度は、打ち込んだ年度ではなく実際に入っている問題の年度（京大 2000〜 でも問題が2014年度からなら2014から）', () => {
+  it('自動の名前は年度なし。大学は実際に入っている問題から取る', () => {
     const c = { u: ['京大'], s: '物理', y0: 2000, y1: 2026, n: [1, 2, 3], kw: '' };
-    expect(autoName(c, [byId.get('k14-2')!])).toBe('京大 物理 2014');
-    // 大学も、問題が1つもない大学は名前に出さない。類題で入れた条件外の問題は数えない
+    expect(autoName(c, [byId.get('k14-2')!])).toBe('京大 物理');
+    // 問題が1つもない大学は名前に出さない。類題で入れた条件外の問題は数えない
     const d = { u: ['東大', '京大'], s: '物理', y0: 2019, y1: 2026, n: [1, 2, 3], kw: '' };
-    expect(autoName(d, [byId.get('t19-1')!, byId.get('t20-1')!, byId.get('k14-2')!])).toBe('東大 物理 2019–2020');
-    expect(autoName(c, [])).toBe('京大 物理 2000–2026');
-    // 前の付け方で付いた名前だけ直す
-    expect(fixedName('京大 物理 2000–2026', c, [byId.get('k14-2')!])).toBe('京大 物理 2014');
+    expect(autoName(d, [byId.get('t19-1')!, byId.get('t20-1')!, byId.get('k14-2')!])).toBe('東大 物理');
+    expect(autoName(c, [])).toBe('京大 物理');
+    // 前の付け方（年度入り）で付いた名前を年度なしに直す。打ち込んだ年度のままの名前も、実際の年度の名前も
+    expect(fixedName('京大 物理 2000–2026', c, [byId.get('k14-2')!])).toBe('京大 物理');
+    expect(fixedName('京大 物理 2014', c, [byId.get('k14-2')!])).toBe('京大 物理');
+    expect(fixedName('東大・京大 物理 2019–2026', d, [byId.get('t19-1')!, byId.get('t20-1')!])).toBe('東大 物理');
+    expect(fixedName('東大・京大 物理', d, [byId.get('t19-1')!, byId.get('t20-1')!])).toBe('東大 物理');
+    // 自分で付けた名前・もう今の形の名前・問題を読めていないときは直さない
     expect(fixedName('京大の物理', c, [byId.get('k14-2')!])).toBeNull();
-    expect(fixedName('京大 物理 2014', c, [byId.get('k14-2')!])).toBeNull();
-    expect(fixedName('京大 物理 2000–2026', c, [])).toBeNull(); // 問題を読めていないときは直さない
+    expect(fixedName('京大 物理 2015', c, [byId.get('k14-2')!])).toBeNull();
+    expect(fixedName('京大 物理', c, [byId.get('k14-2')!])).toBeNull();
+    expect(fixedName('京大 物理 2000–2026', c, [])).toBeNull();
   });
 });
