@@ -4,7 +4,7 @@ import { collection, doc, getDoc, getDocs, initializeFirestore, setDoc } from 'f
 import { firebaseConfig } from '../firebaseConfig';
 import { readHomeLogin, writeHomeLogin } from '../lib/homeLogin';
 import { decrypt, importKey } from '../rashinban/kke1';
-import { audioPath, changed, fromDocs, isRecordKey, LS_KEYS, merge, metaKey, toDocs, type Docs } from './sync';
+import { audioPath, changed, fromDocs, isAdminAudio, isRecordKey, LS_KEYS, merge, metaKey, toDocs, type Docs } from './sync';
 
 /**
  * 東大リスニング（listen/index.html）の読み込みと、記録の保存先（docs/LISTEN.md）。
@@ -18,6 +18,9 @@ import { audioPath, changed, fromDocs, isRecordKey, LS_KEYS, merge, metaKey, toD
  *   ここで localStorage への書き込みを見張り、アカウント（Firestore の users/{uid}/listen/…）にも送る。開くときはアカウントの新しいほうを先に取り込む
  *   （決まりは src/listen/sync.ts。ルールは users/{uid}/** のまま）。
  * - 本体は window.LISTEN を使う：json('q' | 's') で設問・放送文、audio(名前) で音声の blob の URL、prefetch(名前) で次の音声を先に用意。
+ * - キムタツ2冊（kb・ks）の音声は管理者だけ（本人の希望・2026-12-11「過去問だけ見せる」）。管理者だけが読める鍵 adminkeys/listen で
+ *   暗号化し直して enc/listen/admin/ に置いてある。鍵が読めないとき（管理者でない）は kimutatsu を false にし、本体はキムタツの一覧を出さない
+ *   （body に nokt を付けて、見出しと注記のキムタツの部分も隠す）。管理者の鍵もこの端末に覚えておく（listen-key2:{uid}）。
  */
 
 type Bundle = { v: number; q: Record<string, unknown>; s: Record<string, unknown> };
@@ -25,6 +28,8 @@ type Listen = {
   json: (name: 'q' | 's') => Promise<unknown>;
   audio: (rel: string) => Promise<string>;
   prefetch: (rel: string) => void;
+  /** キムタツ2冊を出すか（管理者の鍵が読めたとき） */
+  kimutatsu: boolean;
 };
 
 declare global {
@@ -37,6 +42,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 const keyLs = (uid: string) => 'listen-key:' + uid;
+const adminKeyLs = (uid: string) => 'listen-key2:' + uid;
 /** アカウントに送る間隔（再生中は位置が数秒ごとに変わるので、まとめて送る） */
 const PUSH_MS = 10_000;
 
@@ -83,6 +89,50 @@ async function sharedKey(): Promise<string> {
 }
 
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+
+/** 管理者だけが読める鍵（キムタツ2冊の音声）。管理者でなければ permission-denied */
+async function adminKeyText(): Promise<string> {
+  const s = await getDoc(doc(db, 'adminkeys', 'listen'));
+  const k: unknown = s.exists() ? s.data().key : '';
+  return typeof k === 'string' ? k : '';
+}
+
+/** キムタツ2冊の鍵を用意する。読めなければ（管理者でない・電波がない）null。覚えた鍵があればすぐ返し、あとで今の鍵と比べる */
+async function adminKey(uid: string): Promise<CryptoKey | null> {
+  const ls = adminKeyLs(uid);
+  const saved = lsGet(ls);
+  const fresh = adminKeyText();
+  fresh.catch(() => {});
+  if (saved) {
+    try {
+      const key = await importKey(saved);
+      fresh.then(
+        (f) => {
+          if (f === saved) return;
+          lsSet(ls, f || null);
+          location.reload();
+        },
+        (e) => {
+          if (!denied(e)) return;
+          lsSet(ls, null);
+          location.reload();
+        },
+      );
+      return key;
+    } catch {
+      lsSet(ls, null);
+    }
+  }
+  try {
+    const f = await Promise.race([fresh, new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 6000))]);
+    if (!f) return null;
+    const key = await importKey(f);
+    lsSet(ls, f);
+    return key;
+  } catch {
+    return null;
+  }
+}
 
 /* ---------- 音声 ---------- */
 
@@ -243,13 +293,21 @@ async function openData(buf: ArrayBuffer, k: string): Promise<{ b: Bundle; key: 
 }
 
 async function run(uid: string, b: Bundle, key: CryptoKey) {
+  const k2 = await adminKey(uid);
+  const keyFor = (rel: string) => (isAdminAudio(rel) ? k2 : key);
   window.LISTEN = {
     json: async (name) => (name === 'q' ? b.q : b.s),
-    audio: (rel) => audioOf(key, rel),
-    prefetch: (rel) => {
-      void audioOf(key, rel).catch(() => {});
+    audio: (rel) => {
+      const k = keyFor(rel);
+      return k ? audioOf(k, rel) : Promise.reject(new Error('この音声は管理者だけが聞けます'));
     },
+    prefetch: (rel) => {
+      const k = keyFor(rel);
+      if (k) void audioOf(k, rel).catch(() => {});
+    },
+    kimutatsu: !!k2,
   };
+  if (!k2) document.body.classList.add('nokt');
   const meta = readMeta(uid);
   const { push, ok } = await pull(uid, meta);
   watch(uid, meta, push);
