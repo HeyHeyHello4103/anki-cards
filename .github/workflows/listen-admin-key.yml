@@ -1,7 +1,8 @@
 name: 東大リスニングのキムタツを管理者の鍵にする
 
-# キムタツ2冊（kb・ks）の音声を、管理者だけが読める鍵（adminkeys/listen）で暗号化し直し、成果物として残す（docs/LISTEN.md）。
-# 成果物は kyotsu-kakomon-data の enc/listen/admin/ に置く（置くのは別の手順）。中身は暗号化したままなので、公開されても聞けない。
+# キムタツ2冊（kb・ks）の音声を、管理者だけが読める鍵（adminkeys/listen）で暗号化し直し、
+# ブランチ listen-admin-audio の public/listen/admin/ に入れて push する（docs/LISTEN.md）。main に入れるのはプルリクエストで。
+# 中身は暗号化したままなので、公開されても管理者の鍵がなければ聞けない。
 # - Google Cloud には鍵なしで入る（Workload Identity 連携。main からだけ。サービスアカウント claude-offer）
 # - リポジトリは公開なので、ログには本数だけを出す（鍵は出さない）
 # - 手で動かすときだけ動く
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 concurrency:
@@ -22,8 +23,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -39,9 +38,15 @@ jobs:
           GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/listen-admin-key.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: listen-admin
-          path: out/listen-admin
-          retention-days: 1
-          if-no-files-found: error
+      - name: ブランチ listen-admin-audio に入れる
+        run: |
+          rm -rf public/listen/admin
+          mkdir -p public/listen
+          mv out/listen-admin public/listen/admin
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c listen-admin-audio
+          git add public/listen/admin
+          git commit -q -m "東大リスニング：キムタツ2冊の音声を管理者の鍵で暗号化し直したもの（listen-admin-key.yml）"
+          git push -f origin listen-admin-audio
+          echo "public/listen/admin/ に $(find public/listen/admin -name '*.bin' | wc -l) 本" | tee -a "$GITHUB_STEP_SUMMARY"
