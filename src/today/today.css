@@ -177,7 +177,10 @@ button.today-mark {
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  max-width: 100%;
+  padding-block: 6px;
+  text-align: left;
+  line-height: 1.4;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -186,6 +189,7 @@ button.today-mark {
   background: var(--accent-soft);
 }
 .today-chip-plus {
+  flex: none;
   color: var(--accent);
   font-weight: 700;
 }
