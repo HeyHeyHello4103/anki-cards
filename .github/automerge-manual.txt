@@ -27,6 +27,9 @@ src/lib/progress.ts
 # 勉強ホームの入口の並びと名前の保存先
 src/lib/homeLayout.ts
 
+# 勉強ホームの自分で足す目標（残り日数）の保存先
+src/lib/homeGoals.ts
+
 # 利用者の名簿・招待コード・登録、設定の保存
 src/lib/invite.ts
 src/pages/Admin.tsx
