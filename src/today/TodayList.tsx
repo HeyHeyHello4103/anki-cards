@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { dayKey, studyDayStart } from '../lib/dates';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { addDays, dayKey, studyDayStart } from '../lib/dates';
 import { errText } from '../lib/errText';
 import { loadSetsData } from '../kakoset/data';
 import type { Item, KSet } from '../kakoset/logic';
@@ -7,9 +7,13 @@ import { watchSets } from '../kakoset/store';
 import { watchDoc } from '../machigai/store';
 import type { MDoc } from '../machigai/logic';
 import {
+  byPriority,
   cardRows,
   EMPTY_DAY,
+  fmtMins,
   FREE_MAX,
+  GOAL_MAX,
+  historyLines,
   homeDigest,
   kakoCandidates,
   kakoId,
@@ -19,22 +23,27 @@ import {
   kyotsuEntry,
   kyotsuProgress,
   machigaiRow,
+  makeSnap,
+  matchCardKey,
   matchKako,
   matchKyotsu,
   newEntryId,
   newOfferCode,
   offerLeft,
   offerSig,
+  sumMins,
   type CardReport,
   type CardRow,
   type CardSource,
   type DayList,
+  type DigestRow,
   type Entry,
   type KakoCandidate,
   type KyotsuSum,
   type Offer,
+  type RowMeta,
 } from './logic';
-import { saveDay, saveDigest, saveOfferAuto, saveOfferCode, watchDay, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { loadDays, saveDay, saveDigest, saveGoal, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -55,7 +64,13 @@ type Row = {
   /** 外す（自動の暗記カードは今日だけ外す） */
   remove: () => void;
   removeLabel: string;
+  /** 朝に決めた目安の分と順番（logic の RowMeta） */
+  mins?: number;
+  p?: number;
 };
+
+/** 前の日までの記録を要約に入れる日数 */
+const HISTORY_DAYS = 7;
 
 const CHECK = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -101,6 +116,10 @@ export function TodayList({ uid }: { uid: string }) {
   const dayStart = studyDayStart(now);
 
   const [list, setList] = useState<DayList>(EMPTY_DAY);
+  /** その日の文書を一度でも読んだか（読む前に写しを書いて上書きしないため） */
+  const [dayLoaded, setDayLoaded] = useState(false);
+  const listRef = useRef(list);
+  listRef.current = list;
   const [reports, setReports] = useState<Partial<Record<CardSource, CardReport | null>>>({});
   const [sets, setSets] = useState<KSet[]>([]);
   const [byId, setById] = useState<Map<string, Item> | null>(null);
@@ -114,10 +133,25 @@ export function TodayList({ uid }: { uid: string }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
+  /** 朝の案の行ごとの ○（やる）・×（やらない）。全部選ぶと決められる */
+  const [pick, setPick] = useState<Record<string, boolean>>({});
+  const [goal, setGoal] = useState<string | undefined>(undefined);
+  const [goalText, setGoalText] = useState('');
+  const [goalSaved, setGoalSaved] = useState(false);
+  const [history, setHistory] = useState<{ day: string; rows: DigestRow[] }[]>([]);
 
   useEffect(() => {
     setList(EMPTY_DAY);
-    return watchDay(uid, day, setList, (e) => setError(errText(e)));
+    setDayLoaded(false);
+    return watchDay(
+      uid,
+      day,
+      (d) => {
+        setList(d);
+        setDayLoaded(true);
+      },
+      (e) => setError(errText(e)),
+    );
   }, [uid, day]);
   useEffect(() => watchReports(uid, (src, r) => setReports((cur) => ({ ...cur, [src]: r }))), [uid]);
   useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
@@ -135,6 +169,25 @@ export function TodayList({ uid }: { uid: string }) {
     [uid],
   );
   useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
+  useEffect(
+    () =>
+      watchGoal(uid, (t) => {
+        setGoal(t);
+        setGoalText(t);
+      }),
+    [uid],
+  );
+  // 前の日までの今日やること（その日の行の写し）。日が変わったときに1回だけ読む
+  useEffect(() => {
+    let alive = true;
+    loadDays(uid, addDays(day, -HISTORY_DAYS), day).then(
+      (ds) => alive && setHistory(ds.map((d) => ({ day: d.day, rows: d.list.snap.map((r) => ({ label: r.l, sub: '', done: r.d, mins: r.m, p: r.p })) }))),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, day]);
   useEffect(() => {
     setOffer(null);
     if (!code) return;
@@ -161,7 +214,11 @@ export function TodayList({ uid }: { uid: string }) {
       (e) => setError(errText(e)),
     );
   };
-  const removeEntry = (id: string) => save({ ...list, items: list.items.filter((e) => e.id !== id) });
+  const removeEntry = (id: string) => {
+    const meta = { ...list.meta };
+    delete meta[id];
+    save({ ...list, items: list.items.filter((e) => e.id !== id), meta });
+  };
   const addEntries = (es: Entry[]) => {
     const have = new Set(list.items.map((e) => e.id));
     const fresh = es.filter((e) => !have.has(e.id));
@@ -174,31 +231,6 @@ export function TodayList({ uid }: { uid: string }) {
   const offerItems = offerLeft(offer, day, list.off);
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
-  const takeOffer = (ts: string[]) => {
-    if (!offer) return;
-    const sig = offerSig(offer);
-    const prev = list.off.sig === sig ? list.off.took : [];
-    const have = new Set(list.items.map((e) => e.id));
-    const fresh: Entry[] = [];
-    for (const t of ts) {
-      const k = byId ? matchKako(t, sets, byId) : null;
-      const kt = k ? null : matchKyotsu(t, kyotsu);
-      const e: Entry = k
-        ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
-        : kt
-          ? kyotsuEntry(kt)
-          : { id: newEntryId(), k: 'free', t, done: false };
-      if (have.has(e.id)) continue;
-      have.add(e.id);
-      fresh.push(e);
-    }
-    save({ ...list, items: [...list.items, ...fresh], off: { sig, took: [...new Set([...prev, ...ts])], skip: false } });
-  };
-  const skipOffer = () => {
-    if (!offer) return;
-    const sig = offerSig(offer);
-    save({ ...list, off: { sig, took: list.off.sig === sig ? list.off.took : [], skip: true } });
-  };
   const makeCode = () => {
     saveOfferCode(uid, newOfferCode()).then(
       () => setError(''),
@@ -289,17 +321,91 @@ export function TodayList({ uid }: { uid: string }) {
       removeLabel: '外す',
     });
   }
+  for (const r of rows) {
+    const m: RowMeta | undefined = list.meta[r.key];
+    r.mins = m?.m;
+    r.p = m?.p;
+  }
+  const sorted = byPriority(rows, list.meta);
   const doneN = rows.filter((r) => r.done).length;
+  const sum = sumMins(rows);
+
+  // 朝の案を決める：印を付けた案を、案の順（優先度の順）に今日の項目にし、目安と順番を付ける。決めたらその日は変えない
+  const allCards = [
+    ...cardRows(reports, now, dayStart, []),
+    ...(() => {
+      const r = mdoc ? machigaiRow(mdoc.cards, now, []) : null;
+      return r ? [r] : [];
+    })(),
+  ];
+  const offerMins = (t: string) => {
+    const i = offer ? offer.items.indexOf(t) : -1;
+    return i >= 0 ? (offer?.mins[i] ?? null) : null;
+  };
+  const picked = offerItems.filter((t) => pick[t] === true);
+  const allPicked = offerItems.every((t) => pick[t] !== undefined);
+  const pickedMins = picked.reduce((a, t) => a + (offerMins(t) ?? 0), 0);
+  const decideOffer = () => {
+    if (!offer) return;
+    const sig = offerSig(offer);
+    const have = new Set(list.items.map((e) => e.id));
+    const fresh: Entry[] = [];
+    const meta: Record<string, RowMeta> = { ...list.meta };
+    let hideList = list.hide;
+    picked.forEach((t, i) => {
+      const cardKey = matchCardKey(t, allCards);
+      let key: string;
+      if (cardKey) {
+        key = cardKey;
+        hideList = hideList.filter((h) => h !== cardKey);
+      } else {
+        const k = byId ? matchKako(t, sets, byId) : null;
+        const kt = k ? null : matchKyotsu(t, kyotsu);
+        const e: Entry = k
+          ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
+          : kt
+            ? kyotsuEntry(kt)
+            : { id: newEntryId() + i, k: 'free', t, done: false };
+        key = e.id;
+        if (!have.has(e.id)) {
+          have.add(e.id);
+          fresh.push(e);
+        }
+      }
+      const m = offerMins(t);
+      meta[key] = m ? { m, p: i + 1 } : { p: i + 1 };
+    });
+    save({ ...list, items: [...list.items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
+    setPick({});
+  };
+
+  // その日の行の写し（次の日からの要約で使う）。中身が変わったときだけ書く
+  const snap = makeSnap(sorted);
+  const snapKey = JSON.stringify(snap);
+  const savedSnapKey = JSON.stringify(list.snap);
+  useEffect(() => {
+    if (!dayLoaded || snapKey === savedSnapKey) return;
+    const id = window.setTimeout(() => {
+      // 待つ間にほかの変更が入っていても、最新の中身に写しだけを足す
+      const cur = listRef.current;
+      if (JSON.stringify(cur.snap) !== snapKey) save({ ...cur, snap: JSON.parse(snapKey) });
+    }, 3000);
+    return () => clearTimeout(id);
+    // save は毎回作り直されるが、中身は uid と day だけで決まる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayLoaded, snapKey, savedSnapKey]);
 
   // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く
   const digest =
-    code && (!hasSets || byId)
+    code && (!hasSets || byId) && goal !== undefined
       ? homeDigest({
           day,
-          rows: rows.map((r) => ({ label: r.label, sub: r.sub, done: r.done })),
+          rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
           kako: candidates.map((c) => c.label),
           kyotsu: ktCands.map((c) => c.l),
           overview: byId ? kakoOverview(sets, byId) : [],
+          goal,
+          history: historyLines(history),
         })
       : '';
   useEffect(() => {
@@ -340,7 +446,7 @@ export function TodayList({ uid }: { uid: string }) {
   else
     body = (
       <ul className="today-list">
-        {rows.map((r) => (
+        {sorted.map((r) => (
           <li key={r.key} className={'today-row' + (r.done ? ' is-done' : '')}>
             {r.toggle ? (
               <button type="button" className="today-mark" aria-pressed={r.done} aria-label={r.done ? `${r.label}を済みから戻す` : `${r.label}を済みにする`} onClick={r.toggle}>
@@ -352,9 +458,17 @@ export function TodayList({ uid }: { uid: string }) {
               </span>
             )}
             <span className="today-text">
-              <span className="today-label">{r.label}</span>
+              <span className="today-label">
+                {r.p !== undefined && (
+                  <span className="today-num" aria-label={`${r.p}番目`}>
+                    {r.p}
+                  </span>
+                )}
+                {r.label}
+              </span>
               <span className="today-sub">{r.sub}</span>
             </span>
+            {r.mins !== undefined && <span className="today-mins">{fmtMins(r.mins)}</span>}
             {r.href && !r.done && (
               <a className="today-open" href={r.href}>
                 開く →
@@ -406,32 +520,49 @@ export function TodayList({ uid }: { uid: string }) {
         <div id="today-body" className="today-body">
           {offerItems.length > 0 && (
             <div className="today-offer" role="group" aria-label="Claudeの案">
-              <div className="today-offer-head">
-                <b>Claudeの案</b>
-                <span className="small">追加した分だけ入ります</span>
-              </div>
-              {offer?.note && <span className="small today-offer-note">{offer.note}</span>}
-              {offerItems.map((t) => (
-                <div key={t} className="today-offer-row">
-                  <span>{t}</span>
-                  <button type="button" className="btn small" disabled={!offerReady} onClick={() => takeOffer([t])}>
-                    追加
-                  </button>
-                </div>
-              ))}
+              <b className="today-offer-title">Claudeの案</b>
+              <ol className="today-plan">
+                {offerItems.map((t, i) => {
+                  const v = pick[t];
+                  const m = offerMins(t);
+                  return (
+                    <li key={t} className={'today-plan-row' + (v === false ? ' is-off' : '')}>
+                      <span className="today-num">{i + 1}</span>
+                      <span className="today-plan-text">{t}</span>
+                      {m && <span className="today-mins">{fmtMins(m)}</span>}
+                      <span className="today-ox" role="group" aria-label={t}>
+                        <button type="button" className={'today-o' + (v === true ? ' on' : '')} aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
+                          ○
+                        </button>
+                        <button type="button" className={'today-x2' + (v === false ? ' on' : '')} aria-pressed={v === false} aria-label="やらない" onClick={() => setPick({ ...pick, [t]: false })}>
+                          ×
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
               <div className="today-offer-acts">
-                {offerItems.length > 1 && (
-                  <button type="button" className="btn small primary" disabled={!offerReady} onClick={() => takeOffer(offerItems)}>
-                    全部追加
-                  </button>
-                )}
-                <button type="button" className="btn small" onClick={skipOffer}>
-                  今日はいらない
+                <span className="today-plan-sum">{pickedMins > 0 && <>合計 <b>{fmtMins(pickedMins)}</b></>}</span>
+                <button type="button" className="btn small primary" disabled={!offerReady || !allPicked} onClick={decideOffer}>
+                  決める
                 </button>
               </div>
             </div>
           )}
           {body}
+          {sum.counted > 0 && (
+            <div className="today-sum" aria-label="目安">
+              <div>
+                <span className="today-sum-k">合計</span>
+                <b>{fmtMins(sum.total)}</b>
+              </div>
+              <div>
+                <span className="today-sum-k">残り</span>
+                <b>{fmtMins(sum.left)}</b>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -496,6 +627,40 @@ export function TodayList({ uid }: { uid: string }) {
               </div>
               <span className="today-hint">丸を押すと済みになります。</span>
             </form>
+            <form
+              className="today-part"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveGoal(uid, goalText).then(
+                  () => {
+                    setError('');
+                    setGoalSaved(true);
+                  },
+                  (err) => setError(errText(err)),
+                );
+              }}
+            >
+              <label className="today-part-title" htmlFor="today-goal">
+                長期の目標
+              </label>
+              <textarea
+                id="today-goal"
+                className="today-goal"
+                rows={4}
+                value={goalText}
+                maxLength={GOAL_MAX}
+                onChange={(e) => {
+                  setGoalText(e.target.value);
+                  setGoalSaved(false);
+                }}
+                placeholder="例：化学の有機を12月末までに仕上げたい。英作文は毎日1題。"
+              />
+              <div className="today-goal-acts">
+                <button type="submit" className="btn" disabled={goal === undefined || goalText.trim() === (goal ?? '').trim()}>
+                  {goalSaved ? '保存しました' : '保存'}
+                </button>
+              </div>
+            </form>
             {hiddenCards.length > 0 && (
               <div className="today-part">
                 <span className="today-part-title">今日は外した暗記カード</span>
@@ -521,7 +686,7 @@ export function TodayList({ uid }: { uid: string }) {
                 <span>{auto ? 'オン' : 'オフ'}</span>
               </label>
               <span className="today-hint">
-                オンにすると、毎朝5時半ごろ、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
+                オンにすると、毎朝5時半ごろ、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合・長期の目標・前の日までの記録）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
               </span>
             </div>
             <div className="today-part">

@@ -94,8 +94,12 @@ export function pickDigest(offer, digest, today, days = 7) {
 
 export const SYSTEM = [
   'あなたは、日本の大学受験生の勉強を手伝うコーチです。',
-  '渡された学習記録の要約を読み、その生徒が今日やるとよいことを提案します。',
-  '- 項目は3〜6個。1つは60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
+  '渡された学習記録の要約を読み、その生徒が今日やるとよいことを、優先度の高い順に、目安時間をつけて提案します。',
+  '- 項目は3〜6個。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
+  '- 並び順がそのまま優先度になる。本人が書いた長期の目標・仕上げたいこと（期限があればその近さ）に役立つものを先にする。',
+  '- minutes はその項目の目安時間（分、整数）。過去問はかかった時間の平均、暗記カードは今日の残り枚数とこれまでの進み方、前の日までの今日やることの済み具合から見積もる。記録がなければ、ふつうの受験生が解く時間で見積もる。',
+  '- 前の日までに済まなかった項目や、目安の合計が多すぎて残った日があれば、それを踏まえて量を決める。',
+  '- 暗記カードの行（要約の今日やることにある名前）を入れるときは、その名前のまま書く。',
   '- 要約の「「＋ 追加」に出ている候補」にある名前は、一字も変えずにそのまま書く（そうすると記録から自動で済みが付く）。',
   '- 今日やることにすでに入っていて済んでいない項目は、重ねて出さない。',
   '- 記録から読み取れないこと（体調・予定など）は決めつけない。',
@@ -105,7 +109,15 @@ export const SYSTEM = [
 export const SCHEMA = {
   type: 'object',
   properties: {
-    items: { type: 'array', items: { type: 'string' } },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, minutes: { type: 'integer' } },
+        required: ['text', 'minutes'],
+        additionalProperties: false,
+      },
+    },
     note: { type: 'string' },
   },
   required: ['items', 'note'],
@@ -116,21 +128,30 @@ export function userPrompt(today, text) {
   return `今日の学習日は ${today} です（朝4時区切り）。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
 }
 
-/** firestore.rules の inbox に合う形に整える（1〜8個、1つ60字まで、note は200字まで） */
+/**
+ * firestore.rules の inbox に合う形に整える（1〜8個、1つ60字まで、note は200字まで）。
+ * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
+ * 古い形（items が文字列の並び）も受ける
+ */
 export function cleanOffer(raw, today) {
   if (!raw || !Array.isArray(raw.items)) return null;
   const seen = new Set();
   const items = [];
+  const mins = [];
   for (const it of raw.items) {
-    if (typeof it !== 'string') continue;
-    const t = it.replace(/\s+/g, ' ').trim().slice(0, 60);
+    const text = typeof it === 'string' ? it : it && typeof it.text === 'string' ? it.text : null;
+    if (text === null) continue;
+    const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!t || seen.has(t)) continue;
     seen.add(t);
     items.push(t);
+    const m = it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
+    mins.push(m > 0 ? Math.min(m, 480) : 0);
     if (items.length === 8) break;
   }
   if (!items.length) return null;
   const out = { day: today, items };
+  if (mins.some((m) => m > 0)) out.mins = mins;
   const note = typeof raw.note === 'string' ? raw.note.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   if (note) out.note = note;
   return out;

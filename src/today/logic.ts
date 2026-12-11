@@ -18,11 +18,22 @@ export type KyotsuEntry = { id: string; k: 'kyotsu'; key: string; label: string;
 export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
 
 /** 1日分のリスト（users/{uid}/today/{学習日}）。hide は今日は出さないことにした自動の項目のキー */
-/** 朝の案への返事。sig は答えた案の中身（同じ日に案が書き直されたら、もう一度出す）、took は追加した案、skip は「今日はいらない」 */
-export type OfferState = { sig: string; took: string[]; skip: boolean };
-export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false };
-export type DayList = { items: Entry[]; hide: string[]; off: OfferState; at: number };
-export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, at: 0 };
+/**
+ * 朝の案への返事。sig は答えた案の中身、took は今日やることに入れた案、skip は「今日はいらない」。
+ * fix は「これで決めた」（本人の希望・2026-12-11：朝に一度決めたら、その日は目安も順番も変えない。あとから届いた案も出さない）
+ */
+export type OfferState = { sig: string; took: string[]; skip: boolean; fix: boolean };
+export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false, fix: false };
+/**
+ * 朝の案で決めた、行ごとの目安と順番。キーは画面の行のキー（項目の id か、暗記カードの行のキー）。
+ * m 目安の分（Claude が記録から決めたもの）・p 優先度の順番（1 がいちばん高い）
+ */
+export type RowMeta = { m?: number; p?: number };
+/** その日の行の写し（l 名前・d 済み・m 目安・p 順番）。次の日からの要約で「前の日までの今日やること」に使う */
+export type SnapRow = { l: string; d: boolean; m?: number; p?: number };
+export type DayList = { items: Entry[]; hide: string[]; off: OfferState; meta: Record<string, RowMeta>; snap: SnapRow[]; at: number };
+export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, meta: {}, snap: [], at: 0 };
+export const SNAP_MAX = 30;
 
 /** 暗記カードのページが書く今日の残り。decks はデッキ（子は親にまとめる）ごと。n 名前・left 今日の残り・last 最後に解いた時刻 */
 export type DeckReport = { n: string; left: number; last: number };
@@ -66,8 +77,79 @@ export function readDay(raw: unknown): DayList {
     sig: typeof o.sig === 'string' ? o.sig : '',
     took: Array.isArray(o.took) ? [...new Set(o.took.filter((t): t is string => typeof t === 'string'))] : [],
     skip: o.skip === true,
+    fix: o.fix === true,
   };
-  return { items, hide, off, at: num(raw.at) };
+  return { items, hide, off, meta: readMeta(raw.meta), snap: readSnap(raw.snap), at: num(raw.at) };
+}
+
+export function readSnap(raw: unknown): SnapRow[] {
+  const out: SnapRow[] = [];
+  for (const r of Array.isArray(raw) ? raw : []) {
+    if (!isObj(r) || typeof r.l !== 'string' || !r.l) continue;
+    const row: SnapRow = { l: r.l.slice(0, FREE_MAX), d: r.d === true };
+    const m = cleanMins(r.m);
+    if (m) row.m = m;
+    if (typeof r.p === 'number' && Number.isInteger(r.p) && r.p >= 1 && r.p <= 99) row.p = r.p;
+    out.push(row);
+    if (out.length >= SNAP_MAX) break;
+  }
+  return out;
+}
+
+/** 行の写しを作る（同じかどうかは JSON で比べる） */
+export const makeSnap = (rows: { label: string; done: boolean; mins?: number; p?: number }[]): SnapRow[] =>
+  readSnap(rows.map((r) => ({ l: r.label, d: r.done, m: r.mins, p: r.p })));
+
+/** 目安の分の上限（8時間）。0 や形の違う値は「なし」 */
+export const MINS_MAX = 480;
+export function cleanMins(v: unknown): number | undefined {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : NaN;
+  return n > 0 ? Math.min(n, MINS_MAX) : undefined;
+}
+
+export function readMeta(raw: unknown): Record<string, RowMeta> {
+  const out: Record<string, RowMeta> = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isObj(v)) continue;
+    const m: RowMeta = {};
+    const mins = cleanMins(v.m);
+    if (mins) m.m = mins;
+    const p = typeof v.p === 'number' && Number.isInteger(v.p) && v.p >= 1 && v.p <= 99 ? v.p : undefined;
+    if (p) m.p = p;
+    if (m.m || m.p) out[k] = m;
+  }
+  return out;
+}
+
+/** 朝に決めた順番の行を先に、その順で。あとから足した行（順番なし）はそのあと、今までの順のまま */
+export function byPriority<T extends { key: string }>(rows: T[], meta: Record<string, RowMeta>): T[] {
+  return rows
+    .map((r, i) => ({ r, i, p: meta[r.key]?.p ?? 1000 }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/** 目安の合計と、まだ済んでいない分の合計（分）。目安のない行は数えない */
+export function sumMins(rows: { done: boolean; mins?: number }[]): { total: number; left: number; counted: number } {
+  let total = 0;
+  let left = 0;
+  let counted = 0;
+  for (const r of rows) {
+    if (!r.mins) continue;
+    counted++;
+    total += r.mins;
+    if (!r.done) left += r.mins;
+  }
+  return { total, left, counted };
+}
+
+/** 分を「1時間30分」「45分」「2時間」のように */
+export function fmtMins(n: number): string {
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (!h) return `${m}分`;
+  return m ? `${h}時間${m}分` : `${h}時間`;
 }
 
 export function readReport(raw: unknown): CardReport | null {
@@ -203,29 +285,32 @@ export function newEntryId(now = Date.now()): string {
 /** 案は1日に8つまで、1つ60字まで（firestore.rules の inbox と合わせる） */
 export const OFFER_MAX = 8;
 
-export type Offer = { day: string; items: string[]; note: string };
+/** items は優先度の高い順。mins は items と同じ並びの目安の分（ないものは null。古い形の案は mins なし） */
+export type Offer = { day: string; items: string[]; mins: (number | null)[]; note: string };
 
 /** users/{uid}/inbox/{合言葉} を読む。ログインなしで書ける場所なので、形が違うところは捨てる */
 export function readOffer(raw: unknown): Offer | null {
   if (!isObj(raw) || typeof raw.day !== 'string' || !Array.isArray(raw.items)) return null;
-  const items = [
-    ...new Set(
-      raw.items
-        .filter((t): t is string => typeof t === 'string')
-        .map((t) => t.replace(/\s+/g, ' ').trim().slice(0, FREE_MAX))
-        .filter(Boolean),
-    ),
-  ].slice(0, OFFER_MAX);
+  const rawMins = Array.isArray(raw.mins) ? raw.mins : [];
+  const items: string[] = [];
+  const mins: (number | null)[] = [];
+  raw.items.forEach((t, i) => {
+    if (typeof t !== 'string' || items.length >= OFFER_MAX) return;
+    const s = t.replace(/\s+/g, ' ').trim().slice(0, FREE_MAX);
+    if (!s || items.includes(s)) return;
+    items.push(s);
+    mins.push(cleanMins(rawMins[i]) ?? null);
+  });
   if (!items.length) return null;
   const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 200) : '';
-  return { day: raw.day, items, note };
+  return { day: raw.day, items, mins, note };
 }
 
 export const offerSig = (o: Offer) => o.day + '\n' + o.items.join('\n');
 
-/** まだ答えていない案（今日の案でなければ、なし） */
+/** まだ答えていない案（今日の案でなければ、なし。今日もう決めていれば、あとから届いた案も出さない） */
 export function offerLeft(o: Offer | null, day: string, off: OfferState): string[] {
-  if (!o || o.day !== day) return [];
+  if (!o || o.day !== day || off.fix) return [];
   if (off.sig !== offerSig(o)) return o.items;
   if (off.skip) return [];
   return o.items.filter((t) => !off.took.includes(t));
@@ -244,6 +329,15 @@ export function matchKako(t: string, sets: KSet[], byId: Map<string, Item>): Kak
   }
   return null;
 }
+
+/** 案の文が暗記カードの行の名前（「和文英訳 東大」など）と同じなら、その行のキー（項目は足さず、目安と順番だけ付ける） */
+export function matchCardKey(t: string, rows: { key: string; label: string }[]): string | null {
+  const want = norm(t);
+  return rows.find((r) => norm(r.label) === want)?.key ?? null;
+}
+
+/** 長期の目標の長さの上限 */
+export const GOAL_MAX = 1000;
 
 /* ── 共通テスト過去問演習（別のリポジトリ kyotsu-kakomon。その src/home-sum.js が users/{uid}/kakomon_home/sum に書く） ── */
 
@@ -302,7 +396,23 @@ export function yearSpan(ys: number[]): string {
   return parts.join('、');
 }
 
-/** 過去問セットの進み具合（セットと大学ごとに、解いた年度・途中の年度・最後に解いた日） */
+/** 前の日の今日やることを要約の行に（済みの印・目安）。dayRows は過去の日のリストから作った行 */
+export function historyLines(days: { day: string; rows: DigestRow[] }[]): string[] {
+  const out: string[] = [];
+  for (const d of [...days].sort((a, b) => (a.day < b.day ? 1 : -1))) {
+    if (!d.rows.length) continue;
+    const done = d.rows.filter((r) => r.done).length;
+    const s = sumMins(d.rows);
+    out.push(`- ${d.day}：${done}/${d.rows.length} 済み${s.counted ? `（目安 ${fmtMins(s.total)}、済んでいない分 ${fmtMins(s.left)}）` : ''}`);
+    for (const r of d.rows) out.push(`  - [${r.done ? 'x' : ' '}] ${r.label}${r.mins ? `（目安 ${fmtMins(r.mins)}）` : ''}`);
+  }
+  return out;
+}
+
+/** 秒の並びの平均を分で（記録のない時は null） */
+const avgMin = (secs: number[]) => (secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length / 60) : null);
+
+/** 過去問セットの進み具合（セットと大学ごとに、解いた年度・途中の年度・最後に解いた日・かかった時間の平均） */
 export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
   const out: string[] = [];
   for (const set of sets) {
@@ -312,32 +422,49 @@ export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
       const worked: number[] = [];
       const part: number[] = [];
       let last = '';
+      // かかった時間（t は秒）。大問1つあたりと、1年度（大問をすべて解いた年度）あたり
+      const perQ: number[] = [];
+      const perY: number[] = [];
       for (const r of mine) {
         const ps = r.cells.filter((c): c is Item => !!c);
         const rec = ps.filter((it) => (set.rec[it.id] ?? []).length > 0).length;
         for (const it of ps) for (const a of set.rec[it.id] ?? []) if (a.d > last) last = a.d;
+        for (const it of ps) for (const a of set.rec[it.id] ?? []) if (a.t && a.t > 0) perQ.push(a.t);
+        const firstT = ps.map((it) => (set.rec[it.id] ?? []).find((a) => a.t && a.t > 0)?.t ?? 0);
+        if (ps.length && firstT.every((t) => t > 0)) perY.push(firstT.reduce((a, b) => a + b, 0));
         if (rec * 2 > ps.length) worked.push(r.y);
         else if (rec > 0) part.push(r.y);
       }
       if (!worked.length && !part.length) continue;
       const name = kakoLabel(set, byId, u, 0).replace(/\s*0$/, '');
+      const q = avgMin(perQ);
+      const y = avgMin(perY);
       out.push(
         `- ${name}：解いた年度 ${worked.length ? yearSpan(worked) : 'なし'}（${worked.length}/${mine.length}年度）` +
           (part.length ? `、途中 ${yearSpan(part)}` : '') +
-          (last ? `、最後に解いた日 ${last}` : ''),
+          (last ? `、最後に解いた日 ${last}` : '') +
+          (q !== null ? `、かかった時間の平均 大問1つ ${fmtMins(Math.max(1, q))}（${perQ.length}回）` : '') +
+          (y !== null ? `・1年度 ${fmtMins(Math.max(1, y))}（${perY.length}年度）` : ''),
       );
     }
   }
   return out;
 }
 
-export type DigestRow = { label: string; sub: string; done: boolean };
+export type DigestRow = { label: string; sub: string; done: boolean; mins?: number; p?: number };
 
 /** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
-export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[] }): string {
-  const out = [`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, ''];
-  if (p.rows.length) for (const r of p.rows) out.push(`- [${r.done ? 'x' : ' '}] ${r.label}（${r.sub}）`);
-  else out.push('- まだ何も入っていません');
+export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[] }): string {
+  const out: string[] = [];
+  if (p.goal?.trim()) out.push('# 本人が書いた長期の目標・仕上げたいこと', '', p.goal.trim(), '');
+  out.push(`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, '');
+  if (p.rows.length) {
+    for (const r of p.rows) {
+      const tags = [r.p ? `順番 ${r.p}` : '', r.mins ? `目安 ${fmtMins(r.mins)}` : ''].filter(Boolean);
+      out.push(`- [${r.done ? 'x' : ' '}] ${r.label}（${r.sub}）${tags.length ? ' ／ ' + tags.join('・') : ''}`);
+    }
+  } else out.push('- まだ何も入っていません');
+  if (p.history?.length) out.push('', '## 前の日までの今日やること（新しい順。[x] は済み、目安は朝に決めた分）', ...p.history);
   out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります）');
   const cands = [...p.kako, ...p.kyotsu];
   if (cands.length) for (const c of cands) out.push(`- ${c}`);

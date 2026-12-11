@@ -235,39 +235,164 @@ button.today-mark {
   border: 1px solid var(--accent);
   background: var(--accent-soft);
 }
-.today-offer-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.today-offer-head b {
+.today-offer-title {
   font-size: 14px;
   color: var(--accent);
 }
-.today-offer-head .small,
-.today-offer-note {
-  color: var(--text-2);
+.today-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.today-offer-row {
+.today-plan-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 12px;
+  min-height: 48px;
+  padding: 4px 6px 4px 10px;
+  box-sizing: border-box;
   border-radius: 10px;
   background: var(--surface);
-}
-.today-offer-row span {
-  flex: 1;
-  min-width: 0;
   font-size: 14px;
+}
+.today-plan-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.today-plan-row.is-off .today-plan-text,
+.today-plan-row.is-off .today-mins {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.today-plan-row.is-off .today-num {
+  opacity: 0.5;
+}
+/* ○ と × のボタン（押せる大きさは 40px） */
+.today-ox {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+.today-ox button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.today-ox .today-o.on {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--surface);
+}
+.today-ox .today-x2.on {
+  border-color: var(--text-3);
+  background: var(--text-3);
+  color: var(--surface);
+}
+/* 朝に決めた順番の番号 */
+.today-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.today-plan-row .today-num {
+  margin-right: 0;
+}
+.today-row.is-done .today-num {
+  background: var(--text-3);
+}
+/* 目安の分 */
+.today-mins {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.today-row.is-done .today-mins {
+  color: var(--text-3);
 }
 .today-offer-acts {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
+.today-plan-sum {
+  flex: 1 1 auto;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.today-plan-sum b {
+  color: var(--text);
+}
 .today-offer-acts .primary {
-  flex: 1;
+  flex: none;
+  min-width: 120px;
+}
+.today-sum {
+  display: flex;
+  gap: 8px;
+}
+.today-sum > div {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.today-sum-k {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.today-sum b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.today-goal {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.today-goal-acts {
+  display: flex;
+  justify-content: flex-end;
+}
+.today-goal-acts .btn {
+  flex: none;
+  min-width: 76px;
+  white-space: nowrap;
 }
 
 .today-auto {
