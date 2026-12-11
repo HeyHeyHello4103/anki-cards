@@ -22,7 +22,7 @@ export function watchDay(uid: string, day: string, cb: (d: DayList) => void, onE
 }
 
 export function saveDay(uid: string, day: string, d: DayList): Promise<void> {
-  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, off: d.off, meta: d.meta, snap: d.snap, at: Date.now() });
+  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, show: d.show, off: d.off, meta: d.meta, snap: d.snap, at: Date.now() });
 }
 
 export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | null) => void): () => void {

@@ -27,6 +27,10 @@ import {
   kakoOverview,
   kakoProgress,
   kyotsuCandidates,
+  kyotsuBrowse,
+  kakoBrowse,
+  deckPicks,
+  FREE_SUBJ,
   kyotsuEntry,
   kyotsuState,
   daiText,
@@ -174,6 +178,12 @@ export function TodayList({ uid }: { uid: string }) {
   const [mdoc, setMdoc] = useState<MDoc | null>(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  // 「＋ 追加」：共通テスト・二次試験・その他に分けて、科目から選ぶ（本人の希望・2026-12-11）
+  const [addTab, setAddTab] = useState<'ky' | 'niji' | 'other'>('ky');
+  const [kySel, setKySel] = useState<string | null>(null);
+  const [kyMode, setKyMode] = useState<'d' | 't'>('d');
+  const [nijiSel, setNijiSel] = useState<string | null>(null);
+  const [freeSubj, setFreeSubj] = useState('');
   const [open, setOpen] = useState(readOpen);
   const [text, setText] = useState('');
   const [code, setCode] = useState<string | null | undefined>(undefined);
@@ -307,15 +317,21 @@ export function TodayList({ uid }: { uid: string }) {
   const setOf = useMemo(() => new Map(sets.map((s) => [s.id, s])), [sets]);
   const candidates = byId ? kakoCandidates(sets, byId, list.items) : [];
   const ktCands = kyotsuCandidates(kyotsu, list.items);
+  const kyB = kyotsuBrowse(kyotsu, list.items);
+  const kyCur = kyB.find((b) => b.s === kySel) ?? kyB.find((b) => b.pick.length) ?? kyB[0];
+  const kyModeCur = kyCur?.modes.find((m) => m.g === kyMode) ?? kyCur?.modes[0];
+  const nijiB = byId ? kakoBrowse(sets, byId, list.items) : [];
+  const nijiCur = nijiB.find((b) => b.subj === nijiSel) ?? nijiB[0];
+  const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
-    ...cardRows(reports, now, dayStart, list.hide),
+    ...cardRows(reports, now, dayStart, list.hide, list.show),
     ...(() => {
       const r = mdoc ? machigaiRow(mdoc.cards, now, list.hide) : null;
       return r ? [r] : [];
     })(),
   ];
   const hiddenCards = [
-    ...cardRows(reports, now, dayStart, []),
+    ...cardRows(reports, now, dayStart, [], list.show),
     ...(() => {
       const r = mdoc ? machigaiRow(mdoc.cards, now, []) : null;
       return r ? [r] : [];
@@ -538,8 +554,9 @@ export function TodayList({ uid }: { uid: string }) {
   }, [uid, code, day, digest]);
 
   const addFree = () => {
-    const t = text.trim().slice(0, FREE_MAX);
-    if (!t) return;
+    const body = text.trim();
+    if (!body) return;
+    const t = (freeSubj && !body.startsWith(freeSubj) ? `${freeSubj} ${body}` : body).slice(0, FREE_MAX);
     addEntries([{ id: newEntryId(), k: 'free', t, done: false }]);
     setText('');
   };
@@ -706,60 +723,203 @@ export function TodayList({ uid }: { uid: string }) {
               <b className="portal-sheet-title">今日やることに追加</b>
               <span className="today-hint">暗記カードは、この1週間に解いたものが自動で並びます。</span>
             </div>
-            {hasSets && (
+            <div className="today-seg today-tabs" role="tablist" aria-label="追加する種類">
+              {(
+                [
+                  ['ky', '共通テスト'],
+                  ['niji', '二次試験'],
+                  ['other', 'その他'],
+                ] as const
+              ).map(([v, l]) => (
+                <button key={v} type="button" role="tab" aria-selected={addTab === v} className={addTab === v ? 'on' : ''} onClick={() => setAddTab(v)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            {addTab === 'ky' && (
               <div className="today-part">
-                <span className="today-part-title">過去問セットの次の年度</span>
-                {!byId ? (
-                  <span className="today-hint">読み込み中…</span>
-                ) : candidates.length ? (
-                  <div className="today-chips">
-                    {candidates.map((c) => (
-                      <button key={kakoId(c.set, c.u, c.y)} type="button" className="today-chip" onClick={() => addKako(c)}>
-                        <span className="today-chip-plus" aria-hidden="true">
-                          ＋
-                        </span>
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
+                {!kyB.length ? (
+                  <>
+                    {ktCands.length > 0 && (
+                      <div className="today-chips">
+                        {ktCands.map((c) => (
+                          <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
+                            <span className="today-chip-plus" aria-hidden="true">
+                              ＋
+                            </span>
+                            {c.l}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="today-hint">共通テスト過去問演習を一度開くと、科目と年度から選べるようになります。</span>
+                  </>
                 ) : (
-                  <span className="today-hint">どのセットも、次の年度はもう入っています。</span>
+                  <>
+                    <span className="today-part-title">科目</span>
+                    <div className="today-chips">
+                      {kyB.map((b) => (
+                        <button key={b.s} type="button" className={'today-pill' + (kyCur?.s === b.s ? ' on' : '')} aria-pressed={kyCur?.s === b.s} onClick={() => setKySel(b.s)}>
+                          {b.n}
+                        </button>
+                      ))}
+                    </div>
+                    {kyCur && kyCur.pick.length > 0 && (
+                      <>
+                        <span className="today-part-title">おすすめ</span>
+                        <div className="today-chips">
+                          {kyCur.pick.map((c) => (
+                            <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
+                              <span className="today-chip-plus" aria-hidden="true">
+                                ＋
+                              </span>
+                              {c.g === 'r' ? '解き直し' : `次の回 ${c.e ?? c.l}${c.g === 't' ? '（通し）' : ''}`}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {kyCur && kyCur.modes.length > 0 && (
+                      <>
+                        <div className="today-yearhead">
+                          <span className="today-part-title">年度から選ぶ</span>
+                          {kyCur.modes.length > 1 && (
+                            <span className="today-seg">
+                              {kyCur.modes.map((m) => (
+                                <button key={m.g} type="button" className={kyModeCur?.g === m.g ? 'on' : ''} aria-pressed={kyModeCur?.g === m.g} onClick={() => setKyMode(m.g)}>
+                                  {m.tag}
+                                </button>
+                              ))}
+                            </span>
+                          )}
+                        </div>
+                        <div className="today-years">
+                          {kyModeCur?.list.map((it) => (
+                            <button key={it.k} type="button" className={'today-year' + (it.w === 2 ? ' done' : '')} disabled={it.have} onClick={() => addEntries([kyotsuEntry(it)])}>
+                              <span>{it.e ?? it.l}</span>
+                              <small>{it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''}</small>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
                 )}
               </div>
             )}
-            {ktCands.length > 0 && (
+            {addTab === 'niji' && (
               <div className="today-part">
-                <span className="today-part-title">共通テスト過去問の次の回</span>
-                <div className="today-chips">
-                  {ktCands.map((c) => (
-                    <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
-                      <span className="today-chip-plus" aria-hidden="true">
-                        ＋
-                      </span>
-                      {c.l}
-                    </button>
-                  ))}
-                </div>
+                {!hasSets ? (
+                  <span className="today-hint">過去問セットを作ると、科目と年度が出ます。</span>
+                ) : !byId ? (
+                  <span className="today-hint">読み込み中…</span>
+                ) : (
+                  <>
+                    <span className="today-part-title">科目</span>
+                    <div className="today-chips">
+                      {nijiB.map((b) => (
+                        <button key={b.subj} type="button" className={'today-pill' + (nijiCur?.subj === b.subj ? ' on' : '')} aria-pressed={nijiCur?.subj === b.subj} onClick={() => setNijiSel(b.subj)}>
+                          {b.subj}
+                        </button>
+                      ))}
+                    </div>
+                    {nijiCur?.groups.map((g) => (
+                      <div key={g.set + g.u} className="today-part">
+                        <span className="today-part-title">{g.title}</span>
+                        <div className="today-years">
+                          {g.years.map((yr) => (
+                            <button
+                              key={yr.y}
+                              type="button"
+                              className={'today-year' + (yr.state === 'done' ? ' done' : '')}
+                              disabled={yr.have}
+                              onClick={() => addKako({ set: g.set, u: g.u, y: yr.y, label: yr.label })}
+                            >
+                              <span>{yr.y}</span>
+                              <small>{yr.have ? '入っています' : yr.next ? '次の年度' : yr.state === 'done' ? '解いた' : yr.state === 'part' ? '途中' : ''}</small>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             )}
-            <form
-              className="today-part"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addFree();
-              }}
-            >
-              <label className="today-part-title" htmlFor="today-free">
-                自分で書く
-              </label>
-              <div className="today-free">
-                <input id="today-free" type="text" value={text} maxLength={FREE_MAX} onChange={(e) => setText(e.target.value)} placeholder="例：英語の授業の予習" />
-                <button type="submit" className="btn primary" disabled={!text.trim()}>
-                  追加
-                </button>
-              </div>
-              <span className="today-hint">丸を押すと済みになります。</span>
-            </form>
+            {addTab === 'other' && (
+              <>
+                {(() => {
+                  const ds = deckPicks(reports, now, dayStart, list.hide, list.show);
+                  const groups = [...new Set(ds.map((d) => d.group))];
+                  const mHidden = hiddenCards.filter((c) => c.key === 'machigai');
+                  if (!ds.length && !mHidden.length) return null;
+                  return (
+                    <div className="today-part">
+                      <span className="today-part-title">暗記カードの教材</span>
+                      {groups.map((gname) => (
+                        <div key={gname} className="today-deckgroup">
+                          <span className="today-hint">{gname}</span>
+                          <div className="today-chips">
+                            {ds
+                              .filter((d) => d.group === gname)
+                              .map((d) =>
+                                d.state === 'on' ? (
+                                  <span key={d.key} className="today-chip off">
+                                    {d.label}
+                                    <small>入っています</small>
+                                  </span>
+                                ) : (
+                                  <button key={d.key} type="button" className="today-chip" onClick={() => (d.state === 'hidden' ? unhide(d.key) : showDeck(d.key))}>
+                                    <span className="today-chip-plus" aria-hidden="true">
+                                      ＋
+                                    </span>
+                                    {d.label}
+                                  </button>
+                                ),
+                              )}
+                          </div>
+                        </div>
+                      ))}
+                      {mHidden.map((c) => (
+                        <div key={c.key} className="today-chips">
+                          <button type="button" className="today-chip" onClick={() => unhide(c.key)}>
+                            <span className="today-chip-plus" aria-hidden="true">
+                              ＋
+                            </span>
+                            {c.label}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+                <form
+                  className="today-part"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addFree();
+                  }}
+                >
+                  <label className="today-part-title" htmlFor="today-free">
+                    自分で書く
+                  </label>
+                  <div className="today-chips">
+                    {FREE_SUBJ.map((sj) => (
+                      <button key={sj} type="button" className={'today-pill' + (freeSubj === sj ? ' on' : '')} aria-pressed={freeSubj === sj} onClick={() => setFreeSubj(freeSubj === sj ? '' : sj)}>
+                        {sj}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="today-free">
+                    <input id="today-free" type="text" value={text} maxLength={FREE_MAX} onChange={(e) => setText(e.target.value)} placeholder={freeSubj ? `例：${freeSubj}の授業の予習` : '例：英語の授業の予習'} />
+                    <button type="submit" className="btn primary" disabled={!text.trim()}>
+                      追加
+                    </button>
+                  </div>
+                  <span className="today-hint">科目を選ぶと、名前の頭に付きます。丸を押すと済みになります。</span>
+                </form>
+              </>
+            )}
             <form
               className="today-part"
               onSubmit={(e) => {
@@ -825,19 +985,6 @@ export function TodayList({ uid }: { uid: string }) {
                 );
               })}
             </div>
-            {hiddenCards.length > 0 && (
-              <div className="today-part">
-                <span className="today-part-title">今日は外した暗記カード</span>
-                {hiddenCards.map((c) => (
-                  <div key={c.key} className="today-hidden">
-                    <span>{c.label}</span>
-                    <button type="button" className="btn small" onClick={() => unhide(c.key)}>
-                      戻す
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
             {list.off.fix && offer && offer.day === day && (
               <div className="today-part">
                 <span className="today-part-title">Claudeの案を選び直す</span>

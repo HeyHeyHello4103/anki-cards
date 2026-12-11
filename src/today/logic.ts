@@ -31,8 +31,9 @@ export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false, fix:
 export type RowMeta = { m?: number; p?: number };
 /** その日の行の写し（l 名前・d 済み・m 目安・p 順番）。次の日からの要約で「前の日までの今日やること」に使う */
 export type SnapRow = { l: string; d: boolean; m?: number; p?: number };
-export type DayList = { items: Entry[]; hide: string[]; off: OfferState; meta: Record<string, RowMeta>; snap: SnapRow[]; at: number };
-export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, meta: {}, snap: [], at: 0 };
+/** show：「＋ 追加」で足した暗記カード（この1週間に解いていなくても今日は出す。キーは cardRows と同じ） */
+export type DayList = { items: Entry[]; hide: string[]; show: string[]; off: OfferState; meta: Record<string, RowMeta>; snap: SnapRow[]; at: number };
+export const EMPTY_DAY: DayList = { items: [], hide: [], show: [], off: NO_OFFER_STATE, meta: {}, snap: [], at: 0 };
 export const SNAP_MAX = 30;
 
 /** 暗記カードのページが書く今日の残り。decks はデッキ（子は親にまとめる）ごと。n 名前・left 今日の残り・last 最後に解いた時刻 */
@@ -75,6 +76,7 @@ export function readDay(raw: unknown): DayList {
     seen.add(e.id);
   }
   const hide = Array.isArray(raw.hide) ? [...new Set(raw.hide.filter((h): h is string => typeof h === 'string'))] : [];
+  const show = Array.isArray(raw.show) ? [...new Set(raw.show.filter((h): h is string => typeof h === 'string'))] : [];
   const o = isObj(raw.off) ? raw.off : {};
   const off: OfferState = {
     sig: typeof o.sig === 'string' ? o.sig : '',
@@ -82,7 +84,7 @@ export function readDay(raw: unknown): DayList {
     skip: o.skip === true,
     fix: o.fix === true,
   };
-  return { items, hide, off, meta: readMeta(raw.meta), snap: readSnap(raw.snap), at: num(raw.at) };
+  return { items, hide, show, off, meta: readMeta(raw.meta), snap: readSnap(raw.snap), at: num(raw.at) };
 }
 
 export function readSnap(raw: unknown): SnapRow[] {
@@ -237,6 +239,60 @@ export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: E
   return out;
 }
 
+/** 「＋ 追加」の二次試験：科目ごとに、セットと大学の年度（新しい順）。state は解いた（大問の半分より多く記録）・途中・まだ、next は次の年度の候補 */
+export type KakoYear = { y: number; label: string; state: 'done' | 'part' | 'none'; next: boolean; have: boolean };
+export type KakoBrowse = { subj: string; groups: { set: string; u: string; title: string; years: KakoYear[] }[] };
+export function kakoBrowse(sets: KSet[], byId: Map<string, Item>, entries: Entry[]): KakoBrowse[] {
+  const have = new Set(entries.map((e) => e.id));
+  const next = new Set(kakoCandidates(sets, byId, []).map((c) => kakoId(c.set, c.u, c.y)));
+  const out: KakoBrowse[] = [];
+  for (const set of sets) {
+    const items = set.ids.map((id) => byId.get(id)).filter((it): it is Item => !!it);
+    if (!items.length) continue;
+    const cnt = new Map<string, number>();
+    for (const it of items) cnt.set(it.s, (cnt.get(it.s) ?? 0) + 1);
+    const subj = [...cnt].sort((a, b) => b[1] - a[1])[0][0] || setBase(set.name);
+    const rows = gridOf(set, byId).rows;
+    const us = [...new Set(rows.map((r) => r.u))];
+    let b = out.find((x) => x.subj === subj);
+    if (!b) out.push((b = { subj, groups: [] }));
+    for (const u of us) {
+      const years: KakoYear[] = rows
+        .filter((r) => r.u === u)
+        .map((r) => {
+          const ps = r.cells.filter((c): c is Item => !!c);
+          const rec = ps.filter((it) => (set.rec[it.id] ?? []).length > 0).length;
+          const id = kakoId(set.id, u, r.y);
+          return { y: r.y, label: kakoLabel(set, byId, u, r.y), state: rec * 2 > ps.length ? 'done' : rec > 0 ? 'part' : 'none', next: next.has(id), have: have.has(id) } as KakoYear;
+        })
+        .sort((a, c) => c.y - a.y);
+      const base = setBase(set.name);
+      b.groups.push({ set: set.id, u, title: us.length > 1 && !base.includes(u) ? `${base} ${u}` : base, years });
+    }
+  }
+  return out;
+}
+
+/** 「＋ 追加」のその他：暗記カードのデッキすべて（この1週間に解いていないものも）。state は今日出ている・今日は外した・出ていない */
+export type DeckPick = { key: string; label: string; group: string; href: string; state: 'on' | 'hidden' | 'off' };
+export function deckPicks(reports: Partial<Record<CardSource, CardReport | null>>, now: number, dayStart: number, hide: string[], show: string[]): DeckPick[] {
+  const on = new Set(cardRows(reports, now, dayStart, hide, show).map((r) => r.key));
+  const out: DeckPick[] = [];
+  for (const { src, short, href } of CARD_SOURCES) {
+    const r = reports[src];
+    if (!r) continue;
+    const decks = Object.entries(r.decks).sort((a, b) => b[1].last - a[1].last);
+    for (const [dk, d] of decks) {
+      const key = `${src}:${dk}`;
+      out.push({ key, label: d.n, group: short, href, state: on.has(key) ? 'on' : hide.includes(key) ? 'hidden' : 'off' });
+    }
+  }
+  return out;
+}
+
+/** 自分で書く項目の頭に付けられる科目（本人の希望・2026-12-11） */
+export const FREE_SUBJ = ['英語', '数学', '国語', '物理', '化学', '地理'] as const;
+
 export type CardRow = {
   key: string;
   label: string;
@@ -247,7 +303,7 @@ export type CardRow = {
 };
 
 /** 暗記カードの自動の項目。dayStart は学習日の始まり（朝4時）の時刻 */
-export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>, now: number, dayStart: number, hide: string[]): CardRow[] {
+export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>, now: number, dayStart: number, hide: string[], show: string[] = []): CardRow[] {
   const out: CardRow[] = [];
   for (const { src, short, href } of CARD_SOURCES) {
     const r = reports[src];
@@ -255,7 +311,7 @@ export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>
     const fresh = r.at >= dayStart;
     for (const [dk, d] of Object.entries(r.decks)) {
       const key = `${src}:${dk}`;
-      if (hide.includes(key) || d.last < now - RECENT_DAYS * DAY_MS) continue;
+      if (hide.includes(key) || (d.last < now - RECENT_DAYS * DAY_MS && !show.includes(key))) continue;
       const label = d.n.includes(short) ? d.n : `${short} ${d.n}`;
       out.push({ key, label, href, left: fresh ? d.left : null, done: fresh && d.left === 0 });
     }
@@ -347,8 +403,14 @@ export const GOAL_MAX = 1000;
 /** 大問ごと：n 番号・m 目安の分（共通テスト側の解く画面と同じ目安）・w いつか解いた・t 今日解いた */
 export type KyDai = { n: number; m: number; w: boolean; t: boolean };
 /** k キー・l 名前・u 単位（問・大問）・n 全体の数・t 今日の数・c 候補なら true・ds 大問ごと（古いまとめにはない） */
-export type KyotsuItem = { k: string; l: string; u: string; n: number; t: number; c: boolean; ds?: KyDai[] };
-export type KyotsuSum = { day: string; items: KyotsuItem[] };
+/**
+ * s 科目のコード・g 解き方（d 設問別か大問別・t 通し・r 解き直し）・y 年度・e 回の名前（「2024 本試」など）・w 0 まだ・1 途中・2 解いた。
+ * これらは科目と年度から選ぶための一覧（共通テスト側の cat）から付く
+ */
+export type KyotsuItem = { k: string; l: string; u: string; n: number; t: number; c: boolean; ds?: KyDai[]; s?: string; g?: 'd' | 't' | 'r'; y?: number; e?: string; w?: number };
+/** subj：科目（一覧の順）。s 科目のコード・n 名前・u 設問別か大問別の単位 */
+export type KySubj = { s: string; n: string; u: string };
+export type KyotsuSum = { day: string; items: KyotsuItem[]; subj: KySubj[] };
 
 export function readKyotsuSum(raw: unknown): KyotsuSum | null {
   if (!isObj(raw) || typeof raw.day !== 'string' || !Array.isArray(raw.items)) return null;
@@ -358,9 +420,48 @@ export function readKyotsuSum(raw: unknown): KyotsuSum | null {
     const it: KyotsuItem = { k: x.k, l: x.l.slice(0, FREE_MAX), u: x.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(num(x.n))), t: Math.max(0, Math.round(num(x.t))), c: x.c === 1 || x.c === true };
     const ds = readDais(x.ds);
     if (ds) it.ds = ds;
+    if (isKyRedo(it.k)) {
+      it.s = it.k.slice(2);
+      it.g = 'r';
+    }
     items.push(it);
   }
-  return { day: raw.day, items };
+  // 科目と年度から選ぶための一覧（本人の希望・2026-12-11）。items にない回は c:false で足す
+  const subj: KySubj[] = [];
+  const byK = new Map(items.map((it) => [it.k, it]));
+  for (const c of Array.isArray(raw.cat) ? raw.cat : []) {
+    if (!isObj(c) || typeof c.n !== 'string' || !c.n || !Array.isArray(c.ex)) continue;
+    const code = typeof c.s === 'string' && c.s ? c.s : c.n;
+    const unit = c.u === '大問' ? '大問' : '問';
+    subj.push({ s: code, n: c.n.slice(0, FREE_MAX), u: unit });
+    for (const x of c.ex) {
+      if (!isObj(x) || typeof x.k !== 'string' || !x.k || typeof x.l !== 'string' || !x.l) continue;
+      const g = x.g === 't' ? 't' : 'd';
+      const add = { s: code, g, y: Math.round(num(x.y)), e: typeof x.e === 'string' && x.e ? x.e.slice(0, FREE_MAX) : String(x.y), w: x.w === 2 ? 2 : x.w === 1 ? 1 : 0 } as const;
+      const have = byK.get(x.k);
+      if (have) {
+        Object.assign(have, add);
+        continue;
+      }
+      const it: KyotsuItem = { k: x.k, l: x.l.slice(0, FREE_MAX), u: g === 't' ? '大問' : unit, n: Math.max(0, Math.round(num(x.n))), t: 0, c: false, ...add };
+      const ds = typeof x.d === 'string' ? readDaiStr(x.d) : null;
+      if (ds) it.ds = ds;
+      items.push(it);
+      byK.set(it.k, it);
+    }
+  }
+  return { day: raw.day, items, subj };
+}
+
+/** 共通テスト側の cat の大問ごと（"番号:分:いつか解いた:今日解いた" を , でつないだ文） */
+export function readDaiStr(t: string): KyDai[] | null {
+  const out: KyDai[] = [];
+  for (const p of t.split(',')) {
+    const [n, m, w, td] = p.split(':').map(Number);
+    if (!Number.isFinite(n)) continue;
+    out.push({ n, m: Math.max(1, Math.round(Number.isFinite(m) ? m : 0)), w: w === 1, t: td === 1 });
+  }
+  return out.length ? out : null;
 }
 
 function readDais(raw: unknown): KyDai[] | null {
@@ -381,6 +482,29 @@ export function kyotsuCandidates(sum: KyotsuSum | null, entries: Entry[]): Kyots
   if (!sum) return [];
   const have = new Set(entries.map((e) => e.id));
   return sum.items.filter((it) => it.c && !have.has(kyotsuId(it.k)));
+}
+
+/** 「＋ 追加」の共通テスト：科目ごとに、今日の解き直し・次の回（おすすめ）と、解き方ごとの全部の回（新しい年度から）。すでにリストにある回にも印を付ける */
+export type KyBrowse = { s: string; n: string; pick: KyotsuItem[]; modes: { g: 'd' | 't'; tag: string; list: (KyotsuItem & { have: boolean })[] }[] };
+export function kyotsuBrowse(sum: KyotsuSum | null, entries: Entry[]): KyBrowse[] {
+  if (!sum) return [];
+  const have = new Set(entries.map((e) => e.id));
+  const cands = kyotsuCandidates(sum, entries);
+  const out: KyBrowse[] = [];
+  for (const sj of sum.subj) {
+    const mine = sum.items.filter((it) => it.s === sj.s);
+    const pick = cands.filter((it) => it.s === sj.s).sort((a, b) => (a.g === 'r' ? -1 : 0) - (b.g === 'r' ? -1 : 0));
+    const modes: KyBrowse['modes'] = [];
+    for (const g of ['d', 't'] as const) {
+      const list = mine
+        .filter((it) => it.g === g)
+        .sort((a, b) => (b.y ?? 0) - (a.y ?? 0) || (a.e ?? '').localeCompare(b.e ?? '', 'ja'))
+        .map((it) => ({ ...it, have: have.has(kyotsuId(it.k)) }));
+      if (list.length) modes.push({ g, tag: g === 't' ? '通し' : sj.u === '大問' ? '大問別' : '設問別', list });
+    }
+    if (pick.length || modes.length) out.push({ s: sj.s, n: sj.n, pick, modes });
+  }
+  return out;
 }
 
 /**
