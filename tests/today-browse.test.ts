@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
-import { cardRows, deckPicks, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum } from '../src/today/logic';
+import { cardRows, deckPicks, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead } from '../src/today/logic';
 
 /* 「＋ 追加」を共通テスト・二次試験・その他に分けて、科目と年度から選ぶ（本人の希望・2026-12-11） */
 
@@ -122,5 +122,13 @@ describe('その他：暗記カードの教材', () => {
   it('show を読む', () => {
     expect(readDay({ items: [], show: ['wabun:old', 'wabun:old', 3] }).show).toEqual(['wabun:old']);
     expect(readDay({ items: [] }).show).toEqual([]);
+  });
+});
+
+describe('yearHead', () => {
+  it('年度と本試・追試を大きい字、科目名を小さい字に分ける', () => {
+    expect(yearHead('2019 本試 地理B')).toEqual(['2019 本試', '地理B']);
+    expect(yearHead('2026 追試 地理総合，地理探究')).toEqual(['2026 追試', '地理総合，地理探究']);
+    expect(yearHead('2021')).toEqual(['2021', '']);
   });
 });

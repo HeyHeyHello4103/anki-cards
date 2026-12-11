@@ -796,3 +796,9 @@ export function setKind(over: Record<string, DayKind>, day: string, k: DayKind, 
   if (k !== autoKind(day)) next[day] = k;
   return next;
 }
+
+/** 共テの回の名前「2019 本試 地理B」を、ボタンの大きい字「2019 本試」と小さい字「地理B」に分ける。形が違えばそのまま。 */
+export function yearHead(e: string): [string, string] {
+  const m = /^(\d{4}\s*\S+)\s+(.+)$/.exec(e.trim());
+  return m ? [m[1], m[2]] : [e, ''];
+}
