@@ -1896,3 +1896,29 @@ textarea.ai-report {
   height: 100%;
   background: var(--accent);
 }
+/* ホームの「Claudeのトークン 残り」（管理者だけ。src/components/ClaudeLeft.tsx） */
+.claude-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+.claude-left-bar {
+  flex: 1 1 120px;
+  max-width: 220px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.claude-left-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
