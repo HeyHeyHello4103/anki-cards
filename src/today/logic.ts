@@ -21,8 +21,15 @@ export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
 /** 朝の案への返事。sig は答えた案の中身（同じ日に案が書き直されたら、もう一度出す）、took は追加した案、skip は「今日はいらない」 */
 export type OfferState = { sig: string; took: string[]; skip: boolean };
 export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false };
-export type DayList = { items: Entry[]; hide: string[]; off: OfferState; at: number };
-export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, at: 0 };
+/**
+ * 項目ごとの目安・優先度・気持ち（本人の希望・2026-12-11）。キーは画面の行のキー（項目の id か、暗記カードの行のキー）。
+ * m 目安の分・p 優先度（1 高・2 中・3 低。ないときは中）・w 気持ち（1 やりたい・-1 やりたくない。ないときはふつう）
+ */
+export type RowMeta = { m?: number; p?: Prio; w?: Want };
+export type Prio = 1 | 2 | 3;
+export type Want = 1 | -1;
+export type DayList = { items: Entry[]; hide: string[]; off: OfferState; meta: Record<string, RowMeta>; at: number };
+export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, meta: {}, at: 0 };
 
 /** 暗記カードのページが書く今日の残り。decks はデッキ（子は親にまとめる）ごと。n 名前・left 今日の残り・last 最後に解いた時刻 */
 export type DeckReport = { n: string; left: number; last: number };
@@ -67,8 +74,98 @@ export function readDay(raw: unknown): DayList {
     took: Array.isArray(o.took) ? [...new Set(o.took.filter((t): t is string => typeof t === 'string'))] : [],
     skip: o.skip === true,
   };
-  return { items, hide, off, at: num(raw.at) };
+  return { items, hide, off, meta: readMeta(raw.meta), at: num(raw.at) };
 }
+
+/** 目安の分の上限（16時間）。0 や形の違う値は「なし」 */
+export const MINS_MAX = 960;
+export const cleanMins = (v: unknown): number | undefined => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : NaN;
+  return n > 0 ? Math.min(n, MINS_MAX) : undefined;
+};
+
+export function readMeta(raw: unknown): Record<string, RowMeta> {
+  const out: Record<string, RowMeta> = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isObj(v)) continue;
+    const m: RowMeta = {};
+    const mins = cleanMins(v.m);
+    if (mins) m.m = mins;
+    const p = v.p;
+    const w = v.w;
+    if (p === 1 || p === 2 || p === 3) m.p = p;
+    if (w === 1 || w === -1) m.w = w;
+    if (m.m || m.p || m.w) out[k] = m;
+  }
+  return out;
+}
+
+/** 1つの行の目安・優先度・気持ちを書きかえる（空になったら消す） */
+export function setMeta(meta: Record<string, RowMeta>, key: string, patch: Partial<Record<keyof RowMeta, number | null>>): Record<string, RowMeta> {
+  const cur: Record<string, number | undefined> = { ...meta[key] };
+  for (const [k, v] of Object.entries(patch)) cur[k] = v ?? undefined;
+  const next = readMeta({ [key]: cur })[key];
+  const out = { ...meta };
+  if (next) out[key] = next;
+  else delete out[key];
+  return out;
+}
+
+/** 目安の覚え（users/{uid}/home/todayPref の mins）。同じ種類の項目に、次の日から同じ目安を最初から入れる */
+export function readPrefMins(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  const mins = isObj(raw) && isObj(raw.mins) ? raw.mins : {};
+  for (const [k, v] of Object.entries(mins)) {
+    const m = cleanMins(v);
+    if (m) out[k] = m;
+  }
+  return out;
+}
+
+/**
+ * 目安を覚える種類のキー。暗記カードは行のキー（ページ:デッキ）、過去問セットはセットと大学、
+ * 共通テストは名前から年度と本試・追試を落とした「科目＋解き方」、自由に書いた項目は文そのもの
+ */
+export function prefKey(e: Entry | { k: 'card'; key: string }): string {
+  if (e.k === 'card') return e.key;
+  if (e.k === 'kako') return `kako:${e.set}:${e.u}`;
+  if (e.k === 'kyotsu') return 'kt:' + e.label.replace(/\s*\d{4}\s*(年度)?\s*(本試|追試)?(第\d日程)?/g, ' ').replace(/\s+/g, ' ').trim();
+  return 'free:' + e.t;
+}
+
+/** 優先度（ないときは中）→ もとの順。並べ替えは同じ優先度の中で順を変えない */
+export function byPriority<T extends { key: string }>(rows: T[], meta: Record<string, RowMeta>): T[] {
+  return rows
+    .map((r, i) => ({ r, i, p: meta[r.key]?.p ?? 2 }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/** 目安の合計と、まだ済んでいない分の合計（分）。目安のない行は数えない */
+export function sumMins(rows: { done: boolean; mins?: number }[]): { total: number; left: number; counted: number } {
+  let total = 0;
+  let left = 0;
+  let counted = 0;
+  for (const r of rows) {
+    if (!r.mins) continue;
+    counted++;
+    total += r.mins;
+    if (!r.done) left += r.mins;
+  }
+  return { total, left, counted };
+}
+
+/** 分を「1時間30分」「45分」「2時間」のように */
+export function fmtMins(n: number): string {
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (!h) return `${m}分`;
+  return m ? `${h}時間${m}分` : `${h}時間`;
+}
+
+export const PRIO_LABEL: Record<Prio, string> = { 1: '高', 2: '中', 3: '低' };
+export const wantLabel = (w: Want) => (w === 1 ? 'やりたい' : 'やりたくない');
 
 export function readReport(raw: unknown): CardReport | null {
   if (!isObj(raw) || typeof raw.day !== 'string' || !isObj(raw.decks)) return null;
@@ -331,13 +428,20 @@ export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
   return out;
 }
 
-export type DigestRow = { label: string; sub: string; done: boolean };
+export type DigestRow = { label: string; sub: string; done: boolean; mins?: number; p?: Prio; w?: Want };
 
 /** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
 export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[] }): string {
   const out = [`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, ''];
-  if (p.rows.length) for (const r of p.rows) out.push(`- [${r.done ? 'x' : ' '}] ${r.label}（${r.sub}）`);
-  else out.push('- まだ何も入っていません');
+  if (p.rows.length) {
+    for (const r of p.rows) {
+      const tags = [r.p ? `優先 ${PRIO_LABEL[r.p]}` : '', r.mins ? `目安 ${fmtMins(r.mins)}` : '', r.w ? wantLabel(r.w) : ''].filter(Boolean);
+      out.push(`- [${r.done ? 'x' : ' '}] ${r.label}（${r.sub}）${tags.length ? ' ／ ' + tags.join('・') : ''}`);
+    }
+    const s = sumMins(p.rows);
+    if (s.counted) out.push('', `目安の合計 ${fmtMins(s.total)}（まだの分 ${fmtMins(s.left)}。目安が書かれた ${s.counted}/${p.rows.length} 項目の分）`);
+    out.push('', '並びは本人がつけた優先度の高い順（つけていない項目は中）。「やりたい」「やりたくない」は本人の気持ちの印です。');
+  } else out.push('- まだ何も入っていません');
   out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります）');
   const cands = [...p.kako, ...p.kyotsu];
   if (cands.length) for (const c of cands) out.push(`- ${c}`);

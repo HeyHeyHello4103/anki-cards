@@ -258,3 +258,62 @@ describe('毎朝の Claude に渡す要約', () => {
     expect(t).not.toContain('過去問セットの進み具合');
   });
 });
+
+import { byPriority, fmtMins, prefKey, readMeta, readPrefMins, setMeta, sumMins } from '../src/today/logic';
+
+describe('目安・優先度・気持ち', () => {
+  it('形の違う値は捨てる。分は丸めて上限まで', () => {
+    expect(readMeta({ a: { m: 29.6, p: 1, w: -1 }, b: { m: 0, p: 5, w: 2 }, c: 'x', d: { m: 99999 } })).toEqual({ a: { m: 30, p: 1, w: -1 }, d: { m: 960 } });
+    expect(readDay({ items: [], meta: { a: { p: 3 } } }).meta).toEqual({ a: { p: 3 } });
+    expect(readDay(undefined).meta).toEqual({});
+  });
+  it('書きかえ：null で消し、空になった行は消す', () => {
+    const m1 = setMeta({}, 'a', { m: 45 });
+    expect(m1).toEqual({ a: { m: 45 } });
+    const m2 = setMeta(m1, 'a', { p: 1, w: 1 });
+    expect(m2).toEqual({ a: { m: 45, p: 1, w: 1 } });
+    expect(setMeta(m2, 'a', { m: null, p: null, w: null })).toEqual({});
+    expect(m1).toEqual({ a: { m: 45 } });
+  });
+  it('覚えの読み取り', () => {
+    expect(readPrefMins({ mins: { 'wabun:d': 30, x: -1, y: 'a' } })).toEqual({ 'wabun:d': 30 });
+    expect(readPrefMins(null)).toEqual({});
+  });
+  it('種類のキー：過去問は年度を、共通テストは年度と本試・追試を落とす', () => {
+    expect(prefKey({ id: 'kako:s1:東大:2015', k: 'kako', set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' })).toBe('kako:s1:東大');
+    const kt = (label: string) => prefKey({ id: 'kt:x', k: 'kyotsu', key: 'd:x', label, u: '問', n: 20 });
+    expect(kt('共テ 物理 2020 本試（設問別）')).toBe(kt('共テ 物理 2023 追試（設問別）'));
+    expect(kt('共テ 物理 2020 本試（設問別）')).not.toBe(kt('共テ 物理 2020 本試（通し）'));
+    expect(prefKey({ k: 'card', key: 'wabun:東大' })).toBe('wabun:東大');
+    expect(prefKey({ id: 'f1', k: 'free', t: '予習', done: false })).toBe('free:予習');
+  });
+  it('並び：優先度（なしは中）→ もとの順', () => {
+    const rows = ['a', 'b', 'c', 'd'].map((key) => ({ key }));
+    expect(byPriority(rows, { c: { p: 1 }, a: { p: 3 }, d: { p: 2 } }).map((r) => r.key)).toEqual(['c', 'b', 'd', 'a']);
+  });
+  it('合計とまだの分（目安のない行は数えない）', () => {
+    expect(sumMins([{ done: false, mins: 120 }, { done: true, mins: 30 }, { done: false }, { done: false, mins: 45 }])).toEqual({ total: 195, left: 165, counted: 3 });
+  });
+  it('時間の書き方', () => {
+    expect(fmtMins(45)).toBe('45分');
+    expect(fmtMins(60)).toBe('1時間');
+    expect(fmtMins(195)).toBe('3時間15分');
+  });
+  it('要約に目安・優先度・気持ちと合計を書く', () => {
+    const t = homeDigest({
+      day: '2026-12-11',
+      rows: [
+        { label: '東大 物理 2015', sub: '0/2 大問', done: false, mins: 120, p: 1, w: 1 },
+        { label: '予習', sub: '自分で書いた項目', done: true, mins: 30, w: -1 },
+        { label: '和文英訳', sub: '残り 3枚', done: false },
+      ],
+      kako: [],
+      kyotsu: [],
+      overview: [],
+    });
+    expect(t).toContain('- [ ] 東大 物理 2015（0/2 大問） ／ 優先 高・目安 2時間・やりたい');
+    expect(t).toContain('- [x] 予習（自分で書いた項目） ／ 目安 30分・やりたくない');
+    expect(t).toContain('- [ ] 和文英訳（残り 3枚）\n');
+    expect(t).toContain('目安の合計 2時間30分（まだの分 2時間。目安が書かれた 2/3 項目の分）');
+  });
+});

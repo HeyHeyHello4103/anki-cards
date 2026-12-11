@@ -282,3 +282,137 @@ button.today-mark {
   height: 20px;
   margin: 0;
 }
+
+/* 目安・優先度・気持ち（本人の希望・2026-12-11）。項目の下の札と、合計の箱、項目の窓 */
+.today-tags {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.today-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.today-tag.prio-1 {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-weight: 700;
+}
+.today-tag.prio-3 {
+  color: var(--text-3);
+}
+.today-tag.want-yes {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.today-tag.want-no {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--text-3);
+  color: var(--text-2);
+}
+.today-tag.is-empty {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-3);
+}
+.today-tags:hover .today-tag.is-empty {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.today-row.is-done .today-tag {
+  opacity: 0.7;
+}
+.today-sum {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.today-sum-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.today-sum-box span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.today-sum-box b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.today-sum-box.is-left {
+  background: var(--accent-soft);
+}
+.today-sum-box.is-left span,
+.today-sum-box.is-left b {
+  color: var(--accent);
+}
+.today-sum-note {
+  grid-column: 1 / -1;
+}
+.today-mins {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-mins input {
+  width: 96px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.today-chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.today-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.today-seg button {
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.today-seg button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.today-seg button.prio-1[aria-pressed='true'] {
+  border-color: var(--hard);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.today-seg button.want-yes[aria-pressed='true'] {
+  border-color: var(--good);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
