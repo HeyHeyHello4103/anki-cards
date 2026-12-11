@@ -395,7 +395,7 @@ describe('平日と休日（目安の合計の上限）', () => {
   });
 });
 
-import { daiText, kyotsuPlan, kyotsuState, readKyotsuSum, type KyotsuEntry } from '../src/today/logic';
+import { daiText, kyotsuPlan, kyotsuState, type KyotsuEntry } from '../src/today/logic';
 
 describe('共通テスト：入れた時間に見合う大問数', () => {
   const ds = [
