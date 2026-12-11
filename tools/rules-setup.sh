@@ -27,8 +27,7 @@ if gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then exists
 else gcloud iam service-accounts create firestore-rules-deploy --display-name="Firestore rules deploy (GitHub Actions)" && ok || fail; fi
 
 step "3/6 そのアカウントに、ルールの公開だけの権限を付ける"
-retry gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$SA" --role=roles/firebaserules.admin --condition=None --quiet >/dev/null &&
-  retry gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$SA" --role=roles/serviceusage.serviceUsageConsumer --condition=None --quiet >/dev/null && ok || fail
+retry gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$SA" --role=roles/firebaserules.admin --condition=None --quiet >/dev/null && ok || fail
 
 step "4/6 GitHub から入るための入口（github）を作る"
 if gcloud iam workload-identity-pools describe github --location=global >/dev/null 2>&1; then exists
@@ -46,5 +45,5 @@ retry gcloud iam service-accounts add-iam-policy-binding "$SA" --role=roles/iam.
   --member="principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/github/attribute.repository/$R" >/dev/null && ok || fail
 
 echo
-if [ "$ng" = 0 ]; then echo "✅ 準備が終わりました。GitHub で PR をマージしてください。"
+if [ "$ng" = 0 ]; then echo "✅ 準備が終わりました。Claude に「終わった」と伝えてください。"
 else echo "⚠ うまくいかなかった所があります。上の文を Claude に貼ってください。"; fi

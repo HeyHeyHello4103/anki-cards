@@ -3,16 +3,21 @@ name: Firestore のルールを公開
 # main の firestore.rules が変わったら、Firebase に公開する（docs/RULES.md）。
 # firestore.rules は手でマージするファイル（.github/automerge-manual.txt）なので、公開されるのは持ち主がマージしたときだけ。
 # 鍵は使わない。GitHub の短い期限の証明書（OIDC）で Google Cloud に入り、ルールの公開だけができる
-# サービスアカウント firestore-rules-deploy になりすます（Workload Identity 連携。準備は docs/RULES.md の Cloud Shell の命令）。
+# サービスアカウント firestore-rules-deploy として動く（Workload Identity 連携。準備は docs/RULES.md）。
 # Google Cloud の側で、このリポジトリの main からだけ入れるようにしてある。
-# この workflow 自身を足した・変えたときも、今の main のルールを公開する（マージの順番によらず公開されるように）。
+# 手で動かすとき（Run workflow）は、初めは check（違いを見るだけ・何も変えない）。publish を選ぶと今の main のルールを公開する。
 on:
   push:
     branches: [main]
     paths:
       - firestore.rules
-      - .github/workflows/rules.yml
   workflow_dispatch:
+    inputs:
+      mode:
+        description: check＝公開中のルールとの違いを見るだけ（変えない）／publish＝main のルールを公開する
+        type: choice
+        options: [check, publish]
+        default: check
 
 permissions:
   contents: read
@@ -23,23 +28,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: google-github-actions/auth@v3
+      - id: auth
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/860542568212/locations/global/workloadIdentityPools/github/providers/anki-cards
           service_account: firestore-rules-deploy@anki-cards-81b14.iam.gserviceaccount.com
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: ルールを公開する
-        run: npx --yes firebase-tools@15.38.1 deploy --only firestore:rules --project anki-cards-81b14 --non-interactive
-      - name: 公開したことを書く
-        run: echo "firestore.rules（$(git rev-parse --short HEAD)）を Firebase に公開しました。" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: 公開できなかったとき
+          token_format: access_token
+          access_token_lifetime: 300s
+      - name: ルールを確かめて公開する
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROJECT: anki-cards-81b14
+          MODE: ${{ github.event_name == 'push' && 'publish' || inputs.mode }}
+        run: bash .github/rules-deploy.sh "$MODE"
+      - name: うまくいかなかったとき
         if: failure()
-        run: echo "ルールを公開できませんでした。docs/RULES.md の準備（Cloud Shell の命令）がまだか、権限が足りません。急ぐときは Firebase コンソールに firestore.rules を貼って「公開」してください。" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "ルールを確かめる・公開することができませんでした。docs/RULES.md の準備がまだか、権限が足りません。急ぐときは Firebase コンソールに firestore.rules を貼って「公開」してください。" | tee -a "$GITHUB_STEP_SUMMARY"
