@@ -13,7 +13,9 @@ import { gridOf, type Item, type KSet } from '../kakoset/logic';
 
 export type KakoEntry = { id: string; k: 'kako'; set: string; u: string; y: number; label: string };
 export type FreeEntry = { id: string; k: 'free'; t: string; done: boolean };
-export type Entry = KakoEntry | FreeEntry;
+/** 共通テスト過去問演習の1回分（key は d:回のid・t:回のid。u は数える単位、n はその数） */
+export type KyotsuEntry = { id: string; k: 'kyotsu'; key: string; label: string; u: string; n: number };
+export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
 
 /** 1日分のリスト（users/{uid}/today/{学習日}）。hide は今日は出さないことにした自動の項目のキー */
 /** 朝の案への返事。sig は答えた案の中身（同じ日に案が書き直されたら、もう一度出す）、took は追加した案、skip は「今日はいらない」 */
@@ -51,6 +53,8 @@ export function readDay(raw: unknown): DayList {
     if (!isObj(e) || typeof e.id !== 'string' || !e.id || seen.has(e.id)) continue;
     if (e.k === 'kako' && typeof e.set === 'string' && typeof e.y === 'number') {
       items.push({ id: e.id, k: 'kako', set: e.set, u: typeof e.u === 'string' ? e.u : '', y: e.y, label: typeof e.label === 'string' ? e.label : String(e.y) });
+    } else if (e.k === 'kyotsu' && typeof e.key === 'string' && e.key) {
+      items.push({ id: e.id, k: 'kyotsu', key: e.key, label: typeof e.label === 'string' ? e.label : e.key, u: typeof e.u === 'string' ? e.u : '問', n: Math.max(0, Math.round(num(e.n))) });
     } else if (e.k === 'free' && typeof e.t === 'string' && e.t.trim()) {
       items.push({ id: e.id, k: 'free', t: e.t.trim().slice(0, FREE_MAX), done: e.done === true });
     } else continue;
@@ -239,6 +243,107 @@ export function matchKako(t: string, sets: KSet[], byId: Map<string, Item>): Kak
     }
   }
   return null;
+}
+
+/* ── 共通テスト過去問演習（別のリポジトリ kyotsu-kakomon。その src/home-sum.js が users/{uid}/kakomon_home/sum に書く） ── */
+
+/** k キー・l 名前・u 単位（問・大問）・n 全体の数・t 今日の数・c 候補なら true */
+export type KyotsuItem = { k: string; l: string; u: string; n: number; t: number; c: boolean };
+export type KyotsuSum = { day: string; items: KyotsuItem[] };
+
+export function readKyotsuSum(raw: unknown): KyotsuSum | null {
+  if (!isObj(raw) || typeof raw.day !== 'string' || !Array.isArray(raw.items)) return null;
+  const items: KyotsuItem[] = [];
+  for (const x of raw.items) {
+    if (!isObj(x) || typeof x.k !== 'string' || !x.k || typeof x.l !== 'string' || !x.l) continue;
+    items.push({ k: x.k, l: x.l.slice(0, FREE_MAX), u: x.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(num(x.n))), t: Math.max(0, Math.round(num(x.t))), c: x.c === 1 || x.c === true });
+  }
+  return { day: raw.day, items };
+}
+
+export const kyotsuId = (key: string) => `kt:${key}`;
+export const kyotsuEntry = (it: KyotsuItem): KyotsuEntry => ({ id: kyotsuId(it.k), k: 'kyotsu', key: it.k, label: it.l, u: it.u, n: it.n });
+
+/** 候補：科目と解き方ごとの次の回（共通テスト側で決めたもの）。すでにリストにある回は出さない */
+export function kyotsuCandidates(sum: KyotsuSum | null, entries: Entry[]): KyotsuItem[] {
+  if (!sum) return [];
+  const have = new Set(entries.map((e) => e.id));
+  return sum.items.filter((it) => it.c && !have.has(kyotsuId(it.k)));
+}
+
+/**
+ * 今日解いた数 / 全体の数。まとめの日付が今日（学習日）でなければ、今日はまだ0。
+ * 共通テスト側の記録は暦の日付なので、0時〜4時に解いた分は次の日の分として数えられる。
+ */
+export function kyotsuProgress(sum: KyotsuSum | null, e: KyotsuEntry, day: string): { done: number; total: number } {
+  const it = sum?.items.find((x) => x.k === e.key);
+  const total = it?.n || e.n;
+  return { done: sum && sum.day === day && it ? Math.min(it.t, total) : 0, total };
+}
+
+/** 案の文が共通テストの回の名前（「共テ 物理 2020 本試（設問別）」など）と同じなら、その回 */
+export function matchKyotsu(t: string, sum: KyotsuSum | null): KyotsuItem | null {
+  const want = norm(t);
+  return sum?.items.find((it) => norm(it.l) === want) ?? null;
+}
+
+/* ── 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home。docs/TODAY.md） ── */
+
+/** 年の並びを「1998〜2009、2026」のように */
+export function yearSpan(ys: number[]): string {
+  const u = [...new Set(ys)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < u.length; ) {
+    let j = i;
+    while (j + 1 < u.length && u[j + 1] === u[j] + 1) j++;
+    parts.push(i === j ? String(u[i]) : `${u[i]}〜${u[j]}`);
+    i = j + 1;
+  }
+  return parts.join('、');
+}
+
+/** 過去問セットの進み具合（セットと大学ごとに、解いた年度・途中の年度・最後に解いた日） */
+export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
+  const out: string[] = [];
+  for (const set of sets) {
+    const rows = gridOf(set, byId).rows;
+    for (const u of [...new Set(rows.map((r) => r.u))]) {
+      const mine = rows.filter((r) => r.u === u);
+      const worked: number[] = [];
+      const part: number[] = [];
+      let last = '';
+      for (const r of mine) {
+        const ps = r.cells.filter((c): c is Item => !!c);
+        const rec = ps.filter((it) => (set.rec[it.id] ?? []).length > 0).length;
+        for (const it of ps) for (const a of set.rec[it.id] ?? []) if (a.d > last) last = a.d;
+        if (rec * 2 > ps.length) worked.push(r.y);
+        else if (rec > 0) part.push(r.y);
+      }
+      if (!worked.length && !part.length) continue;
+      const name = kakoLabel(set, byId, u, 0).replace(/\s*0$/, '');
+      out.push(
+        `- ${name}：解いた年度 ${worked.length ? yearSpan(worked) : 'なし'}（${worked.length}/${mine.length}年度）` +
+          (part.length ? `、途中 ${yearSpan(part)}` : '') +
+          (last ? `、最後に解いた日 ${last}` : ''),
+      );
+    }
+  }
+  return out;
+}
+
+export type DigestRow = { label: string; sub: string; done: boolean };
+
+/** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
+export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[] }): string {
+  const out = [`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, ''];
+  if (p.rows.length) for (const r of p.rows) out.push(`- [${r.done ? 'x' : ' '}] ${r.label}（${r.sub}）`);
+  else out.push('- まだ何も入っていません');
+  out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります）');
+  const cands = [...p.kako, ...p.kyotsu];
+  if (cands.length) for (const c of cands) out.push(`- ${c}`);
+  else out.push('- なし');
+  if (p.overview.length) out.push('', '## 過去問セットの進み具合（大問の半分より多く記録がある年度を「解いた年度」）', ...p.overview);
+  return out.join('\n') + '\n';
 }
 
 /** 合言葉（推測されない長さの英数字） */

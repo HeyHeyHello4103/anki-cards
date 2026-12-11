@@ -194,3 +194,67 @@ describe('朝の案', () => {
     expect(newOfferCode()).not.toBe(c);
   });
 });
+
+import {
+  homeDigest,
+  kakoOverview,
+  kyotsuCandidates,
+  kyotsuEntry,
+  kyotsuProgress,
+  matchKyotsu,
+  readKyotsuSum,
+  yearSpan,
+} from '../src/today/logic';
+
+describe('共通テスト過去問演習', () => {
+  const sum = readKyotsuSum({
+    day: '2026-12-11',
+    items: [
+      { k: 'd:p20', l: '共テ 物理 2020 本試（設問別）', u: '問', n: 20, t: 5, c: 1 },
+      { k: 't:c25', l: '共テ 化学 2025 本試（通し）', u: '大問', n: 5, t: 5, c: 0 },
+      { k: '', l: 'こわれた' },
+    ],
+  });
+  it('まとめを読む（形の違うものは捨てる）', () => {
+    expect(sum?.items.map((x) => [x.k, x.c])).toEqual([
+      ['d:p20', true],
+      ['t:c25', false],
+    ]);
+    expect(readKyotsuSum(null)).toBeNull();
+  });
+  it('候補は c のものだけ。リストにあれば出さない', () => {
+    expect(kyotsuCandidates(sum, []).map((x) => x.k)).toEqual(['d:p20']);
+    expect(kyotsuCandidates(sum, [kyotsuEntry(sum!.items[0])])).toEqual([]);
+  });
+  it('進み：今日のまとめなら今日の数、日が違えば0', () => {
+    const e = kyotsuEntry(sum!.items[1]);
+    expect(kyotsuProgress(sum, e, '2026-12-11')).toEqual({ done: 5, total: 5 });
+    expect(kyotsuProgress(sum, e, '2026-12-12')).toEqual({ done: 0, total: 5 });
+    expect(kyotsuProgress(null, e, '2026-12-11')).toEqual({ done: 0, total: 5 });
+  });
+  it('案の文が回の名前と同じなら、その回', () => {
+    expect(matchKyotsu('共テ  物理 2020 本試（設問別）', sum)?.k).toBe('d:p20');
+    expect(matchKyotsu('物理', sum)).toBeNull();
+  });
+  it('リストに保存した回を読み戻せる', () => {
+    const e = kyotsuEntry(sum!.items[0]);
+    expect(readDay({ items: [e] }).items).toEqual([e]);
+  });
+});
+
+describe('毎朝の Claude に渡す要約', () => {
+  it('年の並び', () => {
+    expect(yearSpan([2009, 1998, 1999, 2000, 2003, 2026])).toBe('1998〜2000、2003、2009、2026');
+  });
+  it('過去問セットの進み具合', () => {
+    const s = set({ a1: [at('2026-12-01')], a2: [at('2026-12-01')], b1: [at('2026-12-05')] });
+    expect(kakoOverview([s], byId)).toEqual(['- 東大 物理：解いた年度 2014（1/3年度）、途中 2015、最後に解いた日 2026-12-05']);
+  });
+  it('今日やることと候補を書く', () => {
+    const t = homeDigest({ day: '2026-12-11', rows: [{ label: '東大 物理 2015', sub: '1/2 大問', done: false }, { label: '試し', sub: '自分で書いた項目', done: true }], kako: ['東大 物理 2016'], kyotsu: ['共テ 物理 2020 本試（設問別）'], overview: [] });
+    expect(t).toContain('- [ ] 東大 物理 2015（1/2 大問）');
+    expect(t).toContain('- [x] 試し');
+    expect(t).toContain('- 共テ 物理 2020 本試（設問別）');
+    expect(t).not.toContain('過去問セットの進み具合');
+  });
+});
