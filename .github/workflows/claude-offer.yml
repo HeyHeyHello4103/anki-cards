@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: run＝ふつうに作る／dry＝Claude を呼ばず、作る人数と上限の中で作れる見込みだけ見る
+        description: run＝ふつうに作る／dry＝Claude を呼ばず、作る人数と上限の中で作れる見込みだけ見る／again＝今日の案がもうある人も作り直す（上限は同じ）
         type: choice
-        options: [dry, run]
+        options: [dry, run, again]
         default: dry
 
 permissions:

@@ -373,11 +373,13 @@ export function TodayList({ uid }: { uid: string }) {
       } else {
         const k = byId ? matchKako(t, sets, byId) : null;
         const kt = k ? null : matchKyotsu(t, kyotsu);
+        // 選び直したときは、同じ文の「自分で書く」項目をもう一度入れない
+        const sameFree = !k && !kt ? list.items.find((x) => x.k === 'free' && x.t === t) : undefined;
         const e: Entry = k
           ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
           : kt
             ? kyotsuEntry(kt)
-            : { id: newEntryId() + i, k: 'free', t, done: false };
+            : (sameFree ?? { id: newEntryId() + i, k: 'free', t, done: false });
         key = e.id;
         if (!have.has(e.id)) {
           have.add(e.id);
@@ -389,6 +391,13 @@ export function TodayList({ uid }: { uid: string }) {
     });
     save({ ...list, items: [...list.items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
     setPick({});
+  };
+
+  // 「今日はもう決めた」を取り消して、今日届いている案をもう一度出す（Claude は呼ばない）
+  const reopenOffer = () => {
+    save({ ...list, off: { ...list.off, sig: '', fix: false, skip: false } });
+    setPick({});
+    setAdding(false);
   };
 
   // その日の行の写し（次の日からの要約で使う）。中身が変わったときだけ書く
@@ -718,6 +727,17 @@ export function TodayList({ uid }: { uid: string }) {
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+            {list.off.fix && offer && offer.day === day && (
+              <div className="today-part">
+                <span className="today-part-title">Claudeの案を選び直す</span>
+                <div>
+                  <button type="button" className="btn small" onClick={reopenOffer}>
+                    今日の案をもう一度出す
+                  </button>
+                </div>
+                <span className="today-hint">今日はもう決めてあります。押すと今日届いている案がリストの上に出て、○×で選び直せます。入れてある項目は消えません。</span>
               </div>
             )}
             <div className="today-part">

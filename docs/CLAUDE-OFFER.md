@@ -48,7 +48,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/HeyHeyHello4103/anki-cards/m
 
 ### 4. 試す
 
-Actions → 「Claudeの案を毎朝作る」→ Run workflow（ブランチ main）。初めの `dry` は Claude を呼ばず、作る人数と上限の中で作れる見込みだけを出します。緑になれば準備はできています。`run` を選ぶとその場で作ります。
+Actions → 「Claudeの案を毎朝作る」→ Run workflow（ブランチ main）。初めの `dry` は Claude を呼ばず、作る人数と上限の中で作れる見込みだけを出します。緑になれば準備はできています。`run` を選ぶとその場で作ります。今日の案がもうある人も作り直したいとき（目標を書き換えた直後など）は `again`。使う量は同じように上限で数えます。作り直した案は、今日もう決めた人には出ないので、勉強ホームの「＋ 追加」→「今日の案をもう一度出す」で出します（Claude は呼びません）。
 
 ## 止めたいとき
 

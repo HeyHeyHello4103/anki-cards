@@ -7,7 +7,7 @@
 //   CLAUDE_TOKEN_LIMIT   … 使ってよいトークンの上限（GitHub の Variables）。ないときは Claude を呼ばない
 //   CLAUDE_TOKEN_PERIOD  … month（初めの値。月ごとに0から）／total（区切らない）
 //   CLAUDE_MODEL         … 使うモデル（初めの値 claude-opus-5-5）
-//   MODE                 … run（ふつう）／dry（Claude を呼ばず、作る人数と見積もりだけ）
+//   MODE                 … run（ふつう）／dry（Claude を呼ばず、作る人数と見積もりだけ）／again（今日の案がもうある人も作り直す。手動だけ）
 import { appendFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -31,7 +31,7 @@ import {
 const BASE = process.env.FIRESTORE_BASE || 'https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(default)/documents';
 const MAX_TOKENS = 3000;
 const env = process.env;
-const MODE = env.MODE === 'dry' ? 'dry' : 'run';
+const MODE = env.MODE === 'dry' ? 'dry' : env.MODE === 'again' ? 'again' : 'run';
 const MODEL = (env.CLAUDE_MODEL || '').trim() || 'claude-opus-5-5';
 const PERIOD = env.CLAUDE_TOKEN_PERIOD === 'total' ? 'total' : 'month';
 const LIMIT = Math.floor(Number(env.CLAUDE_TOKEN_LIMIT || 0));
@@ -98,7 +98,7 @@ async function main() {
       continue;
     }
     const box = await getDoc(`users/${uid}/inbox/${pick.code}`);
-    if (box && box.day === today) {
+    if (box && box.day === today && MODE !== 'again') {
       skipped.already++;
       continue;
     }
