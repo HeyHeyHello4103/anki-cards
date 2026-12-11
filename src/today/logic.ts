@@ -1,0 +1,234 @@
+import { gridOf, type Item, type KSet } from '../kakoset/logic';
+
+/**
+ * 勉強ホームの「今日やること」（docs/TODAY.md）の計算。画面と保存からは切り離して、テストできるようにしている。
+ *
+ * - 過去問セットの項目（kako）：セットの1年度分（大学をまぜたセットは「大学 年度」）。
+ *   その年度の大問すべてに、今日（学習日。朝4時区切り）以降の日付の記録が入ったら「済み」。
+ * - 暗記カード（和文英訳・古文単語330・地理）：各ページが書く「今日の復習の残り」（users/{uid}/{ページ}/today）から自動で並べる。
+ *   残りが0枚になったら「済み」。直近7日に解いたデッキだけを出す。
+ * - まちがいカード：users/{uid}/mcard/main から同じように数える。
+ * - 自由に書いた項目（free）：手でチェックする。
+ */
+
+export type KakoEntry = { id: string; k: 'kako'; set: string; u: string; y: number; label: string };
+export type FreeEntry = { id: string; k: 'free'; t: string; done: boolean };
+export type Entry = KakoEntry | FreeEntry;
+
+/** 1日分のリスト（users/{uid}/today/{学習日}）。hide は今日は出さないことにした自動の項目のキー */
+/** 朝の案への返事。sig は答えた案の中身（同じ日に案が書き直されたら、もう一度出す）、took は追加した案、skip は「今日はいらない」 */
+export type OfferState = { sig: string; took: string[]; skip: boolean };
+export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false };
+export type DayList = { items: Entry[]; hide: string[]; off: OfferState; at: number };
+export const EMPTY_DAY: DayList = { items: [], hide: [], off: NO_OFFER_STATE, at: 0 };
+
+/** 暗記カードのページが書く今日の残り。decks はデッキ（子は親にまとめる）ごと。n 名前・left 今日の残り・last 最後に解いた時刻 */
+export type DeckReport = { n: string; left: number; last: number };
+export type CardReport = { day: string; at: number; decks: Record<string, DeckReport> };
+
+export const CARD_SOURCES = [
+  { src: 'wabun', short: '和文英訳', href: './wabun/' },
+  { src: 'kobun330', short: '古文単語330', href: './kobun330/' },
+  { src: 'chiri', short: '地理', href: './chiri/' },
+] as const;
+export type CardSource = (typeof CARD_SOURCES)[number]['src'];
+
+/** 暗記カードを出す、最後に解いてからの日数 */
+export const RECENT_DAYS = 7;
+const DAY_MS = 86_400_000;
+/** 自由に書く項目の長さの上限 */
+export const FREE_MAX = 60;
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/** 保存した形を読む（形が違うところは捨てる） */
+export function readDay(raw: unknown): DayList {
+  if (!isObj(raw)) return EMPTY_DAY;
+  const items: Entry[] = [];
+  const seen = new Set<string>();
+  for (const e of Array.isArray(raw.items) ? raw.items : []) {
+    if (!isObj(e) || typeof e.id !== 'string' || !e.id || seen.has(e.id)) continue;
+    if (e.k === 'kako' && typeof e.set === 'string' && typeof e.y === 'number') {
+      items.push({ id: e.id, k: 'kako', set: e.set, u: typeof e.u === 'string' ? e.u : '', y: e.y, label: typeof e.label === 'string' ? e.label : String(e.y) });
+    } else if (e.k === 'free' && typeof e.t === 'string' && e.t.trim()) {
+      items.push({ id: e.id, k: 'free', t: e.t.trim().slice(0, FREE_MAX), done: e.done === true });
+    } else continue;
+    seen.add(e.id);
+  }
+  const hide = Array.isArray(raw.hide) ? [...new Set(raw.hide.filter((h): h is string => typeof h === 'string'))] : [];
+  const o = isObj(raw.off) ? raw.off : {};
+  const off: OfferState = {
+    sig: typeof o.sig === 'string' ? o.sig : '',
+    took: Array.isArray(o.took) ? [...new Set(o.took.filter((t): t is string => typeof t === 'string'))] : [],
+    skip: o.skip === true,
+  };
+  return { items, hide, off, at: num(raw.at) };
+}
+
+export function readReport(raw: unknown): CardReport | null {
+  if (!isObj(raw) || typeof raw.day !== 'string' || !isObj(raw.decks)) return null;
+  const decks: Record<string, DeckReport> = {};
+  for (const [k, d] of Object.entries(raw.decks)) {
+    if (!isObj(d)) continue;
+    decks[k] = { n: typeof d.n === 'string' && d.n ? d.n : k, left: Math.max(0, Math.round(num(d.left))), last: num(d.last) };
+  }
+  return { day: raw.day, at: num(raw.at), decks };
+}
+
+/** 過去問セットの項目のキー（同じ年度を二重に入れないため） */
+export const kakoId = (set: string, u: string, y: number) => `kako:${set}:${u}:${y}`;
+
+/** セットの名前から、後ろの年度（「2001–2026」など）を落とす */
+export function setBase(name: string): string {
+  return name.replace(/\s*\d{4}(\s*[–〜~-]\s*\d{4})?\s*$/, '').trim() || name;
+}
+
+function univs(set: KSet, byId: Map<string, Item>): string[] {
+  return [...new Set(set.ids.map((id) => byId.get(id)?.u).filter((u): u is string => !!u))];
+}
+
+export function kakoLabel(set: KSet, byId: Map<string, Item>, u: string, y: number): string {
+  const base = setBase(set.name);
+  return univs(set, byId).length > 1 && !base.includes(u) ? `${base} ${u} ${y}` : `${base} ${y}`;
+}
+
+/** 項目の年度に入っている問題（今のセットの中身から数える） */
+export function kakoProblems(set: KSet, byId: Map<string, Item>, u: string, y: number): Item[] {
+  return set.ids
+    .map((id) => byId.get(id))
+    .filter((it): it is Item => !!it && it.y === y && (!u || it.u === u))
+    .sort((a, b) => a.n - b.n);
+}
+
+/** 今日（day 以降の日付）の記録が入った大問の数 / 大問の数 */
+export function kakoProgress(set: KSet, byId: Map<string, Item>, e: KakoEntry, day: string): { done: number; total: number } {
+  const ps = kakoProblems(set, byId, e.u, e.y);
+  return { done: ps.filter((p) => (set.rec[p.id] ?? []).some((a) => a.d >= day)).length, total: ps.length };
+}
+
+export type KakoCandidate = { set: string; u: string; y: number; label: string };
+
+/**
+ * 候補：セットごとに「次の年度」。いちばん新しく記録のある年度がまだ途中ならその年度、済んでいればその後で
+ * まだ記録のない大問がある最初の年度（なければ、まだ記録のない大問がある最初の年度）。すでにリストに入っている年度は出さない
+ */
+export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: Entry[]): KakoCandidate[] {
+  const have = new Set(entries.map((e) => e.id));
+  const out: KakoCandidate[] = [];
+  for (const set of sets) {
+    const rows = gridOf(set, byId).rows;
+    for (const u of [...new Set(rows.map((r) => r.u))]) {
+      const mine = rows.filter((r) => r.u === u).sort((a, b) => a.y - b.y);
+      const cells = (r: (typeof mine)[number]) => r.cells.filter((c): c is Item => !!c);
+      const hasRec = (it: Item) => (set.rec[it.id] ?? []).length > 0;
+      const full = (r: (typeof mine)[number]) => cells(r).every(hasRec);
+      const touched = mine.filter((r) => cells(r).some(hasRec)).map((r) => r.y);
+      const last = touched.length ? Math.max(...touched) : -Infinity;
+      const next = mine.find((r) => r.y >= last && !full(r)) ?? mine.find((r) => !full(r));
+      if (!next || have.has(kakoId(set.id, u, next.y))) continue;
+      out.push({ set: set.id, u, y: next.y, label: kakoLabel(set, byId, u, next.y) });
+    }
+  }
+  return out;
+}
+
+export type CardRow = {
+  key: string;
+  label: string;
+  href: string;
+  /** 今日の残り。今日まだそのページを開いていなくて分からないときは null */
+  left: number | null;
+  done: boolean;
+};
+
+/** 暗記カードの自動の項目。dayStart は学習日の始まり（朝4時）の時刻 */
+export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>, now: number, dayStart: number, hide: string[]): CardRow[] {
+  const out: CardRow[] = [];
+  for (const { src, short, href } of CARD_SOURCES) {
+    const r = reports[src];
+    if (!r) continue;
+    const fresh = r.at >= dayStart;
+    for (const [dk, d] of Object.entries(r.decks)) {
+      const key = `${src}:${dk}`;
+      if (hide.includes(key) || d.last < now - RECENT_DAYS * DAY_MS) continue;
+      const label = d.n.includes(short) ? d.n : `${short} ${d.n}`;
+      out.push({ key, label, href, left: fresh ? d.left : null, done: fresh && d.left === 0 });
+    }
+  }
+  return out;
+}
+
+/** まちがいカードの自動の項目。cards は users/{uid}/mcard/main の cards */
+export function machigaiRow(
+  cards: Record<string, { bad?: unknown; s?: { due: number; lr: number | null } }>,
+  now: number,
+  hide: string[],
+): CardRow | null {
+  const key = 'machigai';
+  if (hide.includes(key)) return null;
+  const list = Object.values(cards).filter((c) => !c.bad);
+  const last = Math.max(0, ...list.map((c) => c.s?.lr ?? 0));
+  if (last < now - RECENT_DAYS * DAY_MS) return null;
+  const left = list.filter((c) => !c.s || c.s.due <= now).length;
+  return { key, label: 'まちがいカード', href: '#/machigai', left, done: left === 0 };
+}
+
+/** 自由に書く項目の id */
+export function newEntryId(now = Date.now()): string {
+  return 'f' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/* ── 朝の案（Claude が毎朝出す今日の案。docs/TODAY.md） ── */
+
+/** 案は1日に8つまで、1つ60字まで（firestore.rules の inbox と合わせる） */
+export const OFFER_MAX = 8;
+
+export type Offer = { day: string; items: string[]; note: string };
+
+/** users/{uid}/inbox/{合言葉} を読む。ログインなしで書ける場所なので、形が違うところは捨てる */
+export function readOffer(raw: unknown): Offer | null {
+  if (!isObj(raw) || typeof raw.day !== 'string' || !Array.isArray(raw.items)) return null;
+  const items = [
+    ...new Set(
+      raw.items
+        .filter((t): t is string => typeof t === 'string')
+        .map((t) => t.replace(/\s+/g, ' ').trim().slice(0, FREE_MAX))
+        .filter(Boolean),
+    ),
+  ].slice(0, OFFER_MAX);
+  if (!items.length) return null;
+  const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 200) : '';
+  return { day: raw.day, items, note };
+}
+
+export const offerSig = (o: Offer) => o.day + '\n' + o.items.join('\n');
+
+/** まだ答えていない案（今日の案でなければ、なし） */
+export function offerLeft(o: Offer | null, day: string, off: OfferState): string[] {
+  if (!o || o.day !== day) return [];
+  if (off.sig !== offerSig(o)) return o.items;
+  if (off.skip) return [];
+  return o.items.filter((t) => !off.took.includes(t));
+}
+
+const norm = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+/** 案の文が過去問セットの年度の名前（「東大 化学 2015」など）と同じなら、その年度（自動で済みが付く項目にする） */
+export function matchKako(t: string, sets: KSet[], byId: Map<string, Item>): KakoCandidate | null {
+  const want = norm(t);
+  for (const set of sets) {
+    for (const r of gridOf(set, byId).rows) {
+      const label = kakoLabel(set, byId, r.u, r.y);
+      if (norm(label) === want) return { set: set.id, u: r.u, y: r.y, label };
+    }
+  }
+  return null;
+}
+
+/** 合言葉（推測されない長さの英数字） */
+export function newOfferCode(): string {
+  const a = new Uint8Array(20);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
+}

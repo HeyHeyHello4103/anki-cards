@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { daysUntil, formatDayJa } from '../lib/dates';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
@@ -16,10 +16,14 @@ import {
   type HomeLayout,
 } from '../lib/homeLayout';
 
+/** 今日やること（docs/TODAY.md）。過去問セットの一覧の読み込みなどを含むので、入口とは別に読み込む */
+const TodayList = lazy(() => import('../today/TodayList').then((m) => ({ default: m.TodayList })));
+
 /**
  * 共通ホーム（#/）。同じログイン・同じ利用者の名簿を使うページへの入口。
  * 暗記カード本体（セット一覧・統計・設定）は出さない（#/cards などで開けば今までどおり動く。カードと記録も消していない）。
- * ここではカードのデータを読み込まない（入口を開くたびに Firestore を読まないように）。
+ * 入口の部分ではカードのデータを読み込まない。入口の上の「今日やること」（本人の希望・2026-12-11。src/today/TodayList.tsx）だけは、
+ * 記録から「済み」を付けるため、ログインの確認が終わってから（sync）今日のリスト・過去問セット・暗記カードの残りを読む。
  * 見た目は「勉強ホーム デザイン案」の案A（タイルを大きく。本人が選んだ・2026-12-04）。
  * タイルの説明文は出さない（本人の希望・2026-12-05）。
  * 入口は内容ごと（問題演習・暗記カード・解説・資料）にまとめて並べる（本人の希望・2026-12-06）。見出しの文字は出さない（本人の希望・2026-12-06）。
@@ -414,6 +418,11 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
               {KYOTSU_DATE.slice(0, 4)}年{formatDayJa(KYOTSU_DATE)}
             </span>
           </p>
+        )}
+        {sync && (
+          <Suspense fallback={null}>
+            <TodayList uid={uid} />
+          </Suspense>
         )}
         {groups.map((g) => {
           const dragging = drag?.group === g.group;

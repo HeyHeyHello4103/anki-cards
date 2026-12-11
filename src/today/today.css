@@ -1,0 +1,224 @@
+/* 勉強ホームの「今日やること」（src/today/TodayList.tsx。docs/TODAY.md）。値は docs/DESIGN.md の決まり */
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.today-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.today-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.today-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.today-chev {
+  width: 16px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.today-count {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.today-empty {
+  margin: 0;
+}
+.today-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.today-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.today-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 2px solid var(--text-3);
+  background: transparent;
+  color: var(--surface);
+}
+button.today-mark {
+  cursor: pointer;
+  /* 押せる大きさを 44px にする（見た目は 24px のまま） */
+  box-shadow: 0 0 0 10px transparent;
+}
+.today-row.is-done .today-mark {
+  border-color: var(--good);
+  background: var(--good);
+}
+.today-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+.today-row.is-done .today-label {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.today-sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.today-row.is-done .today-sub {
+  color: var(--good);
+}
+.today-open {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.today-x {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+}
+.today-x:hover {
+  background: var(--surface-2);
+}
+.today-sheet {
+  gap: 14px;
+}
+.today-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.today-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.today-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.today-chip:hover {
+  background: var(--surface-2);
+}
+.today-free {
+  display: flex;
+  gap: 8px;
+}
+.today-free input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.today-hidden {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+.today-hidden > span {
+  flex: 1 1 auto;
+}
+.today-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.today-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.today-offer-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.today-offer-head b {
+  font-size: 14px;
+  color: var(--accent);
+}
+.today-offer-head .small,
+.today-offer-note {
+  color: var(--text-2);
+}
+.today-offer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.today-offer-row span {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.today-offer-acts {
+  display: flex;
+  gap: 8px;
+}
+.today-offer-acts .primary {
+  flex: 1;
+}
