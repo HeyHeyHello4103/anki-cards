@@ -14,7 +14,7 @@ import { gridOf, type Item, type KSet } from '../kakoset/logic';
 export type KakoEntry = { id: string; k: 'kako'; set: string; u: string; y: number; label: string };
 export type FreeEntry = { id: string; k: 'free'; t: string; done: boolean };
 /** 共通テスト過去問演習の1回分（key は d:回のid・t:回のid。u は数える単位、n はその数） */
-export type KyotsuEntry = { id: string; k: 'kyotsu'; key: string; label: string; u: string; n: number };
+export type KyotsuEntry = { id: string; k: 'kyotsu'; key: string; label: string; u: string; n: number; mins?: number };
 export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
 
 /** 1日分のリスト（users/{uid}/today/{学習日}）。hide は今日は出さないことにした自動の項目のキー */
@@ -65,7 +65,10 @@ export function readDay(raw: unknown): DayList {
     if (e.k === 'kako' && typeof e.set === 'string' && typeof e.y === 'number') {
       items.push({ id: e.id, k: 'kako', set: e.set, u: typeof e.u === 'string' ? e.u : '', y: e.y, label: typeof e.label === 'string' ? e.label : String(e.y) });
     } else if (e.k === 'kyotsu' && typeof e.key === 'string' && e.key) {
-      items.push({ id: e.id, k: 'kyotsu', key: e.key, label: typeof e.label === 'string' ? e.label : e.key, u: typeof e.u === 'string' ? e.u : '問', n: Math.max(0, Math.round(num(e.n))) });
+      const ke: KyotsuEntry = { id: e.id, k: 'kyotsu', key: e.key, label: typeof e.label === 'string' ? e.label : e.key, u: typeof e.u === 'string' ? e.u : '問', n: Math.max(0, Math.round(num(e.n))) };
+      const km = cleanMins(e.mins);
+      if (km) ke.mins = km;
+      items.push(ke);
     } else if (e.k === 'free' && typeof e.t === 'string' && e.t.trim()) {
       items.push({ id: e.id, k: 'free', t: e.t.trim().slice(0, FREE_MAX), done: e.done === true });
     } else continue;
@@ -341,8 +344,10 @@ export const GOAL_MAX = 1000;
 
 /* ── 共通テスト過去問演習（別のリポジトリ kyotsu-kakomon。その src/home-sum.js が users/{uid}/kakomon_home/sum に書く） ── */
 
-/** k キー・l 名前・u 単位（問・大問）・n 全体の数・t 今日の数・c 候補なら true */
-export type KyotsuItem = { k: string; l: string; u: string; n: number; t: number; c: boolean };
+/** 大問ごと：n 番号・m 目安の分（共通テスト側の解く画面と同じ目安）・w いつか解いた・t 今日解いた */
+export type KyDai = { n: number; m: number; w: boolean; t: boolean };
+/** k キー・l 名前・u 単位（問・大問）・n 全体の数・t 今日の数・c 候補なら true・ds 大問ごと（古いまとめにはない） */
+export type KyotsuItem = { k: string; l: string; u: string; n: number; t: number; c: boolean; ds?: KyDai[] };
 export type KyotsuSum = { day: string; items: KyotsuItem[] };
 
 export function readKyotsuSum(raw: unknown): KyotsuSum | null {
@@ -350,9 +355,22 @@ export function readKyotsuSum(raw: unknown): KyotsuSum | null {
   const items: KyotsuItem[] = [];
   for (const x of raw.items) {
     if (!isObj(x) || typeof x.k !== 'string' || !x.k || typeof x.l !== 'string' || !x.l) continue;
-    items.push({ k: x.k, l: x.l.slice(0, FREE_MAX), u: x.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(num(x.n))), t: Math.max(0, Math.round(num(x.t))), c: x.c === 1 || x.c === true });
+    const it: KyotsuItem = { k: x.k, l: x.l.slice(0, FREE_MAX), u: x.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(num(x.n))), t: Math.max(0, Math.round(num(x.t))), c: x.c === 1 || x.c === true };
+    const ds = readDais(x.ds);
+    if (ds) it.ds = ds;
+    items.push(it);
   }
   return { day: raw.day, items };
+}
+
+function readDais(raw: unknown): KyDai[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: KyDai[] = [];
+  for (const d of raw) {
+    if (!isObj(d) || typeof d.n !== 'number') continue;
+    out.push({ n: d.n, m: Math.max(1, Math.round(num(d.m))), w: d.w === 1 || d.w === true, t: d.t === 1 || d.t === true });
+  }
+  return out.length ? out : null;
 }
 
 export const kyotsuId = (key: string) => `kt:${key}`;
@@ -374,6 +392,59 @@ export function kyotsuProgress(sum: KyotsuSum | null, e: KyotsuEntry, day: strin
   const total = it?.n || e.n;
   return { done: sum && sum.day === day && it ? Math.min(it.t, total) : 0, total };
 }
+
+/** 時間を入れたときに、目安の合計がその時間の1割増しまでなら入れる */
+export const KY_SLACK = 1.1;
+
+/**
+ * 入れた時間（分）に見合う大問（本人の希望・2026-12-11：共通テスト演習は時間で区切らず、時間に見合った大問数を出して、その数を解いたら済み）。
+ * まだ解いていない大問（今日解いた大問も含む）を番号の順に先に、そのあとに前に解いた大問。目安を足していき、時間の1割増しまでに収まる分（少なくとも1つ）。
+ * 今日解いた大問は先の組に残るので、解き進めても選ぶ大問は変わらない
+ */
+export function kyotsuPlan(ds: KyDai[], mins: number): number[] {
+  const byN = (a: KyDai, b: KyDai) => a.n - b.n;
+  const order = [...ds.filter((d) => !d.w || d.t).sort(byN), ...ds.filter((d) => d.w && !d.t).sort(byN)];
+  const out: number[] = [];
+  let acc = 0;
+  for (const d of order) {
+    if (out.length && acc + d.m > mins * KY_SLACK) break;
+    acc += d.m;
+    out.push(d.n);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** 大問の番号を「第1〜3問」「第1・3問」のように */
+export function daiText(ns: number[]): string {
+  if (!ns.length) return '';
+  const u = [...new Set(ns)].sort((a, b) => a - b);
+  const contiguous = u.every((n, i) => i === 0 || n === u[i - 1] + 1);
+  if (u.length === 1) return `第${u[0]}問`;
+  return contiguous ? `第${u[0]}〜${u[u.length - 1]}問` : `第${u.join('・')}問`;
+}
+
+/**
+ * 共通テストの項目の進み。時間を入れていて、まとめに大問ごとの記録があれば、その時間に見合う大問の数を解いたら済み（plan に選んだ大問）。
+ * そうでなければ今までどおり、回の全部を今日解いたら済み
+ */
+export function kyotsuState(
+  sum: KyotsuSum | null,
+  e: KyotsuEntry,
+  day: string,
+): { plan: number[] | null; need: number; done: number; isDone: boolean; total: number; noDs: boolean } {
+  const it = sum?.items.find((x) => x.k === e.key);
+  const ds = it?.ds?.map((d) => ({ ...d, t: sum?.day === day && d.t }));
+  if (e.mins && ds) {
+    const plan = kyotsuPlan(ds, e.mins);
+    const doneN = ds.filter((d) => d.t).length;
+    return { plan, need: plan.length, done: Math.min(doneN, plan.length), isDone: doneN >= plan.length, total: ds.length, noDs: false };
+  }
+  const p = kyotsuProgress(sum, e, day);
+  return { plan: null, need: p.total, done: p.done, isDone: p.total > 0 && p.done >= p.total, total: p.total, noDs: !ds };
+}
+
+/** 共通テストの回の名前の形（共通テスト側の src/home-sum.js が付ける「共テ … （設問別・大問別・通し）」） */
+export const KY_LABEL = /^共テ .+（(設問別|大問別|通し)）$/;
 
 /** 案の文が共通テストの回の名前（「共テ 物理 2020 本試（設問別）」など）と同じなら、その回 */
 export function matchKyotsu(t: string, sum: KyotsuSum | null): KyotsuItem | null {
@@ -466,7 +537,7 @@ export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; 
     }
   } else out.push('- まだ何も入っていません');
   if (p.history?.length) out.push('', '## 前の日までの今日やること（新しい順。[x] は済み、目安は朝に決めた分）', ...p.history);
-  out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります）');
+  out.push('', '## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回は目安を付けません。本人がその日の時間を入れると、それに見合う大問数が出ます）');
   const cands = [...p.kako, ...p.kyotsu];
   if (cands.length) for (const c of cands) out.push(`- ${c}`);
   else out.push('- なし');
