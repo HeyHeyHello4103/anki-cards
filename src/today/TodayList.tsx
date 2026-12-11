@@ -98,6 +98,7 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
   return (
     <form
       className="today-kytime"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (!ok) return;
@@ -105,7 +106,7 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
         setEdit(false);
       }}
     >
-      <input type="number" inputMode="numeric" min={1} max={480} step={5} value={v} onChange={(e) => setV(e.target.value)} placeholder="分" aria-label={`${label}に使う時間（分）`} />
+      <input type="number" inputMode="numeric" min={5} max={480} step={5} value={v} onChange={(e) => setV(e.target.value)} placeholder="分" aria-label={`${label}に使う時間（分）`} />
       <button type="submit" className="btn small" disabled={!ok}>
         決める
       </button>
@@ -643,7 +644,7 @@ export function TodayList({ uid }: { uid: string }) {
                             <input
                               type="number"
                               inputMode="numeric"
-                              min={1}
+                              min={5}
                               max={480}
                               step={5}
                               value={kyMins[t] ?? ''}
