@@ -619,8 +619,9 @@ export function TodayList({ uid }: { uid: string }) {
               keepOpen(!open);
             }}
           >
-            <span className="today-chev" aria-hidden="true">
-              {open ? '▾' : '▸'}
+            {/* 開閉のしるし：開いているとき ▽、閉じているとき ▷（▽を回す）。本人の希望・2026-12-12 */}
+            <span className={'today-chev' + (open ? '' : ' is-closed')} aria-hidden="true">
+              ▽
             </span>
             今日やること
           </button>
