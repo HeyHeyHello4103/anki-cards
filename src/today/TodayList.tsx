@@ -358,22 +358,28 @@ export function TodayList({ uid }: { uid: string }) {
       {adding && (
         <div className="portal-sheet-bg" onClick={() => setAdding(false)}>
           <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="今日やることに追加" onClick={(e) => e.stopPropagation()}>
-            <b className="portal-sheet-title">今日やることに追加</b>
+            <div className="today-sheet-head">
+              <b className="portal-sheet-title">今日やることに追加</b>
+              <span className="today-hint">暗記カードは、この1週間に解いたものが自動で並びます。</span>
+            </div>
             {hasSets && (
               <div className="today-part">
-                <span className="small muted">過去問セットの次の年度</span>
+                <span className="today-part-title">過去問セットの次の年度</span>
                 {!byId ? (
-                  <span className="small muted">読み込み中…</span>
+                  <span className="today-hint">読み込み中…</span>
                 ) : candidates.length ? (
                   <div className="today-chips">
                     {candidates.map((c) => (
                       <button key={kakoId(c.set, c.u, c.y)} type="button" className="today-chip" onClick={() => addKako(c)}>
-                        ＋ {c.label}
+                        <span className="today-chip-plus" aria-hidden="true">
+                          ＋
+                        </span>
+                        {c.label}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <span className="small muted">どのセットも、次の年度はもう入っています。</span>
+                  <span className="today-hint">どのセットも、次の年度はもう入っています。</span>
                 )}
               </div>
             )}
@@ -384,8 +390,8 @@ export function TodayList({ uid }: { uid: string }) {
                 addFree();
               }}
             >
-              <label className="small muted" htmlFor="today-free">
-                自由に書く（丸を押して自分で済みにします）
+              <label className="today-part-title" htmlFor="today-free">
+                自分で書く
               </label>
               <div className="today-free">
                 <input id="today-free" type="text" value={text} maxLength={FREE_MAX} onChange={(e) => setText(e.target.value)} placeholder="例：英語の授業の予習" />
@@ -393,10 +399,11 @@ export function TodayList({ uid }: { uid: string }) {
                   追加
                 </button>
               </div>
+              <span className="today-hint">丸を押すと済みになります。</span>
             </form>
             {hiddenCards.length > 0 && (
               <div className="today-part">
-                <span className="small muted">今日は外した暗記カード</span>
+                <span className="today-part-title">今日は外した暗記カード</span>
                 {hiddenCards.map((c) => (
                   <div key={c.key} className="today-hidden">
                     <span>{c.label}</span>
@@ -408,9 +415,10 @@ export function TodayList({ uid }: { uid: string }) {
               </div>
             )}
             <div className="today-part">
-              <span className="small muted">Claudeの案の宛先（毎朝の Claude に伝えると、今日の案がここに届きます）</span>
+              <span className="today-part-title">Claudeの案の宛先</span>
+              <span className="today-hint">毎朝の Claude にこの宛先を伝えると、その日の案がリストの上に届きます。</span>
               {code === undefined ? (
-                <span className="small muted">読み込み中…</span>
+                <span className="today-hint">読み込み中…</span>
               ) : code ? (
                 <div className="today-free">
                   <input type="text" readOnly value={address} aria-label="Claudeの案の宛先" onFocus={(e) => e.currentTarget.select()} />
@@ -419,12 +427,11 @@ export function TodayList({ uid }: { uid: string }) {
                   </button>
                 </div>
               ) : (
-                <button type="button" className="btn" onClick={makeCode}>
+                <button type="button" className="btn today-make" onClick={makeCode}>
                   宛先を作る
                 </button>
               )}
             </div>
-            <span className="small muted">暗記カードは、この1週間に解いたものが自動で並びます。</span>
             <button type="button" className="btn block" onClick={() => setAdding(false)}>
               閉じる
             </button>

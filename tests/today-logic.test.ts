@@ -89,17 +89,28 @@ describe('kakoProgress', () => {
 });
 
 describe('kakoCandidates', () => {
-  it('記録のある最新の年度の次を出す', () => {
+  it('解いた年度の次を出す', () => {
     const s = set({ a1: [at('2026-12-01')], a2: [at('2026-12-01')] });
     expect(kakoCandidates([s], byId, [])).toEqual([{ set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' }]);
   });
-  it('途中の年度が残っていれば、それを出す', () => {
+  it('解いた年度がなく途中の年度があれば、それを出す', () => {
     const s = set({ b1: [at('2026-12-01')] });
     expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2015]);
   });
-  it('最新の年度まで済んでいたら、まだ残る最初の年度に戻る', () => {
+  it('1題だけ試した新しい年度には引っぱられない', () => {
+    const s = set({ a1: [at('2026-12-01')], a2: [at('2026-12-02')], c2: [at('2026-12-05')] });
+    expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2015]);
+  });
+  it('最新の年度まで解いていたら、その前のいちばん近い年度に戻る', () => {
     const s = set({ c1: [at('2026-12-01')], c2: [at('2026-12-01')] });
+    expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2015]);
+  });
+  it('新しい年度から順に戻っている人には、その前の年度を出す', () => {
+    const s = set({ c1: [at('2026-12-01')], c2: [at('2026-12-01')], b1: [at('2026-12-03')], b2: [at('2026-12-03')] });
     expect(kakoCandidates([s], byId, []).map((c) => c.y)).toEqual([2014]);
+  });
+  it('記録がなければいちばん古い年度', () => {
+    expect(kakoCandidates([set({})], byId, []).map((c) => c.y)).toEqual([2014]);
   });
   it('すでにリストにある年度は出さない', () => {
     const s = set({});
