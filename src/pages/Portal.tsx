@@ -1,6 +1,6 @@
 import { signOut } from 'firebase/auth';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { daysUntil, formatDayJa } from '../lib/dates';
+import { Countdowns } from '../components/Countdowns';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
 import {
@@ -29,7 +29,7 @@ import {
  * 自分の画面だけに効き、アカウントに保存する（本人の希望・2026-12-06。src/lib/homeLayout.ts）。
  */
 
-/** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない */
+/** 共通テストの1日目（年度が変わったら書き換える）。この日を過ぎると日数は出さない。自分で足す目標は src/lib/homeGoals.ts */
 export const KYOTSU_DATE = '2027-01-16';
 
 type Icon = 'cards' | 'exam' | 'compass' | 'listen';
@@ -202,7 +202,6 @@ type Press = {
 type Drag = { group: Group; href: string; ids: string[]; x: number; y: number; w: number; h: number };
 
 export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name: string; isAdmin: boolean; sync?: boolean }) {
-  const days = daysUntil(KYOTSU_DATE, Date.now());
   const [layout, setLayout] = useState<HomeLayout>(() => readLocalLayout(uid));
   // ログインの確認が終わってから（sync）アカウントと合わせる。確認の前は、この端末の写しで出す
   useEffect(() => {
@@ -399,22 +398,8 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         </nav>
       </header>
       <main className="stack portal-home">
-        {days >= 0 && (
-          <p className="portal-count">
-            <span className="portal-pill">
-              {days === 0 ? (
-                '今日は共通テスト'
-              ) : (
-                <>
-                  共通テストまで あと<b>{days}</b>日
-                </>
-              )}
-            </span>
-            <span>
-              {KYOTSU_DATE.slice(0, 4)}年{formatDayJa(KYOTSU_DATE)}
-            </span>
-          </p>
-        )}
+        {/* 共通テストと自分で足した目標までの日数（src/components/Countdowns.tsx） */}
+        <Countdowns uid={uid} sync={sync} kyotsu={KYOTSU_DATE} />
         {groups.map((g) => {
           const dragging = drag?.group === g.group;
           const pages = dragging ? drag.ids.map((h) => g.pages.find((p) => p.href === h)).filter((p): p is PortalPage => !!p) : g.pages;
