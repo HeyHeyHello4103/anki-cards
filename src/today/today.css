@@ -21,7 +21,7 @@
 .today-fold {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-height: 36px;
   margin: 0;
   padding: 0;
@@ -31,10 +31,29 @@
   font: inherit;
   cursor: pointer;
 }
+/* 題名の左の開閉のしるし。押せるとわかるよう、枠の付いた小さな箱にする（本人の希望・2026-12-12） */
 .today-chev {
-  width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
   font-size: 13px;
-  color: var(--text-3);
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.today-chev.is-closed {
+  transform: rotate(-90deg);
+}
+.today-fold:hover .today-chev,
+.today-fold:focus-visible .today-chev {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .today-count {
   padding: 0 10px;
