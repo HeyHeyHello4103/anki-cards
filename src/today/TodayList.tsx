@@ -14,6 +14,13 @@ import {
   FREE_MAX,
   GOAL_MAX,
   historyLines,
+  DAY_CAP,
+  KIND_NAME,
+  dayKind,
+  kindLines,
+  setKind,
+  shortDay,
+  type DayKind,
   homeDigest,
   kakoCandidates,
   kakoId,
@@ -43,7 +50,7 @@ import {
   type Offer,
   type RowMeta,
 } from './logic';
-import { loadDays, saveDay, saveDigest, saveGoal, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { loadDays, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -138,6 +145,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [goal, setGoal] = useState<string | undefined>(undefined);
   const [goalText, setGoalText] = useState('');
   const [goalSaved, setGoalSaved] = useState(false);
+  const [kinds, setKinds] = useState<Record<string, DayKind> | undefined>(undefined);
   const [history, setHistory] = useState<{ day: string; rows: DigestRow[] }[]>([]);
 
   useEffect(() => {
@@ -177,6 +185,7 @@ export function TodayList({ uid }: { uid: string }) {
       }),
     [uid],
   );
+  useEffect(() => watchKinds(uid, setKinds), [uid]);
   // 前の日までの今日やること（その日の行の写し）。日が変わったときに1回だけ読む
   useEffect(() => {
     let alive = true;
@@ -329,6 +338,9 @@ export function TodayList({ uid }: { uid: string }) {
   const sorted = byPriority(rows, list.meta);
   const doneN = rows.filter((r) => r.done).length;
   const sum = sumMins(rows);
+  const kind = dayKind(day, kinds ?? {});
+  const cap = DAY_CAP[kind];
+  const week = Array.from({ length: 7 }, (_, i) => addDays(day, i));
 
   // 朝の案を決める：印を付けた案を、案の順（優先度の順）に今日の項目にし、目安と順番を付ける。決めたらその日は変えない
   const allCards = [
@@ -397,7 +409,7 @@ export function TodayList({ uid }: { uid: string }) {
 
   // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く
   const digest =
-    code && (!hasSets || byId) && goal !== undefined
+    code && (!hasSets || byId) && goal !== undefined && kinds !== undefined
       ? homeDigest({
           day,
           rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
@@ -406,6 +418,7 @@ export function TodayList({ uid }: { uid: string }) {
           overview: byId ? kakoOverview(sets, byId) : [],
           goal,
           history: historyLines(history),
+          kinds: kindLines(day, kinds),
         })
       : '';
   useEffect(() => {
@@ -543,7 +556,9 @@ export function TodayList({ uid }: { uid: string }) {
                 })}
               </ol>
               <div className="today-offer-acts">
-                <span className="today-plan-sum">{pickedMins > 0 && <>合計 <b>{fmtMins(pickedMins)}</b></>}</span>
+                <span className={'today-plan-sum' + (pickedMins > cap ? ' is-over' : '')}>
+                  合計 <b>{fmtMins(pickedMins)}</b>／{KIND_NAME[kind]} {fmtMins(cap)}
+                </span>
                 <button type="button" className="btn small primary" disabled={!offerReady || !allPicked} onClick={decideOffer}>
                   決める
                 </button>
@@ -661,6 +676,37 @@ export function TodayList({ uid }: { uid: string }) {
                 </button>
               </div>
             </form>
+            <div className="today-part" role="group" aria-label="平日・休日">
+              <span className="today-part-title">平日・休日</span>
+              {week.map((d, i) => {
+                const k = dayKind(d, kinds ?? {});
+                return (
+                  <div key={d} className="today-kind">
+                    <span>{i === 0 ? '今日' : shortDay(d)}</span>
+                    <span className="today-seg">
+                      {(['w', 'h'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={k === v ? 'on' : ''}
+                          aria-pressed={k === v}
+                          disabled={kinds === undefined}
+                          onClick={() =>
+                            k !== v &&
+                            saveKinds(uid, setKind(kinds ?? {}, d, v, day)).then(
+                              () => setError(''),
+                              (err) => setError(errText(err)),
+                            )
+                          }
+                        >
+                          {KIND_NAME[v]}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
             {hiddenCards.length > 0 && (
               <div className="today-part">
                 <span className="today-part-title">今日は外した暗記カード</span>

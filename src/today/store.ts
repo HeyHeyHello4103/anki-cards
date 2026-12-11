@@ -1,6 +1,6 @@
 import { collection, doc, documentId, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { CARD_SOURCES, GOAL_MAX, readDay, readKyotsuSum, readOffer, readReport, type CardReport, type CardSource, type DayList, type KyotsuSum, type Offer } from './logic';
+import { CARD_SOURCES, GOAL_MAX, readDay, readKyotsuSum, readOffer, readKinds, readReport, type CardReport, type CardSource, type DayKind, type DayList, type KyotsuSum, type Offer } from './logic';
 
 /**
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
@@ -101,4 +101,19 @@ export function watchGoal(uid: string, cb: (text: string) => void) {
 
 export function saveGoal(uid: string, text: string): Promise<void> {
   return setDoc(goalRef(uid), { text: text.trim().slice(0, GOAL_MAX), at: Date.now() });
+}
+
+/* 本人が選んだ平日・休日（users/{uid}/home/days の k に 'YYYY-MM-DD': 'w' | 'h'） */
+const kindsRef = (uid: string) => doc(db, 'users', uid, 'home', 'days');
+
+export function watchKinds(uid: string, cb: (k: Record<string, DayKind>) => void) {
+  return onSnapshot(
+    kindsRef(uid),
+    (s) => cb(readKinds(s.exists() ? s.data().k : null)),
+    () => cb({}),
+  );
+}
+
+export function saveKinds(uid: string, k: Record<string, DayKind>): Promise<void> {
+  return setDoc(kindsRef(uid), { k, at: Date.now() });
 }

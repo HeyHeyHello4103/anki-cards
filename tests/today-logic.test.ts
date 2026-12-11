@@ -352,3 +352,45 @@ describe('目安と順番（朝に決めたもの）', () => {
     ]);
   });
 });
+
+import { DAY_CAP, autoKind, dayKind, jpHolidays, kindLines, readKinds, setKind, shortDay } from '../src/today/logic';
+
+describe('平日と休日（目安の合計の上限）', () => {
+  it('2026年・2027年の祝日（振替休日・国民の休日を含む）', () => {
+    expect([...jpHolidays(2026)].sort()).toEqual([
+      '2026-01-01', '2026-01-12', '2026-02-11', '2026-02-23', '2026-03-20', '2026-04-29', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06',
+      '2026-07-20', '2026-08-11', '2026-09-21', '2026-09-22', '2026-09-23', '2026-10-12', '2026-11-03', '2026-11-23',
+    ]);
+    const y27 = jpHolidays(2027);
+    expect(y27.has('2027-03-21')).toBe(true);
+    expect(y27.has('2027-03-22')).toBe(true);
+    expect(y27.has('2027-01-11')).toBe(true);
+    expect(y27.size).toBe(17);
+  });
+  it('土日・祝日は休日、本人が選んだ日はそれに従う', () => {
+    expect(autoKind('2026-12-11')).toBe('w');
+    expect(autoKind('2026-12-12')).toBe('h');
+    expect(autoKind('2027-01-11')).toBe('h');
+    expect(dayKind('2026-12-24', { '2026-12-24': 'h' })).toBe('h');
+    expect(dayKind('2026-12-12', { '2026-12-12': 'w' })).toBe('w');
+    expect(DAY_CAP).toEqual({ w: 480, h: 960 });
+    expect(shortDay('2026-12-12')).toBe('12/12（土）');
+  });
+  it('選んだ日は自動と同じなら消し、過ぎた日は捨てる', () => {
+    expect(setKind({ '2026-12-01': 'h', '2026-12-24': 'h' }, '2026-12-12', 'h', '2026-12-11')).toEqual({ '2026-12-24': 'h' });
+    expect(setKind({}, '2026-12-14', 'h', '2026-12-11')).toEqual({ '2026-12-14': 'h' });
+    expect(setKind({ '2026-12-14': 'h' }, '2026-12-14', 'w', '2026-12-11')).toEqual({});
+    expect(readKinds({ '2026-12-14': 'h', bad: 'h', '2026-12-15': 'x' })).toEqual({ '2026-12-14': 'h' });
+    expect(readKinds(null)).toEqual({});
+  });
+  it('要約に今日から8日分の平日・休日と上限を書く', () => {
+    const l = kindLines('2026-12-11', { '2026-12-14': 'h' });
+    expect(l).toHaveLength(8);
+    expect(l[0]).toBe('- 2026-12-11（金）：平日（上限 8時間）');
+    expect(l[1]).toBe('- 2026-12-12（土）：休日（上限 16時間）');
+    expect(l[3]).toBe('- 2026-12-14（月）：休日（上限 16時間）（本人が選んだ）');
+    const t = homeDigest({ day: '2026-12-11', rows: [], kako: [], kyotsu: [], overview: [], kinds: l });
+    expect(t).toContain('# 平日と休日');
+    expect(t).toContain('- 2026-12-12（土）：休日');
+  });
+});

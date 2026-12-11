@@ -14,6 +14,8 @@ import {
   SCHEMA,
   SYSTEM,
   cleanOffer,
+  DAY_CAP,
+  dayKind,
   fits,
   fromFields,
   leftPercent,
@@ -126,7 +128,7 @@ async function main() {
       max_tokens: MAX_TOKENS,
       system: SYSTEM,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: userPrompt(today, t.text) }],
+      messages: [{ role: 'user', content: userPrompt(today, t.text, dayKind(today, t.text)) }],
     };
     let input;
     try {
@@ -150,7 +152,7 @@ async function main() {
       usage.used += usedTokens(res.usage);
       usage.calls++;
       const text = res.content.find((b) => b.type === 'text')?.text;
-      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today) : null;
+      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)]) : null;
       if (offer) {
         await putDoc(`users/${t.uid}/inbox/${t.code}`, offer);
         last.made++;

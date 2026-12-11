@@ -454,9 +454,10 @@ export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
 export type DigestRow = { label: string; sub: string; done: boolean; mins?: number; p?: number };
 
 /** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
-export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[] }): string {
+export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[]; kinds?: string[] }): string {
   const out: string[] = [];
   if (p.goal?.trim()) out.push('# 本人が書いた長期の目標・仕上げたいこと', '', p.goal.trim(), '');
+  if (p.kinds?.length) out.push('# 平日と休日（その日の案は、目安の合計をこの上限までにする）', '', ...p.kinds, '');
   out.push(`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, '');
   if (p.rows.length) {
     for (const r of p.rows) {
@@ -478,4 +479,95 @@ export function newOfferCode(): string {
   const a = new Uint8Array(20);
   crypto.getRandomValues(a);
   return Array.from(a, (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
+}
+
+/* ── 平日と休日（本人の希望・2026-12-11：案の目安の合計を、平日はおよそ8時間・休日はおよそ16時間までにする） ── */
+
+export type DayKind = 'w' | 'h';
+/** 目安の合計の上限（分） */
+export const DAY_CAP: Record<DayKind, number> = { w: 480, h: 960 };
+export const KIND_NAME: Record<DayKind, string> = { w: '平日', h: '休日' };
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const ymd = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+/** 曜日（0 日曜〜6 土曜）。day は YYYY-MM-DD */
+export const weekday = (day: string) => new Date(day + 'T00:00:00Z').getUTCDay();
+const nextDay = (day: string) => new Date(Date.parse(day + 'T00:00:00Z') + DAY_MS).toISOString().slice(0, 10);
+
+/** その年の日本の祝日（振替休日・国民の休日を含む）。2020年以降の決まり */
+export function jpHolidays(y: number): Set<string> {
+  const nthMon = (m: number, n: number) => {
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    return ymd(y, m, 1 + ((8 - first) % 7) + (n - 1) * 7);
+  };
+  const k = y - 1980;
+  const base = [
+    ymd(y, 1, 1),
+    nthMon(1, 2),
+    ymd(y, 2, 11),
+    ymd(y, 2, 23),
+    ymd(y, 3, Math.floor(20.8431 + 0.242194 * k - Math.floor(k / 4))),
+    ymd(y, 4, 29),
+    ymd(y, 5, 3),
+    ymd(y, 5, 4),
+    ymd(y, 5, 5),
+    nthMon(7, 3),
+    ymd(y, 8, 11),
+    nthMon(9, 3),
+    ymd(y, 9, Math.floor(23.2488 + 0.242194 * k - Math.floor(k / 4))),
+    nthMon(10, 2),
+    ymd(y, 11, 3),
+    ymd(y, 11, 23),
+  ];
+  const set = new Set(base);
+  // 国民の休日：祝日にはさまれた日
+  for (const d of base) {
+    const mid = nextDay(d);
+    if (!set.has(mid) && set.has(nextDay(mid)) && weekday(mid) !== 0) set.add(mid);
+  }
+  // 振替休日：日曜の祝日のあと、最初の祝日でない日
+  for (const d of [...set].sort()) {
+    if (weekday(d) !== 0) continue;
+    let n = nextDay(d);
+    while (set.has(n)) n = nextDay(n);
+    set.add(n);
+  }
+  return set;
+}
+
+/** 本人が選んだ平日・休日（users/{uid}/home/days の k）を読む。日付と w・h だけ */
+export function readKinds(raw: unknown): Record<string, DayKind> {
+  const out: Record<string, DayKind> = {};
+  if (!isObj(raw)) return out;
+  for (const [d, v] of Object.entries(raw)) if (DAY_RE.test(d) && (v === 'w' || v === 'h')) out[d] = v;
+  return out;
+}
+
+/** 土日・祝日なら休日。本人が選んだ日はそれに従う */
+export function autoKind(day: string): DayKind {
+  const w = weekday(day);
+  return w === 0 || w === 6 || jpHolidays(Number(day.slice(0, 4))).has(day) ? 'h' : 'w';
+}
+export const dayKind = (day: string, over: Record<string, DayKind>): DayKind => over[day] ?? autoKind(day);
+/** 「12/12（土）」 */
+export const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}（${WEEK[weekday(day)]}）`;
+
+/** 要約に入れる、今日から n 日分の平日・休日 */
+export function kindLines(day: string, over: Record<string, DayKind>, n = 8): string[] {
+  const out: string[] = [];
+  let d = day;
+  for (let i = 0; i < n; i++, d = nextDay(d)) {
+    const k = dayKind(d, over);
+    out.push(`- ${d}（${WEEK[weekday(d)]}）：${KIND_NAME[k]}（上限 ${fmtMins(DAY_CAP[k])}）${over[d] ? '（本人が選んだ）' : ''}`);
+  }
+  return out;
+}
+
+/** 選んだ日を足す・消す（自動と同じなら消す）。今日より前の日は捨てる */
+export function setKind(over: Record<string, DayKind>, day: string, k: DayKind, today: string): Record<string, DayKind> {
+  const next: Record<string, DayKind> = {};
+  for (const [d, v] of Object.entries(over)) if (d >= today && d !== day) next[d] = v;
+  if (k !== autoKind(day)) next[day] = k;
+  return next;
 }

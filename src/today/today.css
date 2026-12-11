@@ -407,3 +407,42 @@ button.today-mark {
   height: 20px;
   margin: 0;
 }
+.today-plan-sum.is-over,
+.today-plan-sum.is-over b {
+  color: var(--danger);
+}
+.today-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.today-kind > span:first-child {
+  flex: 1 1 auto;
+}
+.today-seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.today-seg button {
+  min-width: 64px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+.today-seg button + button {
+  border-left: 1px solid var(--border);
+}
+.today-seg button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
