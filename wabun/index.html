@@ -905,18 +905,20 @@ function dueInfo(dk){
 }
 const dueIds = dk => dueInfo(dk).ids;
 /* 勉強ホームの「今日やること」に、今日の復習の残りを知らせる（docs/TODAY.md。本人の希望・2026-12-11）。
-   デッキごと（子のデッキは親にまとめる。デッキの「今日」の数と同じ数え方）に、今日の残り（left）と最後に解いた時刻（last）を
-   users/{uid}/wabun/today に書く。まだ1枚も解いていないデッキは入れない。
+   デッキごと（英和・和英のように分かれているデッキは別々に）に、今日の残り（left）と最後に解いた時刻（last）を
+   users/{uid}/wabun/today に書く。まだ1枚も解いていないデッキも last 0 で入れる（ホームの「＋ 追加」のその他から全部の教材を足せるように。2026-12-11）。
    書く回数を抑えるため、残りが0になった・0でなくなった・デッキが増えた・日が変わったときはすぐ、それ以外は1分に1回まで */
 let todayRef = null, todaySent = null, todayT = null;
 function todayDecks(){
   const out = {};
+  /* 英和と和英（古文単語は日本語訳と例文・付録）は別々の項目にする（本人の希望・2026-12-11） */
   DECKS.filter(d => !HIDDEN_DECKS.has(d.key) && !d.parent).forEach(d => {
     const fam = [d].concat(DECKS.filter(x => x.parent === d.key));
-    let last = 0;
-    fam.forEach(x => x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; }));
-    if (!last) return;
-    out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + dueIds(x.key).length, 0), last };
+    fam.forEach(x => {
+      let last = 0;
+      x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; });
+      out[x.key] = { n: fam.length > 1 ? d.name + " " + (x === d ? "英和" : x.label) : d.name, left: dueIds(x.key).length, last };
+    });
   });
   return out;
 }
@@ -1024,7 +1026,7 @@ function drawDecks(){
       const kids = DECKS.filter(x => x.parent === d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
       b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
       const n = dueIds(d.key).length + kids.reduce((s, x) => s + dueIds(x.key).length, 0), pp = progressOf(fcs);
-      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%' + (n ? '　今日 <b>' + n + '</b>' : '') + '</span>';
+      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%' + (n ? '　今日 ' + (kids.length ? [d].concat(kids).map(x => [x === d ? (d.label || "英和") : x.label, dueIds(x.key).length]).filter(a => a[1]).map(a => esc(a[0]) + '<b>' + a[1] + '</b>').join('・') : '<b>' + n + '</b>') : '') + '</span>';
       b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });

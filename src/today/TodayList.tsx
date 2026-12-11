@@ -31,6 +31,8 @@ import {
   kakoBrowse,
   deckPicks,
   FREE_SUBJ,
+  APPS,
+  appHref,
   yearHead,
   kyotsuEntry,
   kyotsuState,
@@ -327,17 +329,10 @@ export function TodayList({ uid }: { uid: string }) {
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
     ...(() => {
-      const r = mdoc ? machigaiRow(mdoc.cards, now, list.hide) : null;
+      const r = mdoc ? machigaiRow(mdoc.cards, now, list.hide, list.show) : null;
       return r ? [r] : [];
     })(),
   ];
-  const hiddenCards = [
-    ...cardRows(reports, now, dayStart, [], list.show),
-    ...(() => {
-      const r = mdoc ? machigaiRow(mdoc.cards, now, []) : null;
-      return r ? [r] : [];
-    })(),
-  ].filter((r) => list.hide.includes(r.key));
 
   const rows: Row[] = [];
   for (const e of list.items) {
@@ -402,8 +397,9 @@ export function TodayList({ uid }: { uid: string }) {
     rows.push({
       key: e.id,
       label: e.t,
-      sub: '自分で書いた項目',
+      sub: e.a ? '丸を押すと済みになります' : '自分で書いた項目',
       done: e.done,
+      href: appHref(e.a),
       toggle: () => save({ ...list, items: list.items.map((x) => (x.id === e.id && x.k === 'free' ? { ...x, done: !x.done } : x)) }),
       remove: () => removeEntry(e.id),
       removeLabel: '外す',
@@ -851,12 +847,19 @@ export function TodayList({ uid }: { uid: string }) {
               <>
                 {(() => {
                   const ds = deckPicks(reports, now, dayStart, list.hide, list.show);
+                  if (mdoc) ds.push({ key: 'machigai', label: 'まちがいカード', group: 'まちがいカード', href: '#/machigai', state: cards.some((c) => c.key === 'machigai') ? 'on' : list.hide.includes('machigai') ? 'hidden' : 'off' });
+                  for (const a of APPS) ds.push({ key: 'app:' + a.key, label: a.label, group: a.label, href: a.href, state: list.items.some((x) => x.k === 'free' && x.a === a.key) ? 'on' : 'off' });
                   const groups = [...new Set(ds.map((d) => d.group))];
-                  const mHidden = hiddenCards.filter((c) => c.key === 'machigai');
-                  if (!ds.length && !mHidden.length) return null;
+                  const pickDeck = (d: (typeof ds)[number]) => {
+                    if (d.key.startsWith('app:')) {
+                      const a = APPS.find((x) => 'app:' + x.key === d.key);
+                      if (a) addEntries([{ id: newEntryId(), k: 'free', t: a.label, done: false, a: a.key }]);
+                    } else if (d.state === 'hidden') unhide(d.key);
+                    else showDeck(d.key);
+                  };
                   return (
                     <div className="today-part">
-                      <span className="today-part-title">暗記カードの教材</span>
+                      <span className="today-part-title">勉強ホームの教材</span>
                       {groups.map((gname) => (
                         <div key={gname} className="today-deckgroup">
                           <span className="today-hint">{gname}</span>
@@ -870,7 +873,7 @@ export function TodayList({ uid }: { uid: string }) {
                                     <small>入っています</small>
                                   </span>
                                 ) : (
-                                  <button key={d.key} type="button" className="today-chip" onClick={() => (d.state === 'hidden' ? unhide(d.key) : showDeck(d.key))}>
+                                  <button key={d.key} type="button" className="today-chip" onClick={() => pickDeck(d)}>
                                     <span className="today-chip-plus" aria-hidden="true">
                                       ＋
                                     </span>
@@ -881,16 +884,7 @@ export function TodayList({ uid }: { uid: string }) {
                           </div>
                         </div>
                       ))}
-                      {mHidden.map((c) => (
-                        <div key={c.key} className="today-chips">
-                          <button type="button" className="today-chip" onClick={() => unhide(c.key)}>
-                            <span className="today-chip-plus" aria-hidden="true">
-                              ＋
-                            </span>
-                            {c.label}
-                          </button>
-                        </div>
-                      ))}
+                      <span className="today-hint">暗記カードのページを一度開くと、そのページの教材が全部並びます。</span>
                     </div>
                   );
                 })()}
