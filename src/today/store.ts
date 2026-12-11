@@ -6,7 +6,7 @@ import { CARD_SOURCES, readDay, readKyotsuSum, readOffer, readReport, type CardR
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
  * - users/{uid}/today/{学習日 YYYY-MM-DD} … その日のリスト（items・hide・at）
  * - users/{uid}/{wabun|kobun330|chiri}/today … 暗記カードの各ページが書く今日の残り（ここでは読むだけ）
- * - users/{uid}/home/offer … 朝の案の合言葉（code）。本人が作る
+ * - users/{uid}/home/offer … 朝の案の合言葉（code）と、毎朝自動で受け取るか（auto。docs/CLAUDE-OFFER.md）。本人が作る
  * - users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（day・items・note）。ここでは読むだけ。
  *   ログインなしで書けるのは firestore.rules の inbox の決まりだけ（合言葉が合い、形が合うとき）
  * - users/{uid}/kakomon_home/sum … 共通テスト過去問演習（kyotsu-kakomon）が書く、次の回の候補と今日の進み（ここでは読むだけ）
@@ -37,19 +37,25 @@ export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | 
 
 const codeRef = (uid: string) => doc(db, 'users', uid, 'home', 'offer');
 
-export function watchOfferCode(uid: string, cb: (code: string | null) => void, onError: (e: Error) => void) {
+/** 合言葉と「毎朝自動で受け取る」（auto）。auto は docs/CLAUDE-OFFER.md のサーバー側の案を受け取るかどうか */
+export function watchOfferCode(uid: string, cb: (code: string | null, auto: boolean) => void, onError: (e: Error) => void) {
   return onSnapshot(
     codeRef(uid),
     (s) => {
       const c = s.exists() ? s.data().code : null;
-      cb(typeof c === 'string' && c ? c : null);
+      cb(typeof c === 'string' && c ? c : null, s.exists() && s.data().auto === true);
     },
     onError,
   );
 }
 
-export function saveOfferCode(uid: string, code: string): Promise<void> {
-  return setDoc(codeRef(uid), { code, at: Date.now() });
+export function saveOfferCode(uid: string, code: string, auto = false): Promise<void> {
+  return setDoc(codeRef(uid), { code, at: Date.now(), ...(auto ? { auto: true } : {}) });
+}
+
+/** 「毎朝自動で受け取る」のオン・オフ（合言葉はそのまま） */
+export function saveOfferAuto(uid: string, auto: boolean): Promise<void> {
+  return setDoc(codeRef(uid), { auto, autoAt: Date.now() }, { merge: true });
 }
 
 export function watchOffer(uid: string, code: string, cb: (o: Offer | null) => void) {

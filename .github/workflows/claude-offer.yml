@@ -1,0 +1,75 @@
+name: Claudeの案を毎朝作る
+
+# 勉強ホームで「毎朝自動で受け取る」をオンにした利用者の分だけ、Claude API で今日の案を作り、
+# それぞれの「Claudeの案」（users/{uid}/inbox/{合言葉}）に書く（docs/CLAUDE-OFFER.md）。
+# - Google Cloud には鍵なしで入る（Workload Identity 連携。main からだけ。サービスアカウント claude-offer）
+# - Claude API の鍵は Secrets の ANTHROPIC_API_KEY。ないときは Claude を呼ばずに終わる
+# - 使ってよいトークンの上限は Variables の CLAUDE_TOKEN_LIMIT。ないとき・届きそうなときは Claude を呼ばずに止まる
+# - リポジトリは公開なので、ログには人数とトークンの数だけを出す（uid・記録・案の中身は出さない）
+on:
+  schedule:
+    - cron: '30 20 * * *' # 毎朝 5:30（日本時間）。GitHub の混み具合で遅れることがある
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: run＝ふつうに作る／dry＝Claude を呼ばず、作る人数と上限の中で作れる見込みだけ見る
+        type: choice
+        options: [dry, run]
+        default: dry
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: claude-offer
+  cancel-in-progress: false
+
+jobs:
+  offer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 鍵があるか見る
+        id: pre
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "Claude API の鍵（Secrets の ANTHROPIC_API_KEY）がまだないので、何もせずに終わります（docs/CLAUDE-OFFER.md）。" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.pre.outputs.go == 'yes'
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - if: steps.pre.outputs.go == 'yes'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.pre.outputs.go == 'yes'
+        run: npm ci --no-audit --no-fund
+      - if: steps.pre.outputs.go == 'yes'
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/860542568212/locations/global/workloadIdentityPools/github/providers/anki-cards
+          service_account: claude-offer@anki-cards-81b14.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 1800s
+      - if: steps.pre.outputs.go == 'yes'
+        name: 案を作る
+        env:
+          GCP_TOKEN: ${{ steps.auth.outputs.access_token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_TOKEN_LIMIT: ${{ vars.CLAUDE_TOKEN_LIMIT }}
+          CLAUDE_TOKEN_PERIOD: ${{ vars.CLAUDE_TOKEN_PERIOD }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          MODE: ${{ github.event_name == 'schedule' && 'run' || inputs.mode }}
+        run: node tools/claude-offer/run.mjs
+      - name: うまくいかなかったとき
+        if: failure()
+        run: echo "止まりました。docs/CLAUDE-OFFER.md の準備（Google Cloud のアカウント claude-offer・Claude API の鍵）がまだか、権限が足りません。" | tee -a "$GITHUB_STEP_SUMMARY"

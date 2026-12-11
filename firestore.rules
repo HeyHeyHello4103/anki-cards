@@ -24,6 +24,7 @@ rules_version = '2';
 //   users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（下の inbox。2026-12-11 に追加）
 //   users/{uid}/digest/{合言葉} … 毎朝の Claude がログインなしで読む要約（下の digest。2026-12-11 に追加）
 //   users/{uid}/kakomon_home/sum … 共通テスト過去問演習が書く、今日やることの候補と進み（ルールは users/{uid}/** のまま）
+//   stats/claude-offer        … 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（docs/CLAUDE-OFFER.md。管理者が読むだけ。2026-12-11 に追加）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08、users/{uid}/inbox・digest は 2026-12-11 に追加）。
 service cloud.firestore {
@@ -101,6 +102,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
         && request.resource.data.st in ['new', 'done'];
       allow delete: if isAdmin();
+    }
+
+    // 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（docs/CLAUDE-OFFER.md）。
+    // 書くのは GitHub Actions のサービスアカウント claude-offer（Google Cloud の権限で入るので、このルールは通らない）。読むのは管理者だけ
+    match /stats/{id} {
+      allow read: if isAdmin();
     }
 
     // 学習記録。書けるのは本人だけ、読めるのは本人と管理者

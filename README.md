@@ -11,7 +11,7 @@
 - 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
 
-入口の上には「今日やること」が出ます。過去問セット・暗記カード・まちがいカードの記録から、やった分に自動で済みの印が付きます（[docs/TODAY.md](docs/TODAY.md)）。
+入口の上には「今日やること」が出ます。過去問セット・暗記カード・まちがいカードの記録から、やった分に自動で済みの印が付きます（[docs/TODAY.md](docs/TODAY.md)）。オンにした人には、持ち主の組織の Claude API で毎朝の案も届きます（[docs/CLAUDE-OFFER.md](docs/CLAUDE-OFFER.md)）。
 
 入口を長押しすると、並べ替え（そのまま動かす）と名前の変更・非表示（指を離すと出るメニュー）ができます。非表示にした入口は、入口の下の「非表示の一覧」から戻せます。自分の画面だけに効き、アカウントに保存します（`users/{uid}/home/layout`。`src/lib/homeLayout.ts`）。
 暗記カード本体（セット一覧・統計・設定）はメニューに出していません。`#/cards` などで開けば今までどおり使え、カードと記録も残っています。
@@ -61,6 +61,7 @@ Firestore のデータの置き方：
 | `users/{uid}/kobun330/…` | 古文単語330 復習カードの学習記録（[docs/KOBUN330.md](docs/KOBUN330.md)） |
 | `users/{uid}/today/{学習日}` | 勉強ホームの「今日やること」（[docs/TODAY.md](docs/TODAY.md)） |
 | `users/{uid}/home/offer`・`users/{uid}/inbox/{合言葉}` | 「今日やること」の朝の案の合言葉と、毎朝の Claude が書く案（[docs/TODAY.md](docs/TODAY.md)） |
+| `stats/claude-offer` | 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（[docs/CLAUDE-OFFER.md](docs/CLAUDE-OFFER.md)。管理者だけが読む） |
 | `users/{uid}/{wabun\|kobun330\|chiri}/today` | 暗記カードの各ページが書く、今日の復習の残り（[docs/TODAY.md](docs/TODAY.md)） |
 | `users/{uid}/home/layout` | 勉強ホームの入口の並びと名前（本人だけに効く。`src/lib/homeLayout.ts`） |
 | `users/{uid}/mcard/main` | まちがいカードの依頼とカード（[docs/MACHIGAI.md](docs/MACHIGAI.md)） |
