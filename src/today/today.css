@@ -1,0 +1,448 @@
+/* 勉強ホームの「今日やること」（src/today/TodayList.tsx。docs/TODAY.md）。値は docs/DESIGN.md の決まり */
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.today-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.today-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.today-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.today-chev {
+  width: 16px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.today-count {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.today-empty {
+  margin: 0;
+}
+.today-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.today-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.today-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 2px solid var(--text-3);
+  background: transparent;
+  color: var(--surface);
+}
+button.today-mark {
+  cursor: pointer;
+  /* 押せる大きさを 44px にする（見た目は 24px のまま） */
+  box-shadow: 0 0 0 10px transparent;
+}
+.today-row.is-done .today-mark {
+  border-color: var(--good);
+  background: var(--good);
+}
+.today-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+.today-row.is-done .today-label {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.today-sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.today-row.is-done .today-sub {
+  color: var(--good);
+}
+.today-open {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.today-x {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+}
+.today-x:hover {
+  background: var(--surface-2);
+}
+.today-sheet {
+  gap: 0;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.today-sheet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+}
+.today-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.today-part-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.today-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.today-sheet > .btn.block {
+  margin-top: 4px;
+}
+.today-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.today-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  padding-block: 6px;
+  text-align: left;
+  line-height: 1.4;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.today-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.today-chip-plus {
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+.today-free {
+  display: flex;
+  gap: 8px;
+}
+.today-free input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.today-free .btn {
+  flex: none;
+  min-width: 76px;
+  white-space: nowrap;
+}
+.today-make {
+  align-self: flex-start;
+}
+.today-hidden {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+.today-hidden > span {
+  flex: 1 1 auto;
+}
+.today-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.today-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.today-offer-title {
+  font-size: 14px;
+  color: var(--accent);
+}
+.today-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.today-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 6px 4px 10px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.today-plan-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.today-plan-row.is-off .today-plan-text,
+.today-plan-row.is-off .today-mins {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.today-plan-row.is-off .today-num {
+  opacity: 0.5;
+}
+/* ○ と × のボタン（押せる大きさは 40px） */
+.today-ox {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+.today-ox button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.today-ox .today-o.on {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--surface);
+}
+.today-ox .today-x2.on {
+  border-color: var(--text-3);
+  background: var(--text-3);
+  color: var(--surface);
+}
+/* 朝に決めた順番の番号 */
+.today-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.today-plan-row .today-num {
+  margin-right: 0;
+}
+.today-row.is-done .today-num {
+  background: var(--text-3);
+}
+/* 目安の分 */
+.today-mins {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.today-row.is-done .today-mins {
+  color: var(--text-3);
+}
+.today-offer-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-plan-sum {
+  flex: 1 1 auto;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.today-plan-sum b {
+  color: var(--text);
+}
+.today-offer-acts .primary {
+  flex: none;
+  min-width: 120px;
+}
+.today-sum {
+  display: flex;
+  gap: 8px;
+}
+.today-sum > div {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.today-sum-k {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.today-sum b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.today-goal {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.today-goal-acts {
+  display: flex;
+  justify-content: flex-end;
+}
+.today-goal-acts .btn {
+  flex: none;
+  min-width: 76px;
+  white-space: nowrap;
+}
+
+.today-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.today-auto input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.today-plan-sum.is-over,
+.today-plan-sum.is-over b {
+  color: var(--danger);
+}
+.today-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.today-kind > span:first-child {
+  flex: 1 1 auto;
+}
+.today-seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.today-seg button {
+  min-width: 64px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+.today-seg button + button {
+  border-left: 1px solid var(--border);
+}
+.today-seg button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}

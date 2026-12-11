@@ -1901,3 +1901,17 @@ textarea.ai-report {
   border-radius: 10px;
   background: var(--surface);
 }
+
+/* 管理 → 学習状況 の「Claudeの案（毎朝の自動）」のトークンの帯 */
+.claude-usage-bar {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.claude-usage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

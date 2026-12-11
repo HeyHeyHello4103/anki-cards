@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   // 東大リスニングの音声（kyotsu-kakomon-data の enc/listen/audio/。1本 1〜2MB で全部で約200MB）はここには保存しない（ブラウザに任せる）
-  if (url.pathname.includes('/enc/listen/audio/')) return;
+  if (url.pathname.includes('/enc/listen/audio/') || url.pathname.includes('/enc/listen/admin/')) return;
 
   // ページ本体は最新を優先し、つながらなければ保存したものを使う。
   // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する。

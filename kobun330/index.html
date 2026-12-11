@@ -563,6 +563,7 @@ const PUSH_EVERY = 20, PUSH_DELAY_MS = 30000;
 let pushT = null, unsent = 0;
 function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
 function saveAll(){
+  todaySoon();
   lsSet(LSKEY, SRS);
   if (++unsent >= PUSH_EVERY) pushNow();
   else if (!pushT) pushT = setTimeout(pushNow, PUSH_DELAY_MS);
@@ -833,6 +834,38 @@ function dueInfo(dk){
   return { ids: due.map(c => c.id).concat(fresh), held };
 }
 const dueIds = dk => dueInfo(dk).ids;
+/* 勉強ホームの「今日やること」に、今日の復習の残りを知らせる（docs/TODAY.md。本人の希望・2026-12-11）。
+   デッキごと（子のデッキは親にまとめる。デッキの「今日」の数と同じ数え方）に、今日の残り（left）と最後に解いた時刻（last）を
+   users/{uid}/kobun330/today に書く。まだ1枚も解いていないデッキは入れない。
+   書く回数を抑えるため、残りが0になった・0でなくなった・デッキが増えた・日が変わったときはすぐ、それ以外は1分に1回まで */
+let todayRef = null, todaySent = null, todayT = null;
+function todayDecks(){
+  const out = {};
+  DECKS.filter(d => !HIDDEN_DECKS.has(d.key) && !d.parent).forEach(d => {
+    const fam = [d].concat(DECKS.filter(x => x.parent === d.key));
+    let last = 0;
+    fam.forEach(x => x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; }));
+    if (!last) return;
+    out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + dueIds(x.key).length, 0), last };
+  });
+  return out;
+}
+function todayReport(force){
+  clearTimeout(todayT); todayT = null;
+  if (!todayRef) return;
+  const now = Date.now(), t = new Date(now), pad = n => String(n).padStart(2, "0");
+  const day = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const decks = todayDecks(), prev = todaySent;
+  if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
+  const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
+  const urgent = force || !prev || prev.day !== day || shape(prev.decks) !== shape(decks);
+  if (!urgent && now - prev.at < 60000) { todayT = setTimeout(todayReport, 60000 - (now - prev.at)); return; }
+  todaySent = { day, decks, at: now };
+  todayRef.set({ day, decks, at: now }).catch(() => { todaySent = prev; });
+}
+function todaySoon(){ if (!todayRef) return; clearTimeout(todayT); todayT = setTimeout(todayReport, 3000); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") todayReport(true); else todaySoon(); });
+window.addEventListener("pagehide", () => todayReport(true));
 function buildQueue(){ queue = deckAll() ? dueIds(deckKey) : []; qpos = 0; }
 
 function chips(boxId, items, state){
@@ -1325,6 +1358,7 @@ document.getElementById("expSave").onclick = () => {
     await pullAll();
     if (!flipped && mode !== "list") { buildQueue(); render(); }
     shardRefs = refs;
+    todayRef = db.doc("data/users/" + uid + "/k330-today"); todaySoon();
     showSync(true);
     if (dirtyShards().size) pushRemote();
     /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */

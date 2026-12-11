@@ -1,4 +1,4 @@
-import { nameOf, readLocalLayout } from './homeLayout';
+import { nameOf, readLocalLayout } from './homeLayoutLocal';
 
 /**
  * 勉強ホームで入口の名前を変えたら、開いたページの名前（題名とブラウザのタブ）も同じにする（本人の希望・2026-12-11

@@ -26,6 +26,7 @@ src/lib/progress.ts
 
 # 勉強ホームの入口の並びと名前の保存先
 src/lib/homeLayout.ts
+src/lib/homeLayoutLocal.ts
 
 # 勉強ホームの自分で足す目標（残り日数）の保存先
 src/lib/homeGoals.ts

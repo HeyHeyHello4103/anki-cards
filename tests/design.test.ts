@@ -8,6 +8,7 @@ const FILES = [
   'src/styles.css',
   'src/kakoset/kakoset.css',
   'src/machigai/machigai.css',
+  'src/today/today.css',
   'wabun/index.html',
   'chiri/index.html',
   'kobun330/index.html',

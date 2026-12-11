@@ -34,4 +34,29 @@ describe('開いたページの名前', () => {
       expect(/<h1>([^<]*)<\/h1>/.exec(html)?.[1], p.href).toBe(p.title);
     }
   });
+
+  it('別のページで読むファイルは Firebase を読み込まない（各ページの bridge.ts の Firestore の準備と重なり、「読み込んでいます…」から進まなくなるため）', () => {
+    const seen = new Set<string>();
+    const walk = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const src = read(file);
+      for (const m of src.matchAll(/(?:import|export)[^'"]*from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]/g)) {
+        const spec = m[1] ?? m[2];
+        expect(spec.startsWith('firebase'), `${file} が ${spec} を読み込んでいる`).toBe(false);
+        if (spec.startsWith('.')) {
+          const dir = file.slice(0, file.lastIndexOf('/') + 1);
+          const parts = (dir + spec).split('/');
+          const out: string[] = [];
+          for (const x of parts) {
+            if (x === '..') out.pop();
+            else if (x !== '.') out.push(x);
+          }
+          walk(out.join('/') + '.ts');
+        }
+      }
+    };
+    walk('src/lib/pageNameApply.ts');
+    expect(seen.has('src/lib/homeLayoutLocal.ts')).toBe(true);
+  });
 });
