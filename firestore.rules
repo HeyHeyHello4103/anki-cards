@@ -24,7 +24,7 @@ rules_version = '2';
 //   users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（下の inbox。2026-12-11 に追加）
 //   users/{uid}/digest/{合言葉} … 毎朝の Claude がログインなしで読む要約（下の digest。2026-12-11 に追加）
 //   adminkeys/listen          … 東大リスニングのキムタツ2冊の音声の鍵（管理者だけ読み書き。docs/LISTEN.md。2026-12-11 に追加）
-//   users/{uid}/kakomon_home/sum … 共通テスト過去問演習が書く、今日やることの候補と進み（ルールは users/{uid}/** のまま）
+//   users/{uid}/kakomon_home/sum … 共通テスト過去問演習が書く、今日やることの候補と進み（ルールは users/{uid}/** のまま。管理者のまとめ読みは下の /{path=**}/kakomon_home）
 //   stats/claude-offer        … 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（docs/CLAUDE-OFFER.md。管理者が読むだけ。2026-12-11 に追加）
 //   invites/{コード}          … 管理 → 利用者 の「招待コード」でも作る・削除する。ログイン後の画面でコードを入れると登録できる
 // このファイルは、Firebase に公開しているルールの写し（2026-12-03 時点。kakomon_teisei は 2026-12-08、users/{uid}/inbox・digest は 2026-12-11 に追加、inbox の mins も同日）。
@@ -112,6 +112,11 @@ service cloud.firestore {
     // 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（docs/CLAUDE-OFFER.md）。
     // 書くのは GitHub Actions のサービスアカウント claude-offer（Google Cloud の権限で入るので、このルールは通らない）。読むのは管理者だけ
     match /stats/{id} {
+      allow read: if isAdmin();
+    }
+
+    // 管理 → 学習状況 で、共通テスト過去問演習だけを使った人も一覧に出すため、管理者は kakomon_home をまとめて読める（2026-12-12。読むだけ）
+    match /{path=**}/kakomon_home/{id} {
       allow read: if isAdmin();
     }
 
