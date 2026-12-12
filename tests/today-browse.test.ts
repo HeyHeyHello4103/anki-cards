@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
-import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead, kyYearGroups } from '../src/today/logic';
+import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead, kyYearGroups, kyCatGroups } from '../src/today/logic';
 
 /* 「＋ 追加」を共通テスト・二次試験・その他に分けて、科目と年度から選ぶ（本人の希望・2026-12-11） */
 
@@ -181,5 +181,18 @@ describe('kyYearGroups', () => {
     const g = kyYearGroups([mk('サンプル'), mk('2020 本試 国語')]);
     expect(g.map((x) => x.tag)).toEqual(['本試', 'その他']);
     expect(g[1].cells[0].year).toBe('サンプル');
+  });
+});
+
+describe('kyCatGroups（「＋ 追加」の共テの科目を教科にまとめる）', () => {
+  it('演習ページの上の段と同じ並び・名前。科目のない教科は出さず、知らない科目は後ろに', () => {
+    const B = [{ s: 'math2', n: '数学ⅡBC' }, { s: 'koku', n: '国語' }, { s: 'zzz', n: '何か' }, { s: 'math1', n: '数学ⅠA' }, { s: 'eigo', n: '英語リーディング' }];
+    expect(kyCatGroups(B)).toEqual([
+      { c: 'koku', n: '国語', subs: [{ s: 'koku', n: '国語' }] },
+      { c: 'eng', n: '英語', subs: [{ s: 'eigo', n: 'リーディング' }] },
+      { c: 'math', n: '数学', subs: [{ s: 'math1', n: '数学ⅠA' }, { s: 'math2', n: '数学ⅡBC' }] },
+      { c: 'x:zzz', n: '何か', subs: [{ s: 'zzz', n: '何か' }] },
+    ]);
+    expect(kyCatGroups([])).toEqual([]);
   });
 });
