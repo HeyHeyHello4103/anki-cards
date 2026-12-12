@@ -9,6 +9,7 @@ import type { MDoc } from '../machigai/logic';
 import {
   byPriority,
   cardRows,
+  deckLines,
   EMPTY_DAY,
   fmtMins,
   FREE_MAX,
@@ -23,6 +24,7 @@ import {
   type DayKind,
   homeDigest,
   kakoCandidates,
+  kakoTried,
   kakoId,
   kakoOverview,
   kakoProgress,
@@ -42,6 +44,7 @@ import {
   matchKyRedo,
   kyQuota,
   machigaiRow,
+  usedDeckKeys,
   makeSnap,
   matchCardKey,
   matchKako,
@@ -62,7 +65,7 @@ import {
   type Offer,
   type RowMeta,
 } from './logic';
-import { loadDays, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { ensureOfferCode, loadDays, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -190,7 +193,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [open, setOpen] = useState(readOpen);
   const [text, setText] = useState('');
   const [code, setCode] = useState<string | null | undefined>(undefined);
-  const [auto, setAuto] = useState(false);
+  const [auto, setAuto] = useState(true);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
@@ -232,6 +235,13 @@ export function TodayList({ uid }: { uid: string }) {
       ),
     [uid],
   );
+  // 宛先（合言葉）がまだなければ作る（2026-12-12〜。前の日にログインした人には毎朝の案が届くので、その宛先と要約のため）。1回だけ試す
+  const codeTried = useRef('');
+  useEffect(() => {
+    if (code !== null || codeTried.current === uid) return;
+    codeTried.current = uid;
+    ensureOfferCode(uid, newOfferCode).catch(() => {});
+  }, [uid, code]);
   useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
   useEffect(
     () =>
@@ -303,7 +313,7 @@ export function TodayList({ uid }: { uid: string }) {
     );
   };
   const toggleAuto = (on: boolean) => {
-    (code ? saveOfferAuto(uid, on) : on ? saveOfferCode(uid, newOfferCode(), true) : Promise.resolve()).then(
+    (code ? saveOfferAuto(uid, on) : on ? saveOfferCode(uid, newOfferCode(), true) : saveOfferAuto(uid, false)).then(
       () => setError(''),
       (e) => setError(errText(e)),
     );
@@ -325,6 +335,12 @@ export function TodayList({ uid }: { uid: string }) {
   const kyModeCur = kyCur?.modes.find((m) => m.g === kyMode) ?? kyCur?.modes[0];
   const nijiB = byId ? kakoBrowse(sets, byId, list.items) : [];
   const nijiCur = nijiB.find((b) => b.subj === nijiSel) ?? nijiB[0];
+  // まちがいカードを一度でも解いたか（最後に解いた時刻と、今日の復習の数）
+  const machigaiUse = (() => {
+    const ms = mdoc ? Object.values(mdoc.cards).filter((c) => !c.bad) : [];
+    const last = Math.max(0, ...ms.map((c) => c.s?.lr ?? 0));
+    return last > 0 ? { last, left: ms.filter((c) => !c.s || c.s.due <= now).length } : null;
+  })();
   const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
@@ -419,13 +435,15 @@ export function TodayList({ uid }: { uid: string }) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(day, i));
 
   // 朝の案を決める：印を付けた案を、案の順（優先度の順）に今日の項目にし、目安と順番を付ける。決めたらその日は変えない
+  // 案に出た暗記カードは、この1週間に解いていないデッキでも（一度でも解いていれば）その行にする
   const allCards = [
-    ...cardRows(reports, now, dayStart, []),
+    ...cardRows(reports, now, dayStart, [], usedDeckKeys(reports)),
     ...(() => {
-      const r = mdoc ? machigaiRow(mdoc.cards, now, []) : null;
+      const r = mdoc ? machigaiRow(mdoc.cards, now, [], machigaiUse ? ['machigai'] : []) : null;
       return r ? [r] : [];
     })(),
   ];
+  const shownCards = new Set(cards.map((c) => c.key));
   // 共通テストの回・解き直しは、案に目安を出さず、本人がその場で時間を入れる（○×は中身で選ぶ。入れた時間に見合うノルマが出る）
   const isKyOffer = (t: string) => isKyOfferText(t, kyotsu);
   const kyItemOf = (t: string) => matchKyotsu(t, kyotsu) ?? matchKyRedo(t, kyotsu);
@@ -448,6 +466,7 @@ export function TodayList({ uid }: { uid: string }) {
     const fresh: Entry[] = [];
     const meta: Record<string, RowMeta> = { ...list.meta };
     let hideList = list.hide;
+    let showList = list.show;
     let items = list.items;
     picked.forEach((t, i) => {
       const km = isKyOffer(t) ? kyIn(t) : undefined;
@@ -457,6 +476,7 @@ export function TodayList({ uid }: { uid: string }) {
       if (cardKey) {
         key = cardKey;
         hideList = hideList.filter((h) => h !== cardKey);
+        if (!shownCards.has(cardKey) && !showList.includes(cardKey)) showList = [...showList, cardKey];
       } else {
         const k = byId ? matchKako(t, sets, byId) : null;
         const kt = k ? null : kyItemOf(t);
@@ -483,7 +503,7 @@ export function TodayList({ uid }: { uid: string }) {
       const m = isKyOffer(t) ? (isKy ? undefined : km) : offerMins(t);
       meta[key] = m ? { m, p: i + 1 } : { p: i + 1 };
     });
-    save({ ...list, items: [...items, ...fresh], hide: hideList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
+    save({ ...list, items: [...items, ...fresh], hide: hideList, show: showList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
     setPick({});
     setKyMins({});
   };
@@ -511,18 +531,21 @@ export function TodayList({ uid }: { uid: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayLoaded, snapKey, savedSnapKey]);
 
-  // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く
+  // 毎朝の Claude が読む要約（users/{uid}/digest/{合言葉} の home）。宛先があり、セットを読み終えたら、中身が変わったときだけ書く。
+  // 過去問セットの候補は解いた記録のあるセットだけ、暗記カードは一度でも解いたデッキだけ（本人の希望・2026-12-12「履歴に一回も出てないようなやつは入れない」）
+  const tried = byId ? kakoTried(sets, byId) : new Set<string>();
   const digest =
     code && (!hasSets || byId) && goal !== undefined && kinds !== undefined
       ? homeDigest({
           day,
           rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
-          kako: candidates.map((c) => c.label),
+          kako: candidates.filter((c) => tried.has(`${c.set}:${c.u}`)).map((c) => c.label),
           kyotsu: ktCands.map((c) => c.l),
           overview: byId ? kakoOverview(sets, byId) : [],
           goal,
           history: historyLines(history),
           kinds: kindLines(day, kinds),
+          decks: deckLines(reports, dayStart, dayKey, machigaiUse),
         })
       : '';
   useEffect(() => {
@@ -1004,7 +1027,7 @@ export function TodayList({ uid }: { uid: string }) {
                 <span>{auto ? 'オン' : 'オフ'}</span>
               </label>
               <span className="today-hint">
-                オンにすると、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・過去問と共通テストの進み具合・長期の目標・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
+                初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・長期の目標・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
               </span>
             </div>
             <div className="today-part">

@@ -1,4 +1,4 @@
-// 毎朝の「Claudeの案」を、オンにした利用者の分だけサーバー側で作る（docs/CLAUDE-OFFER.md）。
+// 毎朝の「Claudeの案」を、前の日にログインした利用者の分だけサーバー側で作る（docs/CLAUDE-OFFER.md）。
 // .github/workflows/claude-offer.yml から動く。リポジトリは公開なので、ログには uid・要約・案の中身を出さない（数だけ）。
 //
 // 環境変数：
@@ -9,23 +9,38 @@
 //   CLAUDE_MODEL         … 使うモデル（初めの値 claude-opus-5-5）
 //   MODE                 … run（ふつう）／dry（Claude を呼ばず、作る人数と見積もりだけ）／again（今日の案がもうある人も作り直す。手動だけ）
 import { appendFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   SCHEMA,
   SYSTEM,
+  CARD_SRC,
+  addDays,
   cleanOffer,
   DAY_CAP,
   dayKind,
+  digestText,
+  dropUntriedKako,
+  factsText,
+  fallbackDigest,
   fits,
   fromFields,
+  hasMaterial,
+  kyActivity,
+  kyFocus,
+  lastActive,
   leftPercent,
+  newCode,
   periodKey,
-  pickDigest,
   startUsage,
   studyDay,
   toFields,
+  usedMaterials,
+  usedSince,
   userPrompt,
   usedTokens,
+  validCode,
+  wantsOffer,
 } from './core.mjs';
 
 const BASE = process.env.FIRESTORE_BASE || 'https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(default)/documents';
@@ -60,17 +75,34 @@ const getDoc = async (path) => {
 };
 const putDoc = (path, obj) => fs('PATCH', path, { fields: toFields(obj) });
 
-async function listUids() {
+/** 集まり（コレクション）の文書をすべて読む。返すのは { id, data } の並び */
+async function listDocs(path) {
+  const out = [];
+  let token = '';
+  do {
+    const d = await fs('GET', `${path}?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
+    for (const doc of d?.documents ?? []) out.push({ id: doc.name.split('/').pop(), data: fromFields(doc.fields) });
+    token = d?.nextPageToken ?? '';
+  } while (token);
+  return out;
+}
+
+/** 利用者（users の文書。中身のない文書も含める） */
+async function listUsers() {
   const out = [];
   let token = '';
   do {
     const q = `users?showMissing=true&pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`;
     const d = await fs('GET', q);
-    for (const doc of d?.documents ?? []) out.push(doc.name.split('/').pop());
+    for (const doc of d?.documents ?? []) out.push({ uid: doc.name.split('/').pop(), data: fromFields(doc.fields) });
     token = d?.nextPageToken ?? '';
   } while (token);
   return out;
 }
+
+/** 合言葉だけを書く（「毎朝自動で受け取る」などほかの値はそのまま） */
+const putCode = (uid, code) =>
+  fs('PATCH', `users/${uid}/home/offer?updateMask.fieldPaths=code&updateMask.fieldPaths=at`, { fields: toFields({ code, at: Date.now() }) });
 
 async function main() {
   const today = studyDay(Date.now());
@@ -84,28 +116,71 @@ async function main() {
   const save = (last) => (MODE === 'dry' ? Promise.resolve() : putDoc(statsPath, { ...usage, model: MODEL, at: Date.now(), last }));
   let est = usage.used;
 
+  // 2026-12-12 から：前の学習日（朝4時区切り）か今日に、勉強ホーム・共通テスト過去問演習・暗記カードのどれかを使った人全員
+  // （本人の希望「前日ログインしてる人全員に配布されるように」）。「毎朝自動で受け取る」をオフにした人は作らない
+  const yesterday = addDays(today, -1);
   const targets = [];
-  const skipped = { off: 0, nodigest: 0, stale: 0, already: 0 };
-  for (const uid of await listUids()) {
+  const skipped = { off: 0, stale: 0, already: 0, empty: 0 };
+  let newCodes = 0;
+  for (const { uid, data: user } of await listUsers()) {
     const offer = await getDoc(`users/${uid}/home/offer`);
-    if (!offer || offer.auto !== true) {
+    if (!wantsOffer(offer)) {
       skipped.off++;
       continue;
     }
-    const pick = pickDigest(offer, await getDoc(`users/${uid}/digest/${offer.code}`), today);
-    if (pick.skip) {
-      skipped[pick.skip]++;
+    const code = validCode(offer?.code) ? offer.code : null;
+    const [seen, digest, ksum, prev, ...reps] = await Promise.all([
+      getDoc(`users/${uid}/home/seen`),
+      code ? getDoc(`users/${uid}/digest/${code}`) : null,
+      getDoc(`users/${uid}/kakomon_home/sum`),
+      getDoc(`users/${uid}/today/${yesterday}`),
+      ...CARD_SRC.map(({ src }) => getDoc(`users/${uid}/${src}/today`)),
+    ]);
+    const reports = Object.fromEntries(CARD_SRC.map(({ src }, i) => [src, reps[i]]));
+    const acted = Object.keys(user?.act ?? {}).map((day) => ({ day }));
+    const lastDay = lastActive([seen, digest?.home, digest?.kyotsu, ksum, prev, ...reps, ...acted]);
+    if (!usedSince(lastDay, today)) {
+      skipped.stale++;
       continue;
     }
-    const box = await getDoc(`users/${uid}/inbox/${pick.code}`);
-    if (box && box.day === today && MODE !== 'again') {
-      skipped.already++;
+    if (code && MODE !== 'again') {
+      const box = await getDoc(`users/${uid}/inbox/${code}`);
+      if (box && box.day === today) {
+        skipped.already++;
+        continue;
+      }
+    }
+    // 記録から数える（共テの直近の進み具合と、使ったことのある教材）
+    const [mcard, sets, qDocs, tDocs, goal, days] = await Promise.all([
+      getDoc(`users/${uid}/mcard/main`),
+      listDocs(`users/${uid}/kakoset`),
+      listDocs(`users/${uid}/kakomon_q`),
+      listDocs(`users/${uid}/kakomon_t`),
+      getDoc(`users/${uid}/home/goal`),
+      getDoc(`users/${uid}/home/days`),
+    ]);
+    const act = kyActivity(qDocs.map((d) => d.data), tDocs.map((d) => d.data), today);
+    const mat = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data) }, today, Date.now());
+    const raw = digestText(digest);
+    let text = raw ? dropUntriedKako(raw, mat.sets.map((x) => x.base)) : '';
+    if (!digest?.home?.text) {
+      const snap = prev && Array.isArray(prev.snap) ? { day: yesterday, rows: prev.snap } : null;
+      const fb = fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum });
+      text = text ? `${fb}\n\n${text}` : fb;
+    }
+    if (!hasMaterial(raw, mat)) {
+      skipped.empty++;
       continue;
     }
-    targets.push({ uid, ...pick });
+    if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
+    const used = new Set(mat.decks.map((d) => d.label));
+    targets.push({ uid, code, text: `${text}\n\n${factsText(act, mat)}`, focus: kyFocus(act), drop: mat.never.filter((l) => !used.has(l)) });
   }
-  const on = targets.length + skipped.nodigest + skipped.stale + skipped.already;
-  say(`- オンにしている人：${on}人（作る ${targets.length}人／今日の案がもうある ${skipped.already}人／この1週間使っていない ${skipped.stale}人／要約がまだない ${skipped.nodigest}人）`);
+  const focusN = targets.filter((t) => t.focus).length;
+  say(
+    `- 前の日に使った人：${targets.length + skipped.already + skipped.empty}人（作る ${targets.length}人〔うち共テ中心 ${focusN}人〕／今日の案がもうある ${skipped.already}人／記録がまだない ${skipped.empty}人）`,
+  );
+  say(`- 作らない人：前の日に使っていない ${skipped.stale}人／「毎朝自動で受け取る」をオフ ${skipped.off}人`);
 
   const last = { day: today, made: 0, failed: 0, stopped: 0, targets: targets.length };
   if (!(LIMIT > 0)) {
@@ -152,9 +227,16 @@ async function main() {
       usage.used += usedTokens(res.usage);
       usage.calls++;
       const text = res.content.find((b) => b.type === 'text')?.text;
-      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)]) : null;
+      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)], t.drop) : null;
       if (offer) {
-        await putDoc(`users/${t.uid}/inbox/${t.code}`, offer);
+        // 宛先（合言葉）がまだない人は、ここで作る（勉強ホームはそれを読んで案を出し、次からは要約も書く）
+        let code = t.code;
+        if (!code) {
+          code = newCode((n) => randomBytes(n));
+          await putCode(t.uid, code);
+          newCodes++;
+        }
+        await putDoc(`users/${t.uid}/inbox/${code}`, offer);
         last.made++;
       } else last.failed++;
     } catch (e) {
@@ -170,7 +252,7 @@ async function main() {
   say(
     MODE === 'dry'
       ? `- 試し（Claude は呼んでいません）：上限の中で作れる見込み ${last.made}人`
-      : `- 作った ${last.made}人／うまくいかなかった ${last.failed}人`,
+      : `- 作った ${last.made}人／うまくいかなかった ${last.failed}人${newCodes ? `（うち宛先を新しく作った ${newCodes}人）` : ''}`,
   );
   if (last.stopped) say(`- 上限に届きそうなので、${last.stopped}人の分は作らずに止めました。`);
   say(

@@ -468,3 +468,52 @@ describe('共通テスト：入れた時間に見合う大問数', () => {
     expect('mins' in d.items[1]).toBe(false);
   });
 });
+
+import { deckLines, kakoTried, usedDeckKeys } from '../src/today/logic';
+
+describe('使ったことのある教材だけを要約に（2026-12-12「履歴に一回も出てないようなやつは入れない」）', () => {
+  const DAY = 86_400_000;
+  const now = 100 * DAY;
+  const dayStart = now - 2 * 3600000;
+  const reports = {
+    wabun: {
+      day: '2026-12-12',
+      at: now,
+      decks: {
+        a: { n: '鉄壁 英和', left: 12, last: now - DAY },
+        b: { n: '鉄壁 和英', left: 40, last: 0 },
+        c: { n: '和文英訳 東大', left: 0, last: now - 20 * DAY },
+      },
+    },
+    chiri: { day: '2026-12-01', at: now - 11 * DAY, decks: { g: { n: '系統地理', left: 3, last: now - 11 * DAY } } },
+  };
+  it('解いた記録のあるセットと大学だけ', () => {
+    expect([...kakoTried([set({})], byId)]).toEqual([]);
+    expect([...kakoTried([set({ b1: [at('2026-12-05')], c1: [] })], byId)]).toEqual(['s1:東大']);
+  });
+  it('一度でも解いたデッキのキー（まだ1枚も解いていないデッキは入れない）', () => {
+    expect(usedDeckKeys(reports)).toEqual(['wabun:a', 'wabun:c', 'chiri:g']);
+  });
+  it('使ったことのある暗記カードの行：最近解いた順、名前は今日やることの行と同じ、今日の報告なら残りつき', () => {
+    const day = (t: number) => `d${Math.floor(t / DAY)}`;
+    expect(deckLines(reports, dayStart, day, { last: now - 2 * DAY, left: 4 })).toEqual([
+      '- 和文英訳 鉄壁 英和（最後に解いた日 d99、今日の残り 12枚）',
+      '- まちがいカード（最後に解いた日 d98、今日の残り 4枚）',
+      '- 系統地理（最後に解いた日 d89）',
+      '- 和文英訳 東大（最後に解いた日 d80、今日の残り 0枚）',
+    ]);
+    expect(deckLines({}, dayStart, day, null)).toEqual([]);
+  });
+  it('この1週間に解いていないデッキも、使ったことがあれば案から行にできる', () => {
+    const rows = cardRows(reports, now, dayStart, [], usedDeckKeys(reports));
+    expect(matchCardKey('和文英訳 東大', rows)).toBe('wabun:c');
+    expect(matchCardKey('和文英訳 鉄壁 和英', rows)).toBeNull();
+  });
+  it('要約に使ったことのある暗記カードの節（渡したときだけ）', () => {
+    const t = homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [], decks: ['- 和文英訳 鉄壁 英和（最後に解いた日 d99）'] });
+    expect(t).toContain('## 使ったことのある暗記カード');
+    expect(t).toContain('- 和文英訳 鉄壁 英和（最後に解いた日 d99）');
+    expect(homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [], decks: [] })).toContain('使ったことのある暗記カード（この名前のまま案に書くと、今日やることのその行になります。ここにないデッキはまだ1枚も解いていません）\n- なし');
+    expect(homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [] })).not.toContain('使ったことのある暗記カード');
+  });
+});

@@ -7,7 +7,7 @@ const {
   periodKey,
   fromFields,
   toFields,
-  pickDigest,
+  digestText,
   cleanOffer,
   usedTokens,
   fits,
@@ -45,33 +45,138 @@ describe('Firestore の値', () => {
   });
 });
 
-describe('だれに作るか', () => {
+describe('だれに作るか（前の日にログインした人全員。2026-12-12〜）', () => {
   const today = '2026-12-12';
-  const digest = { home: { day: '2026-12-11', text: '# 今日やること\n- [ ] 東大 物理 2015' } };
-  it('オンで合言葉があり、要約が新しい人だけ', () => {
-    const r = pickDigest({ code: CODE, auto: true }, digest, today);
-    expect(r.code).toBe(CODE);
-    expect(r.text).toContain('東大 物理 2015');
-    expect(r.text).not.toContain(CODE);
+  it('「毎朝自動で受け取る」はオンが初めの値。オフにした人だけ作らない', () => {
+    expect(core.wantsOffer(null)).toBe(true);
+    expect(core.wantsOffer({ code: CODE })).toBe(true);
+    expect(core.wantsOffer({ code: CODE, auto: true })).toBe(true);
+    expect(core.wantsOffer({ code: CODE, auto: false })).toBe(false);
   });
-  it('オフ・合言葉なし・短い合言葉は作らない', () => {
-    expect(pickDigest({ code: CODE }, digest, today).skip).toBe('off');
-    expect(pickDigest({ code: CODE, auto: false }, digest, today).skip).toBe('off');
-    expect(pickDigest({ auto: true }, digest, today).skip).toBe('off');
-    expect(pickDigest({ code: 'short', auto: true }, digest, today).skip).toBe('off');
+  it('合言葉の形', () => {
+    expect(validCode(CODE)).toBe(true);
+    expect(validCode('short')).toBe(false);
     expect(validCode('ABC' + CODE)).toBe(false);
+    const c = core.newCode((n: number) => new Uint8Array(n).map((_, i) => i * 7));
+    expect(validCode(c)).toBe(true);
   });
-  it('要約がない・1週間より古いときは作らない', () => {
-    expect(pickDigest({ code: CODE, auto: true }, null, today).skip).toBe('nodigest');
-    expect(pickDigest({ code: CODE, auto: true }, { home: { day: '2026-12-01', text: 'x' } }, today).skip).toBe('stale');
+  it('いちばん新しく使った学習日：時刻は朝4時区切りに直し、なければ日付', () => {
+    // 2026-12-12 02:00 JST は 12-11 の学習日
+    const at = Date.UTC(2026, 11, 11, 17, 0);
+    expect(core.lastActive([{ at }, { day: '2026-12-09' }, null, { day: 'x' }])).toBe('2026-12-11');
+    expect(core.lastActive([{ day: '2026-12-10' }, { at: 0, day: '2026-12-12' }])).toBe('2026-12-12');
+    expect(core.lastActive([])).toBe('');
   });
-  it('共通テストの記録だけでも作る', () => {
-    const r = pickDigest({ code: CODE, auto: true }, { kyotsu: { day: '2026-12-10', md: '数学 60%' } }, today);
-    expect(r.text).toContain('数学 60%');
+  it('前の学習日か今日に使った人だけ', () => {
+    expect(core.usedSince('2026-12-11', today)).toBe(true);
+    expect(core.usedSince('2026-12-12', today)).toBe(true);
+    expect(core.usedSince('2026-12-10', today)).toBe(false);
+    expect(core.usedSince('', today)).toBe(false);
   });
-  it('長い要約は切る', () => {
-    const r = pickDigest({ code: CODE, auto: true }, { home: { day: today, text: 'あ'.repeat(20000) } }, today);
-    expect(r.text.length).toBeLessThan(12100);
+  it('要約の文には合言葉を入れない。共テの記録だけでもよい', () => {
+    const t = digestText({ home: { day: '2026-12-11', text: '# 今日やること\n- [ ] 東大 物理 2015' } });
+    expect(t).toContain('東大 物理 2015');
+    expect(t).not.toContain(CODE);
+    expect(digestText({ kyotsu: { day: '2026-12-10', md: '数学 60%' } })).toContain('数学 60%');
+    expect(digestText(null)).toBe('');
+    expect(digestText({ home: { text: '  ' } })).toBe('');
+  });
+});
+
+describe('記録から数えること（共テ中心か・使ったことのある教材）', () => {
+  const today = '2026-12-12';
+  const q = (ds: string[]) => JSON.stringify({ hist: ds.map((d) => ({ d })) });
+  it('直近7日の共テの記録を数える（7日より前と先の日は数えない）', () => {
+    const qDocs = [{ 'c2024m-1-1': q(['2026-12-11', '2026-12-12']), 'c2024m-1-2': q(['2026-12-05', '2026-12-06']) }, { bad: 'x', n: 3 }];
+    const tDocs = [{ a1: JSON.stringify({ at: '2026-12-10', dais: [1, 2, 3] }), a2: JSON.stringify({ at: '2026-11-30', dais: [1] }) }];
+    expect(core.kyActivity(qDocs, tDocs, today)).toEqual({ days: 4, q: 3, dai: 3 });
+    expect(core.kyActivity([], [], today)).toEqual({ days: 0, q: 0, dai: 0 });
+  });
+  it('共テ中心：2日以上か、30問以上（通しの大問は1つ5問）', () => {
+    expect(core.kyFocus({ days: 2, q: 3, dai: 0 })).toBe(true);
+    expect(core.kyFocus({ days: 1, q: 30, dai: 0 })).toBe(true);
+    expect(core.kyFocus({ days: 1, q: 10, dai: 4 })).toBe(true);
+    expect(core.kyFocus({ days: 1, q: 10, dai: 3 })).toBe(false);
+    expect(core.kyFocus({ days: 0, q: 0, dai: 0 })).toBe(false);
+  });
+  it('使ったことのある教材：解いたデッキだけ。一度も解いていないデッキは落とす名前に', () => {
+    const now = Date.UTC(2026, 11, 12, 0, 0);
+    const reports = {
+      wabun: { day: '2026-12-12', at: now - 60_000, decks: { a: { n: '鉄壁 英和', left: 12, last: now - 3_600_000 }, b: { n: '鉄壁 和英', left: 40, last: 0 } } },
+      kobun330: { day: '2026-12-01', at: Date.UTC(2026, 11, 1), decks: { k: { n: '古文単語330 日本語訳', left: 5, last: Date.UTC(2026, 11, 1) } } },
+    };
+    const mcard = { cards: { x: { s: { due: now - 1, lr: now - 86_400_000 } }, y: { bad: 1 }, z: {} } };
+    const ksum = {
+      items: [{ k: 'd:c2024m', l: '共テ 数学ⅠA 2024 本試（設問別）', c: 1 }, { k: 'd:c2023m', l: '共テ 数学ⅠA 2023 本試（設問別）', c: 0 }],
+      cat: [{ n: '数学ⅠA', ex: [{ w: 2 }, { w: 1 }, { w: 0 }] }, { n: '物理', ex: [{ w: 0 }] }],
+    };
+    const sets = [
+      { name: '東大 物理 2001–2026', rec: { p1: [{ d: '2026-12-10' }], p2: [] } },
+      { name: '京大 化学', rec: {} },
+    ];
+    const m = core.usedMaterials({ reports, mcard, ksum, sets }, today, now);
+    expect(m.decks.map((d: { label: string }) => d.label)).toEqual(['和文英訳 鉄壁 英和', '古文単語330 日本語訳']);
+    expect(m.decks[0].left).toBe(12);
+    expect(m.decks[1].left).toBeNull();
+    expect(m.never).toEqual(['和文英訳 鉄壁 和英']);
+    expect(m.machigai).toEqual({ lastDay: '2026-12-11', left: 2 });
+    expect(m.ky).toEqual([{ n: '数学ⅠA', done: 1, part: 1, total: 3 }]);
+    expect(m.kyCands).toEqual(['共テ 数学ⅠA 2024 本試（設問別）']);
+    expect(m.sets).toEqual([{ base: '東大 物理', n: 1, last: '2026-12-10' }]);
+    const f = core.factsText({ days: 3, q: 40, dai: 0 }, m);
+    expect(f).toContain('方針：共通テスト中心');
+    expect(f).toContain('暗記カード：和文英訳 鉄壁 英和');
+    expect(f).not.toContain('鉄壁 和英');
+    expect(f).not.toContain('京大 化学');
+    expect(f).not.toContain('共通テスト過去問：物理');
+    expect(core.factsText({ days: 0, q: 0, dai: 0 }, m)).toContain('方針：記録に合わせる');
+  });
+  it('教材が何もなく要約もない人には作らない', () => {
+    const m = core.usedMaterials({}, today, Date.now());
+    expect(core.factsText({ days: 0, q: 0, dai: 0 }, m)).toContain('- まだありません');
+    expect(core.hasMaterial('', m)).toBe(false);
+    expect(core.hasMaterial('要約', m)).toBe(true);
+  });
+  it('古い要約から、一度も解いていない過去問セットの候補を外す（共テの候補はそのまま）', () => {
+    const text = [
+      '# 勉強ホームの今日やること',
+      '- [ ] 東大 物理 2015（過去問セット）',
+      '',
+      '## 「＋ 追加」に出ている候補（この名前のまま…）',
+      '- 東大 物理 2016',
+      '- 京大 化学 2001',
+      '- 共テ 数学ⅠA 2024 本試（設問別）',
+      '',
+      '## 過去問セットの進み具合',
+      '- 東大 物理：解いた年度 2015',
+    ].join('\n');
+    const out = core.dropUntriedKako(text, ['東大 物理']);
+    expect(out).toContain('- 東大 物理 2016');
+    expect(out).not.toContain('京大 化学 2001');
+    expect(out).toContain('- 共テ 数学ⅠA 2024 本試（設問別）');
+    expect(out).toContain('- [ ] 東大 物理 2015（過去問セット）');
+  });
+  it('要約がない人の分：平日・休日の行と共テの候補と前の日のリスト', () => {
+    const t = core.fallbackDigest({
+      today,
+      goal: '共テで8割',
+      kinds: { '2026-12-12': 'w' },
+      snap: { day: '2026-12-11', rows: [{ l: '和文英訳 鉄壁 英和', d: true, m: 30 }] },
+      ksum: { items: [{ l: '共テ 数学ⅠA 2024 本試（設問別）', c: 1 }] },
+    });
+    expect(core.dayKind(today, t)).toBe('w');
+    expect(t).toContain('共テで8割');
+    expect(t).toContain('- [x] 和文英訳 鉄壁 英和（目安 30分）');
+    expect(t).toContain('- 共テ 数学ⅠA 2024 本試（設問別）');
+    expect(core.dayKind(today, core.fallbackDigest({ today }))).toBe('h');
+  });
+  it('頼み方に、使ったことのない教材を入れないことと共テ中心の方針を書く', () => {
+    expect(core.SYSTEM).toContain('一度も使ったことのない教材');
+    expect(core.SYSTEM).toContain('共通テスト中心');
+  });
+  it('一度も解いていない暗記カードの名前は答えから落とす', () => {
+    const r = cleanOffer({ items: [{ text: '和文英訳 鉄壁 和英', minutes: 30 }, { text: '和文英訳 鉄壁 英和', minutes: 30 }] }, today, 480, ['和文英訳 鉄壁 和英']);
+    expect(r.items).toEqual(['和文英訳 鉄壁 英和']);
   });
 });
 
