@@ -918,3 +918,26 @@ export function kyYearGroups<T extends { e?: string; l: string }>(list: T[]): { 
     })
     .sort((a, b) => rank(a.tag) - rank(b.tag));
 }
+
+/**
+ * 二次試験の「＋ 追加」の科目も、共テと同じく教科→科目の2段に（本人の希望・2026-12-12「二次試験のほうもそうして」）。
+ * 科目名は過去問セットの科目（数学・物理・化学 など）そのまま。教科の並びは共テと同じ。知らない科目は、その科目だけの教科として後ろに
+ */
+export const NIJI_CATS: { c: string; n: string; subs: string[] }[] = [
+  { c: 'koku', n: '国語', subs: ['国語'] },
+  { c: 'eng', n: '英語', subs: ['英語'] },
+  { c: 'math', n: '数学', subs: ['数学'] },
+  { c: 'sci', n: '理科', subs: ['物理', '化学', '生物', '地学'] },
+  { c: 'soc', n: '社会', subs: ['地理', '日本史', '世界史', '倫理', '政経'] },
+];
+export function nijiCatGroups(browse: { subj: string }[]): KyCat[] {
+  const has = new Set(browse.map((b) => b.subj));
+  const used = new Set<string>();
+  const out: KyCat[] = [];
+  for (const cat of NIJI_CATS) {
+    const subs = cat.subs.filter((s) => has.has(s)).map((s) => (used.add(s), { s, n: s }));
+    if (subs.length) out.push({ c: cat.c, n: cat.n, subs });
+  }
+  for (const s of has) if (!used.has(s)) out.push({ c: 'x:' + s, n: s, subs: [{ s, n: s }] });
+  return out;
+}
