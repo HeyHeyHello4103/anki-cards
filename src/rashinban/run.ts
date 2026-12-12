@@ -1,5 +1,6 @@
 import { decrypt } from './kke1';
 import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
+import { openZoomFrom } from '../lib/zoom';
 
 /**
  * 受験の羅針盤（rashinban/index.html）のデータの読み込み口。
@@ -206,6 +207,7 @@ export function runPage(id = 'rashinban-main') {
   const s = document.createElement('script');
   s.textContent = document.getElementById(id)?.textContent ?? '';
   document.body.append(s);
+  enableFigZoom();
 }
 
 /**
@@ -223,4 +225,22 @@ export function addHomeLink() {
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る';
   top.before(a);
   top.style.paddingTop = '12px'; // ボタンと見出しの間は 12px（ほかのページと同じ）
+}
+
+/**
+ * 問題・解答の図（img.fig）を押すと、画面いっぱいに出して拡大できるようにする（src/lib/zoom.ts。過去問セットと同じもの。本人の希望・2026-12-12）。
+ * ページ本体の HTML はアーティファクト版のままなので、ページ全体で押されたのを拾う。
+ */
+export function enableFigZoom() {
+  if (document.getElementById('rs-zoom-style')) return;
+  const st = document.createElement('style');
+  st.id = 'rs-zoom-style';
+  st.textContent = 'img.fig{cursor:zoom-in}';
+  document.head.append(st);
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLImageElement) || !t.matches('img.fig') || !t.currentSrc || t.classList.contains('rs-missing')) return;
+    e.preventDefault();
+    openZoomFrom(t, 'img.fig:not(.rs-missing)');
+  });
 }

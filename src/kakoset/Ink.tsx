@@ -330,6 +330,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       };
       const down = (e: PointerEvent) => {
         if (S.view || e.button > 0) return;
+        if ((e.target as Element | null)?.closest?.('[data-noink]')) return; // 図の虫めがねなど、書き込みの上のボタン
         if (e.pointerType === 'touch' && S.live) {
           cancel(); // 2本目の指：書くのをやめる（拡大・スクロールのため）
           return;

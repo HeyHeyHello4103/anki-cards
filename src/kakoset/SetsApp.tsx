@@ -13,6 +13,7 @@ import { parseImport, planImport, type ImportPlan, type ImportRec } from './impo
 import { useRefPanel } from './RefPanel';
 import { InkArea, InkTools, useInk } from './Ink';
 import { figItems, useFigWin } from './FigWin';
+import { openZoomFrom } from '../lib/zoom';
 import {
   daiList,
   defaultFull,
@@ -883,13 +884,50 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
     };
   }, [uid, path]);
   if (failed) return <p className="small muted ks-fig-err">（{alt}を読み込めませんでした）</p>;
-  return src ? <img className="ks-fig" src={src} alt={alt} loading="lazy" /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
+  return src ? <ZoomFig src={src} alt={alt} lazy /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
+}
+
+/** 拡大の対象にする図（src/lib/zoom.ts。押した図から、画面に出ている図を順に見られる） */
+const ZOOM_SEL = 'img.ks-fig';
+
+/**
+ * 図1枚。右上の虫めがねか、図そのものを押すと拡大して見られる（本人の希望・2026-12-12）。
+ * 書き込みの「書く」のときと、ペンでさわったときは、図を押しても開かない（線を書くため）。虫めがねはいつでも開く。
+ */
+function ZoomFig({ src, alt, lazy }: { src: string; alt: string; lazy?: boolean }) {
+  const img = useRef<HTMLImageElement>(null);
+  const kind = useRef('');
+  const open = () => img.current && openZoomFrom(img.current, ZOOM_SEL);
+  return (
+    <div className="ks-figbox">
+      <img
+        ref={img}
+        className="ks-fig zm-able"
+        src={src}
+        alt={alt}
+        loading={lazy ? 'lazy' : undefined}
+        onPointerDown={(e) => {
+          kind.current = e.pointerType;
+        }}
+        onClick={(e) => {
+          if (kind.current === 'pen' || e.currentTarget.closest('.ks-inkwrap.write')) return;
+          open();
+        }}
+      />
+      <button type="button" className="ks-zbtn" data-noink="" aria-label={alt + 'を拡大して見る'} title="拡大して見る" onClick={open}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" />
+        </svg>
+      </button>
+    </div>
+  );
 }
 
 function FigView({ uid, fig }: { uid: string; fig: Fig }) {
   return (
     <>
-      {fig.svg && <img className="ks-fig" src={fig.svg} alt={fig.alt} />}
+      {fig.svg && <ZoomFig src={fig.svg} alt={fig.alt} />}
       {fig.images.map((path) => (
         <Figure key={path} uid={uid} path={path} alt={fig.alt} />
       ))}

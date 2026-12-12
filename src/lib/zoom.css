@@ -1,0 +1,117 @@
+/* 図の拡大（src/lib/zoom.ts）。過去問セットと受験の羅針盤で共通。図を見やすくするため後ろは暗くする */
+.zm {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: rgba(12, 12, 11, 0.92);
+  color: #ece9e3;
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.zm-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  flex: none;
+}
+.zm-top {
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+}
+.zm-bottom {
+  justify-content: center;
+}
+.zm-count {
+  flex: 1;
+  font-size: 14px;
+  color: #c3c2b7;
+}
+.zm-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-in;
+}
+.zm.zm-zoomed .zm-stage {
+  cursor: grab;
+}
+.zm.zm-zoomed .zm-stage:active {
+  cursor: grabbing;
+}
+/* 図は白地に黒の線なので、白い台紙の上に出す */
+.zm-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  max-height: none;
+  background: #fff;
+  border-radius: 4px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.zm-b {
+  height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ece9e3;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zm-b:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.zm-b:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.zm-b:focus-visible {
+  outline: 2px solid #3987e5;
+  outline-offset: 2px;
+}
+.zm-pm,
+.zm-nav {
+  padding: 0;
+  font-size: 19px;
+}
+.zm-pct {
+  min-width: 3.4em;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #c3c2b7;
+}
+.zm-reset {
+  font-size: 14px;
+}
+.zm-nav:first-child {
+  margin-right: 8px;
+}
+.zm-nav:last-child {
+  margin-left: 8px;
+}
+.zm-hint {
+  margin: 0;
+  padding: 0 16px max(10px, env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-size: 12px;
+  color: #9a998f;
+}
+
+/* 拡大できる図（過去問セット・羅針盤）：押すと開く */
+.zm-able {
+  cursor: zoom-in;
+}
