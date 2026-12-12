@@ -245,6 +245,21 @@ export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: E
   return out;
 }
 
+/**
+ * 解いた記録のある過去問セットと大学（`セットのid:大学`）。毎朝の Claude が読む要約の候補には、ここにあるものだけを入れる
+ * （本人の希望・2026-12-12「履歴に一回も出てないようなやつは入れないであげて」。「＋ 追加」の候補はそのまま）
+ */
+export function kakoTried(sets: KSet[], byId: Map<string, Item>): Set<string> {
+  const out = new Set<string>();
+  for (const set of sets) {
+    for (const id of set.ids) {
+      const it = byId.get(id);
+      if (it && (set.rec[id] ?? []).length > 0) out.add(`${set.id}:${it.u}`);
+    }
+  }
+  return out;
+}
+
 /** 「＋ 追加」の二次試験：科目ごとに、セットと大学の年度（新しい順）。state は解いた（大問の半分より多く記録）・途中・まだ、next は次の年度の候補 */
 export type KakoYear = { y: number; label: string; state: 'done' | 'part' | 'none'; next: boolean; have: boolean };
 export type KakoBrowse = { subj: string; groups: { set: string; u: string; title: string; years: KakoYear[] }[] };
@@ -294,6 +309,43 @@ export function deckPicks(reports: Partial<Record<CardSource, CardReport | null>
     }
   }
   return out;
+}
+
+/**
+ * 一度でも解いた暗記カードのデッキのキー（`ページ:デッキ`）。朝の案に、この1週間に解いていないデッキが出たときも、その行を出して番号を付けるため。
+ * まだ1枚も解いていないデッキ（last 0）は入れない
+ */
+export function usedDeckKeys(reports: Partial<Record<CardSource, CardReport | null>>): string[] {
+  const out: string[] = [];
+  for (const { src } of CARD_SOURCES) {
+    const r = reports[src];
+    if (!r) continue;
+    for (const [dk, d] of Object.entries(r.decks)) if (d.last > 0) out.push(`${src}:${dk}`);
+  }
+  return out;
+}
+
+/** 毎朝の Claude が読む要約に入れる、使ったことのある暗記カード（最近解いた順。名前は今日やることの行と同じ）。dayOf は時刻を学習日に直す */
+export function deckLines(
+  reports: Partial<Record<CardSource, CardReport | null>>,
+  dayStart: number,
+  dayOf: (t: number) => string,
+  machigai: { last: number; left: number } | null,
+): string[] {
+  const list: { label: string; last: number; left: number | null }[] = [];
+  for (const { src, short } of CARD_SOURCES) {
+    const r = reports[src];
+    if (!r) continue;
+    const fresh = r.at >= dayStart;
+    for (const d of Object.values(r.decks)) {
+      if (!(d.last > 0)) continue;
+      list.push({ label: d.n.includes(short) ? d.n : `${short} ${d.n}`, last: d.last, left: fresh ? d.left : null });
+    }
+  }
+  if (machigai && machigai.last > 0) list.push({ label: 'まちがいカード', last: machigai.last, left: machigai.left });
+  return list
+    .sort((a, b) => b.last - a.last)
+    .map((x) => `- ${x.label}（最後に解いた日 ${dayOf(x.last)}${x.left === null ? '' : `、今日の残り ${x.left}枚`}）`);
 }
 
 /** 自分で書く項目の頭に付けられる科目（本人の希望・2026-12-11） */
@@ -686,7 +738,7 @@ export function kakoOverview(sets: KSet[], byId: Map<string, Item>): string[] {
 export type DigestRow = { label: string; sub: string; done: boolean; mins?: number; p?: number };
 
 /** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
-export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[]; kinds?: string[] }): string {
+export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[]; kinds?: string[]; decks?: string[] }): string {
   const out: string[] = [];
   if (p.goal?.trim()) out.push('# 本人が書いた長期の目標・仕上げたいこと', '', p.goal.trim(), '');
   if (p.kinds?.length) out.push('# 平日と休日（その日の案は、目安の合計をこの上限までにする）', '', ...p.kinds, '');
@@ -703,6 +755,11 @@ export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; 
   if (cands.length) for (const c of cands) out.push(`- ${c}`);
   else out.push('- なし');
   if (p.overview.length) out.push('', '## 過去問セットの進み具合（大問の半分より多く記録がある年度を「解いた年度」）', ...p.overview);
+  if (p.decks) {
+    out.push('', '## 使ったことのある暗記カード（この名前のまま案に書くと、今日やることのその行になります。ここにないデッキはまだ1枚も解いていません）');
+    if (p.decks.length) out.push(...p.decks);
+    else out.push('- なし');
+  }
   return out.join('\n') + '\n';
 }
 

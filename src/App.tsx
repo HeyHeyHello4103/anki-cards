@@ -3,6 +3,7 @@ import { useAuthState, emailOf } from './lib/auth';
 import { configured } from './lib/firebase';
 import { useRoute } from './lib/router';
 import { readHomeLogin, writeHomeLogin } from './lib/homeLogin';
+import { markSeen } from './lib/seen';
 import { pageName } from './lib/pageName';
 import { useUpdateAvailable } from './lib/version';
 import { Login, NotMember, VerifyEmail } from './pages/Login';
@@ -88,6 +89,14 @@ function AuthGate() {
     if (state.status === 'ready') writeHomeLogin({ uid: readyUid, email: readyEmail, name: readyName, isAdmin: readyAdmin });
     else if (state.status !== 'loading' && state.status !== 'error') writeHomeLogin(null);
   }, [state.status, readyUid, readyEmail, readyName, readyAdmin]);
+  /* ログインした日の印（src/lib/seen.ts）。開いたままの日をまたいでも、画面に戻ったときにもう一度見る */
+  useEffect(() => {
+    if (!readyUid) return;
+    markSeen(readyUid);
+    const onShow = () => document.visibilityState === 'visible' && markSeen(readyUid);
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [readyUid]);
   switch (state.status) {
     case 'loading': {
       /* ホーム（#/）はリンクが並ぶだけなので、前回ホームで確かめたログインがあれば確認を待たずにその中身で出す。

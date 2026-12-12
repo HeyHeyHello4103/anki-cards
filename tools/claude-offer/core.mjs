@@ -61,33 +61,229 @@ export function validCode(c) {
   return typeof c === 'string' && /^[a-z0-9]{24,60}$/.test(c);
 }
 
+/** 新しい合言葉（勉強ホームの newOfferCode と同じく、推測されない長さの英小文字と数字）。rand は 0〜255 の数の並びを返す */
+export function newCode(rand) {
+  return Array.from(rand(24), (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
+}
+
 /**
- * 本人が「毎朝自動で受け取る」をオンにしていて、合言葉があり、
- * この1週間に勉強ホームか共通テスト過去問演習を使った（要約が新しい）人だけ。
- * 返すのは Claude に渡す要約の文だけ（名前・メール・uid は入れない）。
+ * 「毎朝自動で受け取る」。2026-12-12 からオンが初めの値（本人の希望「前日ログインしてる人全員に配布されるように」）。
+ * 本人がオフにした（auto: false）ときだけ作らない
  */
-export function pickDigest(offer, digest, today, days = 7) {
-  if (!offer || offer.auto !== true || !validCode(offer.code)) return { skip: 'off' };
-  if (!digest) return { skip: 'nodigest' };
-  const since = addDays(today, -days);
+export function wantsOffer(offer) {
+  return !(offer && offer.auto === false);
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * いちばん新しく使った学習日。marks は { at?: 時刻(ms), day?: 'YYYY-MM-DD' } の並び（どの文書にも付いている印）。
+ * at があれば日本時間の朝4時区切りの学習日に直し、なければ day をそのまま使う。なければ ''
+ */
+export function lastActive(marks) {
+  let best = '';
+  for (const m of marks) {
+    if (!m) continue;
+    const d = Number.isFinite(m.at) && m.at > 0 ? studyDay(m.at) : typeof m.day === 'string' && DAY_RE.test(m.day) ? m.day : '';
+    if (d > best) best = d;
+  }
+  return best;
+}
+
+/** 前の学習日（朝4時区切り）か今日に使った人（＝前の日にログインした人）か */
+export function usedSince(last, today) {
+  return !!last && last >= addDays(today, -1);
+}
+
+/** 要約の文（勉強ホームの home.text と共通テスト過去問演習の kyotsu.md）。名前・メール・uid は入れない。なければ '' */
+export function digestText(digest) {
+  if (!digest) return '';
   const parts = [];
   const home = digest.home;
   const kyotsu = digest.kyotsu;
-  let fresh = false;
   if (home && typeof home.text === 'string' && home.text.trim()) {
     parts.push(`## 勉強ホームの要約（${home.day ?? '日付不明'} に書かれたもの）\n\n${home.text.trim()}`);
-    if (typeof home.day === 'string' && home.day >= since) fresh = true;
   }
   if (kyotsu && typeof kyotsu.md === 'string' && kyotsu.md.trim()) {
     parts.push(`## 共通テスト過去問演習の学習記録（${kyotsu.day ?? '日付不明'} に書かれたもの）\n\n${kyotsu.md.trim()}`);
-    if (typeof kyotsu.day === 'string' && kyotsu.day >= since) fresh = true;
   }
-  if (!parts.length) return { skip: 'nodigest' };
-  if (!fresh) return { skip: 'stale' };
-  // 長すぎる要約は先頭だけ（トークンの使いすぎを防ぐ）
-  let text = parts.join('\n\n');
-  if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
-  return { code: offer.code, text };
+  return parts.join('\n\n');
+}
+
+/* ── 記録から数えること（2026-12-12〜。本人の希望：共テを積極的に進めている人には共テ中心、やっている単語帳は入れる、履歴に一度も出ない教材は入れない） ── */
+
+/** 暗記カードのページ（docs/TODAY.md の CARD_SOURCES と同じ）。行の名前は勉強ホームの cardRows と同じ付け方 */
+export const CARD_SRC = [
+  { src: 'wabun', short: '和文英訳' },
+  { src: 'kobun330', short: '古文単語330' },
+  { src: 'chiri', short: '地理' },
+];
+export const deckLabel = (short, n) => (n.includes(short) ? n : `${short} ${n}`);
+
+/** 過去問セットの名前から後ろの年度を落とす（勉強ホームの src/today/logic.ts の setBase と同じ） */
+export function setBase(name) {
+  return name.replace(/\s*\d{4}(\s*[–〜~-]\s*\d{4})?\s*$/, '').trim() || name;
+}
+
+const parseJson = (s) => {
+  try {
+    const v = JSON.parse(s);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * 直近 days 日（今日を含む）の共通テスト過去問演習の記録。
+ * qDocs は users/{uid}/kakomon_q の各文書（{ 設問id: JSON の文字列（hist: [{ d }]） }）、
+ * tDocs は users/{uid}/kakomon_t の各文書（{ 結果id: JSON の文字列（at・dais） }）。共通テスト側の日付は暦の日付
+ */
+export function kyActivity(qDocs, tDocs, today, days = 7) {
+  const since = addDays(today, -(days - 1));
+  const on = new Set();
+  let q = 0;
+  let dai = 0;
+  for (const d of qDocs) {
+    for (const s of Object.values(d ?? {})) {
+      const r = typeof s === 'string' ? parseJson(s) : null;
+      for (const h of Array.isArray(r?.hist) ? r.hist : []) {
+        if (typeof h?.d === 'string' && h.d >= since && h.d <= today) {
+          q++;
+          on.add(h.d);
+        }
+      }
+    }
+  }
+  for (const d of tDocs) {
+    for (const s of Object.values(d ?? {})) {
+      const a = typeof s === 'string' ? parseJson(s) : null;
+      if (a && typeof a.at === 'string' && a.at >= since && a.at <= today) {
+        dai += Array.isArray(a.dais) ? a.dais.length : 0;
+        on.add(a.at);
+      }
+    }
+  }
+  return { days: on.size, q, dai };
+}
+
+/** 共テを積極的に進めている：直近7日のうち2日以上か、30問以上（通しの大問は1つを5問と数える） */
+export function kyFocus(a) {
+  return a.days >= 2 || a.q + a.dai * 5 >= 30;
+}
+
+/**
+ * この人が使ったことのある教材。reports は { wabun|kobun330|chiri: 各ページの today（{ day, at, decks: { キー: { n, left, last } } }） }、
+ * mcard は users/{uid}/mcard/main、ksum は users/{uid}/kakomon_home/sum、sets は users/{uid}/kakoset の各文書。
+ * never は一度も解いていない暗記カードの行の名前（案に出たら落とす）
+ */
+export function usedMaterials({ reports = {}, mcard = null, ksum = null, sets = [] }, today, now) {
+  const decks = [];
+  const never = [];
+  for (const { src, short } of CARD_SRC) {
+    const r = reports[src];
+    if (!r || !r.decks || typeof r.decks !== 'object') continue;
+    const fresh = Number.isFinite(r.at) && studyDay(r.at) === today;
+    for (const d of Object.values(r.decks)) {
+      if (!d || typeof d.n !== 'string') continue;
+      const label = deckLabel(short, d.n);
+      if (!(Number(d.last) > 0)) {
+        never.push(label);
+        continue;
+      }
+      decks.push({ label, last: Number(d.last), lastDay: studyDay(Number(d.last)), left: fresh && Number.isFinite(d.left) ? d.left : null });
+    }
+  }
+  decks.sort((a, b) => b.last - a.last);
+  let machigai = null;
+  const cards = mcard && mcard.cards && typeof mcard.cards === 'object' ? Object.values(mcard.cards).filter((c) => c && !c.bad) : [];
+  const lr = Math.max(0, ...cards.map((c) => Number(c.s?.lr) || 0));
+  if (lr > 0) machigai = { lastDay: studyDay(lr), left: cards.filter((c) => !c.s || Number(c.s.due) <= now).length };
+  const ky = [];
+  for (const sj of Array.isArray(ksum?.cat) ? ksum.cat : []) {
+    const ex = Array.isArray(sj?.ex) ? sj.ex : [];
+    const done = ex.filter((x) => x?.w === 2).length;
+    const part = ex.filter((x) => x?.w === 1).length;
+    if (done + part > 0) ky.push({ n: String(sj.n ?? ''), done, part, total: ex.length });
+  }
+  const kyCands = (Array.isArray(ksum?.items) ? ksum.items : []).filter((it) => it && it.c && typeof it.l === 'string').map((it) => it.l);
+  const tried = [];
+  for (const s of sets) {
+    if (!s || typeof s.name !== 'string') continue;
+    const rec = s.rec && typeof s.rec === 'object' ? Object.values(s.rec).filter((a) => Array.isArray(a) && a.length) : [];
+    if (!rec.length) continue;
+    const last = rec.flat().reduce((m, a) => (typeof a?.d === 'string' && a.d > m ? a.d : m), '');
+    tried.push({ base: setBase(s.name), n: rec.length, last });
+  }
+  return { decks, never, machigai, ky, kyCands, sets: tried };
+}
+
+/** 要約の「「＋ 追加」に出ている候補」から、一度も解いていない過去問セットの候補を外す（古い勉強ホームが書いた要約のため） */
+export function dropUntriedKako(text, bases) {
+  const out = [];
+  let inCands = false;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('#')) inCands = line.includes('「＋ 追加」に出ている候補');
+    else if (!line.trim()) inCands = false;
+    else if (inCands && line.startsWith('- ') && !line.startsWith('- 共テ ') && line !== '- なし') {
+      const t = line.slice(2);
+      if (!bases.some((b) => t.startsWith(b + ' '))) continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+const fmtM = (n) => (n >= 60 ? `${Math.floor(n / 60)}時間${n % 60 ? `${n % 60}分` : ''}` : `${n}分`);
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+
+/**
+ * 要約がまだない人（宛先を作っていなかった人）の分を、サーバーが記録から作る。
+ * goal は長期の目標、kinds は本人が選んだ平日・休日（users/{uid}/home/days の k）、snap は前の学習日の今日やることの写し、ksum は共テの候補
+ */
+export function fallbackDigest({ today, goal = '', kinds = {}, snap = null, ksum = null }) {
+  const out = ['## 勉強ホームの要約（まだ書かれていないので、サーバーが記録から作ったもの）', ''];
+  if (typeof goal === 'string' && goal.trim()) out.push('# 本人が書いた長期の目標・仕上げたいこと', '', goal.trim().slice(0, 1000), '');
+  const w = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const k = kinds && (kinds[today] === 'w' || kinds[today] === 'h') ? kinds[today] : w === 0 || w === 6 ? 'h' : 'w';
+  out.push('# 平日と休日', '', `- ${today}（${WEEK[w]}）：${k === 'h' ? '休日' : '平日'}（上限 ${fmtM(DAY_CAP[k])}）`, '');
+  if (snap && Array.isArray(snap.rows) && snap.rows.length) {
+    out.push(`# 前の日（${snap.day}）の今日やること（[x] は済み）`, '');
+    for (const r of snap.rows) if (r && typeof r.l === 'string') out.push(`- [${r.d ? 'x' : ' '}] ${r.l}${Number(r.m) > 0 ? `（目安 ${fmtM(Number(r.m))}）` : ''}`);
+    out.push('');
+  }
+  out.push('## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回と解き直しは目安を付けません）');
+  const cands = (Array.isArray(ksum?.items) ? ksum.items : []).filter((it) => it && it.c && typeof it.l === 'string').map((it) => it.l);
+  if (cands.length) for (const c of cands) out.push(`- ${c}`);
+  else out.push('- なし');
+  return out.join('\n');
+}
+
+/** Claude に渡す「記録から数えたこと」。act は kyActivity、m は usedMaterials */
+export function factsText(act, m) {
+  const focus = kyFocus(act);
+  const out = [
+    '## 記録から数えたこと（サーバーが付け足したもの）',
+    '',
+    `- 直近7日の共通テスト過去問演習：${act.days}日、設問 ${act.q}問、通し ${act.dai}大問`,
+    `- 方針：${focus ? '共通テスト中心（共通テスト過去問演習を積極的に進めている）' : '記録に合わせる（共通テスト中心にはしない）'}`,
+    '',
+    '## この人が使ったことのある教材（案に入れる教材はこの中からだけ。ここにない単語帳・暗記カードのデッキ・問題集・過去問セットは入れない）',
+    '',
+  ];
+  const n0 = out.length;
+  for (const d of m.decks) out.push(`- 暗記カード：${d.label}（最後に解いた日 ${d.lastDay}${d.left === null ? '' : `、今日の残り ${d.left}枚`}）`);
+  if (m.machigai) out.push(`- まちがいカード（最後に解いた日 ${m.machigai.lastDay}、今日の復習 ${m.machigai.left}枚）`);
+  for (const k of m.ky) out.push(`- 共通テスト過去問：${k.n}（解いた回 ${k.done}・途中 ${k.part} / ${k.total}回）`);
+  if (m.ky.length && m.kyCands.length) out.push(`  - 共テの候補（名前のまま書く）：${m.kyCands.join('、')}`);
+  for (const s of m.sets) out.push(`- 過去問セット：${s.base}（記録のある大問 ${s.n}${s.last ? `、最後に解いた日 ${s.last}` : ''}）`);
+  if (out.length === n0) out.push('- まだありません');
+  return out.join('\n');
+}
+
+/** 案を作れるだけの記録があるか（要約か、使ったことのある教材がある） */
+export function hasMaterial(text, m) {
+  return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || m.sets.length > 0;
 }
 
 /* ── Claude への頼み方と答えの整え方 ── */
@@ -95,7 +291,10 @@ export function pickDigest(offer, digest, today, days = 7) {
 export const SYSTEM = [
   'あなたは、日本の大学受験生の勉強を手伝うコーチです。',
   '渡された学習記録の要約を読み、その生徒が今日やるとよいことを、優先度の高い順に、目安時間をつけて提案します。',
-  '- 項目は3〜6個。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
+  '- 項目は1〜6個（使っている教材が少なければ少なくてよい）。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
+  '- 案に入れる教材は、要約の「この人が使ったことのある教材」・今日やること・候補にあるものだけにする。一度も使ったことのない教材（単語帳・暗記カードのデッキ・問題集・過去問セット・リスニングなど）は、名前を挙げても一般的な言い方でも入れない。本人が長期の目標に書いたことは入れてよい。',
+  '- 使っている暗記カード（単語帳）があれば、今日の残りがあるもの・最近解いているものを入れる。名前は「この人が使ったことのある教材」の暗記カードの名前のまま書く。',
+  '- 要約の「方針」が「共通テスト中心」なら、共通テスト過去問の回と解き直し（候補の名前）を先頭のほうに置き、項目の半分ほどを共テにする。長期の目標にある二次試験などは残りで入れる。「記録に合わせる」なら、共テを無理に増やさず、その人が進めている教材を中心にする。',
   '- 並び順がそのまま優先度になる。本人が書いた長期の目標・仕上げたいこと（期限があればその近さ）に役立つものを先にする。',
   '- minutes はその項目の目安時間（分、整数）。過去問はかかった時間の平均、暗記カードは今日の残り枚数とこれまでの進み方、前の日までの今日やることの済み具合から見積もる。記録がなければ、ふつうの受験生が解く時間で見積もる。',
   '- 目安の合計は、その日の上限（平日は8時間、休日は16時間。依頼文に書く）を超えない。休日だから上限いっぱいにする必要はない。',
@@ -155,10 +354,12 @@ export const KY_RESERVE = 60;
  * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
  * cap（分）を渡すと、目安の合計がそれを超える項目は並びの順に落とす（先頭の1つは残す）。
  * 共通テストの回（KY_LABEL）は目安を 0 にし、上限の計算では1つ KY_RESERVE 分と見込む（本人が入れる時間の分を残す）。
+ * drop に入っている名前（一度も解いていない暗記カードの行など）は落とす。
  * 古い形（items が文字列の並び）も受ける
  */
-export function cleanOffer(raw, today, cap = Infinity) {
+export function cleanOffer(raw, today, cap = Infinity, drop = []) {
   if (!raw || !Array.isArray(raw.items)) return null;
+  const bad = new Set(drop);
   const seen = new Set();
   const items = [];
   const mins = [];
@@ -167,7 +368,7 @@ export function cleanOffer(raw, today, cap = Infinity) {
     const text = typeof it === 'string' ? it : it && typeof it.text === 'string' ? it.text : null;
     if (text === null) continue;
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!t || seen.has(t)) continue;
+    if (!t || seen.has(t) || bad.has(t)) continue;
     const ky = KY_LABEL.test(t);
     const r = !ky && it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
     const m = r > 0 ? Math.min(r, 480) : 0;
