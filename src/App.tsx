@@ -92,11 +92,12 @@ function AuthGate() {
   /* ログインした日の印（src/lib/seen.ts）。開いたままの日をまたいでも、画面に戻ったときにもう一度見る */
   useEffect(() => {
     if (!readyUid) return;
-    markSeen(readyUid);
-    const onShow = () => document.visibilityState === 'visible' && markSeen(readyUid);
+    const who = { email: readyEmail, name: readyName };
+    markSeen(readyUid, who);
+    const onShow = () => document.visibilityState === 'visible' && markSeen(readyUid, who);
     document.addEventListener('visibilitychange', onShow);
     return () => document.removeEventListener('visibilitychange', onShow);
-  }, [readyUid]);
+  }, [readyUid, readyEmail, readyName]);
   switch (state.status) {
     case 'loading': {
       /* ホーム（#/）はリンクが並ぶだけなので、前回ホームで確かめたログインがあれば確認を待たずにその中身で出す。
