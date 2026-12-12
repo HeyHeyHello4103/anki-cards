@@ -398,7 +398,9 @@ export function useInk(uid: string, setId: string, pid: string) {
         }
       };
       // 「書く」のとき：問題文の中のボタン（図の文字での説明の箱など）は開け閉めしない
+      // ただし拡大ボタンなど data-noink の付いたものはそのまま押せる
       const click = (e: MouseEvent) => {
+        if ((e.target as Element | null)?.closest?.('[data-noink]')) return;
         if (S.mode === 'write' && !S.view) {
           e.preventDefault();
           e.stopPropagation();
