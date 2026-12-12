@@ -9,8 +9,7 @@
 //   CLAUDE_MODEL         … 使うモデル（初めの値 claude-opus-5-5）
 //   MODE                 … run（ふつう）／dry（Claude を呼ばず、作る人数と見積もりだけ）／again（今日の案がもうある人も作り直す。手動だけ）
 import { appendFileSync } from 'node:fs';
-import { constants, createCipheriv, publicEncrypt, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   SCHEMA,
@@ -105,45 +104,6 @@ async function listUsers() {
 const putCode = (uid, code) =>
   fs('PATCH', `users/${uid}/home/offer?updateMask.fieldPaths=code&updateMask.fieldPaths=at`, { fields: toFields({ code, at: Date.now() }) });
 
-/*
- * 一時的な、管理者向けの報告（2026-12-12、本人の希望「みんなにはどんなやつが提案されたん？アカウント名とそれぞれ教えて」）。
- * tools/claude-offer/report-key.pub があるときだけ、dry のときに、前の日に使った人ごとの名前と今日の案を、その公開鍵で暗号化して
- * 1行だけログに出す（読めるのは秘密鍵を持つ人だけ。秘密鍵はリポジトリに置かない）。使い終わったら鍵ごと消す
- */
-const REPORT_KEY = new URL('./report-key.pub', import.meta.url);
-async function report(today, rows) {
-  const members = await listDocs('members');
-  const names = new Map(members.map((m) => [m.id.toLowerCase(), m.data?.name]));
-  const out = [];
-  for (const r of rows) {
-    const email = String(r.user?.email ?? '').toLowerCase();
-    const name = names.get(email) || r.user?.name || email.split('@')[0] || '（名前なし）';
-    const offer = await getDoc(`users/${r.uid}/home/offer`);
-    const code = validCode(offer?.code) ? offer.code : r.code;
-    const box = code ? await getDoc(`users/${r.uid}/inbox/${code}`) : null;
-    const day = await getDoc(`users/${r.uid}/today/${today}`);
-    const [qDocs, tDocs] = await Promise.all([listDocs(`users/${r.uid}/kakomon_q`), listDocs(`users/${r.uid}/kakomon_t`)]);
-    const act = kyActivity(qDocs.map((d) => d.data), tDocs.map((d) => d.data), today);
-    const ks = await getDoc(`users/${r.uid}/kakomon_home/sum`);
-    out.push({
-      ks: ks ? { v: ks.v ?? null, day: ks.day ?? null, items: Array.isArray(ks.items) ? ks.items.length : -1, c: Array.isArray(ks.items) ? ks.items.filter((x) => x?.c).length : -1, cat: Array.isArray(ks.cat) ? ks.cat.length : -1 } : null,
-      name,
-      empty: !!r.empty,
-      act,
-      focus: kyFocus(act),
-      offer: box && box.day === today ? { items: box.items, mins: box.mins ?? null, note: box.note ?? '' } : null,
-      took: day?.off?.fix ? (day.off.took ?? []) : null,
-    });
-  }
-  const pub = readFileSync(REPORT_KEY, 'utf8');
-  const key = randomBytes(32);
-  const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', key, iv);
-  const ct = Buffer.concat([c.update(JSON.stringify(out), 'utf8'), c.final(), c.getAuthTag()]);
-  const ek = publicEncrypt({ key: pub, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key);
-  console.log('REPORT ' + [ek, iv, ct].map((b) => b.toString('base64')).join('.'));
-}
-
 async function main() {
   const today = studyDay(Date.now());
   const period = periodKey(PERIOD, today);
@@ -162,7 +122,6 @@ async function main() {
   const targets = [];
   const skipped = { off: 0, stale: 0, already: 0, empty: 0 };
   let newCodes = 0;
-  const seenRows = []; // 前の日に使った人（管理者向けの報告用）
   for (const { uid, data: user } of await listUsers()) {
     const offer = await getDoc(`users/${uid}/home/offer`);
     if (!wantsOffer(offer)) {
@@ -184,8 +143,6 @@ async function main() {
       skipped.stale++;
       continue;
     }
-    const row = { uid, user, code };
-    seenRows.push(row);
     if (code && MODE !== 'again') {
       const box = await getDoc(`users/${uid}/inbox/${code}`);
       if (box && box.day === today) {
@@ -216,20 +173,17 @@ async function main() {
     }
     if (!hasMaterial(raw, mat)) {
       skipped.empty++;
-      row.empty = true;
       continue;
     }
     if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
     const used = new Set(mat.decks.map((d) => d.label));
-    targets.push({ row, uid, code, text: `${text}\n\n${factsText(act, mat)}`, focus: kyFocus(act), drop: mat.never.filter((l) => !used.has(l)) });
+    targets.push({ uid, code, text: `${text}\n\n${factsText(act, mat)}`, focus: kyFocus(act), drop: mat.never.filter((l) => !used.has(l)) });
   }
   const focusN = targets.filter((t) => t.focus).length;
   say(
     `- 前の日に使った人：${targets.length + skipped.already + skipped.empty}人（作る ${targets.length}人〔うち共テ中心 ${focusN}人〕／今日の案がもうある ${skipped.already}人／記録がまだない ${skipped.empty}人）`,
   );
   say(`- 作らない人：前の日に使っていない ${skipped.stale}人／「毎朝自動で受け取る」をオフ ${skipped.off}人`);
-
-  if (MODE === 'dry' && existsSync(REPORT_KEY)) await report(today, seenRows);
 
   const last = { day: today, made: 0, failed: 0, stopped: 0, targets: targets.length };
   if (!(LIMIT > 0)) {
@@ -283,7 +237,6 @@ async function main() {
         if (!code) {
           code = newCode((n) => randomBytes(n));
           await putCode(t.uid, code);
-          t.row.code = code;
           newCodes++;
         }
         await putDoc(`users/${t.uid}/inbox/${code}`, offer);
