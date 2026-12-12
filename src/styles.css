@@ -1567,6 +1567,39 @@ table.data th.num {
   font-variant-numeric: tabular-nums;
 }
 
+/* 管理 → 学習状況で名前を押すと開く、利用者1人の詳しい中身（src/pages/AdminUser.tsx） */
+.user-detail {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.user-detail h3 {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+
+.user-detail h3:first-child {
+  margin-top: 0;
+}
+
+.user-detail details {
+  margin: 4px 0;
+}
+
+.user-detail summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.detail-list {
+  margin: 4px 0;
+  padding-left: 1.2em;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .chips {
   display: flex;
   gap: 6px;
