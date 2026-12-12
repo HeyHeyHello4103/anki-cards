@@ -131,6 +131,14 @@ describe('記録から数えること（共テ中心か・使ったことのあ�
     expect(f).not.toContain('共通テスト過去問：物理');
     expect(core.factsText({ days: 0, q: 0, dai: 0 }, m)).toContain('方針：記録に合わせる');
   });
+  it('共テ側のまとめが古くても、共テの記録があれば使った教材に入れる', () => {
+    const m = core.usedMaterials({ ksum: { day: today, items: [{ l: '共テ 化学 2021 追試（設問別）', c: 1 }] }, kyEver: { days: 9, q: 352, dai: 0 } }, today, Date.now());
+    expect(core.hasMaterial('', m)).toBe(true);
+    const f = core.factsText({ days: 6, q: 352, dai: 0 }, m);
+    expect(f).toContain('共通テスト過去問演習（これまで 設問 352問・通し 0大問）');
+    expect(f).toContain('共テの候補（名前のまま書く）：共テ 化学 2021 追試（設問別）');
+    expect(core.usedMaterials({ kyEver: { days: 0, q: 0, dai: 0 } }, today, Date.now()).kyRec).toBeNull();
+  });
   it('教材が何もなく要約もない人には作らない', () => {
     const m = core.usedMaterials({}, today, Date.now());
     expect(core.factsText({ days: 0, q: 0, dai: 0 }, m)).toContain('- まだありません');

@@ -124,7 +124,9 @@ async function report(today, rows) {
     const day = await getDoc(`users/${r.uid}/today/${today}`);
     const [qDocs, tDocs] = await Promise.all([listDocs(`users/${r.uid}/kakomon_q`), listDocs(`users/${r.uid}/kakomon_t`)]);
     const act = kyActivity(qDocs.map((d) => d.data), tDocs.map((d) => d.data), today);
+    const ks = await getDoc(`users/${r.uid}/kakomon_home/sum`);
     out.push({
+      ks: ks ? { v: ks.v ?? null, day: ks.day ?? null, items: Array.isArray(ks.items) ? ks.items.length : -1, c: Array.isArray(ks.items) ? ks.items.filter((x) => x?.c).length : -1, cat: Array.isArray(ks.cat) ? ks.cat.length : -1 } : null,
       name,
       empty: !!r.empty,
       act,
@@ -200,8 +202,11 @@ async function main() {
       getDoc(`users/${uid}/home/goal`),
       getDoc(`users/${uid}/home/days`),
     ]);
-    const act = kyActivity(qDocs.map((d) => d.data), tDocs.map((d) => d.data), today);
-    const mat = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data) }, today, Date.now());
+    const qs = qDocs.map((d) => d.data);
+    const ts = tDocs.map((d) => d.data);
+    const act = kyActivity(qs, ts, today);
+    const kyEver = kyActivity(qs, ts, today, 3650);
+    const mat = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data), kyEver }, today, Date.now());
     const raw = digestText(digest);
     let text = raw ? dropUntriedKako(raw, mat.sets.map((x) => x.base)) : '';
     if (!digest?.home?.text) {

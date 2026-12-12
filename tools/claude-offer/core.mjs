@@ -177,7 +177,7 @@ export function kyFocus(a) {
  * mcard は users/{uid}/mcard/main、ksum は users/{uid}/kakomon_home/sum、sets は users/{uid}/kakoset の各文書。
  * never は一度も解いていない暗記カードの行の名前（案に出たら落とす）
  */
-export function usedMaterials({ reports = {}, mcard = null, ksum = null, sets = [] }, today, now) {
+export function usedMaterials({ reports = {}, mcard = null, ksum = null, sets = [], kyEver = null }, today, now) {
   const decks = [];
   const never = [];
   for (const { src, short } of CARD_SRC) {
@@ -215,7 +215,9 @@ export function usedMaterials({ reports = {}, mcard = null, ksum = null, sets = 
     const last = rec.flat().reduce((m, a) => (typeof a?.d === 'string' && a.d > m ? a.d : m), '');
     tried.push({ base: setBase(s.name), n: rec.length, last });
   }
-  return { decks, never, machigai, ky, kyCands, sets: tried };
+  // 共テの記録そのもの（kyActivity をこれまでの全部で数えたもの）。共テ側のまとめ（cat）が古い・ないときも、記録があれば使った教材に入れる
+  const kyRec = kyEver && kyEver.q + kyEver.dai > 0 ? { q: kyEver.q, dai: kyEver.dai } : null;
+  return { decks, never, machigai, ky, kyCands, kyRec, sets: tried };
 }
 
 /** 要約の「「＋ 追加」に出ている候補」から、一度も解いていない過去問セットの候補を外す（古い勉強ホームが書いた要約のため） */
@@ -275,7 +277,8 @@ export function factsText(act, m) {
   for (const d of m.decks) out.push(`- 暗記カード：${d.label}（最後に解いた日 ${d.lastDay}${d.left === null ? '' : `、今日の残り ${d.left}枚`}）`);
   if (m.machigai) out.push(`- まちがいカード（最後に解いた日 ${m.machigai.lastDay}、今日の復習 ${m.machigai.left}枚）`);
   for (const k of m.ky) out.push(`- 共通テスト過去問：${k.n}（解いた回 ${k.done}・途中 ${k.part} / ${k.total}回）`);
-  if (m.ky.length && m.kyCands.length) out.push(`  - 共テの候補（名前のまま書く）：${m.kyCands.join('、')}`);
+  if (!m.ky.length && m.kyRec) out.push(`- 共通テスト過去問演習（これまで 設問 ${m.kyRec.q}問・通し ${m.kyRec.dai}大問）`);
+  if ((m.ky.length || m.kyRec) && m.kyCands.length) out.push(`  - 共テの候補（名前のまま書く）：${m.kyCands.join('、')}`);
   for (const s of m.sets) out.push(`- 過去問セット：${s.base}（記録のある大問 ${s.n}${s.last ? `、最後に解いた日 ${s.last}` : ''}）`);
   if (out.length === n0) out.push('- まだありません');
   return out.join('\n');
@@ -283,7 +286,7 @@ export function factsText(act, m) {
 
 /** 案を作れるだけの記録があるか（要約か、使ったことのある教材がある） */
 export function hasMaterial(text, m) {
-  return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || m.sets.length > 0;
+  return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || !!m.kyRec || m.sets.length > 0;
 }
 
 /* ── Claude への頼み方と答えの整え方 ── */

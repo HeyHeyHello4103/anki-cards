@@ -91,7 +91,7 @@ curl "https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(d
 | `users/{uid}/home/goal` | 本人が書く長期の目標 `{ text, at }`（1000字まで） |
 | `users/{uid}/home/days` | 本人が切り替えた平日・休日 `{ k: { 'YYYY-MM-DD': 'w' \| 'h' }, at }`（自動と同じ日と過ぎた日は消します） |
 | `users/{uid}/home/offer` | 朝の案の合言葉 `code`、毎朝自動で受け取るか `auto`（なければオン。`false` のときだけオフ。docs/CLAUDE-OFFER.md） |
-| `users/{uid}/home/seen` | ログインした日 `{ day: 学習日, at }`（勉強ホームがログインを確かめたとき、学習日ごとに端末で1回。`src/lib/seen.ts`） |
+| `users/{uid}/home/seen` | ログインした日 `{ day: 学習日, at }`（勉強ホームがログインを確かめたとき、学習日ごとに端末で1回。`src/lib/seen.ts`。いっしょに `users/{uid}` に email・name を書く） |
 | `users/{uid}/inbox/{合言葉}` | 毎朝の Claude が書く今日の案：`{ day, items: 文字列の並び（優先度の順）, mins?: 目安の分の並び, note? }` |
 | `users/{uid}/digest/{合言葉}` | 毎朝の Claude が読む要約：`home: { day, at, text }`（勉強ホーム）、`kyotsu: { day, at, md }`（共通テスト過去問演習） |
 | `users/{uid}/kakomon_home/sum` | 共通テスト過去問演習が書く候補と今日の進み：`{ v, day, at, items: [{ k, l, u, n, t, c }] }`（k は `d:回のid`・`t:回のid`、c は候補なら1） |
