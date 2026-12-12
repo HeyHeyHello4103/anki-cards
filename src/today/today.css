@@ -550,6 +550,24 @@ button.today-mark {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 6px;
 }
+.today-kygroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.today-kytag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.today-years.is-ky {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+}
+.today-years.is-ky .today-year {
+  align-items: center;
+  text-align: center;
+  padding: 4px 6px;
+}
 .today-year {
   display: flex;
   flex-direction: column;

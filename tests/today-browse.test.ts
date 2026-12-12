@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
-import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead } from '../src/today/logic';
+import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead, kyYearGroups } from '../src/today/logic';
 
 /* 「＋ 追加」を共通テスト・二次試験・その他に分けて、科目と年度から選ぶ（本人の希望・2026-12-11） */
 
@@ -158,5 +158,28 @@ describe('その他：勉強ホームの教材を全部（本人の希望・2026
     ]);
     expect(appHref('listen')).toBe('./listen/');
     expect(appHref(undefined)).toBeUndefined();
+  });
+});
+
+describe('kyYearGroups', () => {
+  const mk = (e: string) => ({ l: e, e });
+  it('本試・追試・その他の順にまとめ、年度だけにする', () => {
+    const g = kyYearGroups([mk('2026 追試 地理総合，地理探究'), mk('2026 本試 地理総合，地理探究'), mk('2025 試作問題'), mk('2025 追試'), mk('2025 本試'), mk('2024 本試 地理B')]);
+    expect(g.map((x) => x.tag)).toEqual(['本試', '追試', '試作問題']);
+    expect(g[0].cells.map((c) => [c.year, c.sub])).toEqual([
+      ['2026', ''],
+      ['2025', ''],
+      ['2024', ''],
+    ]);
+    expect(g[1].cells.map((c) => c.year)).toEqual(['2026', '2025']);
+  });
+  it('同じまとまりに同じ年度が2つあるときだけ科目名を残す', () => {
+    const g = kyYearGroups([mk('2014 本試 数学Ⅰ・数学A'), mk('2014 本試 数学Ⅰ'), mk('2013 本試 数学Ⅰ・数学A')]);
+    expect(g[0].cells.map((c) => c.sub)).toEqual(['数学Ⅰ・数学A', '数学Ⅰ', '']);
+  });
+  it('形が違う名前はその他に名前ごと', () => {
+    const g = kyYearGroups([mk('サンプル'), mk('2020 本試 国語')]);
+    expect(g.map((x) => x.tag)).toEqual(['本試', 'その他']);
+    expect(g[1].cells[0].year).toBe('サンプル');
   });
 });
