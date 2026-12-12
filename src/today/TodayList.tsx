@@ -828,7 +828,7 @@ export function TodayList({ uid }: { uid: string }) {
                                   onClick={() => addEntries([kyotsuEntry(it)])}
                                 >
                                   <span>{year}</span>
-                                  <small>{[sub, it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''].filter(Boolean).join(' ・ ')}</small>
+                                  {sub && <small>{sub}</small>}
                                 </button>
                               ))}
                             </div>
