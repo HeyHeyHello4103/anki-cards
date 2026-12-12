@@ -220,16 +220,21 @@ export function usedMaterials({ reports = {}, mcard = null, ksum = null, sets = 
   return { decks, never, machigai, ky, kyCands, kyRec, sets: tried };
 }
 
-/** 要約の「「＋ 追加」に出ている候補」から、一度も解いていない過去問セットの候補を外す（古い勉強ホームが書いた要約のため） */
-export function dropUntriedKako(text, bases) {
+/**
+ * 要約の「「＋ 追加」に出ている候補」から、一度も解いていない過去問セットの候補（古い勉強ホームが書いた要約のため）と、
+ * 今日は出さない教材（block。offerKey のキー）の候補を外す
+ */
+export function dropUntriedKako(text, bases, block = []) {
   const out = [];
+  const blocked = new Set(block);
   let inCands = false;
   for (const line of text.split('\n')) {
     if (line.startsWith('#')) inCands = line.includes('「＋ 追加」に出ている候補');
     else if (!line.trim()) inCands = false;
-    else if (inCands && line.startsWith('- ') && !line.startsWith('- 共テ ') && line !== '- なし') {
+    else if (inCands && line.startsWith('- ') && line !== '- なし') {
       const t = line.slice(2);
-      if (!bases.some((b) => t.startsWith(b + ' '))) continue;
+      if (blocked.has(offerKey(t))) continue;
+      if (!t.startsWith('共テ ') && !bases.some((b) => t.startsWith(b + ' '))) continue;
     }
     out.push(line);
   }
@@ -284,6 +289,92 @@ export function factsText(act, m) {
   return out.join('\n');
 }
 
+/* ── 案への返事（○×）を次の案に効かせる（2026-12-12、本人の希望「ずっと×でやりつづけてたらそれは出す頻度減らしたり、それでもずっとなら出さないようにする」） ── */
+
+/** 返事を見る日数（この日数より前の返事は忘れる） */
+export const REPLY_DAYS = 28;
+/** 続けて×がこの回数になったら、×の回数と同じ日数だけ間をあける（2回なら1日おき） */
+export const REST_FROM = 2;
+/** 続けて×がこの回数になったら出さない（返事を見る日数の間） */
+export const STOP_AT = 5;
+
+/**
+ * 同じ教材とみなすためのキー。年度（4けた）と「本試・追試」を落とす。
+ * 「東大 物理 2015」と「東大 物理 2016」、「共テ 物理 2020 本試（設問別）」と「共テ 物理 2021 追試（設問別）」は同じキーになる
+ */
+export function offerKey(t) {
+  return String(t)
+    .replace(/\d{4}/g, ' ')
+    .replace(/本試|追試/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+（/g, '（')
+    .trim();
+}
+
+const dayGap = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * 前の日までの返事を教材ごとにまとめる。days は [{ day, off }]（users/{uid}/today/{day} の off：sig＝その日の案（1行目は日付、2行目から項目）、took＝○にした項目、fix＝決めた）。
+ * 決めた日だけ数える（開かなかった日は数えない）。返すのはキーごとの { label: いちばん新しい名前, offered: 出した日数, took: ○の日数, streak: いちばん新しい返事から続けて×の日数, last: 最後に出した日 }
+ */
+export function replyStats(days, today) {
+  const since = addDays(today, -REPLY_DAYS);
+  const map = new Map();
+  const list = days.filter((d) => d && typeof d.day === 'string' && d.day >= since && d.day < today).sort((a, b) => (a.day < b.day ? -1 : 1));
+  for (const { day, off } of list) {
+    if (!off || off.fix !== true || typeof off.sig !== 'string') continue;
+    const items = off.sig.split('\n').slice(1).map((t) => t.trim()).filter(Boolean);
+    if (!items.length) continue;
+    const took = new Set(Array.isArray(off.took) ? off.took : []);
+    const byKey = new Map();
+    for (const t of items) {
+      const k = offerKey(t);
+      const cur = byKey.get(k) ?? { label: t, yes: false };
+      cur.label = t;
+      if (took.has(t)) cur.yes = true;
+      byKey.set(k, cur);
+    }
+    for (const [k, v] of byKey) {
+      const st = map.get(k) ?? { label: v.label, offered: 0, took: 0, streak: 0, last: '' };
+      st.label = v.label;
+      st.offered++;
+      st.last = day;
+      if (v.yes) {
+        st.took++;
+        st.streak = 0;
+      } else st.streak++;
+      map.set(k, st);
+    }
+  }
+  return map;
+}
+
+/**
+ * 今日出さない教材のキー。続けて×が STOP_AT 回以上なら出さない（stop）。
+ * REST_FROM 回以上なら、最後に出した日から×の回数と同じ日数たつまで出さない（rest。2回なら1日おき、3回なら2日あける）
+ */
+export function blockedKeys(stats, today) {
+  const stop = [];
+  const rest = [];
+  for (const [k, st] of stats) {
+    if (st.streak >= STOP_AT) stop.push(k);
+    else if (st.streak >= REST_FROM && dayGap(st.last, today) < st.streak) rest.push(k);
+  }
+  return { stop, rest };
+}
+
+/** Claude に渡す「案への返事」の節。出さないものと、出した回数の多い順に○×の数（多すぎるときは先頭だけ） */
+export function replyText(stats, blocked, max = 20) {
+  if (!stats.size) return '';
+  const name = (k) => stats.get(k)?.label ?? k;
+  const out = [`## 案への本人の返事（直近${REPLY_DAYS}日。○ 選んだ・× 外した。年度や本試・追試の違いは同じ教材として数える）`, ''];
+  if (blocked.stop.length) out.push(`- 今日は出さない（続けて${STOP_AT}回以上×）：${blocked.stop.map(name).join('、')}`);
+  if (blocked.rest.length) out.push(`- 今日は出さない（×が続いたので間をあけている）：${blocked.rest.map(name).join('、')}`);
+  const rows = [...stats.values()].sort((a, b) => b.offered - a.offered || (a.last < b.last ? 1 : -1)).slice(0, max);
+  for (const st of rows) out.push(`- ${st.label}：○${st.took} ×${st.offered - st.took}${st.streak >= 2 ? `（続けて×${st.streak}回）` : ''}`);
+  return out.join('\n');
+}
+
 /** 案を作れるだけの記録があるか（要約か、使ったことのある教材がある） */
 export function hasMaterial(text, m) {
   return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || !!m.kyRec || m.sets.length > 0;
@@ -306,6 +397,7 @@ export const SYSTEM = [
   '- 要約の「「＋ 追加」に出ている候補」にある名前は、一字も変えずにそのまま書く（そうすると記録から自動で済みが付く）。',
   '- 共通テスト過去問の回と解き直し（「共テ」で始まり「（設問別）」「（大問別）」「（通し）」「（解き直し）」で終わる候補の名前）は、時間で区切らず中身で選ぶ。候補の名前をそのまま書き、minutes は 0 にする。共テの解き直しは、自由な文で書かず、候補の「共テ 科目（解き直し）」を使う。本人がその日に使える時間を入れると、それに見合う大問数・問題数が出る。ほかの項目の目安の合計は、共テの項目1つにつき1時間ほど残して上限に収める。',
   '- 今日やることにすでに入っていて済んでいない項目は、重ねて出さない。',
+  '- 「案への本人の返事」の「今日は出さない」にある項目は、年度や本試・追試を変えても入れない（同じ教材・同じ科目の同じ解き方）。○をよく選ぶ教材を優先し、×が多い教材は減らす。',
   '- 記録から読み取れないこと（体調・予定など）は決めつけない。',
   '- note には、今日の進め方のひとことを80字以内で書く。',
 ].join('\n');
@@ -357,12 +449,13 @@ export const KY_RESERVE = 60;
  * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
  * cap（分）を渡すと、目安の合計がそれを超える項目は並びの順に落とす（先頭の1つは残す）。
  * 共通テストの回（KY_LABEL）は目安を 0 にし、上限の計算では1つ KY_RESERVE 分と見込む（本人が入れる時間の分を残す）。
- * drop に入っている名前（一度も解いていない暗記カードの行など）は落とす。
+ * drop に入っている名前（一度も解いていない暗記カードの行など）と、block に入っているキー（offerKey。×が続いて今日は出さない教材）の項目は落とす。
  * 古い形（items が文字列の並び）も受ける
  */
-export function cleanOffer(raw, today, cap = Infinity, drop = []) {
+export function cleanOffer(raw, today, cap = Infinity, drop = [], block = []) {
   if (!raw || !Array.isArray(raw.items)) return null;
   const bad = new Set(drop);
+  const blocked = new Set(block);
   const seen = new Set();
   const items = [];
   const mins = [];
@@ -371,7 +464,7 @@ export function cleanOffer(raw, today, cap = Infinity, drop = []) {
     const text = typeof it === 'string' ? it : it && typeof it.text === 'string' ? it.text : null;
     if (text === null) continue;
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!t || seen.has(t) || bad.has(t)) continue;
+    if (!t || seen.has(t) || bad.has(t) || blocked.has(offerKey(t))) continue;
     const ky = KY_LABEL.test(t);
     const r = !ky && it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
     const m = r > 0 ? Math.min(r, 480) : 0;

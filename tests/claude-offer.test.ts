@@ -285,3 +285,58 @@ describe('共通テストの回は目安を付けない（本人が時間を入�
     expect(core.SYSTEM).toContain('minutes は 0');
   });
 });
+
+describe('案への返事（○×）を次の案に効かせる（2026-12-12「ずっと×なら頻度を減らし、それでもずっとなら出さない」）', () => {
+  const off = (day: string, items: string[], took: string[], fix = true) => ({ day, off: { sig: [day, ...items].join('\n'), took, skip: took.length === 0, fix } });
+  const days = [
+    off('2026-11-01', ['東大 物理 2014'], ['東大 物理 2014']),
+    off('2026-12-13', ['東大 物理 2015', '和文英訳 鉄壁 英和'], ['和文英訳 鉄壁 英和']),
+    off('2026-12-14', ['東大 物理 2016', '和文英訳 鉄壁 英和'], []),
+    off('2026-12-15', ['東大 物理 2016'], ['東大 物理 2016'], false),
+    off('2026-12-16', ['東大 物理 2016'], []),
+    off('2026-12-17', ['東大 物理 2016', '共テ 物理 2020 本試（設問別）'], ['共テ 物理 2020 本試（設問別）']),
+    off('2026-12-18', ['東大 物理 2016', '共テ 物理 2021 追試（設問別）', '地理 統計の指標'], []),
+    off('2026-12-19', ['東大 物理 2017', '地理 統計の指標'], []),
+    { day: '2026-12-19x', off: null },
+  ];
+  it('同じ教材のキー：年度と本試・追試を落とす', () => {
+    expect(core.offerKey('東大 物理 2015')).toBe('東大 物理');
+    expect(core.offerKey('共テ 物理 2020 本試（設問別）')).toBe('共テ 物理（設問別）');
+    expect(core.offerKey('共テ 2024 追試 国語（大問別）')).toBe('共テ 国語（大問別）');
+    expect(core.offerKey('共テ 2026 本試 国語（通し）')).toBe('共テ 国語（通し）');
+    expect(core.offerKey('和文英訳 鉄壁 英和')).toBe('和文英訳 鉄壁 英和');
+  });
+  it('決めた日だけ、直近4週間の返事を教材ごとに数える（○で続けての×は0に戻る）', () => {
+    const st = core.replyStats(days, '2026-12-20');
+    expect(st.get('東大 物理')).toEqual({ label: '東大 物理 2017', offered: 6, took: 0, streak: 6, last: '2026-12-19' });
+    expect(st.get('和文英訳 鉄壁 英和')).toMatchObject({ offered: 2, took: 1, streak: 1 });
+    expect(st.get('共テ 物理（設問別）')).toMatchObject({ offered: 2, took: 1, streak: 1 });
+    expect(st.get('地理 統計の指標')).toMatchObject({ offered: 2, took: 0, streak: 2, last: '2026-12-19' });
+    expect(core.replyStats(days, '2026-12-14').get('東大 物理')).toMatchObject({ offered: 1, took: 0, streak: 1 });
+  });
+  it('続けて×が5回で出さない。2回からは×の回数と同じ日数だけ間をあける', () => {
+    const b = core.blockedKeys(core.replyStats(days, '2026-12-20'), '2026-12-20');
+    expect(b.stop).toEqual(['東大 物理']);
+    expect(b.rest).toEqual(['地理 統計の指標']);
+    // 2日たてば、間をあけた分はまた出せる
+    expect(core.blockedKeys(core.replyStats(days, '2026-12-21'), '2026-12-21').rest).toEqual([]);
+  });
+  it('頼み方に返事の節を付け、答えからも落とす', () => {
+    const st = core.replyStats(days, '2026-12-20');
+    const b = core.blockedKeys(st, '2026-12-20');
+    const t = core.replyText(st, b);
+    expect(t).toContain('今日は出さない（続けて5回以上×）：東大 物理 2017');
+    expect(t).toContain('今日は出さない（×が続いたので間をあけている）：地理 統計の指標');
+    expect(t).toContain('- 和文英訳 鉄壁 英和：○1 ×1');
+    expect(core.replyText(new Map(), { stop: [], rest: [] })).toBe('');
+    const r = cleanOffer({ items: [{ text: '東大 物理 2018', minutes: 60 }, { text: '地理 統計の指標', minutes: 20 }, { text: '和文英訳 鉄壁 英和', minutes: 30 }] }, '2026-12-20', 480, [], [...b.stop, ...b.rest]);
+    expect(r.items).toEqual(['和文英訳 鉄壁 英和']);
+    expect(core.SYSTEM).toContain('「今日は出さない」');
+  });
+  it('要約の候補からも、今日は出さない教材を外す', () => {
+    const text = ['## 「＋ 追加」に出ている候補（…）', '- 東大 物理 2018', '- 共テ 物理 2022 本試（設問別）', '- 共テ 化学 2022 本試（設問別）', '', '- 東大 物理 2018（今日やることの行）'].join('\n');
+    const out = core.dropUntriedKako(text, ['東大 物理'], ['東大 物理', '共テ 物理（設問別）']);
+    expect(out.split('\n').slice(0, 2)).toEqual(['## 「＋ 追加」に出ている候補（…）', '- 共テ 化学 2022 本試（設問別）']);
+    expect(out).toContain('- 東大 物理 2018（今日やることの行）');
+  });
+});

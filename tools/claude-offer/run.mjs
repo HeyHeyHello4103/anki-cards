@@ -16,6 +16,7 @@ import {
   SYSTEM,
   CARD_SRC,
   addDays,
+  blockedKeys,
   cleanOffer,
   DAY_CAP,
   dayKind,
@@ -32,6 +33,8 @@ import {
   leftPercent,
   newCode,
   periodKey,
+  replyStats,
+  replyText,
   startUsage,
   studyDay,
   toFields,
@@ -122,6 +125,7 @@ async function main() {
   const targets = [];
   const skipped = { off: 0, stale: 0, already: 0, empty: 0 };
   let newCodes = 0;
+  let restN = 0; // ×が続いて今日は出さない教材がある人
   for (const { uid, data: user } of await listUsers()) {
     const offer = await getDoc(`users/${uid}/home/offer`);
     if (!wantsOffer(offer)) {
@@ -151,24 +155,29 @@ async function main() {
       }
     }
     // 記録から数える（共テの直近の進み具合と、使ったことのある教材）
-    const [mcard, sets, qDocs, tDocs, goal, days] = await Promise.all([
+    const [mcard, sets, qDocs, tDocs, goal, days, lists] = await Promise.all([
       getDoc(`users/${uid}/mcard/main`),
       listDocs(`users/${uid}/kakoset`),
       listDocs(`users/${uid}/kakomon_q`),
       listDocs(`users/${uid}/kakomon_t`),
       getDoc(`users/${uid}/home/goal`),
       getDoc(`users/${uid}/home/days`),
+      listDocs(`users/${uid}/today`),
     ]);
+    // 前の日までの案への返事（○×）。×が続いた教材は間をあけ、さらに続けば出さない
+    const replies = replyStats(lists.map((d) => ({ day: d.id, off: d.data?.off })), today);
+    const blocked = blockedKeys(replies, today);
     const qs = qDocs.map((d) => d.data);
     const ts = tDocs.map((d) => d.data);
     const act = kyActivity(qs, ts, today);
     const kyEver = kyActivity(qs, ts, today, 3650);
     const mat = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data), kyEver }, today, Date.now());
+    const block = [...blocked.stop, ...blocked.rest];
     const raw = digestText(digest);
-    let text = raw ? dropUntriedKako(raw, mat.sets.map((x) => x.base)) : '';
+    let text = raw ? dropUntriedKako(raw, mat.sets.map((x) => x.base), block) : '';
     if (!digest?.home?.text) {
       const snap = prev && Array.isArray(prev.snap) ? { day: yesterday, rows: prev.snap } : null;
-      const fb = fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum });
+      const fb = dropUntriedKako(fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum }), [], block);
       text = text ? `${fb}\n\n${text}` : fb;
     }
     if (!hasMaterial(raw, mat)) {
@@ -177,13 +186,23 @@ async function main() {
     }
     if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
     const used = new Set(mat.decks.map((d) => d.label));
-    targets.push({ uid, code, text: `${text}\n\n${factsText(act, mat)}`, focus: kyFocus(act), drop: mat.never.filter((l) => !used.has(l)) });
+    const reply = replyText(replies, blocked);
+    targets.push({
+      uid,
+      code,
+      text: `${text}\n\n${factsText(act, mat)}${reply ? `\n\n${reply}` : ''}`,
+      focus: kyFocus(act),
+      drop: mat.never.filter((l) => !used.has(l)),
+      block,
+    });
+    if (blocked.stop.length || blocked.rest.length) restN++;
   }
   const focusN = targets.filter((t) => t.focus).length;
   say(
     `- 前の日に使った人：${targets.length + skipped.already + skipped.empty}人（作る ${targets.length}人〔うち共テ中心 ${focusN}人〕／今日の案がもうある ${skipped.already}人／記録がまだない ${skipped.empty}人）`,
   );
   say(`- 作らない人：前の日に使っていない ${skipped.stale}人／「毎朝自動で受け取る」をオフ ${skipped.off}人`);
+  if (restN) say(`- ×が続いた教材を今日は出さない人：${restN}人`);
 
   const last = { day: today, made: 0, failed: 0, stopped: 0, targets: targets.length };
   if (!(LIMIT > 0)) {
@@ -230,7 +249,7 @@ async function main() {
       usage.used += usedTokens(res.usage);
       usage.calls++;
       const text = res.content.find((b) => b.type === 'text')?.text;
-      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)], t.drop) : null;
+      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)], t.drop, t.block) : null;
       if (offer) {
         // 宛先（合言葉）がまだない人は、ここで作る（勉強ホームはそれを読んで案を出し、次からは要約も書く）
         let code = t.code;
