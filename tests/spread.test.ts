@@ -115,3 +115,84 @@ describe('Fの確認（fixRec・fixDue）', () => {
     expect(r.fx).toBe(1);
   });
 });
+
+// すでに決まっている復習の日をならす（applySpreadFix。1回だけ）
+const NEAR_CONST = pick(/const NEAR_SPREAD_UPTO = [^\n]*\n[^\n]*\n/);
+const HELPERS = pick(/const idHash = [^\n]*\nconst recId = [^\n]*\nfunction moveRec\(st, due\)\{[^\n]*\}/);
+const APPLY = pick(/function applySpreadFix\(now\)\{[\s\S]*?\n\}/);
+function setupFix(SRS: Record<string, Rec>, cards: { id: string; _t?: boolean; ss?: string[] }[]) {
+  const env = {
+    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] }],
+    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, SPREAD_MIN_IV: 7,
+    sensesOf: (c: { ss?: string[] }) => c.ss || [], senseKey: (c: { id: string }, i: number) => c.id + '~s' + i,
+  };
+  const fn = new Function(...Object.keys(env),
+    FIX_CONST + '\n' + FIX_DUE + '\n' + NEAR_CONST + HELPERS + '\n' + APPLY + '\nreturn { applySpreadFix, fixDue, idHash };');
+  return fn(...Object.values(env)) as {
+    applySpreadFix: (now: number) => boolean; fixDue: (id: string, now: number) => number; idHash: (id: string) => number;
+  };
+}
+const AT_1212 = new Date(2026, 11, 12, 11, 0).getTime();
+const md = (m: number, d: number) => new Date(m >= 12 ? 2026 : 2027, m - 1, d).getTime();
+
+describe('applySpreadFix（すでに決まっている日をならす）', () => {
+  it('Fを押した×歴なしの記録は、2/11〜2/21 から今の確認期間（2/1〜2/20）の id で決まる日へ。×歴あり・F以外は動かさない', () => {
+    const SRS: Record<string, Rec> = {
+      'tp-1': { due: md(2, 15), iv: 60, fx: 1, lapses: 0 },
+      'tp-2': { due: md(2, 15), iv: 60, fx: 1, lapses: 1 },
+      'tp-3': { due: md(2, 15), iv: 60, lapses: 0 },
+      'w-1~cz': { due: md(2, 21), iv: 70, fx: 1, lapses: 0 },
+    };
+    const { applySpreadFix, fixDue } = setupFix(SRS, []);
+    expect(applySpreadFix(AT_1212)).toBe(true);
+    const n1 = fixDue('tp-1', AT_1212);
+    expect(SRS['tp-1'].due).toBe(n1);
+    expect(n1).toBeGreaterThanOrEqual(md(2, 1));
+    expect(n1).toBeLessThanOrEqual(md(2, 20));
+    expect(SRS['tp-1'].iv).toBe(60 + Math.round((n1 - md(2, 15)) / DAY));
+    expect(SRS['tp-2'].due).toBe(md(2, 15));
+    expect(SRS['tp-3'].due).toBe(md(2, 15));
+    expect(SRS['w-1~cz'].due).toBe(fixDue('w-1', AT_1212));
+    expect(applySpreadFix(AT_1212)).toBe(false);   // 2回目は何もしない
+  });
+
+  it('12/14 までに来る鉄壁の間隔7日以上の確認は 12/16〜12/22 の id で決まる日へ。翌日・3日後、F、今日解いた分、12/15 以降の分は動かさない', () => {
+    const SRS: Record<string, Rec> = {
+      'tp-a': { due: md(12, 13), iv: 7, last: md(12, 6) },
+      'tp-b': { due: md(12, 13), iv: 3, last: md(12, 10) },
+      'tp-c': { due: md(12, 14), iv: 9, fx: 1, last: md(12, 5) },
+      'tp-d': { due: md(12, 14), iv: 7, last: AT_1212 - 1000 },
+      'tp-e': { due: md(12, 15), iv: 7, last: md(12, 8) },
+    };
+    const cards = ['tp-a', 'tp-b', 'tp-c', 'tp-d', 'tp-e'].map(id => ({ id, _t: true }));
+    const { applySpreadFix, idHash } = setupFix(SRS, cards);
+    expect(applySpreadFix(AT_1212)).toBe(true);
+    const want = md(12, 16 + (idHash('tp-a') % 7));
+    expect(SRS['tp-a'].due).toBe(want);
+    expect(SRS['tp-a'].iv).toBe(7 + Math.round((want - md(12, 13)) / DAY));
+    expect(SRS['tp-b'].due).toBe(md(12, 13));
+    expect(SRS['tp-c'].due).toBe(md(12, 14));
+    expect(SRS['tp-d'].due).toBe(md(12, 14));
+    expect(SRS['tp-e'].due).toBe(md(12, 15));
+    expect(applySpreadFix(AT_1212)).toBe(false);
+  });
+
+  it('意味が2つ以上のカードは、意味ごとの記録も同じ日に動かす', () => {
+    const SRS: Record<string, Rec> = {
+      'tp-m': { due: md(12, 13), iv: 7, last: md(12, 6) },
+      'tp-m~s0': { due: md(12, 13), iv: 7 },
+      'tp-m~s1': { due: md(12, 20), iv: 14 },
+    };
+    const { applySpreadFix } = setupFix(SRS, [{ id: 'tp-m', _t: true, ss: ['a', 'b'] }]);
+    applySpreadFix(AT_1212);
+    expect(SRS['tp-m~s0'].due).toBe(SRS['tp-m'].due);
+    expect(SRS['tp-m~s1'].due).toBe(md(12, 20));
+  });
+
+  it('12/15 からは直近の分は動かさない', () => {
+    const SRS: Record<string, Rec> = { 'tp-a': { due: md(12, 14), iv: 7, last: md(12, 7) } };
+    const { applySpreadFix } = setupFix(SRS, [{ id: 'tp-a', _t: true }]);
+    expect(applySpreadFix(new Date(2026, 11, 15, 8, 0).getTime())).toBe(false);
+    expect(SRS['tp-a'].due).toBe(md(12, 14));
+  });
+});

@@ -432,6 +432,43 @@ function fixRec(c, prev, now){
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
   return lapses ? spreadRec(c, rec, now) : rec;
 }
+/* すでに決まっている復習の日をならす（1回だけ。本人の希望・2026-12-11「すでにきまってるやつはならせんの？」）。
+   (1) Fを押した、忘れたことのない記録で、前の確認期間（2/11〜2/21）に入っているものを、今の確認期間（fixDue。2/1〜2/20）に置き直す。
+   (2) 12/14 までに来る鉄壁の確認のうち、間隔7日以上でFを押していないもの（初見○の1週間後の確認など）を、12/16〜12/22 に分けて置く。
+       苦手語の翌日・3日後の確認（間隔7日未満）と、今日もう解いたカードは動かさない。12/15 からは何もしない。
+   どちらも置く日はカードの id だけで決まるので、どの端末で開いても同じ結果になる（端末どうしで記録がぶつからない）。
+   間隔（iv）は動かした日数だけ足す */
+const NEAR_SPREAD_UPTO = new Date(2026, 11, 14).getTime(), NEAR_SPREAD_UNTIL = new Date(2026, 11, 15).getTime();
+const NEAR_SPREAD_FROM = new Date(2026, 11, 16).getTime(), NEAR_SPREAD_DAYS = 7;   // 12/16〜12/22
+const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const recId = k => k.replace(/(~s\d+|~cz|~r1>je|~r1|>je)$/, "");
+function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+function applySpreadFix(now){
+  now = now || Date.now();
+  let changed = false;
+  const fy = new Date(fixDue("", now)).getFullYear();
+  const oldFrom = new Date(fy, 1, 11).getTime(), oldTo = new Date(fy, 1, 22).getTime();
+  for (const k in SRS) {
+    const st = SRS[k];
+    if (!st || !st.fx || st.lapses || !st.due) continue;
+    const d = startOfDay(st.due); if (d < oldFrom || d >= oldTo) continue;
+    const nd = fixDue(recId(k), now); if (nd === d) continue;
+    SRS[k] = moveRec(st, nd); changed = true;
+  }
+  if (now >= NEAR_SPREAD_UNTIL) return changed;
+  const today = startOfDay(now);
+  DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach(c => {
+    const k = sk(c), st = SRS[k];
+    if (!st || st.fx || !(st.iv >= SPREAD_MIN_IV) || !st.due || startOfDay(st.due) > NEAR_SPREAD_UPTO || (st.last || 0) >= today) return;
+    const nd = startOfDay(NEAR_SPREAD_FROM + (idHash(c.id) % NEAR_SPREAD_DAYS) * DAY + DAY / 2);
+    SRS[k] = moveRec(st, nd); changed = true;
+    sensesOf(c).forEach((t, i) => {   // 意味ごとの記録も同じ日に
+      const s = SRS[senseKey(c, i)];
+      if (s && !s.fx && s.due && startOfDay(s.due) <= NEAR_SPREAD_UPTO) SRS[senseKey(c, i)] = moveRec(s, nd);
+    });
+  }));
+  return changed;
+}
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -584,6 +621,7 @@ function mergeRemote(snap, isShard){
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
   if (changed && fixJukuKnown()) changed = true;
   if (changed && applyTangoSolid()) changed = true;
+  if (changed && applySpreadFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
 }
@@ -1476,7 +1514,7 @@ buildQueue(); render();
         });
       }
     } catch(e) {}   // 追加分が読めなくても、鉄壁の単語カードはそのまま使える
-    if (applyTangoSolid()) saveAll();
+    if (applyTangoSolid() | applySpreadFix()) saveAll();   // どちらも必ず実行する（| は両方を評価する）
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }
   if (!flipped && mode !== "list") render(); else drawDecks();
