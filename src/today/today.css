@@ -561,12 +561,20 @@ button.today-mark {
   color: var(--text-2);
 }
 .today-years.is-ky {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fill, 64px);
 }
 .today-years.is-ky .today-year {
   align-items: center;
   text-align: center;
-  padding: 4px 6px;
+  min-height: 38px;
+  padding: 4px;
+}
+.today-years.is-ky .today-year small {
+  min-height: 0;
+  line-height: 1.2;
+}
+.today-years.is-ky .today-year:disabled {
+  opacity: 0.35;
 }
 .today-year {
   display: flex;
