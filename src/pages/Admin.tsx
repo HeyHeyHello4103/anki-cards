@@ -19,6 +19,7 @@ import { useData } from '../lib/store';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
 import { AdminEdit } from './AdminEdit';
 import { OldCardsPanel } from './AdminOld';
+import { UserDetail } from './AdminUser';
 import { newInviteCode } from '../lib/invite';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
@@ -599,6 +600,7 @@ function Progress() {
   const [rows, setRows] = useState<ProgressRow[] | null>(null);
   const [members, setMembers] = useState<Record<string, MemberDoc>>({});
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = async () => {
     setError(null);
@@ -656,7 +658,9 @@ function Progress() {
           active.map((r) => (
             <div className="user-card" key={r.uid}>
               <div className="row">
-                <b>{r.label}</b>
+                <button className="link-btn" aria-expanded={open === r.uid} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
+                  <b>{r.label}</b> <span className="small muted">{open === r.uid ? '▲ 閉じる' : '▼ 詳しく'}</span>
+                </button>
                 {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
               </div>
               <div className="user-stats">
@@ -676,11 +680,12 @@ function Progress() {
                   毎朝の案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
                 </span>
               </div>
+              {open === r.uid && <UserDetail uid={r.uid} today={dayKey(now)} />}
             </div>
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。1日の区切りは朝4時です。
+          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。1日の区切りは朝4時です。
         </p>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
