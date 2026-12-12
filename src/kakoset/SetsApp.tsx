@@ -8,7 +8,7 @@ import { SaveNote } from '../components/SaveNote';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
-import { inline, panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
+import { panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
 import { InkArea, InkTools, useInk } from './Ink';
@@ -105,10 +105,6 @@ function report(p: Promise<unknown>) {
 }
 
 const Spinner = () => <div className="spinner" aria-label="読み込み中" />;
-
-function Tex({ text, as: As = 'span', className }: { text: string; as?: 'span' | 'div' | 'h1' | 'h2'; className?: string }) {
-  return <As className={className} dangerouslySetInnerHTML={{ __html: inline(text) }} />;
-}
 
 const itemName = (it: Item) => `${it.u} ${it.y} ${it.lab}`;
 const ratioClass = (p: number, full: number) => (p >= full * 0.8 ? 'hi' : p >= full * WEAK_RATIO ? 'mid' : 'lo');
@@ -525,7 +521,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                           }}
                         />
                         <span>
-                          <span className="ks-name">{itemName(it)}</span> <Tex text={it.t} />
+                          <span className="ks-name">{itemName(it)}</span>
                           {!it.sol && <span className="ks-tag">解答なし</span>}
                           {!it.an && <span className="ks-tag">分析なし</span>}
                         </span>
@@ -639,13 +635,13 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
           {sugg.map((g) => (
             <div key={g.from.id} className="panel ks-sugg-group">
               <div className="ks-sugg-from">
-                <span className="ks-name">{itemName(g.from)}</span> <Tex text={g.from.t} />
+                <span className="ks-name">{itemName(g.from)}</span>
               </div>
               <ul className="ks-list">
                 {g.list.map(({ it, inSet, solved }) => (
                   <li key={it.id} className="row ks-sugg-row">
                     <span className="ks-sugg-t">
-                      <span className="ks-name">{itemName(it)}</span> <Tex text={it.t} />
+                      <span className="ks-name">{itemName(it)}</span>
                       {solved ? <span className="ks-tag">解いた</span> : inSet && <span className="ks-tag">セットにある</span>}
                     </span>
                     {inSet ? (
@@ -998,8 +994,8 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     <div className="stack">
       {back}
       <header className="ks-ph">
-        <div className="ks-name">{itemName(it)}</div>
-        <Tex as="h1" className="ks-h1 ks-pt" text={it.t} />
+        {/* 問題の題名（羅針盤の「内容」。例：コンデンサーと交流）は出さない（本人の希望・2026-12-12「過去問セットは題名いらない」） */}
+        <h1 className="ks-h1 ks-pt">{itemName(it)}</h1>
         {entry?.source && <p className="small muted ks-src">{entry.source}</p>}
       </header>
 
