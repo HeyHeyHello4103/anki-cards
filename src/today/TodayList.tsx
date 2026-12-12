@@ -35,7 +35,7 @@ import {
   FREE_SUBJ,
   APPS,
   appHref,
-  yearHead,
+  kyYearGroups,
   kyotsuEntry,
   kyotsuState,
   daiText,
@@ -814,14 +814,26 @@ export function TodayList({ uid }: { uid: string }) {
                             </span>
                           )}
                         </div>
-                        <div className="today-years">
-                          {kyModeCur?.list.map((it) => (
-                            <button key={it.k} type="button" className={'today-year' + (it.w === 2 ? ' done' : '')} disabled={it.have} onClick={() => addEntries([kyotsuEntry(it)])}>
-                              <span>{yearHead(it.e ?? it.l)[0]}</span>
-                              <small>{[yearHead(it.e ?? it.l)[1], it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''].filter(Boolean).join(' ・ ')}</small>
-                            </button>
-                          ))}
-                        </div>
+                        {kyYearGroups(kyModeCur?.list ?? []).map((grp) => (
+                          <div key={grp.tag} className="today-kygroup">
+                            <span className="today-kytag">{grp.tag}</span>
+                            <div className="today-years is-ky">
+                              {grp.cells.map(({ it, year, sub }) => (
+                                <button
+                                  key={it.k}
+                                  type="button"
+                                  className={'today-year' + (it.w === 2 ? ' done' : '')}
+                                  disabled={it.have}
+                                  aria-label={[it.e ?? it.l, it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''].filter(Boolean).join(' ・ ')}
+                                  onClick={() => addEntries([kyotsuEntry(it)])}
+                                >
+                                  <span>{year}</span>
+                                  <small>{[sub, it.have ? '入っています' : it.c ? '次の回' : it.w === 2 ? '解いた' : it.w === 1 ? '途中' : ''].filter(Boolean).join(' ・ ')}</small>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
                       </>
                     )}
                   </>

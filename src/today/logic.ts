@@ -866,3 +866,30 @@ export function yearHead(e: string): [string, string] {
   const m = /^(\d{4}\s*\S+)\s+(.+)$/.exec(e.trim());
   return m ? [m[1], m[2]] : [e, ''];
 }
+
+/**
+ * 共テの「年度から選ぶ」を、本試・追試ごとのまとまりに（本人の希望・2026-12-12「本試追試の並びにして」「科目名いらないから年度だけでいい」）。
+ * 名前「2019 本試 地理B」を年度・試験・科目に分け、本試 → 追試 → それ以外（試作問題など、出てきた順）に並べる。各まとまりの中は元の順（新しい年度から）。
+ * ボタンは年度だけ。同じまとまりに同じ年度が2つ以上あるときだけ、見分けるために科目名を sub に入れる。形が違う名前はその他のまとまりに名前ごと出す
+ */
+export type KyYearCell<T> = { it: T; year: string; sub: string };
+export function kyYearGroups<T extends { e?: string; l: string }>(list: T[]): { tag: string; cells: KyYearCell<T>[] }[] {
+  const groups = new Map<string, KyYearCell<T>[]>();
+  for (const it of list) {
+    const name = (it.e ?? it.l).trim();
+    const m = /^(\d{4})\s*(\S+)(?:\s+(.+))?$/.exec(name);
+    const tag = m ? m[2] : 'その他';
+    const cell: KyYearCell<T> = m ? { it, year: m[1], sub: m[3] ?? '' } : { it, year: name, sub: '' };
+    const g = groups.get(tag);
+    if (g) g.push(cell);
+    else groups.set(tag, [cell]);
+  }
+  const rank = (t: string) => (t === '本試' ? 0 : t === '追試' ? 1 : t === 'その他' ? 3 : 2);
+  return [...groups]
+    .map(([tag, cells]) => {
+      const n = new Map<string, number>();
+      for (const c of cells) n.set(c.year, (n.get(c.year) ?? 0) + 1);
+      return { tag, cells: cells.map((c) => (tag !== 'その他' && (n.get(c.year) ?? 0) < 2 ? { ...c, sub: '' } : c)) };
+    })
+    .sort((a, b) => rank(a.tag) - rank(b.tag));
+}
