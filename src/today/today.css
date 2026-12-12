@@ -600,3 +600,124 @@ button.today-mark {
   padding: 8px 0 0;
   border-top: 0;
 }
+
+/* スマホ（520px まで）の並び（本人の希望・2026-12-12「パソコン版は綺麗だがスマホ版のやることリストが汚い」）。パソコンの並びは変えない。
+   行の右に時間の欄・目安・開く・× を横一列に並べると、名前の幅が数文字までつぶれて縦に伸びるため、
+   名前の右には「開く →」と × だけを置き（どの行でも同じ位置）、時間の欄と目安は名前の下の段に出す */
+@media (max-width: 520px) {
+  /* 見出しの行：狭い画面（360px）でも題名・「n/m 済み」・「＋ 追加」を折り返さない */
+  .today-head {
+    gap: 8px;
+  }
+  .today-head h2,
+  .today-count,
+  .today-head .btn {
+    white-space: nowrap;
+  }
+  .today-fold {
+    gap: 6px;
+  }
+  .today-count {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  /* 「＋ 追加」は右端へ（あいだの余白の箱の分だけ詰める） */
+  .today-head > .spacer {
+    display: none;
+  }
+  .today-head > .btn {
+    margin-left: auto;
+    padding: 0 10px;
+  }
+
+  .today-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    gap: 0;
+    align-items: center;
+  }
+  .today-row > .today-mark {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .today-row > .today-text {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 10px;
+  }
+  .today-row > .today-open {
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 10px;
+  }
+  .today-row > .today-x {
+    grid-column: 4;
+    grid-row: 1;
+    margin-left: 2px;
+  }
+  /* 名前の下の段：目安の分（字は下の説明と同じ大きさ）・共通テストの時間の枠と欄 */
+  .today-row > .today-mins,
+  .today-row > .today-kytime {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: start;
+    margin-left: 10px;
+  }
+  .today-row > span.today-mins {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .today-row > .today-mins-btn,
+  .today-row > .today-kytime {
+    margin-top: 6px;
+  }
+  /* 時間の欄：字が 16px より小さいと iPhone で押したときに画面が拡大されるので 16px。高さは「決める」（36px）とそろえる */
+  .today-kytime input,
+  .today-plan-ky input {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 16px;
+  }
+
+  /* Claudeの案：名前を広く取り、目安の分は名前の下へ。番号と ○× は行の高さの真ん中 */
+  .today-offer {
+    padding: 12px 10px;
+  }
+  .today-plan-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 0;
+    padding: 8px 6px 8px 8px;
+  }
+  .today-plan-row > .today-num {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .today-plan-row > .today-plan-text {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    line-height: 1.5;
+  }
+  .today-plan-row > .today-mins {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .today-plan-row > .today-ox {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  /* ○× は行の中のボタンの高さ（36px）にして、名前の幅を広げる */
+  .today-ox button {
+    width: 36px;
+    height: 36px;
+  }
+}
