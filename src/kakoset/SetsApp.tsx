@@ -366,8 +366,13 @@ const yearOf = (v: string): number | null => {
 function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KSet }) {
   const items = loaded.data.items;
   const univs = useMemo(() => univList(items), [items]);
-  // base があれば「追加」（あとから足す）：科目はそのセットのまま、大学は初めからそのセットの大学
-  const [us, setUs] = useState<string[]>(() => (base ? univs.filter((u) => base.cond.u.includes(u)) : univs.slice(0, 1)));
+  // base があれば「追加」（あとから足す）：科目はそのセットのまま、大学は初めからそのセットの大学。
+  // 大学は1つだけ選ぶ（本人の希望・2026-12-12「東大と名古屋大とか複数選択しないやろ」）。
+  // 前に大学を何個か選んで作ったセットは、そのセットの大学のうち一覧で先に来る1つを初めに選ぶ（保存した条件はそのまま）
+  const [us, setUs] = useState<string[]>(() => {
+    const first = base ? univs.find((u) => base.cond.u.includes(u)) : undefined;
+    return first ? [first] : univs.slice(0, 1);
+  });
   const subjects = useMemo(() => subjectsFor(items, us), [items, us]);
   const [s0, setS] = useState('');
   const s = base ? base.cond.s : subjects.includes(s0) ? s0 : '';
@@ -425,7 +430,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
           <Chips
             values={univs}
             selected={(u) => us.includes(u)}
-            onToggle={(u) => setUs(us.includes(u) ? us.filter((x) => x !== u) : univs.filter((x) => x === u || us.includes(x)))}
+            onToggle={(u) => setUs([u])}
             label={(u) => u}
           />
         </div>
