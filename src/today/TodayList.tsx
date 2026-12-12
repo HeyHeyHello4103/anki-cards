@@ -36,6 +36,7 @@ import {
   APPS,
   appHref,
   kyYearGroups,
+  nijiCatGroups,
   kyCatGroups,
   kyotsuEntry,
   kyotsuState,
@@ -191,6 +192,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [kyCatLast, setKyCatLast] = useState<Record<string, string>>({});
   const [kyMode, setKyMode] = useState<'d' | 't'>('d');
   const [nijiSel, setNijiSel] = useState<string | null>(null);
+  const [nijiCatLast, setNijiCatLast] = useState<Record<string, string>>({});
   const [freeSubj, setFreeSubj] = useState('');
   const [open, setOpen] = useState(readOpen);
   const [text, setText] = useState('');
@@ -344,6 +346,13 @@ export function TodayList({ uid }: { uid: string }) {
   };
   const nijiB = byId ? kakoBrowse(sets, byId, list.items) : [];
   const nijiCur = nijiB.find((b) => b.subj === nijiSel) ?? nijiB[0];
+  const nijiCats = nijiCatGroups(nijiB);
+  const nijiCatCur = nijiCats.find((g) => g.subs.some((x) => x.s === nijiCur?.subj));
+  const pickNijiSubj = (s: string) => {
+    setNijiSel(s);
+    const g = nijiCats.find((v) => v.subs.some((x) => x.s === s));
+    if (g) setNijiCatLast((o) => ({ ...o, [g.c]: s }));
+  };
   // まちがいカードを一度でも解いたか（最後に解いた時刻と、今日の復習の数）
   const machigaiUse = (() => {
     const ms = mdoc ? Object.values(mdoc.cards).filter((c) => !c.bad) : [];
@@ -874,26 +883,43 @@ export function TodayList({ uid }: { uid: string }) {
                   <>
                     <span className="today-part-title">科目</span>
                     <div className="today-chips">
-                      {nijiB.map((b) => (
-                        <button key={b.subj} type="button" className={'today-pill' + (nijiCur?.subj === b.subj ? ' on' : '')} aria-pressed={nijiCur?.subj === b.subj} onClick={() => setNijiSel(b.subj)}>
-                          {b.subj}
+                      {nijiCats.map((g) => (
+                        <button
+                          key={g.c}
+                          type="button"
+                          className={'today-pill' + (nijiCatCur === g ? ' on' : '')}
+                          aria-pressed={nijiCatCur === g}
+                          onClick={() => nijiCatCur !== g && pickNijiSubj(g.subs.some((x) => x.s === nijiCatLast[g.c]) ? nijiCatLast[g.c] : g.subs[0].s)}
+                        >
+                          {g.n}
                         </button>
                       ))}
                     </div>
+                    {nijiCatCur && nijiCatCur.subs.length > 1 && (
+                      <div className="today-chips">
+                        {nijiCatCur.subs.map((x) => (
+                          <button key={x.s} type="button" className={'today-pill' + (nijiCur?.subj === x.s ? ' on' : '')} aria-pressed={nijiCur?.subj === x.s} onClick={() => pickNijiSubj(x.s)}>
+                            {x.n}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="today-part-title">年度から選ぶ</span>
                     {nijiCur?.groups.map((g) => (
-                      <div key={g.set + g.u} className="today-part">
-                        <span className="today-part-title">{g.title}</span>
-                        <div className="today-years">
+                      <div key={g.set + g.u} className="today-kygroup">
+                        <span className="today-kytag">{g.title}</span>
+                        {/* 共テと同じ細い年度ボタン。状態の文字は出さず、入っている年度は薄くして選べない（本人の希望・2026-12-12） */}
+                        <div className="today-years is-ky">
                           {g.years.map((yr) => (
                             <button
                               key={yr.y}
                               type="button"
                               className={'today-year' + (yr.state === 'done' ? ' done' : '')}
                               disabled={yr.have}
+                              aria-label={[yr.label, yr.have ? '入っています' : yr.next ? '次の年度' : yr.state === 'done' ? '解いた' : yr.state === 'part' ? '途中' : ''].filter(Boolean).join(' ・ ')}
                               onClick={() => addKako({ set: g.set, u: g.u, y: yr.y, label: yr.label })}
                             >
                               <span>{yr.y}</span>
-                              <small>{yr.have ? '入っています' : yr.next ? '次の年度' : yr.state === 'done' ? '解いた' : yr.state === 'part' ? '途中' : ''}</small>
                             </button>
                           ))}
                         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
-import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead, kyYearGroups, kyCatGroups } from '../src/today/logic';
+import { appHref, cardRows, deckPicks, machigaiRow, kakoBrowse, kakoId, kyotsuBrowse, kyotsuCandidates, kyotsuState, matchKyotsu, readDay, readDaiStr, readKyotsuSum, yearHead, kyYearGroups, kyCatGroups, nijiCatGroups } from '../src/today/logic';
 
 /* 「＋ 追加」を共通テスト・二次試験・その他に分けて、科目と年度から選ぶ（本人の希望・2026-12-11） */
 
@@ -194,5 +194,16 @@ describe('kyCatGroups（「＋ 追加」の共テの科目を教科にまとめ�
       { c: 'x:zzz', n: '何か', subs: [{ s: 'zzz', n: '何か' }] },
     ]);
     expect(kyCatGroups([])).toEqual([]);
+  });
+});
+
+describe('nijiCatGroups（「＋ 追加」の二次の科目を教科にまとめる）', () => {
+  it('理科は物理・化学を2段目に、数学は1つだけ。知らない科目は後ろに', () => {
+    const B = [{ subj: '化学' }, { subj: '数学' }, { subj: '物理' }, { subj: '小論文' }];
+    expect(nijiCatGroups(B)).toEqual([
+      { c: 'math', n: '数学', subs: [{ s: '数学', n: '数学' }] },
+      { c: 'sci', n: '理科', subs: [{ s: '物理', n: '物理' }, { s: '化学', n: '化学' }] },
+      { c: 'x:小論文', n: '小論文', subs: [{ s: '小論文', n: '小論文' }] },
+    ]);
   });
 });
