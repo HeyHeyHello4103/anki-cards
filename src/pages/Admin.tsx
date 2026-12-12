@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { decodeText, downloadCsv, parseDelimited } from '../lib/csv';
 import { addDays, dayKey, formatRelative } from '../lib/dates';
@@ -17,33 +17,60 @@ import { commitPlan } from '../lib/commit';
 import { useData } from '../lib/store';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
 import { AdminEdit } from './AdminEdit';
+import { OldCardsPanel } from './AdminOld';
 import { newInviteCode } from '../lib/invite';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
 export function Admin({ tab }: { tab: string }) {
   const d = useData();
   if (!d.isAdmin) return <div className="notice error">管理者だけが使える画面です。</div>;
+  // 旧暗記カード本体（メニューから外したもの）の取り込み・編集・片付けは「旧暗記カード」にまとめる（2026-12-12）。
+  // 前の #/admin（カード）・#/admin/edit は利用者・旧暗記カードに読み替える
+  const cur = tab === 'progress' ? 'progress' : tab === 'old' || tab === 'edit' ? 'old' : 'members';
   const tabs = [
-    ['cards', 'カード', '#/admin'],
-    ['edit', '編集', '#/admin/edit'],
     ['members', '利用者', '#/admin/members'],
     ['progress', '学習状況', '#/admin/progress'],
+    ['old', '旧暗記カード', '#/admin/old'],
   ];
   return (
     <div className="stack">
       <nav className="tabs">
         {tabs.map(([key, label, href]) => (
-          <a key={key} href={href} aria-current={tab === key ? 'page' : undefined}>
+          <a key={key} href={href} aria-current={cur === key ? 'page' : undefined}>
             {label}
           </a>
         ))}
       </nav>
-      {tab === 'members' ? <Members /> : tab === 'progress' ? (
+      {cur === 'members' ? <Members /> : cur === 'progress' ? (
         <>
           <ClaudeUsage />
           <Progress />
         </>
-      ) : tab === 'edit' ? <AdminEdit /> : <Cards />}
+      ) : (
+        <OldCards />
+      )}
+    </div>
+  );
+}
+
+/** 旧暗記カード：片付け（バックアップ・消す・戻す）と、カードが残っているあいだは前の取り込み・編集 */
+function OldCards() {
+  const d = useData();
+  const has = (d.catalog?.total ?? 0) > 0 || d.cards.length > 0;
+  return (
+    <div className="stack">
+      <OldCardsPanel />
+      {has && (
+        <details className="panel">
+          <summary>
+            <b>旧暗記カードの取り込み・編集</b>
+          </summary>
+          <div className="stack" style={{ marginTop: 12 }}>
+            <Cards />
+            <AdminEdit />
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -511,20 +538,73 @@ function ClaudeUsage() {
   );
 }
 
+/** 利用者ごとの今の使い方（2026-12-12 に作り直し。前は旧暗記カードの回答だけを数えていた）。
+ *  どれも users/{uid}/** の読み取り（管理者は読める）：home/seen（最後に開いた日）・today/{学習日}（今日やること）・
+ *  kakomon_home/sum（共通テスト過去問演習）・home/offer（毎朝の案を受け取るか） */
+type ProgressRow = {
+  uid: string;
+  email: string;
+  label: string;
+  seenAt: number;
+  todayItems: number;
+  listDays: number;
+  kyotsuDay: string;
+  offer: boolean | null;
+};
+
+async function readProgress(uid: string, today: string): Promise<Omit<ProgressRow, 'uid' | 'email' | 'label'>> {
+  const from = addDays(today, -6);
+  const [seen, offer, ky, days] = await Promise.all([
+    getDoc(doc(db, 'users', uid, 'home', 'seen')).catch(() => null),
+    getDoc(doc(db, 'users', uid, 'home', 'offer')).catch(() => null),
+    getDoc(doc(db, 'users', uid, 'kakomon_home', 'sum')).catch(() => null),
+    getDocs(query(collection(db, 'users', uid, 'today'), where(documentId(), '>=', from), where(documentId(), '<=', today))).catch(() => null),
+  ]);
+  const at = seen?.data()?.at;
+  const kd = ky?.data()?.day;
+  let todayItems = 0;
+  let listDays = 0;
+  days?.forEach((x) => {
+    const items = x.data().items;
+    const n = Array.isArray(items) ? items.length : 0;
+    if (n > 0) listDays++;
+    if (x.id === today) todayItems = n;
+  });
+  return {
+    seenAt: typeof at === 'number' ? at : 0,
+    todayItems,
+    listDays,
+    kyotsuDay: typeof kd === 'string' ? kd : '',
+    offer: offer?.exists() ? offer.data().auto !== false : null,
+  };
+}
+
+const md = (key: string) => {
+  const [, m, d] = key.split('-').map(Number);
+  return m && d ? `${m}/${d}` : key;
+};
+
 function Progress() {
-  const d = useData();
-  const [users, setUsers] = useState<(UserDoc & { uid: string })[] | null>(null);
+  const [rows, setRows] = useState<ProgressRow[] | null>(null);
   const [members, setMembers] = useState<Record<string, MemberDoc>>({});
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     setError(null);
     try {
+      const today = dayKey(Date.now());
       const [u, m] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'members'))]);
-      setUsers(u.docs.map((x) => ({ uid: x.id, ...(x.data() as UserDoc) })));
       const mm: Record<string, MemberDoc> = {};
       m.forEach((x) => (mm[x.id] = x.data() as MemberDoc));
+      const list = await Promise.all(
+        u.docs.map(async (x) => {
+          const data = x.data() as UserDoc;
+          const email = (data.email ?? '').toLowerCase();
+          return { uid: x.id, email, label: mm[email]?.name || data.name || email || x.id, ...(await readProgress(x.id, today)) };
+        }),
+      );
       setMembers(mm);
+      setRows(list.sort((a, b) => b.seenAt - a.seenAt || a.label.localeCompare(b.label, 'ja')));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -534,19 +614,8 @@ function Progress() {
   }, []);
 
   const now = Date.now();
-  const today = dayKey(now);
-  const subjects = d.catalog?.subjects ?? [];
-  const totalCards = d.catalog?.total ?? 0;
-
-  const rows = (users ?? [])
-    .map((u) => {
-      const week = Array.from({ length: 7 }, (_, i) => u.act?.[addDays(today, -i)]?.n ?? 0).reduce((a, b) => a + b, 0);
-      const mature = Object.values(u.sum?.subj ?? {}).reduce((n, s) => n + s.m, 0);
-      const email = (u.email ?? '').toLowerCase();
-      return { ...u, email, label: members[email]?.name || u.name || email, week, mature };
-    })
-    .sort((a, b) => (b.sum?.last ?? 0) - (a.sum?.last ?? 0));
-  const neverLoggedIn = Object.keys(members).filter((e) => !rows.some((r) => r.email === e));
+  const active = (rows ?? []).filter((r) => r.seenAt > 0);
+  const notYet = Object.keys(members).filter((e) => !active.some((r) => r.email === e));
 
   return (
     <div className="stack">
@@ -559,50 +628,43 @@ function Progress() {
           </button>
         </div>
         {error && <div className="notice error">{error}</div>}
-        {!users ? (
+        {!rows ? (
           <p className="muted">読み込み中…</p>
-        ) : rows.length === 0 ? (
-          <p className="muted">まだ誰も学習していません。</p>
+        ) : active.length === 0 ? (
+          <p className="muted">まだだれも開いていません。</p>
         ) : (
-          rows.map((r) => (
+          active.map((r) => (
             <div className="user-card" key={r.uid}>
               <div className="row">
                 <b>{r.label}</b>
-                {r.label !== r.email && <span className="small muted">{r.email}</span>}
+                {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
               </div>
               <div className="user-stats">
                 <span>
-                  最終学習 <b>{formatRelative(r.sum?.last, now)}</b>
+                  最後に開いた日 <b>{formatRelative(r.seenAt, now)}</b>
                 </span>
                 <span>
-                  直近7日 <b>{r.week}</b>枚
+                  今日やること <b>{r.todayItems}</b>件
                 </span>
                 <span>
-                  総回答 <b>{(r.sum?.total ?? 0).toLocaleString()}</b>枚
+                  直近7日でリストを作った日 <b>{r.listDays}</b>日
                 </span>
                 <span>
-                  定着 <b>{r.mature}</b>/{totalCards}枚
+                  共通テスト過去問演習 <b>{r.kyotsuDay ? md(r.kyotsuDay) : '—'}</b>
                 </span>
-              </div>
-              <div className="chips">
-                {subjects.map((s) => {
-                  const m = r.sum?.subj?.[s.id]?.m ?? 0;
-                  return (
-                    <span className="pill" key={s.id}>
-                      {s.name} {s.count ? Math.round((m / s.count) * 100) : 0}%
-                    </span>
-                  );
-                })}
+                <span>
+                  毎朝の案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
+                </span>
               </div>
             </div>
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          パーセントは科目ごとの定着率（記憶がおよそ3週間以上もつと見込まれるカードの割合）です。各自が学習した時点の値です。
+          最後に開いた日は、勉強ホームにログインした日です（2026年12月12日から記録）。共通テスト過去問演習は、最後に記録が届いた日です。
         </p>
-        {neverLoggedIn.length > 0 && (
+        {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
-            まだ一度もログインしていない利用者：{neverLoggedIn.map((e) => members[e]?.name || e).join('、')}
+            12月12日からまだ開いていない利用者：{notYet.map((e) => members[e]?.name || e).join('、')}
           </p>
         )}
       </section>
