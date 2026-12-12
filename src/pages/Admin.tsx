@@ -1,7 +1,8 @@
-import { collection, deleteDoc, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { decodeText, downloadCsv, parseDelimited } from '../lib/csv';
-import { addDays, dayKey, formatRelative } from '../lib/dates';
+import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
+import { addDays, dayKey } from '../lib/dates';
 import { db } from '../lib/firebase';
 import {
   exportRows,
@@ -539,16 +540,16 @@ function ClaudeUsage() {
 }
 
 /** 利用者ごとの今の使い方（2026-12-12 に作り直し。前は旧暗記カードの回答だけを数えていた）。
- *  どれも users/{uid}/** の読み取り（管理者は読める）：home/seen（最後に開いた日）・today/{学習日}（今日やること）・
- *  kakomon_home/sum（共通テスト過去問演習）・home/offer（毎朝の案を受け取るか） */
-type ProgressRow = {
+ *  どれも users/{uid}/** の読み取り（管理者は読める）：home/seen（ホームを開いた時刻）・today/{学習日}（今日やること）・
+ *  kakomon_home/sum（共通テスト過去問演習の最後の記録）・home/offer（毎朝の案を受け取るか）。
+ *  共通テスト過去問演習だけを使い users/{uid} の文書がない人もいるので、kakomon_home はコレクショングループでも読む
+ *  （firestore.rules の /{path=**}/kakomon_home。管理者だけ）。名前がわからない人は「名前のわからない利用者」と出す */
+type ProgressRow = Activity & {
   uid: string;
   email: string;
   label: string;
-  seenAt: number;
   todayItems: number;
   listDays: number;
-  kyotsuDay: string;
   offer: boolean | null;
 };
 
@@ -561,7 +562,7 @@ async function readProgress(uid: string, today: string): Promise<Omit<ProgressRo
     getDocs(query(collection(db, 'users', uid, 'today'), where(documentId(), '>=', from), where(documentId(), '<=', today))).catch(() => null),
   ]);
   const at = seen?.data()?.at;
-  const kd = ky?.data()?.day;
+  const kat = ky?.data()?.at;
   let todayItems = 0;
   let listDays = 0;
   days?.forEach((x) => {
@@ -571,18 +572,28 @@ async function readProgress(uid: string, today: string): Promise<Omit<ProgressRo
     if (x.id === today) todayItems = n;
   });
   return {
-    seenAt: typeof at === 'number' ? at : 0,
+    homeAt: typeof at === 'number' ? at : 0,
+    kyotsuAt: typeof kat === 'number' ? kat : 0,
     todayItems,
     listDays,
-    kyotsuDay: typeof kd === 'string' ? kd : '',
     offer: offer?.exists() ? offer.data().auto !== false : null,
   };
 }
 
-const md = (key: string) => {
-  const [, m, d] = key.split('-').map(Number);
-  return m && d ? `${m}/${d}` : key;
-};
+/** 共通テスト過去問演習の記録がある人の uid（users/{uid} の文書がない人も含む）。ルールが古くて読めなければ空 */
+async function kyotsuUids(): Promise<string[]> {
+  try {
+    const q = await getDocs(collectionGroup(db, 'kakomon_home'));
+    const out = new Set<string>();
+    q.forEach((x) => {
+      const user = x.ref.parent.parent;
+      if (x.id === 'sum' && user && user.parent.id === 'users') out.add(user.id);
+    });
+    return [...out];
+  } catch {
+    return [];
+  }
+}
 
 function Progress() {
   const [rows, setRows] = useState<ProgressRow[] | null>(null);
@@ -593,18 +604,21 @@ function Progress() {
     setError(null);
     try {
       const today = dayKey(Date.now());
-      const [u, m] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'members'))]);
+      const [u, m, ky] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'members')), kyotsuUids()]);
       const mm: Record<string, MemberDoc> = {};
       m.forEach((x) => (mm[x.id] = x.data() as MemberDoc));
+      const known = new Map(u.docs.map((x) => [x.id, x.data() as UserDoc]));
+      const uids = [...new Set([...known.keys(), ...ky])];
       const list = await Promise.all(
-        u.docs.map(async (x) => {
-          const data = x.data() as UserDoc;
+        uids.map(async (uid) => {
+          const data = known.get(uid) ?? ({} as UserDoc);
           const email = (data.email ?? '').toLowerCase();
-          return { uid: x.id, email, label: mm[email]?.name || data.name || email || x.id, ...(await readProgress(x.id, today)) };
+          const label = mm[email]?.name || data.name || email || `名前のわからない利用者（${uid.slice(0, 6)}）`;
+          return { uid, email, label, ...(await readProgress(uid, today)) };
         }),
       );
       setMembers(mm);
-      setRows(list.sort((a, b) => b.seenAt - a.seenAt || a.label.localeCompare(b.label, 'ja')));
+      setRows(list.sort((a, b) => lastAt(b) - lastAt(a) || a.label.localeCompare(b.label, 'ja')));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -614,8 +628,9 @@ function Progress() {
   }, []);
 
   const now = Date.now();
-  const active = (rows ?? []).filter((r) => r.seenAt > 0);
+  const active = (rows ?? []).filter((r) => lastAt(r) > 0);
   const notYet = Object.keys(members).filter((e) => !active.some((r) => r.email === e));
+  const c = todayCounts(active, now);
 
   return (
     <div className="stack">
@@ -628,6 +643,11 @@ function Progress() {
           </button>
         </div>
         {error && <div className="notice error">{error}</div>}
+        {rows && (
+          <div className="notice">
+            今日使った人 <b>{c.any}</b>人（ホーム {c.home}人・共通テスト過去問演習 {c.kyotsu}人、うち共通テスト過去問演習だけ {c.kyotsuOnly}人）
+          </div>
+        )}
         {!rows ? (
           <p className="muted">読み込み中…</p>
         ) : active.length === 0 ? (
@@ -641,16 +661,16 @@ function Progress() {
               </div>
               <div className="user-stats">
                 <span>
-                  最後に開いた日 <b>{formatRelative(r.seenAt, now)}</b>
+                  ホームを開いた <b>{whenLabel(r.homeAt, now)}</b>
+                </span>
+                <span>
+                  共通テスト過去問演習 <b>{whenLabel(r.kyotsuAt, now)}</b>
                 </span>
                 <span>
                   今日やること <b>{r.todayItems}</b>件
                 </span>
                 <span>
                   直近7日でリストを作った日 <b>{r.listDays}</b>日
-                </span>
-                <span>
-                  共通テスト過去問演習 <b>{r.kyotsuDay ? md(r.kyotsuDay) : '—'}</b>
                 </span>
                 <span>
                   毎朝の案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
@@ -660,11 +680,11 @@ function Progress() {
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          最後に開いた日は、勉強ホームにログインした日です（2026年12月12日から記録）。共通テスト過去問演習は、最後に記録が届いた日です。
+          「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。1日の区切りは朝4時です。
         </p>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
-            12月12日からまだ開いていない利用者：{notYet.map((e) => members[e]?.name || e).join('、')}
+            どちらの記録もない利用者：{notYet.map((e) => members[e]?.name || e).join('、')}
           </p>
         )}
       </section>
