@@ -510,14 +510,48 @@
   margin-top: 0;
 }
 /* 図は白地に黒の線なので、ダークでも白い台紙の上に出す */
+/* 図の箱（右上に拡大の虫めがね。src/lib/zoom.ts）。図の位置と大きさは箱の外と同じ（書き込みの線の位置がずれないように） */
+.ks-figbox {
+  position: relative;
+  margin: 14px auto 0;
+  width: min(100%, 520px);
+}
 .ks-fig {
   display: block;
-  margin: 14px auto 0;
+  margin: 0;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 10px;
-  width: min(100%, 520px);
+  width: 100%;
   height: auto;
+}
+.ks-inkwrap.write .ks-fig {
+  cursor: inherit;
+}
+.ks-zbtn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #e4e3df;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #52514e;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ks-zbtn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ks-zbtn svg {
+  width: 20px;
+  height: 20px;
 }
 .ks-fig-wait {
   margin: 14px auto 0;
@@ -663,10 +697,10 @@
 }
 /* 問題文の中に置いた図のあとの段落 */
 .ks-sec-b + .ks-sec-b,
-.ks-fig + .ks-sec-b {
+.ks-figbox + .ks-sec-b {
   margin-top: 12px;
 }
-.ks-sec-h + .ks-fig {
+.ks-sec-h + .ks-figbox {
   margin-top: 0;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { imageUrl } from './data';
 import type { Fig, Pane } from './format';
+import { openZoom } from '../lib/zoom';
 
 /**
  * 問題の図を、動かせる小窓に出す（本人の希望・2026-12-09「原子量だけじゃなくて図も動かしてほしい」）。
@@ -48,7 +49,7 @@ function lsSet(key: string, v: unknown) {
   }
 }
 
-function FigImg({ uid, it }: { uid: string; it: FigItem }) {
+function FigImg({ uid, it, onZoom }: { uid: string; it: FigItem; onZoom: () => void }) {
   const [src, setSrc] = useState(it.svg ?? '');
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -68,7 +69,19 @@ function FigImg({ uid, it }: { uid: string; it: FigItem }) {
     };
   }, [uid, it.svg, it.path]); // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return <p className="small muted">（{it.alt}を読み込めませんでした）</p>;
-  return src ? <img className="ks-fw-img" src={src} alt={it.alt} draggable={false} /> : <div className="ks-fw-wait" aria-label="図を読み込み中" />;
+  return src ? (
+    <img className="ks-fw-img zm-able" src={src} alt={it.alt} draggable={false} onClick={onZoom} title="押すと拡大して見られます" />
+  ) : (
+    <div className="ks-fw-wait" aria-label="図を読み込み中" />
+  );
+}
+
+/** 小窓の図を全部、拡大の画面（src/lib/zoom.ts）で開く。読み込めない図は飛ばす */
+async function zoomItems(uid: string, items: FigItem[], sel: number) {
+  const urls = await Promise.all(items.map((it) => (it.svg ? Promise.resolve(it.svg) : it.path ? imageUrl(uid, it.path).catch(() => '') : Promise.resolve(''))));
+  const list = items.map((it, i) => ({ src: urls[i], alt: it.alt, i })).filter((x) => x.src);
+  const at = Math.max(0, list.findIndex((x) => x.i === sel));
+  openZoom(list, at);
 }
 
 /** ボタン（タイマーの帯の中）と小窓 */
@@ -243,6 +256,9 @@ function FigWin({
             <span className="ks-fw-ttl">図</span>
           )}
         </div>
+        <button type="button" className="ks-fw-b" onClick={() => void zoomItems(uid, items, sel)} title="図を画面いっぱいに出して拡大する">
+          拡大
+        </button>
         <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
           元の場所へ
         </button>
@@ -251,7 +267,7 @@ function FigWin({
         </button>
       </div>
       <div className="ks-fw-body">
-        <FigImg uid={uid} it={items[sel]} />
+        <FigImg uid={uid} it={items[sel]} onZoom={() => void zoomItems(uid, items, sel)} />
       </div>
       <div className="ks-fw-rs" onPointerDown={dragger((r, dx) => resize(r, dx))} aria-hidden="true" title="幅を変える" />
     </div>
