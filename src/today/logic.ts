@@ -868,6 +868,31 @@ export function yearHead(e: string): [string, string] {
 }
 
 /**
+ * 「＋ 追加」の共テの科目を、共通テスト過去問演習ページの上の段と同じ教科にまとめる（本人の希望・2026-12-12「数学おしたら数一Aと２Bで選べるみたいなかんじで揃えて」）。
+ * 教科の並び・科目の名前は演習ページ（kyotsu-kakomon の index.html の #cat・#subj、src/today.js の KY_CATS）と同じ。知らない科目は、その科目だけの教科として後ろに。
+ */
+export const KY_CATS: { c: string; n: string; subs: [string, string][] }[] = [
+  { c: 'koku', n: '国語', subs: [['koku', '国語']] },
+  { c: 'eng', n: '英語', subs: [['eigo', 'リーディング'], ['listen', 'リスニング']] },
+  { c: 'math', n: '数学', subs: [['math1', '数学ⅠA'], ['math2', '数学ⅡBC']] },
+  { c: 'sci', n: '理科', subs: [['phys', '物理'], ['chem', '化学'], ['bio', '生物']] },
+  { c: 'soc', n: '社会', subs: [['chiri', '地理'], ['nihon', '日本史'], ['rinri', '倫理'], ['seikei', '政経']] },
+  { c: 'info', n: '情報', subs: [['joho', '情報']] },
+];
+export type KyCat = { c: string; n: string; subs: { s: string; n: string }[] };
+export function kyCatGroups(browse: { s: string; n: string }[]): KyCat[] {
+  const has = new Map(browse.map((b) => [b.s, b]));
+  const used = new Set<string>();
+  const out: KyCat[] = [];
+  for (const cat of KY_CATS) {
+    const subs = cat.subs.filter(([s]) => has.has(s)).map(([s, n]) => (used.add(s), { s, n }));
+    if (subs.length) out.push({ c: cat.c, n: cat.n, subs });
+  }
+  for (const b of has.values()) if (!used.has(b.s)) out.push({ c: 'x:' + b.s, n: b.n, subs: [{ s: b.s, n: b.n }] });
+  return out;
+}
+
+/**
  * 共テの「年度から選ぶ」を、本試・追試ごとのまとまりに（本人の希望・2026-12-12「本試追試の並びにして」「科目名いらないから年度だけでいい」）。
  * 名前「2019 本試 地理B」を年度・試験・科目に分け、本試 → 追試 → それ以外（試作問題など、出てきた順）に並べる。各まとまりの中は元の順（新しい年度から）。
  * ボタンは年度だけ。同じまとまりに同じ年度が2つ以上あるときだけ、見分けるために科目名を sub に入れる。形が違う名前はその他のまとまりに名前ごと出す

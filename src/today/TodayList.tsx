@@ -36,6 +36,7 @@ import {
   APPS,
   appHref,
   kyYearGroups,
+  kyCatGroups,
   kyotsuEntry,
   kyotsuState,
   daiText,
@@ -187,6 +188,7 @@ export function TodayList({ uid }: { uid: string }) {
   // 「＋ 追加」：共通テスト・二次試験・その他に分けて、科目から選ぶ（本人の希望・2026-12-11）
   const [addTab, setAddTab] = useState<'ky' | 'niji' | 'other'>('ky');
   const [kySel, setKySel] = useState<string | null>(null);
+  const [kyCatLast, setKyCatLast] = useState<Record<string, string>>({});
   const [kyMode, setKyMode] = useState<'d' | 't'>('d');
   const [nijiSel, setNijiSel] = useState<string | null>(null);
   const [freeSubj, setFreeSubj] = useState('');
@@ -333,6 +335,13 @@ export function TodayList({ uid }: { uid: string }) {
   const kyB = kyotsuBrowse(kyotsu, list.items);
   const kyCur = kyB.find((b) => b.s === kySel) ?? kyB.find((b) => b.pick.length) ?? kyB[0];
   const kyModeCur = kyCur?.modes.find((m) => m.g === kyMode) ?? kyCur?.modes[0];
+  const kyCats = kyCatGroups(kyB);
+  const kyCatCur = kyCats.find((g) => g.subs.some((x) => x.s === kyCur?.s));
+  const pickKySubj = (s: string) => {
+    setKySel(s);
+    const g = kyCats.find((v) => v.subs.some((x) => x.s === s));
+    if (g) setKyCatLast((o) => ({ ...o, [g.c]: s }));
+  };
   const nijiB = byId ? kakoBrowse(sets, byId, list.items) : [];
   const nijiCur = nijiB.find((b) => b.subj === nijiSel) ?? nijiB[0];
   // まちがいカードを一度でも解いたか（最後に解いた時刻と、今日の復習の数）
@@ -779,12 +788,27 @@ export function TodayList({ uid }: { uid: string }) {
                   <>
                     <span className="today-part-title">科目</span>
                     <div className="today-chips">
-                      {kyB.map((b) => (
-                        <button key={b.s} type="button" className={'today-pill' + (kyCur?.s === b.s ? ' on' : '')} aria-pressed={kyCur?.s === b.s} onClick={() => setKySel(b.s)}>
-                          {b.n}
+                      {kyCats.map((g) => (
+                        <button
+                          key={g.c}
+                          type="button"
+                          className={'today-pill' + (kyCatCur === g ? ' on' : '')}
+                          aria-pressed={kyCatCur === g}
+                          onClick={() => kyCatCur !== g && pickKySubj(g.subs.some((x) => x.s === kyCatLast[g.c]) ? kyCatLast[g.c] : g.subs[0].s)}
+                        >
+                          {g.n}
                         </button>
                       ))}
                     </div>
+                    {kyCatCur && kyCatCur.subs.length > 1 && (
+                      <div className="today-chips">
+                        {kyCatCur.subs.map((x) => (
+                          <button key={x.s} type="button" className={'today-pill' + (kyCur?.s === x.s ? ' on' : '')} aria-pressed={kyCur?.s === x.s} onClick={() => pickKySubj(x.s)}>
+                            {x.n}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {kyCur && kyCur.pick.length > 0 && (
                       <>
                         <span className="today-part-title">おすすめ</span>
