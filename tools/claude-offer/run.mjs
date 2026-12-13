@@ -8,6 +8,10 @@
 //   CLAUDE_TOKEN_PERIOD  … month（初めの値。月ごとに0から）／total（区切らない）
 //   CLAUDE_MODEL         … 使うモデル（初めの値 claude-opus-5-5）
 //   MODE                 … run（ふつう）／dry（Claude を呼ばず、作る人数と見積もりだけ）／again（今日の案がもうある人も作り直す。手動だけ）
+//                          ky（今日の共テ専用の案だけを、まだない人の分作る。手動だけ。勉強ホームで今日の案をもう決めた人は作らない）／kydry（ky の見積もりだけ）
+//
+// 2026-12-13〜 案は2つ：勉強ホームの案 users/{uid}/inbox/{合言葉}（共テの行は入れない）と、
+// 共テ専用の案 users/{uid}/kyoffer/today（共通テスト過去問演習の「今日やること（共通テスト）」が読む。本人の希望「共通テストのとこだけで完結させたい」）
 import { appendFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
@@ -17,7 +21,10 @@ import {
   CARD_SRC,
   addDays,
   blockedKeys,
+  cleanKy,
   cleanOffer,
+  isKyRow,
+  kyTotal,
   DAY_CAP,
   dayKind,
   digestText,
@@ -49,7 +56,9 @@ import {
 const BASE = process.env.FIRESTORE_BASE || 'https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(default)/documents';
 const MAX_TOKENS = 3000;
 const env = process.env;
-const MODE = env.MODE === 'dry' ? 'dry' : env.MODE === 'again' ? 'again' : 'run';
+const MODE = ['dry', 'again', 'ky', 'kydry'].includes(env.MODE) ? env.MODE : 'run';
+const KY_ONLY = MODE === 'ky' || MODE === 'kydry';
+const DRY = MODE === 'dry' || MODE === 'kydry';
 const MODEL = (env.CLAUDE_MODEL || '').trim() || 'claude-opus-5-5';
 const PERIOD = env.CLAUDE_TOKEN_PERIOD === 'total' ? 'total' : 'month';
 const LIMIT = Math.floor(Number(env.CLAUDE_TOKEN_LIMIT || 0));
@@ -116,7 +125,7 @@ async function main() {
   const statsPath = 'stats/claude-offer';
   const usage = startUsage(await getDoc(statsPath), period, LIMIT, PERIOD);
   // 試し（dry）のときは記録を変えない
-  const save = (last) => (MODE === 'dry' ? Promise.resolve() : putDoc(statsPath, { ...usage, model: MODEL, at: Date.now(), last }));
+  const save = (last) => (DRY ? Promise.resolve() : putDoc(statsPath, { ...usage, model: MODEL, at: Date.now(), last }));
   let est = usage.used;
 
   // 2026-12-12 から：前の学習日（朝4時区切り）か今日に、勉強ホーム・共通テスト過去問演習・暗記カードのどれかを使った人全員
@@ -125,6 +134,7 @@ async function main() {
   const targets = [];
   const skipped = { off: 0, stale: 0, already: 0, empty: 0 };
   let newCodes = 0;
+  let kyN = 0; // 共テ専用の案を書いた人
   let restN = 0; // ×が続いて今日は出さない教材がある人
   for (const { uid, data: user } of await listUsers()) {
     const offer = await getDoc(`users/${uid}/home/offer`);
@@ -147,12 +157,17 @@ async function main() {
       skipped.stale++;
       continue;
     }
-    if (code && MODE !== 'again') {
-      const box = await getDoc(`users/${uid}/inbox/${code}`);
-      if (box && box.day === today) {
+    const box = code ? await getDoc(`users/${uid}/inbox/${code}`) : null;
+    if (KY_ONLY) {
+      // 今日の共テ専用の案がもうある人と、勉強ホームで今日の案をもう決めた人は作らない
+      const [kyo, todayList] = await Promise.all([getDoc(`users/${uid}/kyoffer/today`), getDoc(`users/${uid}/today/${today}`)]);
+      if ((kyo && kyo.day === today) || todayList?.off?.fix === true) {
         skipped.already++;
         continue;
       }
+    } else if (box && box.day === today && MODE !== 'again') {
+      skipped.already++;
+      continue;
     }
     // 記録から数える（共テの直近の進み具合と、使ったことのある教材）
     const [mcard, sets, qDocs, tDocs, goal, days, lists] = await Promise.all([
@@ -165,7 +180,8 @@ async function main() {
       listDocs(`users/${uid}/today`),
     ]);
     // 前の日までの案への返事（○×）。×が続いた教材は間をあけ、さらに続けば出さない
-    const replies = replyStats(lists.map((d) => ({ day: d.id, off: d.data?.off })), today);
+    // 勉強ホームの案の返事（off）と共テ専用の案の返事（koff）の両方
+    const replies = replyStats(lists.flatMap((d) => [{ day: d.id, off: d.data?.off }, { day: d.id, off: d.data?.koff }]), today);
     const blocked = blockedKeys(replies, today);
     const qs = qDocs.map((d) => d.data);
     const ts = tDocs.map((d) => d.data);
@@ -180,7 +196,7 @@ async function main() {
       const fb = dropUntriedKako(fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum }), [], block);
       text = text ? `${fb}\n\n${text}` : fb;
     }
-    if (!hasMaterial(raw, mat)) {
+    if (!hasMaterial(raw, mat) || (KY_ONLY && !mat.kyCands.length)) {
       skipped.empty++;
       continue;
     }
@@ -190,6 +206,8 @@ async function main() {
     targets.push({
       uid,
       code,
+      box,
+      cands: mat.kyCands,
       text: `${text}\n\n${factsText(act, mat)}${reply ? `\n\n${reply}` : ''}`,
       focus: kyFocus(act),
       drop: mat.never.filter((l) => !used.has(l)),
@@ -235,11 +253,11 @@ async function main() {
       last.failed++;
       continue;
     }
-    if (!fits(MODE === 'dry' ? est : usage.used, LIMIT, input, MAX_TOKENS)) {
+    if (!fits(DRY ? est : usage.used, LIMIT, input, MAX_TOKENS)) {
       last.stopped = targets.length - last.made - last.failed;
       break;
     }
-    if (MODE === 'dry') {
+    if (DRY) {
       est += input + MAX_TOKENS;
       last.made++;
       continue;
@@ -249,8 +267,27 @@ async function main() {
       usage.used += usedTokens(res.usage);
       usage.calls++;
       const text = res.content.find((b) => b.type === 'text')?.text;
-      const offer = res.stop_reason === 'end_turn' && text ? cleanOffer(JSON.parse(text), today, DAY_CAP[dayKind(today, t.text)], t.drop, t.block) : null;
-      if (offer) {
+      const parsed = res.stop_reason === 'end_turn' && text ? JSON.parse(text) : null;
+      const cap = DAY_CAP[dayKind(today, t.text)];
+      const ky = parsed ? cleanKy(parsed, today, t.cands, cap, t.block) : null;
+      const offer = parsed && !KY_ONLY ? cleanOffer(parsed, today, Math.max(60, cap - kyTotal(ky)), t.drop, t.block) : null;
+      if (ky) {
+        await putDoc(`users/${t.uid}/kyoffer/today`, ky);
+        kyN++;
+      }
+      if (KY_ONLY) {
+        // 今日の勉強ホームの案に共テの行があれば外す（同じ共テの行を両方で選べないように。まだ決めていない人だけがここに来る）
+        const b = t.box;
+        if (ky && b && b.day === today && Array.isArray(b.items) && b.items.some((x) => typeof x === 'string' && isKyRow(x.trim()))) {
+          const keep = b.items.map((x, i) => [x, i]).filter(([x]) => !(typeof x === 'string' && isKyRow(x.trim())));
+          const next = { day: b.day, items: keep.map(([x]) => x) };
+          if (Array.isArray(b.mins) && b.mins.length === b.items.length) next.mins = keep.map(([, i]) => b.mins[i]);
+          if (typeof b.note === 'string' && b.note) next.note = b.note;
+          await putDoc(`users/${t.uid}/inbox/${t.code}`, next);
+        }
+        if (ky) last.made++;
+        else last.failed++;
+      } else if (offer) {
         // 宛先（合言葉）がまだない人は、ここで作る（勉強ホームはそれを読んで案を出し、次からは要約も書く）
         let code = t.code;
         if (!code) {
@@ -260,7 +297,8 @@ async function main() {
         }
         await putDoc(`users/${t.uid}/inbox/${code}`, offer);
         last.made++;
-      } else last.failed++;
+      } else if (ky) last.made++;
+      else last.failed++;
     } catch (e) {
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
         await save({ ...last, why: 'auth' });
@@ -272,9 +310,9 @@ async function main() {
   }
   await save(last);
   say(
-    MODE === 'dry'
+    DRY
       ? `- 試し（Claude は呼んでいません）：上限の中で作れる見込み ${last.made}人`
-      : `- 作った ${last.made}人／うまくいかなかった ${last.failed}人${newCodes ? `（うち宛先を新しく作った ${newCodes}人）` : ''}`,
+      : `- 作った ${last.made}人／うまくいかなかった ${last.failed}人${newCodes ? `（うち宛先を新しく作った ${newCodes}人）` : ''}／共テ専用の案 ${kyN}人`,
   );
   if (last.stopped) say(`- 上限に届きそうなので、${last.stopped}人の分は作らずに止めました。`);
   say(

@@ -4,7 +4,7 @@ import { CARD_SOURCES, GOAL_MAX, readDay, readKyotsuSum, readOffer, readKinds, r
 
 /**
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
- * - users/{uid}/today/{学習日 YYYY-MM-DD} … その日のリスト（items・hide・off・meta・at）
+ * - users/{uid}/today/{学習日 YYYY-MM-DD} … その日のリスト（items・hide・off・koff・meta・at）
  * - users/{uid}/home/goal … 本人が書く長期の目標（text）。毎朝の Claude が読む要約に入れる
  * - users/{uid}/{wabun|kobun330|chiri}/today … 暗記カードの各ページが書く今日の残り（ここでは読むだけ）
  * - users/{uid}/home/offer … 朝の案の合言葉（code）と、毎朝自動で受け取るか（auto。docs/CLAUDE-OFFER.md）。なければ勉強ホームかサーバーが作る
@@ -22,7 +22,8 @@ export function watchDay(uid: string, day: string, cb: (d: DayList) => void, onE
 }
 
 export function saveDay(uid: string, day: string, d: DayList): Promise<void> {
-  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, show: d.show, off: d.off, meta: d.meta, snap: d.snap, at: Date.now() });
+  // koff（共通テスト過去問演習の共テ専用の案への返事）は読んだまま残す
+  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, show: d.show, off: d.off, ...(d.koff ? { koff: d.koff } : {}), meta: d.meta, snap: d.snap, at: Date.now() });
 }
 
 export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | null) => void): () => void {
