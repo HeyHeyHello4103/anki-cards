@@ -391,15 +391,18 @@ function firstSolid(c, now){
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
 /* 英単語（鉄壁）：復習の日を分散する（本人の希望・2026-12-10「負担分散させながらできんかな」）。
-   次の復習が7日以上先になるときだけ、予定日の前後（間隔の1割。最低1日。20日後なら±2日）のうち、
+   次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
    鉄壁で期限が来るカードがいちばん少ない日に置く。同じ枚数なら予定日に近い日、さらに同じなら早い日。
-   翌日・3日後など7日未満の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる */
-const SPREAD_MIN_IV = 7;
+   翌日・3日後（4日未満）の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる。
+   2026-12-13 に範囲を広げた（本人の希望「英語やっぱ山何とかならせれん？」）。前は7日以上・前後1割（最低1日）で、12/19・20 に山が残っていた。
+   早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
+const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
+const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
 function spreadRec(c, rec, now){
   if (!c._t || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
-  const today = startOfDay(now), target = startOfDay(rec.due), r = Math.max(1, Math.round(rec.iv / 10));
+  const today = startOfDay(now), target = startOfDay(rec.due), [early, late] = spreadWin(rec.iv);
   const days = [];
-  for (let i = -r; i <= r; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
+  for (let i = -early; i <= late; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
   const load = new Map(days.map(d => [d, 0]));
   DECKS.forEach(dk => { if (dk.kind === "tango") dk.cards.forEach(x => {
     if (x.id === c.id) return;
@@ -460,7 +463,7 @@ function applySpreadFix(now){
   const today = startOfDay(now);
   DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach(c => {
     const k = sk(c), st = SRS[k];
-    if (!st || st.fx || !(st.iv >= SPREAD_MIN_IV) || !st.due || startOfDay(st.due) > NEAR_SPREAD_UPTO || (st.last || 0) >= today) return;
+    if (!st || st.fx || !(st.iv >= 7) || !st.due || startOfDay(st.due) > NEAR_SPREAD_UPTO || (st.last || 0) >= today) return;   // 7日以上のまま（SPREAD_MIN_IV は 12/13 に4へ下げた）
     const nd = startOfDay(NEAR_SPREAD_FROM + (idHash(c.id) % NEAR_SPREAD_DAYS) * DAY + DAY / 2);
     SRS[k] = moveRec(st, nd); changed = true;
     sensesOf(c).forEach((t, i) => {   // 意味ごとの記録も同じ日に
@@ -468,6 +471,51 @@ function applySpreadFix(now){
       if (s && !s.fx && s.due && startOfDay(s.due) <= NEAR_SPREAD_UPTO) SRS[senseKey(c, i)] = moveRec(s, nd);
     });
   }));
+  return changed;
+}
+/* すでに決まっている鉄壁の復習を、広げた範囲（spreadRec と同じ）で1回だけ置き直す（本人の希望・2026-12-13「英語やっぱ山何とかならせれん？」）。
+   対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録。カードの id で決まる順に1枚ずつ、
+   予定日の4割前〜1割半後のうち、鉄壁で期限が来るカード（自分は数えない）がいちばん少ない日に置く。今の日より少ない日がなければ動かさない。
+   動かしたことで空いた日に動けるカードが出るので、動くカードがなくなるまでくり返す（ページを開くたびに少しずつ動き続けないように）。
+   同じ枚数なら予定日に近い日、さらに同じなら早い日。置いた記録には lv: 1 を付けて、2回目からは動かさない
+   （置いた日を基準にまた前へ動かして、どんどんずれていかないように）。間隔（iv）は動かした日数だけ足す。
+   意味が2つ以上のカードは、カードと同じ日に来る意味の記録も同じ日に動かす。
+   別の端末で同時に置き直しても、どちらの置き方でも予定日の範囲の中なので困らない（記録は last が同じなら片方が残る） */
+const LEVEL_AT = new Date(2026, 11, 14).getTime();
+function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す。12/13 の記録では4回で止まる
+  let changed = false;
+  for (let n = 0; n < 10 && levelPass(now || Date.now()); n++) changed = true;
+  return changed;
+}
+function levelPass(now){
+  const today = startOfDay(now), cards = [], load = new Map();
+  DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach(c => {
+    const st = SRS[sk(c)]; if (!st || !st.due) return;
+    const day = startOfDay(st.due);
+    load.set(day, (load.get(day) || 0) + 1);
+    if (!st.lv && !st.fx && st.iv >= SPREAD_MIN_IV && day > today && (st.last || 0) < LEVEL_AT) cards.push(c);
+  }));
+  cards.sort((a, b) => (idHash(a.id) - idHash(b.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let changed = false;
+  cards.forEach(c => {
+    const k = sk(c), st = SRS[k], target = startOfDay(st.due), [early, late] = spreadWin(st.iv);
+    const own = d => (load.get(d) || 0) - (d === target ? 1 : 0);   // 自分は数えない
+    let best = target;
+    for (let i = -early; i <= late; i++) {
+      const d = startOfDay(target + i * DAY + DAY / 2);
+      if (d <= today || d === target) continue;
+      const a = own(d), b = own(best);
+      if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d;
+    }
+    if (best === target) return;
+    SRS[k] = Object.assign(moveRec(st, best), { lv: 1 });
+    sensesOf(c).forEach((t, i) => {   // 意味ごとの記録も、カードと同じ日に来るものは同じ日に
+      const s = SRS[senseKey(c, i)];
+      if (s && !s.fx && s.due && startOfDay(s.due) === target) SRS[senseKey(c, i)] = Object.assign(moveRec(s, best), { lv: 1 });
+    });
+    load.set(target, load.get(target) - 1); load.set(best, (load.get(best) || 0) + 1);
+    changed = true;
+  });
   return changed;
 }
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
@@ -624,6 +672,7 @@ function mergeRemote(snap, isShard){
   if (changed && fixJukuKnown()) changed = true;
   if (changed && applyTangoSolid()) changed = true;
   if (changed && applySpreadFix()) changed = true;
+  if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
 }
@@ -1521,7 +1570,7 @@ buildQueue(); render();
         });
       }
     } catch(e) {}   // 追加分が読めなくても、鉄壁の単語カードはそのまま使える
-    if (applyTangoSolid() | applySpreadFix()) saveAll();   // どちらも必ず実行する（| は両方を評価する）
+    if (applyTangoSolid() | applySpreadFix() | applyLevelFix()) saveAll();   // どれも必ず実行する（| は全部を評価する）
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }
   if (!flipped && mode !== "list") render(); else drawDecks();
