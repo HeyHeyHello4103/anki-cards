@@ -1,3 +1,5 @@
+// 見るだけモード（管理者が利用者の画面を見る）のときは、ほかより先に端末の保存を差し替える（src/lib/spectate.ts）
+import { showSpectateBar } from './lib/spectate';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -6,6 +8,7 @@ import './styles.css';
 
 applyTheme();
 watchTheme();
+showSpectateBar('#/admin/progress');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,3 +1,5 @@
+// 見るだけモード（管理者が利用者の画面を見る。src/lib/spectate.ts）のときは、ほかより先に端末の保存を差し替える
+import { showSpectateBar, spectating, viewUid } from '../lib/spectate';
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, initializeFirestore, setDoc } from 'firebase/firestore';
@@ -293,7 +295,9 @@ async function openData(buf: ArrayBuffer, k: string): Promise<{ b: Bundle; key: 
 }
 
 async function run(uid: string, b: Bundle, key: CryptoKey) {
-  const k2 = await adminKey(uid);
+  // 見るだけモード：記録は見る人のものを読み、送らない（watch しない）。キムタツ2冊は管理者だけのものなので、見る人と同じく出さない
+  const spec = spectating();
+  const k2 = spec ? null : await adminKey(uid);
   const keyFor = (rel: string) => (isAdminAudio(rel) ? k2 : key);
   window.LISTEN = {
     json: async (name) => (name === 'q' ? b.q : b.s),
@@ -308,10 +312,19 @@ async function run(uid: string, b: Bundle, key: CryptoKey) {
     kimutatsu: !!k2,
   };
   if (!k2) document.body.classList.add('nokt');
-  const meta = readMeta(uid);
-  const { push, ok } = await pull(uid, meta);
-  watch(uid, meta, push);
-  say(ok ? '記録はアカウントに保存され、どの端末からでも続きができます' : '電波がないため、記録はこの端末に保存しています（つながったら送ります）');
+  const who = viewUid(uid);
+  const meta = readMeta(who);
+  const { push, ok } = await pull(who, meta);
+  if (!spec) watch(who, meta, push);
+  say(
+    spec
+      ? ok
+        ? '見るだけで開いています。ここで操作しても保存されません'
+        : '見る人の記録を読めませんでした。電波のよい所で開き直してください'
+      : ok
+        ? '記録はアカウントに保存され、どの端末からでも続きができます'
+        : '電波がないため、記録はこの端末に保存しています（つながったら送ります）',
+  );
   document.body.classList.remove('wl');
   const s = document.createElement('script');
   s.textContent = document.getElementById('app')?.textContent ?? '';
@@ -395,4 +408,5 @@ async function main() {
   }
 }
 
+showSpectateBar('../#/admin/progress');
 void main();
