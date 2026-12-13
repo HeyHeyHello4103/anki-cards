@@ -13,6 +13,11 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(version),
     __BUILT_AT__: JSON.stringify(builtAt),
   },
+  resolve: {
+    // 見るだけモード（src/lib/spectate.ts）のあいだ Firestore に書かないよう、firebase/firestore を書き込みを包んだもの
+    // （src/lib/firestoreGuard.ts）に差し替える。中身は @firebase/firestore のまま
+    alias: [{ find: /^firebase\/firestore$/, replacement: fileURLToPath(new URL('./src/lib/firestoreGuard.ts', import.meta.url)) }],
+  },
   plugins: [
     react(),
     {

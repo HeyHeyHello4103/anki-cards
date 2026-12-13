@@ -1,3 +1,5 @@
+// 見るだけモード（管理者が利用者の画面を見る。src/lib/spectate.ts）のときは、ほかより先に端末の保存を差し替える
+import { showSpectateBar, spectating, viewUid } from '../lib/spectate';
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, initializeFirestore, setDoc, type DocumentData } from 'firebase/firestore';
@@ -104,8 +106,10 @@ const bridge: Bridge = {
   use: async (name) => {
     const user = await signedIn;
     if (!user) return null;
-    if (name === 'user') return { id: async () => user.uid };
-    if (name === 'db') return { doc: (path: string) => docRef(user.uid, path) };
+    // 記録を読む人（見るだけモードなら見る人。書き込みは src/lib/firestoreGuard.ts が止める）
+    const uid = viewUid(user.uid);
+    if (name === 'user') return { id: async () => uid };
+    if (name === 'db') return { doc: (path: string) => docRef(uid, path) };
     return null;
   },
 };
@@ -122,7 +126,7 @@ function run(b: Bundle) {
   window.K330 = { words: b.words, furoku: b.furoku, kanbun: b.kanbun };
   window.__k330Ready?.(bridge);
   document.body.classList.remove('wl');
-  say('記録はこの端末に保存されています');
+  say(spectating() ? '見るだけで開いています。ここで操作しても保存されません' : '記録はこの端末に保存されています');
   const s = document.createElement('script');
   s.textContent = document.getElementById('app')?.textContent ?? '';
   document.body.append(s);
@@ -209,4 +213,5 @@ async function main() {
   }
 }
 
+showSpectateBar('../#/admin/progress');
 void main();

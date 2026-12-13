@@ -8,6 +8,8 @@ import { pageName } from './lib/pageName';
 import { useUpdateAvailable } from './lib/version';
 import { Login, NotMember, VerifyEmail } from './pages/Login';
 import { Portal } from './pages/Portal';
+import { SPECTATE, stopSpectate } from './lib/spectate';
+import type { MemberDoc } from './lib/types';
 
 /** 管理と暗記カード本体（カードのデータ・KaTeX を使う重い部分）は、開いたときに読み込む */
 const MainApp = lazy(() => import('./CardApp'));
@@ -77,6 +79,16 @@ function usePageHead(page: string, uid: string) {
 function AuthGate() {
   const [state, recheck] = useAuthState();
   const route = useRoute();
+  /* 見るだけモード（src/lib/spectate.ts）。始めた管理者がログインしているときだけ、その人の画面として出す。
+     ログアウトした・別の人だった・管理者でなくなったときは、やめて開き直す（確かめている途中と、電波がなくて確かめられなかったときはそのまま） */
+  const spec = SPECTATE;
+  const specOk = !!spec && state.status === 'ready' && state.member.role === 'admin' && state.user.uid === spec.by;
+  const specBad = !!spec && state.status !== 'loading' && state.status !== 'error' && !specOk;
+  useEffect(() => {
+    if (!specBad) return;
+    stopSpectate();
+    location.reload();
+  }, [specBad]);
   /* 利用登録まで確かめたら、勉強ホームのログインとしてこの端末に覚えておく（src/lib/homeLogin.ts）。
      ログアウトした・利用登録が外れたときは消す。確かめている途中と、電波がなくて確かめられなかったときはそのまま */
   const ready = state.status === 'ready' ? state : null;
@@ -84,25 +96,27 @@ function AuthGate() {
   const readyEmail = ready ? emailOf(ready.user) : '';
   const readyName = ready ? ready.member.name || ready.user.displayName || readyEmail.split('@')[0] : '';
   const readyAdmin = ready ? ready.member.role === 'admin' : false;
-  usePageHead(route[0] ?? '', readyUid);
+  usePageHead(route[0] ?? '', spec ? spec.uid : readyUid);
   useEffect(() => {
+    if (spec) return; // 見るだけモードでは、この端末のログインの控えを書き換えない
     if (state.status === 'ready') writeHomeLogin({ uid: readyUid, email: readyEmail, name: readyName, isAdmin: readyAdmin });
     else if (state.status !== 'loading' && state.status !== 'error') writeHomeLogin(null);
-  }, [state.status, readyUid, readyEmail, readyName, readyAdmin]);
+  }, [spec, state.status, readyUid, readyEmail, readyName, readyAdmin]);
   /* ログインした日の印（src/lib/seen.ts）。開いたままの日をまたいでも、画面に戻ったときにもう一度見る */
   useEffect(() => {
-    if (!readyUid) return;
+    if (!readyUid || spec) return; // 見るだけモードでは付けない（管理者が見ただけで、ログインした日にしない）
     const who = { email: readyEmail, name: readyName };
     markSeen(readyUid, who);
     const onShow = () => document.visibilityState === 'visible' && markSeen(readyUid, who);
     document.addEventListener('visibilitychange', onShow);
     return () => document.removeEventListener('visibilitychange', onShow);
-  }, [readyUid, readyEmail, readyName]);
+  }, [spec, readyUid, readyEmail, readyName]);
+  if (specBad) return <div className="spinner" aria-label="読み込み中" />;
   switch (state.status) {
     case 'loading': {
       /* ホーム（#/）はリンクが並ぶだけなので、前回ホームで確かめたログインがあれば確認を待たずにその中身で出す。
          確認が終わったら結果どおりに出し直す（ログアウトされていればログイン画面） */
-      const home = (route[0] ?? '') === '' ? readHomeLogin() : null;
+      const home = (route[0] ?? '') === '' && !spec ? readHomeLogin() : null;
       if (home) return <Portal uid={home.uid} name={home.name} isAdmin={home.isAdmin} />;
       return <div className="spinner" aria-label="読み込み中" />;
     }
@@ -131,6 +145,17 @@ function AuthGate() {
         </div>
       );
     case 'ready': {
+      if (spec && specOk) {
+        // 見る人の画面。管理の入口は出さない（その人の画面と同じにする）。書き込みは src/lib/firestoreGuard.ts が止める
+        const member: MemberDoc = { role: 'member', name: spec.name };
+        return (
+          <Ready uid={spec.uid} name={spec.name} isAdmin={false}>
+            <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
+              <MainApp uid={spec.uid} email={spec.email} displayName={spec.name} member={member} />
+            </Suspense>
+          </Ready>
+        );
+      }
       const email = emailOf(state.user);
       const name = state.member.name || state.user.displayName || email.split('@')[0];
       return (

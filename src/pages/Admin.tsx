@@ -21,6 +21,7 @@ import { AdminEdit } from './AdminEdit';
 import { OldCardsPanel } from './AdminOld';
 import { UserDetail } from './AdminUser';
 import { newInviteCode } from '../lib/invite';
+import { startSpectate } from '../lib/spectate';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
 export function Admin({ tab }: { tab: string }) {
@@ -607,6 +608,7 @@ async function kyotsuUids(): Promise<string[]> {
 }
 
 function Progress() {
+  const d = useData();
   const [rows, setRows] = useState<ProgressRow[] | null>(null);
   const [members, setMembers] = useState<Record<string, MemberDoc>>({});
   const [error, setError] = useState<string | null>(null);
@@ -672,6 +674,16 @@ function Progress() {
                   <b>{r.label}</b> <span className="small muted">{open === r.uid ? '▲ 閉じる' : '▼ 詳しく'}</span>
                 </button>
                 {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
+                <span className="spacer" />
+                {r.uid !== d.uid && (
+                  <button
+                    className="btn small"
+                    title="この人の画面を、その人と同じように開いて見ます（見るだけ。何も保存されません）"
+                    onClick={() => startSpectate({ uid: r.uid, name: r.label, email: r.email }, d.uid)}
+                  >
+                    画面を見る
+                  </button>
+                )}
               </div>
               <div className="user-stats">
                 <span>
@@ -698,7 +710,7 @@ function Progress() {
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝の Claude の案は本人が「決める」を押すまで入らないので、「今日のClaudeの案」として別に数えています。1日の区切りは朝4時です。
+          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「画面を見る」を押すと、このタブでその人の勉強ホームをその人と同じように開けます。そこから和文英訳・地理・古文・共通テスト過去問演習などに進めば、その人の記録（カードの定着など）がそのまま見られます。見ているあいだは何も保存されず、その人の記録や画面には何も起きません。上の帯の「やめる」でここに戻ります。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝の Claude の案は本人が「決める」を押すまで入らないので、「今日のClaudeの案」として別に数えています。1日の区切りは朝4時です。
         </p>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
