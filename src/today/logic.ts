@@ -20,11 +20,13 @@ export type Entry = KakoEntry | FreeEntry | KyotsuEntry;
 
 /** 1日分のリスト（users/{uid}/today/{学習日}）。hide は今日は出さないことにした自動の項目のキー */
 /**
- * 朝の案への返事。sig は答えた案の中身、took は今日やることに入れた案、skip は「今日はいらない」。
+ * 朝の案への返事。sig は答えた案の中身、took は今日やることに入れた案、no は×にした案、skip は「今日はいらない」。
  * fix は「これで決めた」（本人の希望・2026-12-11：朝に一度決めたら、その日は目安も順番も変えない。あとから届いた案も出さない）
+ * no は 2026-12-13 から：共通テスト過去問演習の「今日やること（共通テスト）」でも案の共テの行を決められる（本人の希望「共テ側でも決められるように」）。
+ * そこで答えた行は took・no に入り（fix にはしない）、ここの案からは消える。ここで決めると fix
  */
-export type OfferState = { sig: string; took: string[]; skip: boolean; fix: boolean };
-export const NO_OFFER_STATE: OfferState = { sig: '', took: [], skip: false, fix: false };
+export type OfferState = { sig: string; took: string[]; no: string[]; skip: boolean; fix: boolean };
+export const NO_OFFER_STATE: OfferState = { sig: '', took: [], no: [], skip: false, fix: false };
 /**
  * 朝の案で決めた、行ごとの目安と順番。キーは画面の行のキー（項目の id か、暗記カードの行のキー）。
  * m 目安の分（Claude が記録から決めたもの）・p 優先度の順番（1 がいちばん高い）
@@ -92,6 +94,7 @@ export function readDay(raw: unknown): DayList {
   const off: OfferState = {
     sig: typeof o.sig === 'string' ? o.sig : '',
     took: Array.isArray(o.took) ? [...new Set(o.took.filter((t): t is string => typeof t === 'string'))] : [],
+    no: Array.isArray(o.no) ? [...new Set(o.no.filter((t): t is string => typeof t === 'string'))] : [],
     skip: o.skip === true,
     fix: o.fix === true,
   };
@@ -436,7 +439,20 @@ export function offerLeft(o: Offer | null, day: string, off: OfferState): string
   if (!o || o.day !== day || off.fix) return [];
   if (off.sig !== offerSig(o)) return o.items;
   if (off.skip) return [];
-  return o.items.filter((t) => !off.took.includes(t));
+  return o.items.filter((t) => !off.took.includes(t) && !off.no.includes(t));
+}
+
+/**
+ * 決めたときの返事。前に共通テスト側で同じ案の一部に答えていれば、その○×も残す（2026-12-13）。
+ * order は ○にした案（前の分も）を案の順に並べたもの（順番 p は order の何番目か）
+ */
+export function decidedOff(o: Offer, prev: OfferState, picked: string[], declined: string[]): { off: OfferState; order: string[]; before: string[] } {
+  const sig = offerSig(o);
+  const same = prev.sig === sig;
+  const before = same ? prev.took.filter((t) => !picked.includes(t) && !declined.includes(t)) : [];
+  const took = [...new Set([...before, ...picked])];
+  const no = [...new Set([...(same ? prev.no.filter((t) => !picked.includes(t)) : []), ...declined])];
+  return { off: { sig, took, no, skip: took.length === 0, fix: true }, order: o.items.filter((t) => took.includes(t)), before };
 }
 
 const norm = (t: string) => t.replace(/\s+/g, ' ').trim();

@@ -54,7 +54,7 @@ import {
   newEntryId,
   newOfferCode,
   offerLeft,
-  offerSig,
+  decidedOff,
   sumMins,
   kyotsuLine,
   mergeRows,
@@ -487,7 +487,9 @@ export function TodayList({ uid }: { uid: string }) {
   const pickedMins = picked.reduce((a, t) => a + (offerMins(t) ?? 0), 0);
   const decideOffer = () => {
     if (!offer) return;
-    const sig = offerSig(offer);
+    // 共通テスト側で先に答えた案の○×も残し、順番は○にした案全部を案の順に 1, 2, 3…
+    const dec = decidedOff(offer, list.off, picked, offerItems.filter((t) => pick[t] === false));
+    const pOf = (t: string) => dec.order.indexOf(t) + 1;
     const have = new Set(list.items.map((e) => e.id));
     const fresh: Entry[] = [];
     const meta: Record<string, RowMeta> = { ...list.meta };
@@ -495,6 +497,7 @@ export function TodayList({ uid }: { uid: string }) {
     let showList = list.show;
     let items = list.items;
     picked.forEach((t, i) => {
+      const p = pOf(t);
       const km = isKyOffer(t) ? kyIn(t) : undefined;
       let isKy = false;
       const cardKey = matchCardKey(t, allCards);
@@ -527,9 +530,15 @@ export function TodayList({ uid }: { uid: string }) {
       }
       // 共通テストの項目の時間は項目の mins に持つ（目安の印は付けない）。自由な文の共テの行は、入れた時間を目安にする
       const m = isKyOffer(t) ? (isKy ? undefined : km) : offerMins(t);
-      meta[key] = m ? { m, p: i + 1 } : { p: i + 1 };
+      meta[key] = m ? { m, p } : { p };
     });
-    save({ ...list, items: [...items, ...fresh], hide: hideList, show: showList, meta, off: { sig, took: picked, skip: picked.length === 0, fix: true } });
+    // 共通テスト側で○にした案（共テの回・解き直しか、共テの文の自分で書く項目）の順番も付け直す
+    for (const t of dec.before) {
+      const kt = kyItemOf(t);
+      const id = kt ? kyotsuEntry(kt).id : list.items.find((x) => x.k === 'free' && x.t === t)?.id;
+      if (id && meta[id]) meta[id] = { ...meta[id], p: pOf(t) };
+    }
+    save({ ...list, items: [...items, ...fresh], hide: hideList, show: showList, meta, off: dec.off });
     setPick({});
     setKyMins({});
   };
