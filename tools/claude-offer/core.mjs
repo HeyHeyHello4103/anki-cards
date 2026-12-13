@@ -315,17 +315,25 @@ const dayGap = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`
 
 /**
  * 前の日までの返事を教材ごとにまとめる。days は [{ day, off }]（users/{uid}/today/{day} の off：sig＝その日の案（1行目は日付、2行目から項目）、took＝○にした項目、fix＝決めた）。
- * 決めた日だけ数える（開かなかった日は数えない）。返すのはキーごとの { label: いちばん新しい名前, offered: 出した日数, took: ○の日数, streak: いちばん新しい返事から続けて×の日数, last: 最後に出した日 }
+ * 決めた日だけ数える（開かなかった日は数えない。共通テスト側で一部だけ答えた日は、no＝×にした項目とあわせて答えた分だけ）。返すのはキーごとの { label: いちばん新しい名前, offered: 出した日数, took: ○の日数, streak: いちばん新しい返事から続けて×の日数, last: 最後に出した日 }
  */
 export function replyStats(days, today) {
   const since = addDays(today, -REPLY_DAYS);
   const map = new Map();
   const list = days.filter((d) => d && typeof d.day === 'string' && d.day >= since && d.day < today).sort((a, b) => (a.day < b.day ? -1 : 1));
   for (const { day, off } of list) {
-    if (!off || off.fix !== true || typeof off.sig !== 'string') continue;
-    const items = off.sig.split('\n').slice(1).map((t) => t.trim()).filter(Boolean);
-    if (!items.length) continue;
+    if (!off || typeof off.sig !== 'string') continue;
     const took = new Set(Array.isArray(off.took) ? off.took : []);
+    const no = new Set(Array.isArray(off.no) ? off.no : []);
+    // 決めた日は案の全部（○でなければ×）。共通テスト側で一部だけ答えた日（fix なしで no がある。2026-12-13〜）は、答えた案だけ。
+    // no のない fix なしの日（古い形や、決めるのを取り消した日）は数えない
+    if (off.fix !== true && !Array.isArray(off.no)) continue;
+    const items = off.sig
+      .split('\n')
+      .slice(1)
+      .map((t) => t.trim())
+      .filter((t) => t && (off.fix === true || took.has(t) || no.has(t)));
+    if (!items.length) continue;
     const byKey = new Map();
     for (const t of items) {
       const k = offerKey(t);

@@ -340,3 +340,13 @@ describe('案への返事（○×）を次の案に効かせる（2026-12-12「�
     expect(out).toContain('- 東大 物理 2018（今日やることの行）');
   });
 });
+
+describe('共通テスト側で案の一部だけ答えた日（2026-12-13〜。off.no あり・fix なし）', () => {
+  it('答えた案だけ数える（○は took、×は no）', () => {
+    const days = [{ day: '2026-12-13', off: { sig: ['2026-12-13', '和文英訳 東大', '共テ 2020 本試 国語（大問別）', '共テ 地理（解き直し）'].join('\n'), took: ['共テ 2020 本試 国語（大問別）'], no: ['共テ 地理（解き直し）'], skip: false, fix: false } }];
+    const st = core.replyStats(days, '2026-12-14');
+    expect(st.get('和文英訳 東大')).toBeUndefined();
+    expect(st.get('共テ 国語（大問別）')).toMatchObject({ offered: 1, took: 1, streak: 0 });
+    expect([...st.values()].find((v) => v.label === '共テ 地理（解き直し）')).toMatchObject({ offered: 1, took: 0, streak: 1 });
+  });
+});

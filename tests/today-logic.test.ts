@@ -56,7 +56,7 @@ describe('readDay', () => {
       { id: 'z', k: 'kako', set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' },
     ]);
     expect(d.hide).toEqual(['wabun:a']);
-    expect(d.off).toEqual({ sig: '', took: [], skip: false, fix: false });
+    expect(d.off).toEqual({ sig: '', took: [], no: [], skip: false, fix: false });
     expect(d.meta).toEqual({});
     expect(d.snap).toEqual([]);
     expect(d.at).toBe(5);
@@ -182,14 +182,14 @@ describe('朝の案', () => {
   it('offerLeft は今日の案のうち、まだ答えていないものを返す', () => {
     const o = readOffer(raw)!;
     const sig = offerSig(o);
-    expect(offerLeft(o, '2026-12-11', { sig: '', took: [], skip: false, fix: false })).toEqual(o.items);
-    expect(offerLeft(o, '2026-12-12', { sig: '', took: [], skip: false, fix: false })).toEqual([]);
-    expect(offerLeft(o, '2026-12-11', { sig, took: ['数学を1題'], skip: false, fix: false })).toEqual(['東大 物理 2015']);
-    expect(offerLeft(o, '2026-12-11', { sig, took: [], skip: true, fix: false })).toEqual([]);
+    expect(offerLeft(o, '2026-12-11', { sig: '', took: [], no: [], skip: false, fix: false })).toEqual(o.items);
+    expect(offerLeft(o, '2026-12-12', { sig: '', took: [], no: [], skip: false, fix: false })).toEqual([]);
+    expect(offerLeft(o, '2026-12-11', { sig, took: ['数学を1題'], no: [], skip: false, fix: false })).toEqual(['東大 物理 2015']);
+    expect(offerLeft(o, '2026-12-11', { sig, took: [], no: [], skip: true, fix: false })).toEqual([]);
     // 同じ日に案が書き直されたら、もう一度出す
-    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], skip: true, fix: false })).toEqual(o.items);
+    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], no: [], skip: true, fix: false })).toEqual(o.items);
     // 朝に決めたら、あとから届いた案も出さない
-    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], skip: false, fix: true })).toEqual([]);
+    expect(offerLeft(o, '2026-12-11', { sig: 'old', took: [], no: [], skip: false, fix: true })).toEqual([]);
   });
   it('matchKako は過去問セットの年度の名前と同じ案を、その年度にする', () => {
     expect(matchKako('東大 物理  2015', [set({})], byId)).toEqual({ set: 's1', u: '東大', y: 2015, label: '東大 物理 2015' });
@@ -285,7 +285,7 @@ describe('目安と順番（朝に決めたもの）', () => {
     const d = readDay({
       meta: { a: { m: 44.6, p: 2 }, b: { m: -3, p: 0 }, c: 'x', e: { p: 1.5 }, f: { m: 9999 } },
       snap: [{ l: '英作文', d: true, m: 20, p: 1 }, { l: '' }, 3, { l: '数学', m: 0, p: 200 }],
-      off: { sig: 's', took: [], skip: false, fix: true },
+      off: { sig: 's', took: [], no: [], skip: false, fix: true },
     });
     expect(d.meta).toEqual({ a: { m: 45, p: 2 }, f: { m: 480 } });
     expect(d.snap).toEqual([{ l: '英作文', d: true, m: 20, p: 1 }, { l: '数学', d: false }]);
@@ -553,5 +553,29 @@ describe('共通テストの項目を1行にまとめる（2026-12-13）', () =>
   it('共通テストの行がなければそのまま', () => {
     const rows = ['a', 'b'];
     expect(mergeRows(rows, () => false, () => 'x')).toBe(rows);
+  });
+});
+
+import { decidedOff, offerLeft as offerLeft2, offerSig as offerSig2, readDay as readDay2, readOffer as readOffer2 } from '../src/today/logic';
+
+describe('共通テスト側で案の一部に答えたあと（2026-12-13〜。off.no）', () => {
+  const o = readOffer2({ day: '2026-12-13', items: ['和文英訳 東大', '共テ 2020 本試 国語（大問別）', '共テ 地理（解き直し）', '東大 物理 2016'] })!;
+  const sig = offerSig2(o);
+  const prev = readDay2({ off: { sig, took: ['共テ 2020 本試 国語（大問別）'], no: ['共テ 地理（解き直し）'], skip: false, fix: false } }).off;
+  it('readDay は no を読む。答えた共テの行はここの案から消える', () => {
+    expect(prev.no).toEqual(['共テ 地理（解き直し）']);
+    expect(offerLeft2(o, '2026-12-13', prev)).toEqual(['和文英訳 東大', '東大 物理 2016']);
+  });
+  it('ここで決めると、共テ側の○×も残して fix。順番は○にした案全部を案の順に', () => {
+    const d = decidedOff(o, prev, ['東大 物理 2016'], ['和文英訳 東大']);
+    expect(d.off).toEqual({ sig, took: ['共テ 2020 本試 国語（大問別）', '東大 物理 2016'], no: ['共テ 地理（解き直し）', '和文英訳 東大'], skip: false, fix: true });
+    expect(d.order).toEqual(['共テ 2020 本試 国語（大問別）', '東大 物理 2016']);
+    expect(d.before).toEqual(['共テ 2020 本試 国語（大問別）']);
+  });
+  it('案が書き直されていたら、前の○×は使わない', () => {
+    const d = decidedOff(o, { ...prev, sig: 'old' }, ['和文英訳 東大'], []);
+    expect(d.off.took).toEqual(['和文英訳 東大']);
+    expect(d.off.no).toEqual([]);
+    expect(d.before).toEqual([]);
   });
 });
