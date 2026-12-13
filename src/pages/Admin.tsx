@@ -550,6 +550,8 @@ type ProgressRow = Activity & {
   email: string;
   label: string;
   todayItems: number;
+  /** 毎朝の Claude が今日の分として届けた案の数（users/{uid}/inbox/{合言葉}。本人が「決める」まではリストに入らないので別に数える） */
+  offerItems: number;
   listDays: number;
   offer: boolean | null;
 };
@@ -564,6 +566,13 @@ async function readProgress(uid: string, today: string): Promise<Omit<ProgressRo
   ]);
   const at = seen?.data()?.at;
   const kat = ky?.data()?.at;
+  const code = offer?.exists() ? offer.data().code : undefined;
+  let offerItems = 0;
+  if (typeof code === 'string' && code) {
+    const box = await getDoc(doc(db, 'users', uid, 'inbox', code)).catch(() => null);
+    const b = box?.exists() ? box.data() : null;
+    if (b && b.day === today && Array.isArray(b.items)) offerItems = b.items.length;
+  }
   let todayItems = 0;
   let listDays = 0;
   days?.forEach((x) => {
@@ -576,6 +585,7 @@ async function readProgress(uid: string, today: string): Promise<Omit<ProgressRo
     homeAt: typeof at === 'number' ? at : 0,
     kyotsuAt: typeof kat === 'number' ? kat : 0,
     todayItems,
+    offerItems,
     listDays,
     offer: offer?.exists() ? offer.data().auto !== false : null,
   };
@@ -671,7 +681,10 @@ function Progress() {
                   共通テスト過去問演習 <b>{whenLabel(r.kyotsuAt, now)}</b>
                 </span>
                 <span>
-                  今日やること <b>{r.todayItems}</b>件
+                  今日やること（決めたもの） <b>{r.todayItems}</b>件
+                </span>
+                <span>
+                  今日のClaudeの案 <b>{r.offerItems}</b>件
                 </span>
                 <span>
                   直近7日でリストを作った日 <b>{r.listDays}</b>日
@@ -685,7 +698,7 @@ function Progress() {
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。1日の区切りは朝4時です。
+          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝の Claude の案は本人が「決める」を押すまで入らないので、「今日のClaudeの案」として別に数えています。1日の区切りは朝4時です。
         </p>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
