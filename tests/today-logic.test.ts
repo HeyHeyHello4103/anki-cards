@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
 import {
   cardRows,
+  kyotsuLine,
+  mergeRows,
   deckLabel,
   kakoCandidates,
   kakoId,
@@ -524,5 +526,32 @@ describe('deckLabel', () => {
     expect(deckLabel('kobun330', '古文単語330', '古文単語330 日本語訳')).toBe('古文単語330 日本語訳');
     expect(deckLabel('kobun330', '古文単語330', '精選漢文 句形')).toBe('精選漢文 句形');
     expect(deckLabel('wabun', '和文英訳', '東大過去問')).toBe('和文英訳 東大過去問');
+  });
+});
+
+describe('共通テストの項目を1行にまとめる（2026-12-13）', () => {
+  it('済みの数・入れた時間の合計・いちばん前の順番', () => {
+    const g = kyotsuLine([
+      { done: true, mins: 30, p: 3 },
+      { done: false, p: 1 },
+      { done: false, mins: 45 },
+    ]);
+    expect(g).toMatchObject({ done: 1, total: 3, allDone: false, mins: 75, p: 1 });
+    expect(g.sub).toBe('1/3 済み ・ ノルマと時間は共通テスト過去問演習で');
+  });
+  it('全部済みなら済み、時間がなければ目安なし', () => {
+    const g = kyotsuLine([{ done: true }, { done: true }]);
+    expect(g.allDone).toBe(true);
+    expect(g.mins).toBeUndefined();
+    expect(g.p).toBeUndefined();
+  });
+  it('最初の共通テストの行の位置に1行だけ置き、ほかの行の並びは変えない', () => {
+    const rows = ['a', 'k1', 'b', 'k2', 'c'];
+    const out = mergeRows(rows, (r) => r.startsWith('k'), (ky) => `ky(${ky.join(',')})`);
+    expect(out).toEqual(['a', 'ky(k1,k2)', 'b', 'c']);
+  });
+  it('共通テストの行がなければそのまま', () => {
+    const rows = ['a', 'b'];
+    expect(mergeRows(rows, () => false, () => 'x')).toBe(rows);
   });
 });

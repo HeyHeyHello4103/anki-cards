@@ -747,3 +747,7 @@ button.today-mark {
     height: 36px;
   }
 }
+
+span.today-x:hover {
+  background: none;
+}

@@ -946,3 +946,42 @@ export function nijiCatGroups(browse: { subj: string }[]): KyCat[] {
   for (const s of has) if (!used.has(s)) out.push({ c: 'x:' + s, n: s, subs: [{ s, n: s }] });
   return out;
 }
+
+/* ── 共通テストの項目を勉強ホームでは1行にまとめる（本人の希望・2026-12-13「共通テストのノルマは共通テストの方で管理せん？」→「1行にまとめる」） ──
+   ノルマ（時間に見合う大問数）と時間は共通テスト過去問演習の「今日やること（共通テスト）」で見る・入れる。
+   保存の形（items の k:'kyotsu'）はそのままで、まとめるのは画面だけ（要約・写しは1つずつの行のまま）。 */
+
+/** まとめた行の名前 */
+export const KY_LINE_LABEL = '共通テスト';
+
+/** 共通テストの行をまとめた中身：済みの数・全部の数・目安の合計（入れた時間）・いちばん前の順番 */
+export function kyotsuLine(rows: { done: boolean; mins?: number; p?: number }[]): { done: number; total: number; allDone: boolean; mins?: number; p?: number; sub: string } {
+  const done = rows.filter((r) => r.done).length;
+  const total = rows.length;
+  const m = rows.reduce((a, r) => a + (r.mins ?? 0), 0);
+  const ps = rows.map((r) => r.p).filter((p): p is number => typeof p === 'number');
+  return {
+    done,
+    total,
+    allDone: total > 0 && done === total,
+    mins: m > 0 ? m : undefined,
+    p: ps.length ? Math.min(...ps) : undefined,
+    sub: `${done}/${total} 済み ・ ノルマと時間は共通テスト過去問演習で`,
+  };
+}
+
+/** 並べた行のうち、印の付いた行（共通テストの項目）を、最初の1つの位置で make が作る1行にまとめる。印の行がなければそのまま */
+export function mergeRows<T>(rows: T[], isKy: (r: T) => boolean, make: (ky: T[]) => T): T[] {
+  const ky = rows.filter(isKy);
+  if (!ky.length) return rows;
+  const out: T[] = [];
+  let put = false;
+  for (const r of rows) {
+    if (!isKy(r)) out.push(r);
+    else if (!put) {
+      out.push(make(ky));
+      put = true;
+    }
+  }
+  return out;
+}
