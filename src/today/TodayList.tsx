@@ -56,6 +56,9 @@ import {
   offerLeft,
   offerSig,
   sumMins,
+  kyotsuLine,
+  mergeRows,
+  KY_LINE_LABEL,
   type CardReport,
   type CardRow,
   type CardSource,
@@ -85,8 +88,8 @@ type Row = {
   href?: string;
   /** 自分で書いた項目：丸を押して済みにする */
   toggle?: () => void;
-  /** 外す（自動の暗記カードは今日だけ外す） */
-  remove: () => void;
+  /** 外す（自動の暗記カードは今日だけ外す）。共通テストのまとめの行は共通テスト過去問演習で外すので出さない */
+  remove?: () => void;
   removeLabel: string;
   /** 朝に決めた目安の分と順番（logic の RowMeta） */
   mins?: number;
@@ -446,7 +449,12 @@ export function TodayList({ uid }: { uid: string }) {
     r.p = m?.p;
   }
   const sorted = byPriority(rows, list.meta);
-  const doneN = rows.filter((r) => r.done).length;
+  // 画面では共通テストの項目を1行にまとめる（ノルマと時間は共通テスト過去問演習で。本人の希望・2026-12-13）。要約・写しは sorted のまま1つずつ
+  const shown = mergeRows(sorted, (r) => !!r.ky, (ky) => {
+    const g = kyotsuLine(ky);
+    return { key: 'kyotsu-line', label: KY_LINE_LABEL, sub: g.sub, done: g.allDone, href: '../kyotsu-kakomon/', mins: g.mins, p: g.p, removeLabel: '' };
+  });
+  const doneN = shown.filter((r) => r.done).length;
   const sum = sumMins(rows);
   const kind = dayKind(day, kinds ?? {});
   const cap = DAY_CAP[kind];
@@ -605,7 +613,7 @@ export function TodayList({ uid }: { uid: string }) {
   else
     body = (
       <ul className="today-list">
-        {sorted.map((r) => (
+        {shown.map((r) => (
           <li key={r.key} className={'today-row' + (r.done ? ' is-done' : '')}>
             {r.toggle ? (
               <button type="button" className="today-mark" aria-pressed={r.done} aria-label={r.done ? `${r.label}を済みから戻す` : `${r.label}を済みにする`} onClick={r.toggle}>
@@ -637,9 +645,13 @@ export function TodayList({ uid }: { uid: string }) {
                 開く →
               </a>
             )}
-            <button type="button" className="today-x" aria-label={`${r.label}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
-              ×
-            </button>
+            {r.remove ? (
+              <button type="button" className="today-x" aria-label={`${r.label}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
+                ×
+              </button>
+            ) : (
+              <span className="today-x" aria-hidden="true" />
+            )}
           </li>
         ))}
       </ul>
@@ -669,7 +681,7 @@ export function TodayList({ uid }: { uid: string }) {
         </h2>
         {rows.length > 0 && (
           <span className="today-count">
-            {doneN}/{rows.length} 済み
+            {doneN}/{shown.length} 済み
           </span>
         )}
         <span className="spacer" />
