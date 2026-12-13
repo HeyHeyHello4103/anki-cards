@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Attempt, Item, KSet } from '../src/kakoset/logic';
 import {
   cardRows,
+  deckLabel,
   kakoCandidates,
   kakoId,
   kakoProgress,
@@ -515,5 +516,13 @@ describe('使ったことのある教材だけを要約に（2026-12-12「履歴
     expect(t).toContain('- 和文英訳 鉄壁 英和（最後に解いた日 d99）');
     expect(homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [], decks: [] })).toContain('使ったことのある暗記カード（この名前のまま案に書くと、今日やることのその行になります。ここにないデッキはまだ1枚も解いていません）\n- なし');
     expect(homeDigest({ day: 'd', rows: [], kako: [], kyotsu: [], overview: [] })).not.toContain('使ったことのある暗記カード');
+  });
+});
+
+describe('deckLabel', () => {
+  it('名前に教材名がなければ頭に付ける。精選漢文のデッキは付けない（古漢系暗記カード・2026-12-13）', () => {
+    expect(deckLabel('kobun330', '古文単語330', '古文単語330 日本語訳')).toBe('古文単語330 日本語訳');
+    expect(deckLabel('kobun330', '古文単語330', '精選漢文 句形')).toBe('精選漢文 句形');
+    expect(deckLabel('wabun', '和文英訳', '東大過去問')).toBe('和文英訳 東大過去問');
   });
 });

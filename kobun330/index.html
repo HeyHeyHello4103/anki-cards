@@ -21,7 +21,7 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>古文単語330 復習カード</title>
+<title>古文・漢文 復習カード</title>
 <!-- タブとホーム画面のアイコン（暗記カードのページで共通。public/cards-icon.svg） -->
 <link rel="icon" href="../cards-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../cards-apple-touch-icon.png">
@@ -249,6 +249,44 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .home:hover{background:var(--accent-bg)}
 .home svg{width:15px; height:15px; flex:none}
 body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
+/* 精選漢文（docs/KOBUN330.md）：縦書きの訓点つき漢文（本の句形の枠と同じく、送りがなは右下、返り点は左下）。writing-mode は使わず1字ずつ積む。
+   クラス名は古文のカード・キーの目印（.kb）・見出し語（.kw）とぶつからないものにしている。
+   文字の大きさはサイトの段（docs/DESIGN.md）に合わせ、いちばん大きくて 26px（古文の見出し語と同じ） */
+.kvwrap{display:flex; justify-content:center; margin:6px 0 4px; font-family:var(--mincho); font-size:26px; line-height:1; color:var(--ink)}
+.kvwrap.big{margin:14px 0 8px}
+.kv{display:flex; flex-direction:row-reverse; gap:0 1.3em; padding:0 .75em}
+.kcol{display:flex; flex-direction:column; align-items:center; width:1em}
+.kc{position:relative; display:block; width:1em; flex:none}
+.kbs{display:block; width:1em; height:1em; line-height:1; text-align:center; white-space:nowrap}
+.kl .kbs{font-family:var(--sans); font-weight:600; font-size:.86em; width:1.163em; height:1.163em; margin:0 auto}
+.kp .kbs{height:1em}
+.kwr{display:inline-block; transform:rotate(90deg)}
+.ko, .kf, .kkr, .kl2{position:absolute; display:block; line-height:1; white-space:nowrap}
+.ko b, .kf b, .kkr b, .kl2 b, .kat b{display:block; width:1em; height:1em; line-height:1; text-align:center; font-weight:400}
+.ko, .kl2{font-size:.5em}
+.kf{font-size:.42em; color:var(--ink2)}
+.kkr{font-size:.45em}
+.ko, .kf{left:calc(100% + .08em)}
+.kkr, .kl2{right:calc(100% + .06em)}
+.ka .kat{display:block; font-size:.5em; color:var(--ink2)}
+.ka .kat b{width:2em}
+.kc.hl{color:var(--mark)}
+.kc.kj::after{content:""; position:absolute; left:50%; bottom:-.07em; height:.14em; border-left:1.5px solid currentColor}
+/* 精選漢文の横書き（一覧・答え）：送りがなは右上、返り点は右下 */
+.hk, .ho, .hlk{font-size:.55em; letter-spacing:0}
+.ho{vertical-align:.75em}
+.hk, .hlk{vertical-align:-.2em; color:var(--ink3)}
+.ha{font-size:.72em; color:var(--ink2)}
+.hc.hl{color:var(--mark)}
+.kh{font-family:var(--mincho); font-size:17px; line-height:2.1}
+.fctx.kd{font-family:var(--mincho); font-size:17px}
+.la em{font-style:normal; color:var(--mark); background:var(--mark-bg); border-radius:4px; padding:0 .08em; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.fctx rt, .la rt{font-size:.5em}
+.la .lkd{font-family:var(--mincho); font-size:15px}
+.lq.lbig{font-size:26px; line-height:1.3}
+.lq.lg{font-family:var(--mincho); font-size:22px; line-height:1.4}
+.gw{font-family:var(--mincho); font-size:26px; line-height:1.4; text-align:center; margin:18px 0 6px; word-break:keep-all; overflow-wrap:anywhere}
+.gw.gl{font-size:22px}
 </style>
 </head>
 <body class="wl">
@@ -271,7 +309,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
     });
   })();
   </script>
-  <h1>古文単語330 復習カード</h1>
+  <h1>古文・漢文 復習カード</h1>
 
   <div id="decks"></div>
 
@@ -344,6 +382,7 @@ let jukuState = "loading";
 const FUROKU_URL = "furoku.json";         // 古文単語330の付録（和歌の修辞・古文常識）のカード
 const TANGO_URL = "words.json";           // 英単語（鉄壁）：単語と意味だけのカード。例文はまだない
 let tangoState = "loading";
+let kanbunState = "loading";   // 精選漢文（data.bin の kanbun）
 const TANGO_X_URL = "teppeki-s1.json";      // 鉄壁 #1〜#45 の追加分（本どおりの語義、語源メモ・絵、和英の例文カード、隠す語、足す語）
 
 const DAY = 86400000, LSKEY = "kobun330-cards-v1", NPKEY = "kobun330-cards-newper", DIRKEY = "kobun330-cards-dir";
@@ -354,7 +393,9 @@ let DIR = (lsGet(DIRKEY).d === "je") ? "je" : "ej";
 const deckOf = dk => DECKS.find(d => d.key === dk);
 const kindOf = dk => (deckOf(dk) || {}).kind;
 const isJ = dk => kindOf(dk) === "juku";
-const isT = dk => kindOf(dk) === "tango";
+/* 精選漢文のデッキ（kind "kanbun"）。一覧・新規の数・形式の切りかえなしは古文単語330と同じ扱い（鉄壁のそろえ直しは kind "tango" だけ） */
+const isKb = dk => kindOf(dk) === "kanbun";
+const isT = dk => kindOf(dk) === "tango" || isKb(dk);
 /* 英熟語と英単語は、英→日／日→英の形式を選べる */
 const hasDir = dk => isJ(dk) || isT(dk);
 const npKey = dk => hasDir(dk) ? dk + ":" + (isT(dk) ? "ej" : DIR) : dk;   // 鉄壁は形式の切りかえなし
@@ -619,6 +660,7 @@ function splitSenses(m){
   return out.map(t => { const h = TPOS_HEAD.exec(t); if (h) { lab = h[1]; return t; } return lab ? lab + " " + t : t; });
 }
 function sensesOf(c){
+  if (c && c._kb) return (c.ss && c.ss.length > 1) ? c.ss : [];   // 精選漢文：答えが2つ以上のカード（例文は1つ）
   if (!c || !c._t || c.t === "ex" || !c.m) return [];
   if (c.ss) return c.ss;
   if (c._ssm !== c.m) { c._ss = splitSenses(c.m); c._ssm = c.m; }
@@ -805,6 +847,250 @@ function schedule(st, g, now, j){
   s.last = now; s.g = g; return s;
 }
 
+/* ===== 精選漢文（漢文の句形・重要語・語句・例文・基礎のカード。docs/KOBUN330.md）=====
+   claude.ai のアーティファクト「漢文句形 復習カード」から移した（2026-12-13、本人の希望「古文単語330と精選漢文とで二つ、英語みたいな感じに」）。
+   カードの中身は data.bin の kanbun（bridge.ts が window.K330.kanbun に入れる）。記録のキーはアーティファクト版と同じ（kb-001・kb-y01~s0 など） */
+/* 精選漢文：訓点つきの漢文を読み取る・並べる部品（縦書き・横書き）。記法は docs/KOBUN330.md。
+   クラス名は古文のカードとぶつからないものにしている（kbs＝漢字の箱、kwr＝横にした「〜」、kkr＝返り点） */
+const KBN = (() => {
+  const KANA = /[゠-ヿ]/;
+  const PUNCT = /[、。，．「」『』]/;
+  /* 再読文字：返り点があり、一度目の読みの送りがながついているときだけ2回読む */
+  const FIRST = { 未: "ダ", 将: "ニ", 且: "ニ", 当: "ニ", 応: "ニ", 宜: "シク", 須: "ラク", 猶: "ホ", 由: "ホ", 盍: "ゾ", 蓋: "ゾ" };
+  function parse(s){
+    const ch = Array.from(String(s)), cells = [];
+    let hl = false;
+    const last = () => cells[cells.length - 1];
+    const grab = (i, close) => { let j = i + 1; while (j < ch.length && ch[j] !== close) j++; return [ch.slice(i + 1, j).join(""), j + 1]; };
+    for (let i = 0; i < ch.length;) {
+      const c = ch[i];
+      if (c === "{") { hl = true; i++; continue; }
+      if (c === "}") { hl = false; i++; continue; }
+      if (c === "[") { const [t, n] = grab(i, "]"); if (last()) last().kr = (last().kr || "") + t; i = n; continue; }
+      if (c === "〈") { const [t, n] = grab(i, "〉"); if (last()) last().lok = (last().lok || "") + t; i = n; continue; }
+      if (c === "《") { const [t, n] = grab(i, "》"); if (last()) last().fu = (last().fu || "") + t; i = n; continue; }
+      if (c === "〔") { const [t, n] = grab(i, "〕"); cells.push({ alt: true, t, hl: false }); i = n; continue; }
+      if ((KANA.test(c) || c === "（" || c === "）") && last() && !last().punct) { last().ok = (last().ok || "") + c; i++; continue; }
+      /* 閉じかぎの後の送りがな（「敲」ノ）は、かぎの中の最後の漢字につける */
+      if (KANA.test(c) && last() && last().ch === "」" && cells.length > 1 && !cells[cells.length - 2].punct) { const k = cells[cells.length - 2]; k.ok = (k.ok || "") + c; i++; continue; }
+      if (c === "-") { if (last()) last().join = true; i++; continue; }
+      if (c === " " || c === "　") { i++; continue; }
+      cells.push({ ch: c, hl, punct: PUNCT.test(c), latin: /[A-Za-z]/.test(c) });
+      i++;
+    }
+    return cells;
+  }
+  /* 返り点にしたがった読む順（テスト用）。再読文字は2回出る（2回目は {re:true}） */
+  function order(s){
+    const raw = parse(s), cells = [];
+    raw.forEach(c => { if (c.alt) { if (cells.length && c.kr) cells[cells.length - 1].kr = (cells[cells.length - 1].kr || "") + c.kr; } else cells.push(Object.assign({}, c)); });
+    const lv = (kr, set) => { for (const k of set) if ((kr || "").includes(k)) return set.indexOf(k) + 1; return 0; };
+    const NUM = ["一", "二", "三", "四"], UD = ["上", "中", "下"], KO = ["甲", "乙", "丙", "丁"];
+    cells.forEach(c => { c.re = (c.kr || "").includes("レ"); c.num = lv(c.kr, NUM); c.ud = lv(c.kr, UD); c.ko = lv(c.kr, KO);
+      c.rr = !!c.kr && FIRST[c.ch] !== undefined && (c.ok || "").startsWith(FIRST[c.ch]); });
+    const out = [], errs = [], done = new Set(), lpend = new Set();
+    const pend = { num: {}, ud: {}, ko: {} };
+    function chain(kind, i){
+      const keys = Object.keys(pend[kind]).map(Number).sort((a, b) => a - b);
+      keys.forEach(k => { const j = pend[kind][k]; delete pend[kind][k]; read(j); });
+    }
+    function read(i){
+      if (i > 0 && cells[i - 1].join && !done.has(i - 1)) { done.add(i - 1); out.push({ ch: cells[i - 1].ch, i: i - 1 }); }
+      if (done.has(i)) { errs.push("2回読む: " + cells[i].ch); return; }
+      done.add(i);
+      out.push(cells[i].rr ? { ch: cells[i].ch, re: true, i } : { ch: cells[i].ch, i });
+      const c = cells[i];
+      if (c.num === 1) chain("num", i);
+      if (c.ud === 1) chain("ud", i);
+      if (c.ko === 1) chain("ko", i);
+      if (i > 0 && lpend.has(i - 1)) { lpend.delete(i - 1); read(i - 1); }
+    }
+    cells.forEach((c, i) => {
+      if (c.rr) out.push({ ch: c.ch, first: true, i });
+      if (c.join) return;
+      if (c.re) { lpend.add(i); return; }
+      if (c.num >= 2) { if (pend.num[c.num] !== undefined) errs.push("同じ返り点が2つ: " + c.kr); pend.num[c.num] = i; return; }
+      if (c.ud >= 2) { pend.ud[c.ud] = i; return; }
+      if (c.ko >= 2) { pend.ko[c.ko] = i; return; }
+      read(i);
+    });
+    if (lpend.size || Object.keys(pend.num).length || Object.keys(pend.ud).length || Object.keys(pend.ko).length) errs.push("読み残し");
+    return { cells, out, errs };
+  }
+  /* 縦書きの訓点つき漢文を HTML にする。maxH は1行の高さ（em）。列は右から左へ */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const len = s => Array.from(s || "").length;
+  /* 縦書きは writing-mode を使わず、1字ずつ縦に積んで組む（スマホの Safari で小さい字の位置がずれないように）。
+     位置の数字はすべて「漢字1字の高さ＝1」で決め、小さい字の箱では自分の文字の大きさで割り直す */
+  const VF = { "、": "\uFE11", "。": "\uFE12", "「": "\uFE41", "」": "\uFE42", "（": "\uFE35", "）": "\uFE36", "ー": "\uFF5C", "〜": "\uFE34" };
+  const stack = t => Array.from(t || "").map(ch => '<b>' + esc(VF[ch] || ch) + '</b>').join("");
+  const box = (cls, size, top, t) => '<span class="' + cls + '" style="top:' + (top / size).toFixed(3) + 'em">' + stack(t) + '</span>';
+  const OK = 0.5, FU = 0.42, KR = 0.45;
+  function vert(s, maxH){
+    const cells = parse(s), cols = [[]];
+    let h = 0;
+    const items = cells.map(c => {
+      if (c.alt) {
+        const t = "（" + c.t + "）", H = len(t) * OK + 0.08;
+        const HH = Math.max(H, c.ok ? H - 0.1 + len(c.ok) * OK : 0) + 0.06;
+        return { h: HH, html: '<span class="kc ka" style="height:' + HH.toFixed(2) + 'em"><span class="kat">' + stack(t) + '</span>' +
+          (c.kr ? box("kkr", KR, Math.max(0, H - 0.5), c.kr) : "") + (c.ok ? box("ko", OK, H - 0.1, c.ok) : "") + '</span>' };
+      }
+      /* 開きかぎは字の下寄りに描かれるので、1字分の高さをとる */
+      if (c.punct && /[「『]/.test(c.ch)) return { h: 1, html: '<span class="kc kp' + (c.hl ? ' hl' : '') + '" style="height:1em"><span class="kbs">' + esc(VF[c.ch] || c.ch) + '</span></span>' };
+      if (c.punct) return { h: 0.62, punct: true, html: '<span class="kc kp' + (c.hl ? ' hl' : '') + '" style="height:.62em"><span class="kbs">' + esc(VF[c.ch] || c.ch) + '</span></span>' };
+      const fuL = len(c.fu), okL = len(c.ok), lokL = len(c.lok), krL = len(c.kr);
+      const okTop = c.fu ? Math.max(0.55, fuL * FU + 0.05) : 0.55;
+      const krTop = 0.62, lokTop = krTop + (c.kr ? krL * KR + 0.05 : 0);
+      const H = Math.max(1, okL ? okTop + okL * OK : 0, c.fu ? fuL * FU : 0, c.kr ? krTop + krL * KR : 0, lokL ? lokTop + lokL * OK : 0) + 0.08;
+      const base = c.ch === "〜" ? '<span class="kwr">〜</span>' : esc(c.ch);
+      return { h: H, html: '<span class="kc' + (c.hl ? ' hl' : '') + (c.latin ? ' kl' : '') + (c.join ? ' kj' : '') + '" style="height:' + H.toFixed(2) + 'em"><span class="kbs">' + base + '</span>' +
+        (c.fu ? box("kf", FU, 0, c.fu) : '') + (okL ? box("ko", OK, okTop, c.ok) : '') +
+        (c.kr ? box("kkr", KR, krTop, c.kr) : '') + (lokL ? box("kl2", OK, lokTop, c.lok) : '') + '</span>' };
+    });
+    items.forEach(it => {
+      /* 句読点は前の列の終わりに残す（列の頭に来ないように） */
+      if (h + it.h > maxH && cols[cols.length - 1].length && !it.punct) { cols.push([]); h = 0; }
+      cols[cols.length - 1].push(it.html); h += it.h;
+    });
+    return '<div class="kv">' + cols.map(c => '<div class="kcol">' + c.join("") + '</div>').join("") + '</div>';
+  }
+  /* 横書き（一覧用）：送りがなは右上、返り点は右下に小さく */
+  function horiz(s){
+    return parse(s).map(c => {
+      if (c.alt) return '<span class="ha">（' + esc(c.t) + '）</span>' + (c.ok ? '<span class="ho">' + esc(c.ok) + '</span>' : '') + (c.kr ? '<span class="hk">' + esc(c.kr) + '</span>' : '');
+      const b = c.fu ? '<ruby>' + esc(c.ch) + '<rt>' + esc(c.fu) + '</rt></ruby>' : esc(c.ch);
+      return '<span class="hc' + (c.hl ? ' hl' : '') + '">' + b + (c.ok ? '<span class="ho">' + esc(c.ok) + '</span>' : '') + (c.lok ? '<span class="hlk">' + esc(c.lok) + '</span>' : '') + (c.kr ? '<span class="hk">' + esc(c.kr) + '</span>' : '') + '</span>';
+    }).join("");
+  }
+  return { parse, order, vert, horiz };
+})();
+const KNUM = "①②③④⑤⑥⑦⑧⑨⑩";
+/* 書き下し文：{ } に色、｜漢字《よみ》・漢字《よみ》をふりがなに */
+const kbmark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>").replace(/(?:｜([^《｜<>]+)|([々㐀-鿿]+))《([^》]+)》/g, (m, a, b, r) => "<ruby>" + (a || b) + "<rt>" + r + "</rt></ruby>");
+const kbplain = s => String(s || "").replace(/《[^》]*》|〈[^〉]*〉|\[[^\]]*\]/g, "").replace(/[{}｜〔〕-]/g, "");
+const nlab = n => "No." + String(n).replace(/r\d+$/, "（関連）");
+/* デッキを作る。句形（本の番号順）・重要語（用字編）・語句・例文（句形と重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
+function buildKanbun(KB){
+  if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
+  const pad = n => String(n).replace(/^(\d+)/, m => m.padStart(3, "0"));
+  const base = { _t: true, _kb: true };
+  const K = [], E = [], Y = [];
+  /* 句形の区分は4つにまとめる（本の章名はカードの見出しに出す。本人の希望・2026-12-13「句形もおおすぎ」） */
+  const KGRP = s => /否定/.test(s) ? "否定" : /疑問|反語|詠嘆/.test(s) ? "疑問・反語・詠嘆" : /願望|受身|使役|仮定/.test(s) ? "願望・受身・使役・仮定" : "限定・比較・選択・抑揚";
+  KB.k.forEach(k => {
+    const card = Object.assign({ id: "kb-" + pad(k.n), kind: "k", sec: KGRP(k.sec), sub: k.sec, n: k.n, p: k.p, y: k.y, k: k.k, m: k.m, q: k.q || "", memo: k.memo, ex: k.x || [],
+      ss: ["読み　" + k.y, "意味　" + k.m] }, base);
+    K.push(card);
+    (k.x || []).forEach((x, j) => E.push(Object.assign({ id: "kb-e" + pad(k.n) + "-" + (j + 1), kind: "e", sec: KGRP(k.sec), sub: k.sec, n: k.n, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
+  });
+  /* 重要語：区分は大きく3つ（本の章名はカードの見出しに出す。本人の希望・2026-12-13「分類が多すぎます」） */
+  const YGRP = s => /基本重要語|再読文字/.test(s) ? "基本・再読" : /置き字|疑問形|受身形|仮定形/.test(s) ? "句形に使う語" : "品詞別の語";
+  KB.y.forEach(y => {
+    const p2 = String(y.n).padStart(2, "0");
+    const card = Object.assign({ id: "kb-y" + p2, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: y.memo, ex: y.x || [],
+      ss: y.r.map((a, i) => (y.r.length > 1 ? KNUM[i] : "") + a[0] + "　" + a[1]) }, base);
+    Y.push(card);
+    (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
+  });
+  /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す） */
+  const G = KB.g.map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id },
+    g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base));
+  const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
+  /* 答えごとの○×の見出し（重要語は「読みと意味」、ほかは「答え」） */
+  [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
+  const name = "精選漢文";
+  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K, how: "句形と読み・意味の一覧です。" });
+  DECKS.push({ key: "kby", name, label: "重要語", kind: "kanbun", parent: "kb", cards: Y, how: "重要語（用字編）の読みと意味の一覧です。" });
+  DECKS.push({ key: "kbg", name, label: "語句", kind: "kanbun", parent: "kb", cards: G, how: "語句（複合語・同訓異字・漢文常識語など）の一覧です。" });
+  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E, how: "例文と書き下し文・訳の一覧です。" });
+  DECKS.push({ key: "kbfu", name, label: "基礎", kind: "kanbun", parent: "kb", cards: F, how: "基礎（漢字）の一覧です。" });
+}
+/* カードの表と答え（render から呼ぶ。msCard は render で用意したもの） */
+function kanbunCard(c){
+  let head, front, ans = [];
+  if (c.kind === "k") {
+    head = '句形　' + c.sub + '　' + nlab(c.n);
+    front = '<div class="kvwrap">' + KBN.vert(c.p, 11) + '</div><p class="fcask">読みと意味は？' + (c.q ? esc(c.q) : '') + '</p>';
+    ans.push(senseHTML(msCard));
+    ans.push(row("書き下し", esc(c.k), "kd"));
+    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
+    if (c.ex && c.ex.length) ans.push(row("例文", c.ex.map(x => kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
+  } else if (c.kind === "e") {
+    head = '例文　' + c.sub + '　' + nlab(c.n);
+    front = '<div class="kvwrap">' + KBN.vert(c.e, 12) + '</div><p class="fcask">書き下し文と訳は？</p>';
+    ans.push(row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)));
+    ans.push(row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(c.ref.p) + '</span><br>' + esc(c.ref.y) + '　／　' + esc(c.ref.m)));
+    ans.push(row("出典", esc(c.s), "freq"));
+  } else if (c.kind === "y") {
+    head = '重要語　' + c.sub + '　No.' + c.n;
+    front = '<div class="kvwrap big">' + KBN.vert("{" + c.ch + "}", 4) + '</div><p class="fcask">読みと意味は？' + (c.r.length > 1 ? '（' + c.r.length + 'つ）' : '') + '</p>';
+    ans.push(msCard ? senseHTML(msCard) : row("読みと意味", esc(c.ss[0])));
+    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
+    if (c.ex.length) ans.push(row("例文", c.ex.map(x => '<span class="hk">' + KNUM[x.i - 1] + '</span>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
+  } else if (c.kind === "ye") {
+    const rr = c.ref.r[c.i - 1];
+    head = '例文　重要語　No.' + c.n + '「' + c.ref.ch + '」';
+    front = '<div class="kvwrap">' + KBN.vert(c.e, 12) + '</div><p class="fcask">色のついた「' + esc(c.ref.ch) + '」の読みと意味は？</p>';
+    ans.push(row("読みと意味", (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(rr[0]) + '　' + esc(rr[1])), row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)), row("出典", esc(c.s), "freq"));
+  } else if (c.kind === "g") {
+    head = '語句　' + (c.sub || c.sec);
+    front = '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p><p class="fcask">' + esc(c.q) + '</p>';
+    ans.push(msCard ? senseHTML(msCard) : row("答え", c.ss.map(esc).join("<br>")));
+    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
+    if (c.ex) ans.push(row("例文", kbmark(c.ex.d) + '<span class="hk">（' + esc(c.ex.s) + '）</span>', "kd"), row("訳", esc(c.ex.j)));
+  } else {
+    head = '基礎　' + c.sec;
+    front = '<div class="kvwrap big">' + KBN.vert(c.p, 6) + '</div><p class="fcask">' + esc(c.q) + '</p>';
+    ans.push(msCard ? senseHTML(msCard) : row("答え", esc(c.a)));
+    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
+    (c.ex || []).forEach(x => ans.push(row("例", '<span class="kh">' + KBN.horiz(x.e) + '</span><br>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>', "kd")));
+  }
+  return { head, front, ans };
+}
+/* 一覧：区分ごとに並べる */
+const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", c.ex && c.ex.d || "", kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" ")].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
+function drawKanbunList(){
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim();
+  const cs = deck().cards.filter(c => !q || kbSearch(c).includes(q));
+  let h = '<div class="lhead"><p class="lhow">' + esc(deckAll().how || "") + '「答えを隠す」を押すと答えが隠れ、行を押すとその行だけ表示されます。</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  [...new Set(cs.map(c => c.sec))].forEach(s => {
+    const rows = cs.filter(c => c.sec === s);
+    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + '枚</small></h2>';
+    rows.forEach(c => {
+      if (c.kind === "ye") {
+        const rr = c.ref.r[c.i - 1];
+        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">No.' + esc(c.n) + '「' + esc(c.ref.ch) + '」　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la"><p class="lm">' + (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(rr[0]) + '　' + esc(rr[1]) + '</p><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p></div></div>';
+      } else if (c.kind === "g") {
+        h += '<div class="lrow"><div><p class="lq lg">' + esc(c.w) + '</p><p class="lmeta">' + (c.sub ? esc(c.sub.replace("漢文常識語", "")) + '　' : '') + statusOf(c, now) + '</p></div>' +
+          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + (c.ex ? '<p class="lkd">' + kbmark(c.ex.d) + '</p>' : '') + '</div></div>';
+      } else if (c.kind === "y") {
+        h += '<div class="lrow"><div><p class="lq lbig">' + esc(c.ch) + '</p><p class="lmeta">No.' + esc(c.n) + '　' + esc(c.sub) + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + '</div></div>';
+      } else if (c.kind === "e") {
+        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + '　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la"><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p></div></div>';
+      } else if (c.kind === "k") {
+        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.p) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + (c.q ? '　' + esc(c.q) : '') + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la"><p class="lm"><span class="lk">読み</span>' + esc(c.y) + '</p><p><span class="lk">意味</span>' + esc(c.m) + '</p></div></div>';
+      } else {
+        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.p) + '</p><p class="lmeta">' + esc(c.q) + '　' + statusOf(c, now) + '</p></div>' +
+          '<div class="la">' + (c.ss ? c.ss.map(t => '<p class="lm">' + esc(t) + '</p>').join("") : '<p class="lm">' + esc(c.a) + '</p>') + '</div></div>';
+      }
+    });
+    h += '</section>';
+  });
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + "枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+/* ===== 精選漢文ここまで ===== */
 let deckKey = "k330";
 let mode = "due", queue = [], qpos = 0, allPos = 0;
 const deckAll = () => deckOf(deckKey);
@@ -847,7 +1133,7 @@ function todayDecks(){
     fam.forEach(x => {
       let last = 0;
       x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; });
-      out[x.key] = { n: fam.length > 1 ? d.name + " " + (x === d ? "日本語訳" : x.label) : d.name, left: dueIds(x.key).length, last };
+      out[x.key] = { n: fam.length > 1 ? d.name + " " + (x === d ? (isKb(d.key) ? d.label : "日本語訳") : x.label) : d.name, left: dueIds(x.key).length, last };
     });
   });
   return out;
@@ -934,8 +1220,9 @@ function drawFilters(){
   document.getElementById("solidper").value = String(solidLimit(deckKey));
 }
 
-const GROUPS = [["tango", "古文単語"]];
-const loadState = kind => kind === "juku" ? jukuState : (kind === "tango" ? tangoState : "ok");
+/* 古文（古文単語330）と漢文（精選漢文）を、英語のページのように分けて並べる（本人の希望・2026-12-13） */
+const GROUPS = [["tango", "古文"], ["kanbun", "漢文"]];
+const loadState = kind => kind === "juku" ? jukuState : (kind === "tango" ? tangoState : (kind === "kanbun" ? kanbunState : "ok"));
 function drawDecks(){
   const box = document.getElementById("decks"); box.innerHTML = "";
   GROUPS.forEach(([kind, label]) => {
@@ -1038,6 +1325,7 @@ function drawTangoList(){
   box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
 }
 function drawList(){
+  if (isKb(deckKey)) { drawKanbunList(); return; }
   if (isT(deckKey)) { drawTangoList(); return; }
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim().toLowerCase();
@@ -1075,11 +1363,13 @@ const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine
 const HINT = KB ? {
   wabun: ["頭の中で英訳してから、クリックかW・Enterキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」）"],
   juku: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」）"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"]
+  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"],
+  ksense: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった答えはD・出てこなかった答えはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"]
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
-  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味をタップして×にして、下で記録"]
+  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味をタップして×にして、下で記録"],
+  ksense: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかった答えをタップして×にして、下で記録"]
 };
 let flipped = false, curKind = "wabun";
 function curCard(){
@@ -1093,7 +1383,7 @@ function syncModes(){
   document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
   document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
   document.getElementById("mList").hidden = !hasDir(deckKey);
-  document.getElementById("q").placeholder = isT(deckKey) ? "単語・意味で検索" : "熟語・意味・例文で検索";
+  document.getElementById("q").placeholder = isKb(deckKey) ? "漢字・句形・意味・例文で検索" : isT(deckKey) ? "単語・意味で検索" : "熟語・意味・例文で検索";
 }
 function render(){
   msCard = null;
@@ -1125,7 +1415,13 @@ function render(){
   const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
   curKind = (c._j || c._t) ? "juku" : "wabun";
   msCard = senseState(c);
-  if (c._t) {
+  if (c._kb) {
+    /* 精選漢文：縦書きの漢文（句形・例文・重要語・基礎）か語句。答えが2つ以上なら答えごとに○× */
+    curKind = msCard ? "ksense" : "juku";
+    const k = kanbunCard(c);
+    cardEl.innerHTML = '<p class="fcid"><span>' + esc(k.head) + '</span><span class="st">' + status + '</span></p>' + k.front +
+      '<div class="fcans" hidden>' + k.ans.join("") + '</div><p class="fchint">' + HINT[curKind][0] + '</p>';
+  } else if (c._t) {
     /* 英単語：英和は単語を見て意味、和英は例文の穴埋め（空所は頭文字つき） */
     const head = '<p class="fcid"><span>' + esc(deckAll().name) + '　' + esc(c.sec) + '</span><span class="st">' + status + '</span></p>';
     let front, ans = [];
@@ -1182,7 +1478,7 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
-  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・×は10分後に出ます" : "×にした意味だけ早めにもう一度出ます";
+  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・×は10分後に出ます" : "×にした" + (c._kb ? "答え" : "意味") + "だけ早めにもう一度出ます";
   document.getElementById("count").textContent = mode === "due" ? "残り" + (queue.length - qpos) + "枚" : (allPos + 1) + " / " + cs.length;
 }
 function flip(){
@@ -1318,6 +1614,8 @@ buildQueue(); render();
     } catch(e) {}
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }
+  /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
+  try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
   if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
 })();
 

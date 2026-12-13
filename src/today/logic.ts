@@ -5,7 +5,7 @@ import { gridOf, type Item, type KSet } from '../kakoset/logic';
  *
  * - 過去問セットの項目（kako）：セットの1年度分（大学をまぜたセットは「大学 年度」）。
  *   その年度の大問すべてに、今日（学習日。朝4時区切り）以降の日付の記録が入ったら「済み」。
- * - 暗記カード（和文英訳・古文単語330・地理）：各ページが書く「今日の復習の残り」（users/{uid}/{ページ}/today）から自動で並べる。
+ * - 暗記カード（和文英訳・古文単語330と精選漢文・地理）：各ページが書く「今日の復習の残り」（users/{uid}/{ページ}/today）から自動で並べる。
  *   残りが0枚になったら「済み」。直近7日に解いたデッキだけを出す。
  * - まちがいカード：users/{uid}/mcard/main から同じように数える。
  * - 自由に書いた項目（free）：手でチェックする。
@@ -46,6 +46,11 @@ export const CARD_SOURCES = [
   { src: 'kobun330', short: '古文単語330', app: '古漢系暗記カード', href: './kobun330/' },
   { src: 'chiri', short: '地理', app: '地理 一問一答カード', href: './chiri/' },
 ] as const;
+/** デッキの名前にこれが入っていれば、頭に short を付けない（古漢系暗記カードの精選漢文。2026-12-13） */
+const OWN_NAMES: Partial<Record<string, readonly string[]>> = { kobun330: ['精選漢文'] };
+/** 今日やることに出すデッキの名前。名前に教材名が入っていなければ頭に付ける（「日本語訳」→「古文単語330 日本語訳」） */
+export const deckLabel = (src: string, short: string, n: string) =>
+  n.includes(short) || (OWN_NAMES[src] ?? []).some((s) => n.includes(s)) ? n : `${short} ${n}`;
 /** 残りを数えない勉強ホームの教材。「＋ 追加」のその他から、手で済みにする項目として足す（本人の希望・2026-12-11） */
 export const APPS = [{ key: 'listen', label: '東大リスニング', href: './listen/' }] as const;
 export const appHref = (a?: string) => APPS.find((x) => x.key === a)?.href;
@@ -339,7 +344,7 @@ export function deckLines(
     const fresh = r.at >= dayStart;
     for (const d of Object.values(r.decks)) {
       if (!(d.last > 0)) continue;
-      list.push({ label: d.n.includes(short) ? d.n : `${short} ${d.n}`, last: d.last, left: fresh ? d.left : null });
+      list.push({ label: deckLabel(src, short, d.n), last: d.last, left: fresh ? d.left : null });
     }
   }
   if (machigai && machigai.last > 0) list.push({ label: 'まちがいカード', last: machigai.last, left: machigai.left });
@@ -370,7 +375,7 @@ export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>
     for (const [dk, d] of Object.entries(r.decks)) {
       const key = `${src}:${dk}`;
       if (hide.includes(key) || (d.last < now - RECENT_DAYS * DAY_MS && !show.includes(key))) continue;
-      const label = d.n.includes(short) ? d.n : `${short} ${d.n}`;
+      const label = deckLabel(src, short, d.n);
       out.push({ key, label, href, left: fresh ? d.left : null, done: fresh && d.left === 0 });
     }
   }
