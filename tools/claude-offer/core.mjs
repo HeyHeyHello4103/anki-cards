@@ -259,7 +259,7 @@ export function fallbackDigest({ today, goal = '', kinds = {}, snap = null, ksum
     for (const r of snap.rows) if (r && typeof r.l === 'string') out.push(`- [${r.d ? 'x' : ' '}] ${r.l}${Number(r.m) > 0 ? `（目安 ${fmtM(Number(r.m))}）` : ''}`);
     out.push('');
   }
-  out.push('## 「＋ 追加」に出ている候補（この名前のまま案に書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回と解き直しは目安を付けません）');
+  out.push('## 「＋ 追加」に出ている候補（この名前のまま書くと、自動で済みが付く項目になります。「共テ」で始まる共通テスト過去問の回と解き直しは items ではなく kyotsu に書きます）');
   const cands = (Array.isArray(ksum?.items) ? ksum.items : []).filter((it) => it && it.c && typeof it.l === 'string').map((it) => it.l);
   if (cands.length) for (const c of cands) out.push(`- ${c}`);
   else out.push('- なし');
@@ -283,7 +283,7 @@ export function factsText(act, m) {
   if (m.machigai) out.push(`- まちがいカード（最後に解いた日 ${m.machigai.lastDay}、今日の復習 ${m.machigai.left}枚）`);
   for (const k of m.ky) out.push(`- 共通テスト過去問：${k.n}（解いた回 ${k.done}・途中 ${k.part} / ${k.total}回）`);
   if (!m.ky.length && m.kyRec) out.push(`- 共通テスト過去問演習（これまで 設問 ${m.kyRec.q}問・通し ${m.kyRec.dai}大問）`);
-  if ((m.ky.length || m.kyRec) && m.kyCands.length) out.push(`  - 共テの候補（名前のまま書く）：${m.kyCands.join('、')}`);
+  if (m.kyCands.length) out.push(`- 共テの候補（kyotsu に名前のまま書く）：${m.kyCands.join('、')}`);
   for (const s of m.sets) out.push(`- 過去問セット：${s.base}（記録のある大問 ${s.n}${s.last ? `、最後に解いた日 ${s.last}` : ''}）`);
   if (out.length === n0) out.push('- まだありません');
   return out.join('\n');
@@ -396,14 +396,17 @@ export const SYSTEM = [
   '- 項目は1〜6個（使っている教材が少なければ少なくてよい）。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
   '- 案に入れる教材は、要約の「この人が使ったことのある教材」・今日やること・候補にあるものだけにする。一度も使ったことのない教材（単語帳・暗記カードのデッキ・問題集・過去問セット・リスニングなど）は、名前を挙げても一般的な言い方でも入れない。本人が長期の目標に書いたことは入れてよい。',
   '- 使っている暗記カード（単語帳）があれば、今日の残りがあるもの・最近解いているものを入れる。名前は「この人が使ったことのある教材」の暗記カードの名前のまま書く。',
-  '- 要約の「方針」が「共通テスト中心」なら、共通テスト過去問の回と解き直し（候補の名前）を先頭のほうに置き、項目の半分ほどを共テにする。長期の目標にある二次試験などは残りで入れる。「記録に合わせる」なら、共テを無理に増やさず、その人が進めている教材を中心にする。',
+  '- 案は2つに分ける。items は勉強ホームの今日やること（共通テスト過去問演習の回・解き直し以外）、kyotsu は共通テスト過去問演習の今日やること（共テの回と解き直しだけ）。共テの回と解き直しは items に入れない。',
   '- 並び順がそのまま優先度になる。本人が書いた長期の目標・仕上げたいこと（期限があればその近さ）に役立つものを先にする。',
   '- minutes はその項目の目安時間（分、整数）。過去問はかかった時間の平均、暗記カードは今日の残り枚数とこれまでの進み方、前の日までの今日やることの済み具合から見積もる。記録がなければ、ふつうの受験生が解く時間で見積もる。',
   '- 目安の合計は、その日の上限（平日は8時間、休日は16時間。依頼文に書く）を超えない。休日だから上限いっぱいにする必要はない。',
   '- 前の日までに済まなかった項目や、目安の合計が多すぎて残った日があれば、それを踏まえて量を決める。',
   '- 暗記カードの行（要約の今日やることにある名前）を入れるときは、その名前のまま書く。',
   '- 要約の「「＋ 追加」に出ている候補」にある名前は、一字も変えずにそのまま書く（そうすると記録から自動で済みが付く）。',
-  '- 共通テスト過去問の回と解き直し（「共テ」で始まり「（設問別）」「（大問別）」「（通し）」「（解き直し）」で終わる候補の名前）は、時間で区切らず中身で選ぶ。候補の名前をそのまま書き、minutes は 0 にする。共テの解き直しは、自由な文で書かず、候補の「共テ 科目（解き直し）」を使う。本人がその日に使える時間を入れると、それに見合う大問数・問題数が出る。ほかの項目の目安の合計は、共テの項目1つにつき1時間ほど残して上限に収める。',
+  '- kyotsu には、要約の「共テの候補」（「共テ」で始まり「（設問別）」「（大問別）」「（通し）」「（解き直し）」で終わる名前）から、今日やる回と解き直しを優先度の高い順に0〜4個、一字も変えずに書く。共テの候補がなければ kyotsu は空にする。自由な文や候補にない名前は書かない。',
+  '- kyotsu の minutes は、その行に今日使う目安の時間（分、15〜180）。本人がこの時間を見て変えると、それに見合う大問数・問題数が出る。通しは1科目分の試験時間、設問別・大問別は1大問15〜25分、解き直しは30分前後をめやすにし、前の日までの進み具合で増減する。',
+  '- 要約の「方針」が「共通テスト中心」なら、kyotsu を厚めにする（3〜4個、合計2〜4時間ほど）。「記録に合わせる」なら、kyotsu は進めている科目を中心に1〜2個にする。',
+  '- items と kyotsu の目安の合計を、その日の上限に収める。',
   '- 今日やることにすでに入っていて済んでいない項目は、重ねて出さない。',
   '- 「案への本人の返事」の「今日は出さない」にある項目は、年度や本試・追試を変えても入れない（同じ教材・同じ科目の同じ解き方）。○をよく選ぶ教材を優先し、×が多い教材は減らす。',
   '- 記録から読み取れないこと（体調・予定など）は決めつけない。',
@@ -422,9 +425,18 @@ export const SCHEMA = {
         additionalProperties: false,
       },
     },
+    kyotsu: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, minutes: { type: 'integer' } },
+        required: ['text', 'minutes'],
+        additionalProperties: false,
+      },
+    },
     note: { type: 'string' },
   },
-  required: ['items', 'note'],
+  required: ['items', 'kyotsu', 'note'],
   additionalProperties: false,
 };
 
@@ -444,19 +456,52 @@ export function dayKind(today, text) {
 
 export function userPrompt(today, text, kind = 'w') {
   const cap = DAY_CAP[kind] ?? DAY_CAP.w;
-  return `今日の学習日は ${today} で、${kind === 'h' ? '休日' : '平日'}です（朝4時区切り）。目安の合計は ${cap / 60}時間（${cap}分）以内にしてください。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
+  return `今日の学習日は ${today} で、${kind === 'h' ? '休日' : '平日'}です（朝4時区切り）。items と kyotsu の目安の合計は ${cap / 60}時間（${cap}分）以内にしてください。\n\n${text}\n\nこの生徒の今日の案を出してください。`;
 }
 
-/** 共通テスト過去問の回の名前（共通テスト側の src/home-sum.js が付ける形）。目安は付けず、本人が時間を入れる */
+/** 共通テスト過去問の回の名前（共通テスト側の src/home-sum.js が付ける形）。2026-12-13〜 勉強ホームの案には入れず、共テ専用の案（kyotsu）に書く */
 export const KY_LABEL = /^共テ .+（(設問別|大問別|通し|解き直し)）$/;
-/** 上限の計算で、共テの回1つに見込んでおく分 */
-export const KY_RESERVE = 60;
+/** 勉強ホームの案から外す共テの行（回の名前と、「共テ」で始まる解き直し・復習の文） */
+export const isKyRow = (t) => KY_LABEL.test(t) || (/^共テ/.test(t) && /解き直し|復習/.test(t));
+/** 共テ専用の案の行の数と、1行の目安の上限（分） */
+export const KY_MAX = 4;
+export const KY_MINS_MAX = 180;
+
+/**
+ * 共テ専用の案（users/{uid}/kyoffer/today。共通テスト過去問演習の「今日やること（共通テスト）」が読む）を整える。
+ * 行は共テの候補（cands）の名前と一字も違わないものだけ、KY_MAX 個まで。mins は同じ並びの目安（0〜KY_MINS_MAX。0 はわからない）。
+ * cap（分）を超える行は並びの順に落とす（先頭の1つは残す）。block（offerKey）に入っている行も落とす。行がなければ null
+ */
+export function cleanKy(raw, today, cands = [], cap = Infinity, block = []) {
+  const list = raw && Array.isArray(raw.kyotsu) ? raw.kyotsu : [];
+  const ok = new Set(cands);
+  const blocked = new Set(block);
+  const items = [];
+  const mins = [];
+  let total = 0;
+  for (const it of list) {
+    const t = it && typeof it.text === 'string' ? it.text.replace(/\s+/g, ' ').trim() : '';
+    if (!t || !ok.has(t) || items.includes(t) || blocked.has(offerKey(t))) continue;
+    const r = Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
+    const m = r > 0 ? Math.min(r, KY_MINS_MAX) : 0;
+    if (items.length && total + m > cap) continue;
+    total += m;
+    items.push(t);
+    mins.push(m);
+    if (items.length === KY_MAX) break;
+  }
+  if (!items.length) return null;
+  return { day: today, items, mins };
+}
+
+/** 共テ専用の案の目安の合計（勉強ホームの案の上限から引く分） */
+export const kyTotal = (ky) => (ky ? ky.mins.reduce((a, m) => a + m, 0) : 0);
 
 /**
  * firestore.rules の inbox に合う形に整える（1〜8個、1つ60字まで、note は200字まで）。
  * items は優先度の高い順、mins は同じ並びの目安の分（1〜480。わからないものは 0）。
  * cap（分）を渡すと、目安の合計がそれを超える項目は並びの順に落とす（先頭の1つは残す）。
- * 共通テストの回（KY_LABEL）は目安を 0 にし、上限の計算では1つ KY_RESERVE 分と見込む（本人が入れる時間の分を残す）。
+ * 共通テストの回・解き直し（isKyRow）は入れない（2026-12-13〜 共テ専用の案 cleanKy に分けた）。
  * drop に入っている名前（一度も解いていない暗記カードの行など）と、block に入っているキー（offerKey。×が続いて今日は出さない教材）の項目は落とす。
  * 古い形（items が文字列の並び）も受ける
  */
@@ -472,14 +517,12 @@ export function cleanOffer(raw, today, cap = Infinity, drop = [], block = []) {
     const text = typeof it === 'string' ? it : it && typeof it.text === 'string' ? it.text : null;
     if (text === null) continue;
     const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!t || seen.has(t) || bad.has(t) || blocked.has(offerKey(t))) continue;
-    const ky = KY_LABEL.test(t);
-    const r = !ky && it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
+    if (!t || seen.has(t) || bad.has(t) || blocked.has(offerKey(t)) || isKyRow(t)) continue;
+    const r = it && typeof it === 'object' && Number.isFinite(it.minutes) ? Math.round(it.minutes) : 0;
     const m = r > 0 ? Math.min(r, 480) : 0;
-    const w = ky ? KY_RESERVE : m;
-    if (items.length && total + w > cap) continue;
+    if (items.length && total + m > cap) continue;
     seen.add(t);
-    total += w;
+    total += m;
     items.push(t);
     mins.push(m);
     if (items.length === 8) break;

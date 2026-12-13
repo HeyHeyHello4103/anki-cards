@@ -136,7 +136,7 @@ describe('記録から数えること（共テ中心か・使ったことのあ�
     expect(core.hasMaterial('', m)).toBe(true);
     const f = core.factsText({ days: 6, q: 352, dai: 0 }, m);
     expect(f).toContain('共通テスト過去問演習（これまで 設問 352問・通し 0大問）');
-    expect(f).toContain('共テの候補（名前のまま書く）：共テ 化学 2021 追試（設問別）');
+    expect(f).toContain('共テの候補（kyotsu に名前のまま書く）：共テ 化学 2021 追試（設問別）');
     expect(core.usedMaterials({ kyEver: { days: 0, q: 0, dai: 0 } }, today, Date.now()).kyRec).toBeNull();
   });
   it('教材が何もなく要約もない人には作らない', () => {
@@ -212,7 +212,7 @@ describe('答えの整え方（firestore.rules の inbox の形）', () => {
     expect(SCHEMA.properties.items.items.required).toEqual(['text', 'minutes']);
   });
   it('スキーマは items と note', () => {
-    expect(SCHEMA.required).toEqual(['items', 'note']);
+    expect(SCHEMA.required).toEqual(['items', 'kyotsu', 'note']);
     expect(SCHEMA.additionalProperties).toBe(false);
   });
 });
@@ -262,8 +262,8 @@ describe('平日・休日の上限', () => {
   });
 });
 
-describe('共通テストの回は目安を付けない（本人が時間を入れる）', () => {
-  it('共テの回は minutes を 0 にし、上限では1つ60分と見込む', () => {
+describe('共テの行は勉強ホームの案に入れず、共テ専用の案（kyoffer）に分ける（2026-12-13〜）', () => {
+  it('勉強ホームの案から共テの回・解き直し・「共テ」の復習の文を外す', () => {
     const raw = {
       items: [
         { text: '東大 化学 2014', minutes: 300 },
@@ -273,16 +273,42 @@ describe('共通テストの回は目安を付けない（本人が時間を入�
       ],
       note: '',
     };
-    expect(core.cleanOffer(raw, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['東大 化学 2014', '共テ 化学 2021 本試（設問別）', '共テ地理の解き直し'], mins: [300, 0, 30] });
+    expect(core.cleanOffer(raw, '2026-12-11', 480)).toEqual({ day: '2026-12-11', items: ['東大 化学 2014', '和文英訳 鉄壁'], mins: [300, 150] });
     expect(core.KY_LABEL.test('共テ 物理 2025 本試（通し）')).toBe(true);
-    expect(core.KY_LABEL.test('共テ地理の解き直し')).toBe(false);
     expect(core.KY_LABEL.test('共テ 地理総合，地理探究（解き直し）')).toBe(true);
-    const r2 = core.cleanOffer({ items: [{ text: '共テ 国語（解き直し）', minutes: 40 }] }, '2026-12-11', 480);
-    expect(r2.items).toEqual(['共テ 国語（解き直し）']);
-    expect(r2.mins).toBeUndefined();
+    expect(core.isKyRow('共テ地理の解き直し')).toBe(true);
+    expect(core.isKyRow('共通テスト対策の計画を立てる')).toBe(false);
+    expect(core.cleanOffer({ items: [{ text: '共テ 国語（解き直し）', minutes: 40 }] }, '2026-12-11', 480)).toBeNull();
   });
-  it('頼み方に、共テの回は中身で選び minutes を 0 にすることを書く', () => {
-    expect(core.SYSTEM).toContain('minutes は 0');
+  it('共テ専用の案は候補の名前と同じ行だけ、目安つきで4つまで。上限・×が続いた教材も見る', () => {
+    const cands = ['共テ 化学 2021 本試（設問別）', '共テ 地理（解き直し）', '共テ 物理 2025 本試（通し）', '共テ 国語 2020 本試（大問別）', '共テ 数学ⅠA 2024 本試（設問別）'];
+    const raw = {
+      kyotsu: [
+        { text: '共テ 化学 2021 本試（設問別）', minutes: 60 },
+        { text: '共テ化学の解き直し', minutes: 30 },
+        { text: '共テ  地理（解き直し）', minutes: 400 },
+        { text: '共テ 化学 2021 本試（設問別）', minutes: 10 },
+        { text: '共テ 物理 2025 本試（通し）', minutes: 0 },
+        { text: '共テ 国語 2020 本試（大問別）', minutes: 40 },
+        { text: '共テ 数学ⅠA 2024 本試（設問別）', minutes: 40 },
+      ],
+    };
+    expect(core.cleanKy(raw, '2026-12-13', cands)).toEqual({
+      day: '2026-12-13',
+      items: ['共テ 化学 2021 本試（設問別）', '共テ 地理（解き直し）', '共テ 物理 2025 本試（通し）', '共テ 国語 2020 本試（大問別）'],
+      mins: [60, 180, 0, 40],
+    });
+    expect(core.cleanKy(raw, '2026-12-13', cands, 100)?.items).toEqual(['共テ 化学 2021 本試（設問別）', '共テ 物理 2025 本試（通し）', '共テ 国語 2020 本試（大問別）']);
+    expect(core.cleanKy(raw, '2026-12-13', cands, Infinity, [core.offerKey('共テ 化学 2021 本試（設問別）')])?.items[0]).toBe('共テ 地理（解き直し）');
+    expect(core.cleanKy({ kyotsu: [] }, '2026-12-13', cands)).toBeNull();
+    expect(core.cleanKy({ items: [] }, '2026-12-13', cands)).toBeNull();
+    expect(core.kyTotal(core.cleanKy(raw, '2026-12-13', cands))).toBe(280);
+    expect(core.kyTotal(null)).toBe(0);
+  });
+  it('頼み方に、共テの行は kyotsu に分けて書くことを書く', () => {
+    expect(core.SYSTEM).toContain('kyotsu');
+    expect(core.SYSTEM).toContain('items に入れない');
+    expect(SCHEMA.properties.kyotsu.items.required).toEqual(['text', 'minutes']);
   });
 });
 

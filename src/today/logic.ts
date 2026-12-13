@@ -35,7 +35,8 @@ export type RowMeta = { m?: number; p?: number };
 /** その日の行の写し（l 名前・d 済み・m 目安・p 順番）。次の日からの要約で「前の日までの今日やること」に使う */
 export type SnapRow = { l: string; d: boolean; m?: number; p?: number };
 /** show：「＋ 追加」で足した暗記カード（この1週間に解いていなくても今日は出す。キーは cardRows と同じ） */
-export type DayList = { items: Entry[]; hide: string[]; show: string[]; off: OfferState; meta: Record<string, RowMeta>; snap: SnapRow[]; at: number };
+/** koff は共通テスト過去問演習が書く、共テ専用の毎朝の案（users/{uid}/kyoffer/today）への返事（2026-12-13〜）。ここでは読んでそのまま書き戻すだけ */
+export type DayList = { items: Entry[]; hide: string[]; show: string[]; off: OfferState; koff?: OfferState; meta: Record<string, RowMeta>; snap: SnapRow[]; at: number };
 export const EMPTY_DAY: DayList = { items: [], hide: [], show: [], off: NO_OFFER_STATE, meta: {}, snap: [], at: 0 };
 export const SNAP_MAX = 30;
 
@@ -90,15 +91,20 @@ export function readDay(raw: unknown): DayList {
   }
   const hide = Array.isArray(raw.hide) ? [...new Set(raw.hide.filter((h): h is string => typeof h === 'string'))] : [];
   const show = Array.isArray(raw.show) ? [...new Set(raw.show.filter((h): h is string => typeof h === 'string'))] : [];
-  const o = isObj(raw.off) ? raw.off : {};
-  const off: OfferState = {
+  const out: DayList = { items, hide, show, off: readOfferState(raw.off), meta: readMeta(raw.meta), snap: readSnap(raw.snap), at: num(raw.at) };
+  if (isObj(raw.koff)) out.koff = readOfferState(raw.koff);
+  return out;
+}
+
+function readOfferState(raw: unknown): OfferState {
+  const o = isObj(raw) ? raw : {};
+  return {
     sig: typeof o.sig === 'string' ? o.sig : '',
     took: Array.isArray(o.took) ? [...new Set(o.took.filter((t): t is string => typeof t === 'string'))] : [],
     no: Array.isArray(o.no) ? [...new Set(o.no.filter((t): t is string => typeof t === 'string'))] : [],
     skip: o.skip === true,
     fix: o.fix === true,
   };
-  return { items, hide, show, off, meta: readMeta(raw.meta), snap: readSnap(raw.snap), at: num(raw.at) };
 }
 
 export function readSnap(raw: unknown): SnapRow[] {

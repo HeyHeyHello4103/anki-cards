@@ -579,3 +579,12 @@ describe('共通テスト側で案の一部に答えたあと（2026-12-13〜。
     expect(d.before).toEqual([]);
   });
 });
+
+describe('共テ専用の案への返事（koff）は読んでそのまま持つ（2026-12-13〜）', () => {
+  it('koff があれば off と同じ形で読み、なければ欄を作らない', async () => {
+    const { readDay: rd } = await import('../src/today/logic');
+    const d = rd({ items: [], koff: { sig: 's', took: ['a', 'a', 1], no: ['b'], skip: false, fix: true } });
+    expect(d.koff).toEqual({ sig: 's', took: ['a'], no: ['b'], skip: false, fix: true });
+    expect('koff' in rd({ items: [] })).toBe(false);
+  });
+});
