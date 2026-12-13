@@ -337,6 +337,7 @@ const HIDDEN_DECKS = new Set(["kyodai", "new2b"]);
 /* 東大過去問・自由英作文は「全文」と「穴埋め」を選べる（本人の希望・2026-11-30）。穴埋めは採点で効く構文・語法・語彙を
    頭文字つきの空所にし、接続詞・つなぎの語句などは見せる（隠す割合は多め）。記録はモードごとに別（穴埋めのキーは「~cz」つき） */
 const CZ_DECKS = new Set(["todai", "jiyu2a"]);
+/* 東大過去問は年度ではなく通し番号（no）を振り、区分は10枚ずつ（1〜10 など）。番号はカードの左上に出す（本人の希望・2026-12-13） */
 const CZ = WABUN.cz;
 DECKS.forEach(d => { if (CZ_DECKS.has(d.key)) d.cards.forEach(c => { c._dk = d.key; if (CZ[c.id]) c.cz = CZ[c.id]; }); });
 const WMKEY = "wabun-cards-wmode";
@@ -1306,14 +1307,14 @@ function render(){
     /* 東大過去問・自由英作文の穴埋め：日本語と、要所を頭文字つきの空所にした英文。答えでは空所だった部分に色をつける */
     curKind = "juku";
     cardEl.innerHTML =
-      '<p class="fcid"><span>' + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcid"><span>' + (c.no ? esc(c.no) + '　' : '') + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
       '<p class="fcjp">' + esc(c.jp) + '</p>' +
       '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p><p class="fcask">空所を英語で</p>' +
       '<div class="fcans" hidden>' + row(c.fixed ? "添削後" : "模範解答", mark(c.cz), "en") + '</div>' +
       '<p class="fchint">' + HINT.juku[0] + '</p>';
   } else {
     cardEl.innerHTML =
-      '<p class="fcid"><span>' + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
+      '<p class="fcid"><span>' + (c.no ? esc(c.no) + '　' : '') + esc(c.id) + '</span><span class="st">' + status + '</span></p>' +
       '<p class="fcjp">' + esc(c.jp) + '</p>' +
       '<div class="fcans" hidden><div><p class="fclab">' + (c.fixed ? '添削後' : '模範解答') + '</p><p class="fcen">' + esc(c.model) + '</p></div></div>' +
       '<p class="fchint">' + HINT.wabun[0] + '</p>';
