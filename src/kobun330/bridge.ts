@@ -6,9 +6,10 @@ import { readHomeLogin, writeHomeLogin } from '../lib/homeLogin';
 import { decrypt, importKey } from '../rashinban/kke1';
 
 /**
- * 古文単語330 復習カード（kobun330/index.html）の読み込みと、記録の保存先（docs/KOBUN330.md）。
+ * 古文・漢文 復習カード（kobun330/index.html。古文単語330と精選漢文）の読み込みと、記録の保存先（docs/KOBUN330.md）。
  *
  * - カードの中身（本の文字起こし）は公開リポジトリに平文で置かず、public/kobun330/data.bin に暗号化して置く。
+ *   精選漢文のカードも同じ data.bin の kanbun に入れる（ないときは古文単語330だけ出す）。
  *   形（KKE1）と鍵は受験の羅針盤と同じで、鍵は catalog/kakomon の key（読めるのは利用者、書けるのは管理者）。
  *   この端末に覚えておき（localStorage の kobun330-key:{uid}）、次からはすぐ開く。覚えていた鍵が今の鍵と違えば覚え直して開き直す。
  * - 勉強ホームで確かめたログイン（src/lib/homeLogin.ts）と覚えた鍵があれば、ログインの確認を待たずに開く（羅針盤と同じ）。
@@ -18,7 +19,7 @@ import { decrypt, importKey } from '../rashinban/kke1';
  *   （"data/users/{id}/k330-srs-0" → users/{uid}/kobun330/srs-0。ルールは users/{uid}/** のまま）。
  */
 
-type Bundle = { v: number; words: unknown[]; furoku: unknown[] };
+type Bundle = { v: number; words: unknown[]; furoku: unknown[]; kanbun?: unknown };
 type Snap = { exists: boolean; data: () => DocumentData | undefined };
 type DocRef = { get: () => Promise<Snap>; set: (data: DocumentData) => Promise<void> };
 type Bridge = { use: (name: string) => Promise<unknown> };
@@ -26,7 +27,7 @@ type Bridge = { use: (name: string) => Promise<unknown> };
 declare global {
   interface Window {
     __k330Ready?: (bridge: Bridge) => void;
-    K330?: { words: unknown[]; furoku: unknown[] };
+    K330?: { words: unknown[]; furoku: unknown[]; kanbun?: unknown };
   }
 }
 
@@ -118,7 +119,7 @@ async function openData(buf: ArrayBuffer, k: string): Promise<Bundle> {
 
 /** カードの中身を渡して、ページの本体を動かす */
 function run(b: Bundle) {
-  window.K330 = { words: b.words, furoku: b.furoku };
+  window.K330 = { words: b.words, furoku: b.furoku, kanbun: b.kanbun };
   window.__k330Ready?.(bridge);
   document.body.classList.remove('wl');
   say('記録はこの端末に保存されています');

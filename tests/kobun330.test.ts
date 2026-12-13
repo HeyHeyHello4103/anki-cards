@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
-import { check } from '../tools/kobun330-data.mjs';
+import { check, checkKanbun } from '../tools/kobun330-data.mjs';
 
-// 古文単語330 復習カード（kobun330/。docs/KOBUN330.md）
+// 古文・漢文 復習カード（kobun330/。古文単語330と精選漢文。docs/KOBUN330.md）
 const page = fs.readFileSync(new URL('../kobun330/index.html', import.meta.url), 'utf8');
 
 describe('古文単語330 復習カード：ページ', () => {
@@ -41,5 +41,49 @@ describe('古文単語330 復習カード：データの確かめ', () => {
     expect(() => check([word(1, { x: [[0, '例', '出典', '訳']] })], [])).toThrow();
     expect(() => check([word(1)], [fu('k330-fu-a'), fu('k330-fu-a')])).toThrow();
     expect(() => check([word(1)], [fu('fu-a')])).toThrow();
+  });
+});
+
+describe('精選漢文：ページ', () => {
+  it('カードは data.bin の kanbun から作り、古文とは別の「漢文」に並べる', () => {
+    expect(page).toContain('buildKanbun(window.K330.kanbun)');
+    expect(page).toContain('const GROUPS = [["tango", "古文"], ["kanbun", "漢文"]];');
+  });
+  it('記録のキーはアーティファクト版と同じ（kb-001・kb-y01・kb-g-…・kb-f-…）', () => {
+    expect(page).toContain('id: "kb-" + pad(k.n)');
+    expect(page).toContain('id: "kb-y" + p2');
+    expect(page).toContain('{ id: "kb-g-" + g.id }');
+    expect(page).toContain('{ id: "kb-f-" + f.id }');
+  });
+  it('漢文の組み版のクラス名は、キーの目印（.kb）・古文の見出し語（.kw）とぶつからない', () => {
+    expect(page).toContain('<span class="kbs">');
+    expect(page).not.toContain('<span class="kb">');
+    expect(page).not.toContain('<span class="kw">');
+    expect(page).not.toMatch(/box\("kk"/);
+  });
+  it('鉄壁のそろえ直し（kind "tango" だけ）に漢文のデッキを入れない', () => {
+    expect(page).toContain('kind: "kanbun"');
+    expect(page).not.toMatch(/name, label: "[^"]+", kind: "tango"/);
+  });
+});
+
+describe('精選漢文：データの確かめ', () => {
+  const kb = (extra = {}) => ({
+    k: [{ n: '1', sec: '否定形', p: '{不}[レ]〜', y: '〜ず', k: '〜ず', m: '〜しない', x: [{ e: '不[レ]知', d: '知らず', j: '知らない', s: '論語' }] }, { n: '1r1', sec: '否定形', p: '非', y: 'あらず', k: '非ず', m: 'ではない' }],
+    y: [{ n: '1', ch: '可', sec: '基本重要語', r: [['べシ', 'できる'], ['べシ', 'よい']], x: [{ i: 2, e: '可', d: '可なり', j: 'よい', s: '論語' }] }],
+    g: [{ id: 'fk01', sec: '複合語', w: '以為', q: '読みと意味は？', ss: ['おもへラク', '思うことには'] }],
+    f: [{ id: 'sai-1', sec: '再読文字', p: '{未}ダ', q: '読みは？', ss: ['いまダ〜ず', 'まだ〜しない'] }],
+    ...extra,
+  });
+  it('正しい形なら枚数を返す', () => {
+    expect(checkKanbun(kb())).toEqual({ k: 2, y: 1, g: 1, f: 1 });
+  });
+  it('番号・IDの重なり、用法の範囲外、空の部分は止める', () => {
+    const base = kb();
+    expect(() => checkKanbun(kb({ k: [base.k[0], base.k[0]] }))).toThrow();
+    expect(() => checkKanbun(kb({ y: [{ ...base.y[0], x: [{ ...base.y[0].x[0], i: 3 }] }] }))).toThrow();
+    expect(() => checkKanbun(kb({ g: [base.g[0], base.g[0]] }))).toThrow();
+    expect(() => checkKanbun(kb({ f: [] }))).toThrow();
+    expect(() => checkKanbun(kb({ k: [{ ...base.k[0], n: 'No.1' }] }))).toThrow();
   });
 });

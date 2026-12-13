@@ -60,8 +60,8 @@ export const PAGES: PortalPage[] = [
   { title: '過去問セット', href: '#/sets', icon: 'exam', group: '問題演習' },
   // 暗記カードの並びは 和文英訳 → 古文単語330 → 地理（本人の希望・2026-12-06）
   { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
-  // 単語・例文・付録（docs/KOBUN330.md）。利用者みんなに出す（本人の希望・2026-12-06）
-  { title: '古文単語330 復習カード', href: './kobun330/', icon: 'cards', group: '暗記カード' },
+  // 古文単語330（単語・例文・付録）と精選漢文（句形・重要語・語句・例文・基礎。2026-12-13）。docs/KOBUN330.md。利用者みんなに出す（本人の希望・2026-12-06）
+  { title: '古文・漢文 復習カード', href: './kobun330/', icon: 'cards', group: '暗記カード' },
   // 地理プリント一問一答・生産品の特徴・国の特徴・統計の指標（docs/CHIRI.md）
   { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
   // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
