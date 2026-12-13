@@ -161,6 +161,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
 
 .grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.grade .gf{grid-column:1 / -1; padding:8px 6px}   /* 定着済みにする（F）：3つの評価の下に横長で（和文英訳と同じ） */
 /* 評価ボタン：勉強ホームのカード（暗記カード本体・まちがいカード）と同じ形・同じ大きさ */
 .grade button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:10px 6px; font-size:15px; font-weight:600}
 .grade small{font-size:12px; font-weight:400; color:var(--ink3)}
@@ -347,6 +348,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
     <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
     <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D・Enter</kbd></button>
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
+    <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
@@ -423,6 +425,24 @@ function firstSolid(c, now){
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
 const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
+/* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
+   押したカードは定着済みにして、ふだんの復習から外し、本番前（2/1〜2/20。英語のFと同じ期間）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる。
+   答えが2つ以上のカードでは、○にした意味（答え）だけを定着済みにし、×にした意味（答え）はふだんどおり早めに出す */
+const FIX_FROM_MD = [1, 1], FIX_DAYS = 20;   // 2月1日から20日間（2/1〜2/20）
+function fixDue(id, now){
+  const y = new Date(now).getFullYear();
+  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+}
+function fixRec(c, prev, now){
+  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
+  const due = lapses ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
+  return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+           due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+}
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
   A: "東大・京大で3年度以上出た／入試で最頻出",
@@ -438,6 +458,7 @@ const SEC_ORDER = {
 let listHide = false, listQ = "";
 const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
 const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
 const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
@@ -677,14 +698,16 @@ function senseState(c){
   /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い項目だけ評価する。
      さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
   if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? dueOf(r) : 0)); recs.forEach((r, i) => { open[i] = (r ? dueOf(r) : 0) <= md; }); }
-  return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+  /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
+  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv)] : null);
+  return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
   const al = (ms.c && ms.c.al) || '意味';   // 付録のカードは「掛けられている語」「答え」など
-  return '<div><p class="fclab">' + esc(al) + '（出てこなかったものを' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+  return '<div><p class="fclab">' + esc(al) + '（出てこなかったものは2回' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
     ms.ss.map((t, i) => ms.open[i]
-      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
-      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない</span></div>').join("") +
+      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span><span class="sd nx">' + ms.nx[i][0] + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
+      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
     '</div></div>';
 }
 function paintSense(i){
@@ -692,13 +715,16 @@ function paintSense(i){
   const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
   b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
   b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
+  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : 0];   // 今の○×での次の復習
 }
-/* タップ・クリック・数字キー：×と✓（わかった）を切りかえる。評価前の項目は×になる。
+/* タップ・クリック・数字キー：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
+   （前は評価前→×→✓の順だった。本人の希望・2026-12-13「⭕→❌の順で変わるように」）。
+   もとは：×と✓（わかった）を切りかえる。評価前の項目は×になる。
    ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。和文英訳と同じ直し・2026-12-09）。
    キー操作の位置もその項目に移し、続けてD・Aで付け直せるようにする */
 function toggleSense(i){
   if (!msCard || msCard.done || !msCard.open[i]) return;
-  if (msCard.x.has(i)) { msCard.x.delete(i); msCard.ok.add(i); } else { msCard.x.add(i); msCard.ok.delete(i); }
+  if (msCard.ok.has(i)) { msCard.ok.delete(i); msCard.x.add(i); } else { msCard.x.delete(i); msCard.ok.add(i); }
   paintSense(i);
   setCur(i);
 }
@@ -737,13 +763,13 @@ function goNext(){
   const nxt = ms.open.findIndex((o, j) => o && j > i);
   setCur(nxt < 0 ? ms.ss.length : nxt);
 }
-function submitSenses(){
+function submitSenses(fix){
   const ms = msCard, c = ms && ms.c; if (!c || c !== curCard()) return;
   const now = Date.now(), prev = SRS[c.id];
   let anyX = false, allX = true, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった意味も、引き継いだ記録を意味ごとの記録として残す
   });
   if (!graded) allX = false;
@@ -1361,15 +1387,15 @@ function drawList(){
 const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINT = KB ? {
-  wabun: ["頭の中で英訳してから、クリックかW・Enterキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」）"],
-  juku: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」）"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"],
-  ksense: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった答えはD・出てこなかった答えはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ"]
+  wabun: ["頭の中で英訳してから、クリックかW・Enterキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
+  juku: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
+  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の意味を定着済みに）"],
+  ksense: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった答えはD・出てこなかった答えはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の答えを定着済みに）"]
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
-  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味をタップして×にして、下で記録"],
-  ksense: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかった答えをタップして×にして、下で記録"]
+  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味を2回タップして×にして、下で記録"],
+  ksense: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかった答えを2回タップして×にして、下で記録"]
 };
 let flipped = false, curKind = "wabun";
 function curCard(){
@@ -1501,6 +1527,18 @@ cardEl.onkeydown = e => {
   flip();
 };
 document.getElementById("gsub").onclick = submitSenses;
+function fixCard(){
+  const c = curCard(); if (!c || grade.hidden) return;
+  if (msCard) { if (!msCard.done) submitSenses(true); return; }
+  const k = sk(c), prev = SRS[k];
+  SRS[k] = fixRec(c, prev, Date.now());
+  if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;
+  saveAll();
+  if (mode === "due") qpos++;
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+document.getElementById("gfix").onclick = fixCard;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
   const k = sk(c), prev = SRS[k];
@@ -1559,11 +1597,12 @@ document.addEventListener("keydown", e => {
     if (!e.repeat) goNext();
     return;
   }
-  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" }[e.code];
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
   if (!k || mode === "list") return;
   e.preventDefault();
   if (e.repeat) return;
   if (k === "w") { flip(); return; }
+  if (k === "f") { fixCard(); return; }   // 定着済みにする（答えを出しているときだけ）
   if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
   if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
   if (mode === "all" && k === "a") document.getElementById("prev").click();

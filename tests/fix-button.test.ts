@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// 全カードのF（定着済みにする）・答えが2つ以上のカードの次の復習・タップの順（✓→×）。2026-12-13、本人の希望
+const PAGES = ['wabun/index.html', 'kobun330/index.html', 'chiri/index.html'];
+const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const DAY = 86400000;
+const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+describe('F（定着済みにする）を全カードのページに', () => {
+  it.each(PAGES)('%s：Fボタン・Fキー・答えが2つ以上のカードでもFが効く', (p) => {
+    const s = read(p);
+    expect(s).toContain('<button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>');
+    expect(s).toContain('document.getElementById("gfix").onclick = fixCard;');
+    expect(s).toContain('KeyF: "f"');
+    expect(s).toContain('if (k === "f") { fixCard(); return; }');
+    expect(s).toContain('if (msCard) { if (!msCard.done) submitSenses(true); return; }');
+    expect(s).toMatch(/function submitSenses\(fix\)\{/);
+    expect(s).toContain('(fix === true && !x) ? fixRec(c, ms.recs[i], now)');
+  });
+
+  const fixFns = (p: string, env: Record<string, unknown>) => {
+    const s = read(p);
+    const pick = (re: RegExp) => re.exec(s)![0];
+    const code = [pick(/const FIX_FROM_MD = .*;/), pick(/function fixDue\(id, now\)\{[\s\S]*?\n\}/), pick(/function fixRec\(c, prev, now\)\{[\s\S]*?\n\}/)].join('\n');
+    return new Function(...Object.keys(env), code + '\nreturn { fixDue, fixRec };')(...Object.values(env)) as {
+      fixDue: (id: string, now: number) => number;
+      fixRec: (c: { id: string }, prev: object | null, now: number) => { due: number; iv: number; fx: number };
+    };
+  };
+  const NOW = new Date(2026, 11, 13, 10, 0).getTime();
+
+  it('古文・漢文：忘れたことのないカードの確認は英語と同じ 2/1〜2/20', () => {
+    const { fixRec } = fixFns('kobun330/index.html', { startOfDay, DAY, solidIv: () => 7 });
+    for (let i = 0; i < 40; i++) {
+      const r = fixRec({ id: 'k330-' + i }, null, NOW);
+      const d = new Date(r.due);
+      expect(d.getFullYear()).toBe(2027);
+      expect(d.getMonth()).toBe(1);
+      expect(d.getDate()).toBeGreaterThanOrEqual(1);
+      expect(d.getDate()).toBeLessThanOrEqual(20);
+      expect(r.fx).toBe(1);
+    }
+    // 忘れたことがあるカードは20日後
+    const r = fixRec({ id: 'k330-1' }, { lapses: 1, ef: 2.3, reps: 3 }, NOW);
+    expect(r.due).toBe(startOfDay(NOW) + 20 * DAY);
+  });
+
+  it('地理：共通テスト（1/16）の前の 1/4〜1/13 に確認', () => {
+    const { fixRec } = fixFns('chiri/index.html', { startOfDay, DAY, SOLID_IV: 7 });
+    for (let i = 0; i < 40; i++) {
+      const d = new Date(fixRec({ id: 'c-' + i }, null, NOW).due);
+      expect(d.getFullYear()).toBe(2027);
+      expect(d.getMonth()).toBe(0);
+      expect(d.getDate()).toBeGreaterThanOrEqual(4);
+      expect(d.getDate()).toBeLessThanOrEqual(13);
+    }
+  });
+});
+
+describe('答えが2つ以上のカード', () => {
+  it.each(PAGES)('%s：タップは評価前→✓→×の順', (p) => {
+    const src = /function toggleSense\(i\)\{[\s\S]*?\n\}/.exec(read(p))![0];
+    const ms = { done: false, open: [true, true], x: new Set<number>(), ok: new Set<number>() };
+    const toggle = new Function('msCard', 'paintSense', 'setCur', src + '\nreturn toggleSense;')(ms, () => {}, () => {}) as (i: number) => void;
+    toggle(0);
+    expect(ms.ok.has(0)).toBe(true);
+    expect(ms.x.has(0)).toBe(false);
+    toggle(0);
+    expect(ms.x.has(0)).toBe(true);
+    expect(ms.ok.has(0)).toBe(false);
+    toggle(0);
+    expect(ms.ok.has(0)).toBe(true);
+  });
+
+  it.each(PAGES)('%s：意味（答え）ごとに次の復習を出し、○×を変えると書きかえる', (p) => {
+    const s = read(p);
+    expect(s).toContain('<span class="sd nx">\' + ms.nx[i][0] + \'</span>');
+    expect(s).toContain('nx.textContent = msCard.nx[i][st === "x" ? 1 : 0]');
+    expect(s).toMatch(/const nx = recs\.map\(\(r, i\) => open\[i\] \? \[fmtIv\(gradeRec\([^)]*2, now\)\.iv\), fmtIv\(gradeRec\([^)]*0, now\)\.iv\)\] : null\);/);
+  });
+});

@@ -484,6 +484,7 @@ const SEC_ORDER = {
 let listHide = false, listQ = "";
 const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
 const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
 const plain = s => String(s).replace(/[{}]/g, "");
@@ -719,13 +720,15 @@ function senseState(c){
   /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い意味だけ評価する。
      定着済みにした意味（本番前に確認）まで付け直して、予定がずれないように（2026-12-09） */
   if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? dueOf(r) : 0)); recs.forEach((r, i) => { open[i] = (r ? dueOf(r) : 0) <= md; }); }
-  return { c, ss, recs, open, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+  /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
+  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv)] : null);
+  return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
-  return '<div><p class="fclab">意味（出てこなかった意味を' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+  return '<div><p class="fclab">意味（出てこなかった意味は2回' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
     ms.ss.map((t, i) => ms.open[i]
-      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
-      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない</span></div>').join("") +
+      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span><span class="sd nx">' + ms.nx[i][0] + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
+      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
     '</div></div>';
 }
 function paintSense(i){
@@ -733,13 +736,16 @@ function paintSense(i){
   const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
   b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
   b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
+  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : 0];   // 今の○×での次の復習
 }
-/* タップ・クリック・数字キー：×と✓（わかった）を切りかえる。評価前の意味は×になる。
+/* タップ・クリック・数字キー：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
+   （前は評価前→×→✓の順だった。本人の希望・2026-12-13「⭕→❌の順で変わるように」）。
+   もとは：×と✓（わかった）を切りかえる。評価前の意味は×になる。
    ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。本人の報告・2026-12-09）。
    キー操作の位置もその意味に移し、続けてD・Aで付け直せるようにする */
 function toggleSense(i){
   if (!msCard || msCard.done || !msCard.open[i]) return;
-  if (msCard.x.has(i)) { msCard.x.delete(i); msCard.ok.add(i); } else { msCard.x.add(i); msCard.ok.delete(i); }
+  if (msCard.ok.has(i)) { msCard.ok.delete(i); msCard.x.add(i); } else { msCard.x.delete(i); msCard.ok.add(i); }
   paintSense(i);
   setCur(i);
 }
@@ -1214,7 +1220,7 @@ const HINT = KB ? {
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
-  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味をタップして×にして、下で記録"]
+  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "出てこなかった意味を2回タップして×にして、下で記録"]
 };
 let flipped = false, curKind = "wabun";
 function curCard(){
