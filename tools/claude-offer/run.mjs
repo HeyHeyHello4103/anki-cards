@@ -24,6 +24,7 @@ import {
   cleanKy,
   cleanOffer,
   isKyRow,
+  kyIts,
   kyTotal,
   DAY_CAP,
   dayKind,
@@ -208,6 +209,7 @@ async function main() {
       code,
       box,
       cands: mat.kyCands,
+      kyItems: Array.isArray(ksum?.items) ? ksum.items : [],
       text: `${text}\n\n${factsText(act, mat)}${reply ? `\n\n${reply}` : ''}`,
       focus: kyFocus(act),
       drop: mat.never.filter((l) => !used.has(l)),
@@ -272,6 +274,9 @@ async function main() {
       const ky = parsed ? cleanKy(parsed, today, t.cands, cap, t.block) : null;
       const offer = parsed && !KY_ONLY ? cleanOffer(parsed, today, Math.max(60, cap - kyTotal(ky)), t.drop, t.block) : null;
       if (ky) {
+        // 行ごとに案を作ったときの回・解き直し（k・u・n）も書く。朝の後で候補が変わっても、共テ側が同じ回に当てられるように
+        const its = kyIts(ky.items, t.kyItems);
+        if (its) ky.its = its;
         await putDoc(`users/${t.uid}/kyoffer/today`, ky);
         kyN++;
       }
