@@ -31,7 +31,7 @@ describe('F（定着済みにする）を全カードのページに', () => {
   const NOW = new Date(2026, 11, 13, 10, 0).getTime();
 
   it('古文・漢文：忘れたことのないカードの確認は英語と同じ 2/1〜2/20', () => {
-    const { fixRec } = fixFns('kobun330/index.html', { startOfDay, DAY, solidIv: () => 7 });
+    const { fixRec } = fixFns('kobun330/index.html', { startOfDay, DAY, solidIv: () => 7, spreadRec: (c: object, r: object) => r });
     for (let i = 0; i < 40; i++) {
       const r = fixRec({ id: 'k330-' + i }, null, NOW);
       const d = new Date(r.due);
@@ -41,13 +41,13 @@ describe('F（定着済みにする）を全カードのページに', () => {
       expect(d.getDate()).toBeLessThanOrEqual(20);
       expect(r.fx).toBe(1);
     }
-    // 忘れたことがあるカードは20日後
+    // 忘れたことがあるカードは20日後（この前後の空いている日に置くのは spreadRec。tests/spread-all.test.ts）
     const r = fixRec({ id: 'k330-1' }, { lapses: 1, ef: 2.3, reps: 3 }, NOW);
     expect(r.due).toBe(startOfDay(NOW) + 20 * DAY);
   });
 
   it('地理：共通テスト（1/16）の前の 1/4〜1/13 に確認', () => {
-    const { fixRec } = fixFns('chiri/index.html', { startOfDay, DAY, SOLID_IV: 7 });
+    const { fixRec } = fixFns('chiri/index.html', { startOfDay, DAY, SOLID_IV: 7, spreadRec: (c: object, r: object) => r });
     for (let i = 0; i < 40; i++) {
       const d = new Date(fixRec({ id: 'c-' + i }, null, NOW).due);
       expect(d.getFullYear()).toBe(2027);

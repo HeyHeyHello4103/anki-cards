@@ -450,6 +450,7 @@ function mergeRemote(snap){
   for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
   let changed = false;
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
 }
@@ -502,10 +503,36 @@ function schedule(st, g, now){
 function firstSolid(now){
   return { ef: 2.5, iv: SOLID_IV, reps: 2, due: startOfDay(now) + SOLID_IV*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
-const gradeRec = (prev, g, now) => (!prev && g === 2) ? firstSolid(now) : schedule(prev, g, now);
+/* 復習の日を分散する（日ならし。本人の希望・2026-12-15「暗記カード全てならす機能つけれん？」。英単語（鉄壁）と同じ仕組み。docs/CHIRI.md）。
+   次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
+   地理のカード（全部のデッキ）で期限が来るカードがいちばん少ない日に置く。同じ枚数なら予定日に近い日、さらに同じなら早い日。
+   翌日・3日後（4日未満）の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる。
+   ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
+   早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
+const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
+const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const spreadIv = (iv, days) => iv >= SOLID_IV ? Math.max(days, SOLID_IV) : days;
+function spreadRec(c, rec, now){
+  if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
+  const today = startOfDay(now), target = startOfDay(rec.due), [early, late] = spreadWin(rec.iv);
+  const days = [];
+  for (let i = -early; i <= late; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
+  const load = new Map(days.map(d => [d, 0])), seen = new Set([sk(c)]);   // 自分は数えない。2つのデッキにあるカードも1枚と数える
+  DECKS.forEach(dk => dk.cards.forEach(x => {
+    const k = sk(x); if (seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const d = startOfDay(st.due); if (load.has(d)) load.set(d, load.get(d) + 1);
+  }));
+  let best = target;
+  days.forEach(d => { const a = load.get(d), b = load.has(best) ? load.get(best) : Infinity;
+    if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d; });
+  if (best === target) return rec;
+  return Object.assign({}, rec, { due: best, iv: spreadIv(rec.iv, Math.round((best - today) / DAY)) });
+}
+const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(now) : schedule(prev, g, now), now);
 /* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
    押したカードは定着済みにして、ふだんの復習から外し、共通テスト（2027-01-16）の前（1/4〜1/13。地理は共通テストだけで使うので、英語のFの2/1〜2/20ではなくその前にした）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
-   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした答えだけを定着済みにし、×にした答えはふだんどおり早めに出す */
 const FIX_FROM_MD = [0, 4], FIX_DAYS = 10;   // 1月4日から10日間（1/4〜1/13）
 function fixDue(id, now){
@@ -518,8 +545,58 @@ function fixDue(id, now){
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
   const due = lapses ? today + Math.max(20, SOLID_IV) * DAY : fixDue(c.id, now);
-  return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(SOLID_IV, Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+  const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(SOLID_IV, Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+  return lapses ? spreadRec(c, rec, now) : rec;
+}
+/* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
+   対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
+   カードの id で決まる順に1枚ずつ、予定日の4割前〜1割半後のうち、地理のカードで期限が来るもの（自分は数えない）がいちばん少ない日に置く。今の日より少ない日がなければ動かさない。
+   動かしたことで空いた日に動けるカードが出るので、動くカードがなくなるまでくり返す（ページを開くたびに少しずつ動き続けないように）。
+   同じ枚数なら予定日に近い日、さらに同じなら早い日。置いた記録には lv: 1 を付けて、2回目からは動かさない
+   （置いた日を基準にまた前へ動かして、どんどんずれていかないように）。間隔（iv）は動かした日数だけ足す（定着済みだった記録は7日を下回らない。spreadIv）。
+   答えが2つ以上のカードは、カードと同じ日に来る答えの記録も同じ日に動かす。
+   置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
+const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
+const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+function levelRec(st, due){ const r = moveRec(st, due); r.iv = spreadIv(st.iv || 0, r.iv); r.lv = 1; return r; }
+function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
+  let changed = false;
+  for (let n = 0; n < 10 && levelPass(now || Date.now()); n++) changed = true;
+  return changed;
+}
+function levelPass(now){
+  const today = startOfDay(now), items = [], load = new Map(), seen = new Set();
+  DECKS.forEach(d => d.cards.forEach(c => {
+    const k = sk(c); if (seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const day = startOfDay(st.due);
+    load.set(day, (load.get(day) || 0) + 1);
+    if (!st.lv && !st.fx && st.iv >= SPREAD_MIN_IV && day > today && (st.last || 0) < LEVEL_AT) items.push(c);
+  }));
+  items.sort((a, b) => (idHash(a.id) - idHash(b.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let changed = false;
+  items.forEach(c => {
+    const k = sk(c), st = SRS[k], target = startOfDay(st.due), [early, late] = spreadWin(st.iv);
+    const own = d => (load.get(d) || 0) - (d === target ? 1 : 0);   // 自分は数えない
+    let best = target;
+    for (let i = -early; i <= late; i++) {
+      const d = startOfDay(target + i * DAY + DAY / 2);
+      if (d <= today || d === target) continue;
+      const a = own(d), b = own(best);
+      if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d;
+    }
+    if (best === target) return;
+    SRS[k] = levelRec(st, best);
+    (c.ss && c.ss.length > 1 ? c.ss : []).forEach((t, i) => {   // 答えごとの記録も、カードと同じ日に来るものは同じ日に
+      const s = SRS[senseKey(c, i)];
+      if (s && !s.fx && s.due && startOfDay(s.due) === target) SRS[senseKey(c, i)] = levelRec(s, best);
+    });
+    load.set(target, load.get(target) - 1); load.set(best, (load.get(best) || 0) + 1);
+    changed = true;
+  });
+  return changed;
 }
 
 let deckKey = "";
@@ -732,7 +809,7 @@ function senseState(c){
      さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
   if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? r.due : 0)); recs.forEach((r, i) => { open[i] = (r ? r.due : 0) <= md; }); }
   /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
-  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(r, 2, now).iv), fmtIv(gradeRec(r, 0, now).iv)] : null);
+  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv)] : null);
   return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
@@ -802,7 +879,7 @@ function submitSenses(fix){
   let anyX = false, allX = true, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった項目も、引き継いだ記録を項目ごとの記録として残す
   });
   if (!graded) allX = false;
@@ -911,7 +988,7 @@ function render(){
   const ig = impOf(c);
   if (ig) { const f = cardEl.querySelector(".fcid > span"); if (f) f.insertAdjacentHTML("afterend", '<span class="impt imp' + ig + '">重要度 ' + ig + '</span>'); }
   const now = Date.now();
-  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(st, g, now).iv); });
+  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(c, st, g, now).iv); });
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
@@ -952,7 +1029,7 @@ function fixCard(){
 document.getElementById("gfix").onclick = fixCard;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
-  SRS[sk(c)] = gradeRec(SRS[sk(c)], g, Date.now());
+  SRS[sk(c)] = gradeRec(c, SRS[sk(c)], g, Date.now());
   saveAll();
   if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
   else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
@@ -1034,6 +1111,7 @@ Promise.resolve([window.CHIRI.data, window.CHIRI.maps]).then(([o, m]) => {
   MAPS = m; injectMaps();
   DECKS = o.decks; deckKey = DECKS[0].key;
   migrateOld();
+  if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）
   buildQueue(); render();
 }).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
 
