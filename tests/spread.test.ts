@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// 鉄壁の復習の日の分散（spreadRec）と、Fの確認期間（2/1〜2/20）。docs/WABUN.md
+// 復習の日の分散（spreadRec。鉄壁で始め、2026-12-15 に和文英訳・英熟語にも）と、Fの確認期間（2/1〜2/20）。docs/WABUN.md
 const src = readFileSync(new URL('../wabun/index.html', import.meta.url), 'utf8');
 const pick = (re: RegExp) => {
   const m = re.exec(src);
   if (!m) throw new Error('not found: ' + re);
   return m[0];
 };
-const SPREAD_CONST = pick(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*/);
+const SPREAD_CONST = pick(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadKind = [^\n]*\nconst spreadDecks = [^\n]*\nconst spreadIv = [^\n]*/);
 const SPREAD = pick(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/);
 const FIX_CONST = pick(/const FIX_FROM_MD = .*;/);
 const FIX_DUE = pick(/function fixDue\(id, now\)\{[\s\S]*?\n\}/);
@@ -21,9 +21,11 @@ const TODAY = startOfDay(NOW);
 const dayAt = (n: number) => startOfDay(TODAY + n * DAY + DAY / 2);
 
 type Rec = { due: number; iv: number; [k: string]: unknown };
-function setup(loads: Record<number, number>, extra: Record<string, Rec> = {}) {
-  // loads：今日から n 日後に期限が来る鉄壁カードの枚数
-  const cards: { id: string; _t?: boolean }[] = [];
+type Card = { id: string; _t?: boolean; _j?: boolean; ss?: string[]; cz?: boolean };
+type Deck = { key?: string; kind: string; cards: Card[] };
+function setup(loads: Record<number, number>, extra: Record<string, Rec> = {}, more: Deck[] = []) {
+  // loads：今日から n 日後に期限が来る鉄壁カードの枚数。more：ほかの組（和文英訳・英熟語）のデッキ
+  const cards: Card[] = [];
   const SRS: Record<string, Rec> = {};
   let i = 0;
   for (const [n, cnt] of Object.entries(loads)) {
@@ -31,16 +33,17 @@ function setup(loads: Record<number, number>, extra: Record<string, Rec> = {}) {
   }
   for (const [id, rec] of Object.entries(extra)) { cards.push({ id, _t: true }); SRS[id] = rec; }
   const env = {
-    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] }],
-    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY,
+    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
+    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']),
     solidIv: (c: { _t?: boolean; _j?: boolean }) => (c._t || c._j ? 7 : 21),
   };
   const fn = new Function(...Object.keys(env),
     SPREAD_CONST + '\n' + SPREAD + '\n' + FIX_CONST + '\n' + FIX_DUE + '\n' + FIX_REC + '\nreturn { spreadRec, fixDue, fixRec };');
-  return fn(...Object.values(env)) as {
+  return Object.assign(fn(...Object.values(env)), { SRS }) as {
     spreadRec: (c: object, rec: Rec, now: number) => Rec;
     fixDue: (id: string, now: number) => number;
     fixRec: (c: object, prev: object | undefined, now: number) => Rec;
+    SRS: Record<string, Rec>;
   };
 }
 const T = { id: 'tp-x', _t: true };
@@ -73,10 +76,17 @@ describe('spreadRec（鉄壁の復習の日を分散）', () => {
     expect(spreadRec(T, rec, NOW)).toBe(rec);
   });
 
-  it('7日後は3日前〜1日後の中で選ぶ（予定より前の空いた日へ）', () => {
+  it('7日後は3日前〜1日後の中で選ぶ（予定より前の空いた日へ）。定着済み（7日）だった記録は間隔7日のまま', () => {
     const { spreadRec } = setup({ 3: 0, 4: 5, 5: 20, 6: 20, 7: 30, 8: 25, 9: 0 });
     const r = spreadRec(T, { due: dayAt(7), iv: 7 }, NOW);
     expect(r.due).toBe(dayAt(4));
+    expect(r.iv).toBe(7);   // 早めに置いても定着済みが学習中に戻らない（2026-12-15。前は4）
+  });
+
+  it('定着済みでない記録（6日）を早めに置いたときは、間隔を置いた日までの日数にそろえる', () => {
+    const { spreadRec } = setup({ 3: 0, 4: 0, 5: 9, 6: 9, 7: 9 });
+    const r = spreadRec(T, { due: dayAt(6), iv: 6 }, NOW);
+    expect(r.due).toBe(dayAt(4));   // 6日後は2日前〜1日後
     expect(r.iv).toBe(4);
   });
 
@@ -114,11 +124,44 @@ describe('spreadRec（鉄壁の復習の日を分散）', () => {
     expect(r.due).toBeGreaterThan(TODAY);
   });
 
-  it('鉄壁以外（和文英訳・英熟語）は動かさない', () => {
-    const { spreadRec } = setup({ 19: 0, 20: 50, 21: 0 });
-    const rec = { due: dayAt(20), iv: 20 };
-    expect(spreadRec({ id: 'w-1' }, rec, NOW)).toBe(rec);
-    expect(spreadRec({ id: 'make_up', _j: true }, rec, NOW)).toBe(rec);
+  it('和文英訳・英熟語も、それぞれの組の中で数えてならす（鉄壁やほかの組の枚数は数えない）', () => {
+    // 鉄壁は 20日後だけ空いている。和文英訳は 21日後、英熟語は 18日後だけ空いている
+    const wcards: Card[] = [], jcards: Card[] = [];
+    const t = setup(flat(10, 25, 5, { 20: 0 }), {}, [{ key: 'w2', kind: 'wabun', cards: wcards }, { key: 'v', kind: 'juku', cards: jcards }]);
+    const put = (cs: Card[], pre: string, loads: Record<number, number>, flag: Partial<Card>) => {
+      let i = 0;
+      for (const [n, cnt] of Object.entries(loads)) for (let j = 0; j < cnt; j++) {
+        const id = pre + i++; cs.push({ id, ...flag }); t.SRS[id] = { due: dayAt(+n), iv: +n };
+      }
+    };
+    put(wcards, 'w-', flat(10, 25, 3, { 21: 0 }), {});
+    put(jcards, 'j-', flat(10, 25, 3, { 18: 0 }), { _j: true });
+    const w = t.spreadRec({ id: 'w-x' }, { due: dayAt(20), iv: 20 }, NOW);
+    expect(w.due).toBe(dayAt(21));
+    expect(w.iv).toBe(21);
+    const j = t.spreadRec({ id: 'j-x', _j: true }, { due: dayAt(20), iv: 20 }, NOW);
+    expect(j.due).toBe(dayAt(18));
+    expect(j.iv).toBe(18);
+    const tp = t.spreadRec(T, { due: dayAt(20), iv: 20 }, NOW);
+    expect(tp.due).toBe(dayAt(20));
+  });
+
+  it('和文英訳の定着の日数は21日。21日後の予定を早めに置いても間隔は21日のまま', () => {
+    const wcards: Card[] = [];
+    const t = setup({}, {}, [{ key: 'w2', kind: 'wabun', cards: wcards }]);
+    for (let i = 0; i < 30; i++) { const id = 'w-' + i; wcards.push({ id }); t.SRS[id] = { due: dayAt(15 + (i % 10)), iv: 7 }; }
+    for (let i = 0; i < 5; i++) t.SRS['w-' + (i * 10 + 3)] = { due: dayAt(40), iv: 7 };   // 18日後を空ける
+    const r = t.spreadRec({ id: 'w-x' }, { due: dayAt(21), iv: 21 }, NOW);
+    expect(r.due).toBeLessThan(dayAt(21));
+    expect(r.iv).toBe(21);
+  });
+
+  it('隠しているデッキ（京大など）のカードは枚数に数えない', () => {
+    const hcards: Card[] = [];
+    const t = setup({}, {}, [{ key: 'kyodai', kind: 'wabun', cards: hcards }]);
+    for (let i = 0; i < 10; i++) { const id = 'k-' + i; hcards.push({ id }); t.SRS[id] = { due: dayAt(19), iv: 9 }; }
+    const r = t.spreadRec({ id: 'w-x' }, { due: dayAt(20), iv: 20 }, NOW);
+    expect(r.due).toBe(dayAt(20));   // どの日も0枚なので予定日のまま
   });
 
   it('自分自身の今の期限は枚数に数えない', () => {
@@ -240,23 +283,24 @@ describe('applySpreadFix（すでに決まっている日をならす）', () =>
   });
 });
 
-// すでに決まっている鉄壁の復習を、広げた範囲で1回だけ置き直す（applyLevelFix）
-const LEVEL = pick(/const LEVEL_AT = [^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now\)\{[\s\S]*?\n\}/);
-function setupLevel(SRS: Record<string, Rec>, cards: { id: string; _t?: boolean; ss?: string[] }[]) {
+// すでに決まっている復習を、広げた範囲で1回だけ置き直す（applyLevelFix。鉄壁は 12/13、和文英訳・英熟語は 12/15 から）
+const LEVEL = pick(/const LEVEL_AT = [^\n]*\nconst LEVEL_ATS = [^\n]*\nconst levelKeys = [\s\S]*?\n\};\nconst levelGroup = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/);
+function setupLevel(SRS: Record<string, Rec>, cards: Card[], more: Deck[] = []) {
   const env = {
-    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] }],
-    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY,
+    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
+    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']), JUKU_RESTART: new Set(),
+    solidIv: (c: { _t?: boolean; _j?: boolean }) => (c._t || c._j ? 7 : 21),
     sensesOf: (c: { ss?: string[] }) => c.ss || [], senseKey: (c: { id: string }, i: number) => c.id + '~s' + i,
   };
   const fn = new Function(...Object.keys(env),
-    SPREAD_CONST + '\n' + HELPERS + '\n' + LEVEL + '\nreturn { applyLevelFix, LEVEL_AT };');
-  return fn(...Object.values(env)) as { applyLevelFix: (now: number) => boolean; LEVEL_AT: number };
+    SPREAD_CONST + '\n' + HELPERS + '\n' + LEVEL + '\nreturn { applyLevelFix, LEVEL_AT, LEVEL2_AT };');
+  return fn(...Object.values(env)) as { applyLevelFix: (now: number) => boolean; LEVEL_AT: number; LEVEL2_AT: number };
 }
 const AT_1213 = new Date(2026, 11, 13, 21, 0).getTime();
 const LAST = md(12, 12) + 10 * 3600 * 1000;
 
 describe('applyLevelFix（すでに決まっている日を、広げた範囲で置き直す）', () => {
-  it('山の日に集まった間隔7日の記録を、3日前〜1日後の空いた日に分け、lv を付けて間隔を足す。2回目は何もしない', () => {
+  it('山の日に集まった間隔7日の記録を、3日前〜1日後の空いた日に分け、lv を付けて間隔を足す（定着済みは7日を下回らない）。2回目は何もしない', () => {
     const SRS: Record<string, Rec> = {};
     const cards: { id: string; _t: boolean }[] = [];
     for (let i = 0; i < 10; i++) { const id = 'tp-' + i; cards.push({ id, _t: true }); SRS[id] = { due: md(12, 19), iv: 7, last: LAST }; }
@@ -267,7 +311,7 @@ describe('applyLevelFix（すでに決まっている日を、広げた範囲で
       const r = SRS[c.id];
       expect(r.due).toBeGreaterThanOrEqual(md(12, 16));
       expect(r.due).toBeLessThanOrEqual(md(12, 20));
-      expect(r.iv).toBe(7 + Math.round((r.due - md(12, 19)) / DAY));
+      expect(r.iv).toBe(Math.max(7, 7 + Math.round((r.due - md(12, 19)) / DAY)));
       if (r.due !== md(12, 19)) expect(r.lv).toBe(1);
       per.set(r.due, (per.get(r.due) || 0) + 1);
     }
@@ -340,5 +384,56 @@ describe('applyLevelFix（すでに決まっている日を、広げた範囲で
     expect(SRS['tp-m~s0'].due).toBe(SRS['tp-m'].due);
     expect(SRS['tp-m~s0'].lv).toBe(1);
     expect(SRS['tp-m~s1'].due).toBe(md(12, 25));
+  });
+});
+
+describe('applyLevelFix（和文英訳・英熟語。2026-12-15）', () => {
+  const AT_1215 = new Date(2026, 11, 15, 9, 0).getTime();
+
+  it('英熟語は英→日・日→英の記録をそれぞれの中で数えてならす。LEVEL2_AT より前に解いた記録だけ動かす', () => {
+    const SRS: Record<string, Rec> = {};
+    const jcards: Card[] = [];
+    for (let i = 0; i < 8; i++) {
+      const id = 'j-' + i; jcards.push({ id, _j: true });
+      SRS[id] = { due: md(12, 22), iv: 7, last: LAST };          // 英→日：12/22 に8枚
+      SRS[id + '>je'] = { due: md(12, 26), iv: 7, last: LAST };  // 日→英：12/26 に8枚
+    }
+    jcards.push({ id: 'j-new', _j: true });
+    const { applyLevelFix, LEVEL2_AT } = setupLevel(SRS, [], [{ key: 'v', kind: 'juku', cards: jcards }]);
+    SRS['j-new'] = { due: md(12, 22), iv: 7, last: LEVEL2_AT + 1000 };   // ならし始めたあとに解いた分は動かさない
+    expect(applyLevelFix(AT_1215)).toBe(true);
+    const per = (suf: string) => {
+      const m = new Map<number, number>();
+      for (let i = 0; i < 8; i++) { const r = SRS['j-' + i + suf]; m.set(r.due, (m.get(r.due) || 0) + 1); }
+      return m;
+    };
+    const ej = per(''), je = per('>je');
+    expect(Math.max(...ej.values())).toBeLessThanOrEqual(2);   // 12/19〜12/23 の5日に分かれる
+    expect(Math.max(...je.values())).toBeLessThanOrEqual(2);
+    for (const d of ej.keys()) { expect(d).toBeGreaterThanOrEqual(md(12, 19)); expect(d).toBeLessThanOrEqual(md(12, 23)); }
+    for (const d of je.keys()) { expect(d).toBeGreaterThanOrEqual(md(12, 23)); expect(d).toBeLessThanOrEqual(md(12, 27)); }
+    expect(SRS['j-new'].due).toBe(md(12, 22));
+    expect(applyLevelFix(AT_1215)).toBe(false);
+  });
+
+  it('和文英訳もならす。隠しているデッキ（京大など）の記録は動かさない', () => {
+    const SRS: Record<string, Rec> = {};
+    const wcards: Card[] = [], hcards: Card[] = [];
+    for (let i = 0; i < 6; i++) { const id = 'w-' + i; wcards.push({ id }); SRS[id] = { due: md(12, 30), iv: 21, last: LAST }; }
+    for (let i = 0; i < 6; i++) { const id = 'k-' + i; hcards.push({ id }); SRS[id] = { due: md(12, 30), iv: 21, last: LAST }; }
+    const { applyLevelFix } = setupLevel(SRS, [], [{ key: 'w2', kind: 'wabun', cards: wcards }, { key: 'kyodai', kind: 'wabun', cards: hcards }]);
+    expect(applyLevelFix(AT_1215)).toBe(true);
+    expect(new Set(wcards.map(c => SRS[c.id].due)).size).toBe(6);   // 6枚が別々の日に
+    for (const c of wcards) expect(SRS[c.id].iv).toBeGreaterThanOrEqual(21);   // 定着済み（21日）は21日を下回らない
+    for (const c of hcards) expect(SRS[c.id].due).toBe(md(12, 30));
+  });
+
+  it('鉄壁は今までどおり 12/14 より前に解いた分だけ（12/14 に解いた分は解いたときにならしている）', () => {
+    const SRS: Record<string, Rec> = {};
+    const cards: Card[] = [];
+    for (let i = 0; i < 6; i++) { const id = 'tp-' + i; cards.push({ id, _t: true }); SRS[id] = { due: md(12, 22), iv: 7, last: md(12, 14) + 3600000 }; }
+    const { applyLevelFix } = setupLevel(SRS, cards);
+    expect(applyLevelFix(AT_1215)).toBe(false);
+    for (const c of cards) expect(SRS[c.id].due).toBe(md(12, 22));
   });
 });

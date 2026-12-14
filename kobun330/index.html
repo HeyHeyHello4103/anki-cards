@@ -424,10 +424,38 @@ function firstSolid(c, now){
   const iv = solidIv(c);
   return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
 }
-const gradeRec = (c, prev, g, now) => (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j);
+/* 復習の日を分散する（日ならし。本人の希望・2026-12-15「暗記カード全てならす機能つけれん？」。英単語（鉄壁）と同じ仕組み。docs/KOBUN330.md）。
+   次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
+   同じ組（古文＝単語・例文・付録、漢文＝句形・重要語・語句・例文・基礎）で期限が来るカードがいちばん少ない日に置く。
+   同じ枚数なら予定日に近い日、さらに同じなら早い日。翌日・3日後（4日未満）の間隔は動かさない。
+   間隔（iv）は置いた日までの日数にそろえる。ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
+   早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
+const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
+const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const spreadKind = c => c._kb ? "kanbun" : "tango";   // このページのデッキは古文（kind "tango"。付録も）と漢文（kind "kanbun"）だけ
+const spreadDecks = kind => DECKS.filter(d => d.kind === kind && !HIDDEN_DECKS.has(d.key));
+const spreadIv = (c, iv, days) => iv >= solidIv(c) ? Math.max(days, solidIv(c)) : days;
+function spreadRec(c, rec, now){
+  if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
+  const today = startOfDay(now), target = startOfDay(rec.due), [early, late] = spreadWin(rec.iv);
+  const days = [];
+  for (let i = -early; i <= late; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
+  const load = new Map(days.map(d => [d, 0])), seen = new Set([sk(c)]);   // 自分は数えない。2つのデッキにあるカードも1枚と数える
+  spreadDecks(spreadKind(c)).forEach(dk => dk.cards.forEach(x => {
+    const k = sk(x); if (x.id === c.id || seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const d = startOfDay(st.due); if (load.has(d)) load.set(d, load.get(d) + 1);
+  }));
+  let best = target;
+  days.forEach(d => { const a = load.get(d), b = load.has(best) ? load.get(best) : Infinity;
+    if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d; });
+  if (best === target) return rec;
+  return Object.assign({}, rec, { due: best, iv: spreadIv(c, rec.iv, Math.round((best - today) / DAY)) });
+}
+const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j), now);
 /* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
    押したカードは定着済みにして、ふだんの復習から外し、本番前（2/1〜2/20。英語のFと同じ期間）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
-   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした意味（答え）だけを定着済みにし、×にした意味（答え）はふだんどおり早めに出す */
 const FIX_FROM_MD = [1, 1], FIX_DAYS = 20;   // 2月1日から20日間（2/1〜2/20）
 function fixDue(id, now){
@@ -440,8 +468,58 @@ function fixDue(id, now){
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
   const due = lapses ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
-  return { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+  const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+  return lapses ? spreadRec(c, rec, now) : rec;
+}
+/* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
+   対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
+   カードの id で決まる順に1枚ずつ、予定日の4割前〜1割半後のうち、同じ組で期限が来るカード（自分は数えない）がいちばん少ない日に置く。今の日より少ない日がなければ動かさない。
+   動かしたことで空いた日に動けるカードが出るので、動くカードがなくなるまでくり返す（ページを開くたびに少しずつ動き続けないように）。
+   同じ枚数なら予定日に近い日、さらに同じなら早い日。置いた記録には lv: 1 を付けて、2回目からは動かさない
+   （置いた日を基準にまた前へ動かして、どんどんずれていかないように）。間隔（iv）は動かした日数だけ足す（定着済みだった記録は7日を下回らない。spreadIv）。
+   意味（答え）が2つ以上のカードは、カードと同じ日に来る意味の記録も同じ日に動かす。
+   置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
+const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
+const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+function levelRec(c, st, due){ const r = moveRec(st, due); r.iv = spreadIv(c, st.iv || 0, r.iv); r.lv = 1; return r; }
+function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
+  let changed = false;
+  ["tango", "kanbun"].forEach(kind => { for (let n = 0; n < 10 && levelPass(now || Date.now(), kind); n++) changed = true; });
+  return changed;
+}
+function levelPass(now, kind){
+  const today = startOfDay(now), items = [], load = new Map(), seen = new Set();
+  spreadDecks(kind).forEach(d => d.cards.forEach(c => {
+    const k = sk(c); if (seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const day = startOfDay(st.due);
+    load.set(day, (load.get(day) || 0) + 1);
+    if (!st.lv && !st.fx && st.iv >= SPREAD_MIN_IV && day > today && (st.last || 0) < LEVEL_AT) items.push(c);
+  }));
+  items.sort((a, b) => (idHash(a.id) - idHash(b.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let changed = false;
+  items.forEach(c => {
+    const k = sk(c), st = SRS[k], target = startOfDay(st.due), [early, late] = spreadWin(st.iv);
+    const own = d => (load.get(d) || 0) - (d === target ? 1 : 0);   // 自分は数えない
+    let best = target;
+    for (let i = -early; i <= late; i++) {
+      const d = startOfDay(target + i * DAY + DAY / 2);
+      if (d <= today || d === target) continue;
+      const a = own(d), b = own(best);
+      if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d;
+    }
+    if (best === target) return;
+    SRS[k] = levelRec(c, st, best);
+    sensesOf(c).forEach((t, i) => {   // 意味ごとの記録も、カードと同じ日に来るものは同じ日に
+      const s = SRS[senseKey(c, i)];
+      if (s && !s.fx && s.due && startOfDay(s.due) === target) SRS[senseKey(c, i)] = levelRec(c, s, best);
+    });
+    load.set(target, load.get(target) - 1); load.set(best, (load.get(best) || 0) + 1);
+    changed = true;
+  });
+  return changed;
 }
 const isChecked = k => { const st = SRS[k]; return !!st && (st.last !== SEED_LAST || PRE_CHECKED.has(k)); };
 const IMP_DESC = {
@@ -598,6 +676,7 @@ function mergeRemote(snap, isShard){
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
   if (changed && fixJukuKnown()) changed = true;
   if (changed && applyTangoSolid()) changed = true;
+  if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
 }
@@ -1655,6 +1734,7 @@ buildQueue(); render();
   } catch(e) { tangoState = "error"; }
   /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
   try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
+  if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）
   if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
 })();
 
