@@ -494,6 +494,16 @@ export function cleanKy(raw, today, cands = [], cap = Infinity, block = []) {
   return { day: today, items, mins };
 }
 
+/** 共テ専用の案の行ごとの回・解き直しの見出し（kakomon_home/sum の候補の k・u・n）。どれも見つからなければ null */
+export function kyIts(items, cands) {
+  const list = Array.isArray(cands) ? cands : [];
+  const its = items.map((t) => {
+    const it = list.find((x) => x && typeof x.l === 'string' && x.l.replace(/\s+/g, ' ').trim() === t && typeof x.k === 'string' && x.k);
+    return it ? { k: it.k, u: it.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(Number(it.n) || 0)) } : null;
+  });
+  return its.some(Boolean) ? its : null;
+}
+
 /** 共テ専用の案の目安の合計（勉強ホームの案の上限から引く分） */
 export const kyTotal = (ky) => (ky ? ky.mins.reduce((a, m) => a + m, 0) : 0);
 

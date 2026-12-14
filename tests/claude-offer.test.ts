@@ -376,3 +376,19 @@ describe('共通テスト側で案の一部だけ答えた日（2026-12-13〜。
     expect([...st.values()].find((v) => v.label === '共テ 地理（解き直し）')).toMatchObject({ offered: 1, took: 0, streak: 1 });
   });
 });
+
+describe('共テ専用の案に行ごとの回の見出しを付ける（2026-12-14）', () => {
+  it('候補の k・u・n を同じ並びで付け、見つからない行は null', () => {
+    const cands = [
+      { k: 'd:k2021', l: '共テ 化学 2021 本試（設問別）', u: '問', n: 30.4, c: 1 },
+      { k: 'r:chiri', l: '共テ 地理（解き直し）', u: '問', n: 40 },
+    ];
+    expect(core.kyIts(['共テ 地理（解き直し）', '共テ 物理 2025 本試（通し）', '共テ 化学 2021 本試（設問別）'], cands)).toEqual([
+      { k: 'r:chiri', u: '問', n: 40 },
+      null,
+      { k: 'd:k2021', u: '問', n: 30 },
+    ]);
+    expect(core.kyIts(['x'], cands)).toBeNull();
+    expect(core.kyIts(['x'], null)).toBeNull();
+  });
+});
