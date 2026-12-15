@@ -207,7 +207,7 @@ describe('地理：spreadRec と applyLevelFix', () => {
 
 /* ===== どのページでも、解いたとき・F・記録を読み込んだときにならす ===== */
 describe('つなぎ方', () => {
-  it.each(['wabun/index.html', 'kobun330/index.html', 'chiri/index.html'])('%s：評価・F（忘れたことのあるカード）・記録の取り込みでならす', (p) => {
+  it.each(['wabun/index.html', 'kobun330/index.html', 'chiri/index.html', 'ichimon/index.html'])('%s：評価・F（忘れたことのあるカード）・記録の取り込みでならす', (p) => {
     const s = read(p);
     expect(s).toMatch(/const gradeRec = \(c, prev, g, now\) => spreadRec\(c, /);
     expect(s).toContain('return lapses ? spreadRec(c, rec, now) : rec;');
@@ -218,6 +218,7 @@ describe('つなぎ方', () => {
   it('古文・漢文と地理は、カードを読み込んだときにも今の予定をならす', () => {
     expect(read('kobun330/index.html')).toContain('if (applyLevelFix()) saveAll();');
     expect(read('chiri/index.html')).toContain('if (applyLevelFix()) saveAll();');
+    expect(read('ichimon/index.html')).toContain('if (applyLevelFix()) saveAll();');
   });
 });
 
