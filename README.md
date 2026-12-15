@@ -7,6 +7,7 @@
 - 和文英訳 復習カード（`wabun/`）
 - 地理 一問一答カード（`chiri/`。[docs/CHIRI.md](docs/CHIRI.md)）
 - 古文単語330 復習カード（`kobun330/`。[docs/KOBUN330.md](docs/KOBUN330.md)）
+- 共通テスト 一問一答カード（`ichimon/`。過去問演習の判断の根拠から作った一問一答。試作のあいだは管理者だけ。[docs/ICHIMON.md](docs/ICHIMON.md)）
 - まちがいカード（`#/machigai`。共通テスト過去問演習で×を付けた判断の根拠から AI が下書きを作り、確かめて追加する。[docs/MACHIGAI.md](docs/MACHIGAI.md)）
 - 過去問セット（`#/sets`。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作る。[docs/KAKOSET.md](docs/KAKOSET.md)）
 - 共通テスト過去問演習（[kyotsu-kakomon](https://github.com/HeyHeyHello4103/kyotsu-kakomon)。`../kyotsu-kakomon/`）
@@ -61,6 +62,7 @@ Firestore のデータの置き方：
 | `users/{uid}/wabun/…` | 和文英訳 復習カードの学習記録など（[docs/WABUN.md](docs/WABUN.md)） |
 | `users/{uid}/chiri/…` | 地理 一問一答カードの学習記録など（[docs/CHIRI.md](docs/CHIRI.md)） |
 | `users/{uid}/kobun330/…` | 古文単語330 復習カードの学習記録（[docs/KOBUN330.md](docs/KOBUN330.md)） |
+| `users/{uid}/ichimon/…` | 共通テスト 一問一答カードの学習記録（[docs/ICHIMON.md](docs/ICHIMON.md)） |
 | `users/{uid}/today/{学習日}` | 勉強ホームの「今日やること」（[docs/TODAY.md](docs/TODAY.md)） |
 | `users/{uid}/home/offer`・`users/{uid}/inbox/{合言葉}` | 「今日やること」の朝の案の合言葉と、毎朝の Claude が書く案（[docs/TODAY.md](docs/TODAY.md)） |
 | `stats/claude-offer` | 毎朝の「Claudeの案」をサーバー側で作ったときのトークンの数え（[docs/CLAUDE-OFFER.md](docs/CLAUDE-OFFER.md)。管理者だけが読む） |

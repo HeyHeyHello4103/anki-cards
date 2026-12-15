@@ -12,6 +12,7 @@ const FILES = [
   'src/lib/zoom.css',
   'wabun/index.html',
   'chiri/index.html',
+  'ichimon/index.html',
   'kobun330/index.html',
   'listen/index.html',
   'rashinban/index.html',

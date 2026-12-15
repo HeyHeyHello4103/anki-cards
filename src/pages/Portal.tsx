@@ -69,6 +69,8 @@ export const PAGES: PortalPage[] = [
   { title: '地理 一問一答カード', href: './chiri/', icon: 'cards', group: '暗記カード' },
   // 共通テスト過去問演習で×を付けた判断の根拠から作るカード（下書きを確かめて追加。docs/MACHIGAI.md）
   { title: 'まちがいカード', href: '#/machigai', icon: 'cards', group: '暗記カード' },
+  // 過去問演習の判断の根拠から作った一問一答（docs/ICHIMON.md）。試作のあいだは入口を管理者にだけ出す（2026-12-15。今は生物の2025・2026年だけ）
+  { title: '共通テスト 一問一答カード', href: './ichimon/', icon: 'cards', group: '暗記カード', admin: true },
   // リスニング（本人の希望・2026-12-09「勉強ホームにおけん？」）。プレーヤーはサイトに移した（listen/。docs/LISTEN.md。音声と設問は暗号化）。
   // 入口は利用者みんなに出す（本人の希望・2026-12-11「管理者以外も見れるようにして」）。キムタツ2冊は管理者だけ（src/listen/bridge.ts）
   { title: '東大リスニング', href: './listen/', icon: 'listen', group: 'リスニング' },
