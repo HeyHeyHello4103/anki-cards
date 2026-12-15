@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 // 答えの面のキー操作。Backspace＝1つ戻る・Enter＝1つ進む。
 // 和文英訳・地理・古文単語330で同じ動きにする（docs/WABUN.md・CHIRI.md・KOBUN330.md）
-const PAGES = ['wabun/index.html', 'chiri/index.html', 'kobun330/index.html'];
+const PAGES = ['wabun/index.html', 'chiri/index.html', 'kobun330/index.html', 'ichimon/index.html'];
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const INPUT_GUARD = 'if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;';
 

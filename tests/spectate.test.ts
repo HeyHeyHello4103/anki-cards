@@ -48,7 +48,7 @@ function fakeReal() {
 
 describe('見るだけモードの端末の保存', () => {
   it('ログイン・Firestore のタブの印・表示・鍵だけが本物に行く', () => {
-    for (const k of ['anki-home', 'kk-login', 'kk:theme', 'wabun-cards-key', 'chiri-cards-key', 'firebase:authUser:x', 'firestore_clients_x', 'anki-member:u', 'kk-gate:u', 'kobun330-key:u', 'listen-key:u', 'listen-key2:u', 'rashinban-key:u'])
+    for (const k of ['anki-home', 'kk-login', 'kk:theme', 'wabun-cards-key', 'chiri-cards-key', 'firebase:authUser:x', 'firestore_clients_x', 'anki-member:u', 'kk-gate:u', 'kobun330-key:u', 'ichimon-key:u', 'listen-key:u', 'listen-key2:u', 'rashinban-key:u'])
       expect(passThrough(k)).toBe(true);
     // 学習の記録・画面の設定はどれも本物に行かない
     for (const k of ['wabun-cards-v1', 'kk:u1:ktx:q', 'todai-listening-marks-v1', 'anki-home-layout:u', 'anki-home-goals:u', 'today:open', 'seen2:u', 'kk-who:u', 'listen-sync:u', 'ks:pen', 'sections:a_b', 'kk-teisei-auto'])
@@ -163,7 +163,7 @@ describe('どのページも書き込みの見張りを通る', () => {
     }
   });
   it('入口はほかより先に見るだけモードを読み込む（端末の保存を先に差し替える）', () => {
-    for (const f of ['src/main.tsx', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'src/kobun330/bridge.ts', 'src/listen/bridge.ts']) {
+    for (const f of ['src/main.tsx', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'src/kobun330/bridge.ts', 'src/listen/bridge.ts', 'src/ichimon/bridge.ts']) {
       const first = read(f).split('\n').find((l) => l.startsWith('import '));
       expect(first, f).toMatch(/from '\.\.?\/lib\/spectate'|from '\.\/lib\/spectate'/);
     }

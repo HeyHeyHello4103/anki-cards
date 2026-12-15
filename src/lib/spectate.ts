@@ -102,7 +102,7 @@ export function viewUid(loginUid: string): string {
 /* ---------- この端末の保存の差し替え ---------- */
 
 const PASS_EXACT = new Set(['anki-home', 'kk-login', 'kk:theme', 'wabun-cards-key', 'chiri-cards-key']);
-const PASS_PREFIX = ['firebase:', 'firestore_', 'anki-member:', 'kk-gate:', 'kobun330-key:', 'listen-key:', 'listen-key2:', 'rashinban-key:'];
+const PASS_PREFIX = ['firebase:', 'firestore_', 'anki-member:', 'kk-gate:', 'kobun330-key:', 'ichimon-key:', 'listen-key:', 'listen-key2:', 'rashinban-key:'];
 
 /**
  * 見るだけモードでも本物の localStorage を読み書きするキー。ログイン（Firebase・勉強ホームのログイン・利用登録の控え）、

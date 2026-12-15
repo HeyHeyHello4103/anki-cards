@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // 全カードのF（定着済みにする）・答えが2つ以上のカードの次の復習・タップの順（✓→×）。2026-12-13、本人の希望
-const PAGES = ['wabun/index.html', 'kobun330/index.html', 'chiri/index.html'];
+const PAGES = ['wabun/index.html', 'kobun330/index.html', 'chiri/index.html', 'ichimon/index.html'];
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const DAY = 86400000;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };

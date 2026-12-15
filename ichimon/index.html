@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- スマホの画面上端の色。下の script が表示の明るさに合わせて書き換える（先に置いておく） -->
+<meta name="theme-color" content="#F6F5F2">
+<script>
+// 表示の明るさ（勉強ホーム・共通テスト過去問演習と共通。localStorage の kk:theme、はじめはライト。src/lib/theme.ts）
+(function () {
+  function apply() {
+    var t = 'light';
+    try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
+    var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var ms = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+  }
+  apply();
+  window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
+  if (window.matchMedia) { var q = matchMedia('(prefers-color-scheme: dark)'); if (q.addEventListener) q.addEventListener('change', apply); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>共通テスト 一問一答カード</title>
+<!-- タブとホーム画面のアイコン（暗記カードのページで共通。public/cards-icon.svg） -->
+<link rel="icon" href="../cards-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../cards-apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<!-- ログインの確認（Firebase）と記録の保存先へ先につないでおき、開くまでの待ち時間を減らす -->
+<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<script>
+/* 記録の保存先。ページは地理 一問一答カードと同じ window.claude.use("db" / "user") を呼び、
+   中身は src/ichimon/bridge.ts がこのサイトのログインと Firestore につなぐ（docs/ICHIMON.md） */
+(function(){ var ready = new Promise(function(r){ window.__ichimonReady = r; });
+  window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
+</script>
+<script type="module" src="/src/ichimon/bridge.ts"></script>
+<script type="module" src="/src/lib/pageVersion.ts"></script>
+<script type="module" src="/src/lib/pageNameApply.ts"></script>
+<style>
+/* レイアウトは「和文英訳 復習カード」と同じ：上にデッキ（3群）、中央に1枚のカード、下に3段階の自己評価 */
+:root{
+  /* 色・書体・角丸は両サイト共通の値（docs/DESIGN.md）。茶（--mark）はカードの区分名などの小さな目印だけに使う */
+  --bg:#f6f5f2; --surface:#fcfcfb; --ink:#1c1b19; --ink2:#52514e; --ink3:#75746f;
+  --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b;
+  --mark:#8a4b2a; --mark-bg:#f6efe9;
+  --radius:10px;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+  --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","MS PMincho",serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
+    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b;
+    --mark:#d79a72; --mark-bg:#2a2320;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
+  --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b;
+  --mark:#d79a72; --mark-bg:#2a2320;
+  color-scheme:dark;
+}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:760px; margin:0 auto; padding:24px 16px 60px}
+h1{font-size:22px; font-weight:700; line-height:1.4; margin:0 0 2px; letter-spacing:.02em; text-wrap:balance}
+.sub{margin:0; color:var(--ink3); font-size:13px}
+/* ボタンは 中 36px が基本（大 44px・小 30px。docs/DESIGN.md） */
+button{
+  font:inherit; font-size:14px; line-height:1.4; min-height:36px; padding:6px 14px; border-radius:var(--radius);
+  border:1px solid var(--line); background:var(--surface); color:var(--ink2); cursor:pointer;
+}
+button:hover{border-color:var(--ink3)}
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--accent); color:var(--accent)}
+/* 1つを選ぶ切り替え（今日の復習／全カード／一覧）：勉強ホームの切り替えと同じ白く浮かせる形（外枠 36px・角丸10、中 30px・角丸7） */
+.segm{display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--bg))}
+.segm button{min-height:30px; padding:0 12px; border:0; border-radius:7px; background:none; color:var(--ink2); font-size:14px}
+.segm button[aria-pressed="true"]{background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04)}
+
+#decks{display:grid; gap:12px; margin:20px 0 14px}
+.dglab{margin:0 0 6px; font-size:12px; font-weight:600; color:var(--ink3); letter-spacing:.06em}
+.decks{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px}
+.deck{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; text-align:left; min-width:0}
+.deck .dn{font-size:14px; color:var(--ink); font-weight:600}
+.deck[aria-pressed="true"] .dn{color:var(--accent)}
+.deck .dc{font-size:12px; color:var(--ink3)}
+.deck .dc b{color:var(--bad); font-weight:600}
+
+.filters{display:grid; gap:8px; margin:0 0 12px}
+.frow{display:flex; gap:8px; align-items:baseline}
+.flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
+.secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
+/* 絞り込みのチップ：勉強ホームのチップと同じ（高さ 30px・丸い形） */
+.secs button{min-height:30px; font-size:13px; padding:0 12px; border-radius:999px}
+.bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
+.newper{font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px}
+.newper select{font:inherit; font-size:14px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink2)}
+.count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
+.stats{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--ink2); margin:0 0 12px}
+.stats b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+
+.prog{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin:0 0 12px}
+.prow{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.plab{font-size:13px; color:var(--ink2)}
+.pbig{font-size:22px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink)}
+.psub{font-size:13px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright{margin-left:auto; font-size:13px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.pright b{color:var(--good); font-weight:600}
+.ptrack{display:flex; gap:2px; height:10px; margin:8px 0 6px}
+.ptrack span{display:block; height:100%; border-radius:3px; min-width:0}
+.s-solid{background:var(--good)} .s-learn{background:var(--accent)} .s-none{background:var(--line)}
+.plegend{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.plegend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px}
+.ptoday{display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); font-size:13px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.ptoday b{color:var(--ink); font-weight:600}
+.ttrack{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden}
+.ttrack span{display:block; height:100%; background:var(--accent); border-radius:3px}
+.ptoday.done b{color:var(--good)}
+.ptoday.done .ttrack span{background:var(--good)}
+
+.fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
+.fc:focus-visible{border-color:var(--accent)}
+.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--mark); letter-spacing:.04em; margin:0 0 14px}
+.fcid .st{color:var(--ink3); letter-spacing:0}
+.fcq{margin:0; overflow-wrap:anywhere}
+.fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
+.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
+.fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
+.fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
+.fctx{margin:0; font-size:15px; line-height:1.9; overflow-wrap:anywhere}
+.fctx.head{font-family:var(--mincho); font-size:22px; font-weight:400; line-height:1.7}   /* 答えは問題と同じ明朝・同じ太さ（本人の希望・2026-12-06） */
+.fctx.memo{font-size:14px; line-height:1.8; color:var(--ink2)}
+/* 答えを1つずつ○×するカード（鉄壁の英和と同じ。本人の希望・2026-12-06）：✓＝言えた（緑）、×＝出てこなかった（赤）。評価前は薄い○ */
+.ss{display:grid; gap:6px; margin-top:4px}
+#card, .sn{-webkit-tap-highlight-color:transparent}   /* 項目をタップするたびにカード全体が光らないように */
+.sn{display:flex; align-items:baseline; gap:10px; width:100%; text-align:left; padding:8px 12px; font-family:var(--mincho); font-size:16px; line-height:1.6; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius)}
+.sn .mk{flex:none; width:1.1em; font-family:var(--sans); font-weight:700; color:var(--ink3)}
+.sn .sx{flex:1; min-width:0; overflow-wrap:anywhere}
+.sn[aria-pressed="true"]{background:var(--surface); color:var(--ink)}
+.sn[data-st="ok"]{border-color:var(--good); background:color-mix(in srgb, var(--good) 9%, var(--surface))}
+.sn[data-st="ok"] .mk{color:var(--good)}
+.sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
+.sn[data-st="x"] .mk{color:var(--bad)}
+.sn.off{border-style:dashed; color:var(--ink3)}
+.sn.off .mk{color:var(--ink3)}
+.sn .sd{flex:none; font-family:var(--sans); font-size:12px; color:var(--ink3)}
+.sn .kb{flex:none}
+.grade.multi{grid-template-columns:1fr}
+@media (hover:hover) and (pointer:fine){ .sn.cur, #gsub.cur{box-shadow:0 0 0 2px var(--accent)} }   /* キー操作で今つけている項目（全部つけたら「記録して次へ」） */
+.fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
+
+.grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+.grade .gf{grid-column:1 / -1; padding:8px 6px}   /* 定着済みにする（F）：3つの評価の下に横長で（和文英訳と同じ） */
+/* 評価ボタン：勉強ホームのカード（暗記カード本体・まちがいカード）と同じ形・同じ大きさ */
+.grade button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:10px 6px; font-size:15px; font-weight:600}
+.grade small{font-size:12px; font-weight:400; color:var(--ink3)}
+.grade .g0{border-color:var(--bad); color:var(--bad)}
+.grade .g2{border-color:var(--good); color:var(--good)}
+/* キーボード操作の目印（マウスのあるパソコンでだけ表示） */
+.kb{display:none}
+@media (hover:hover) and (pointer:fine){
+  .kb{display:inline-block; min-width:1.6em; margin-left:4px; padding:0 4px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--surface); color:var(--ink3); font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; text-align:center; vertical-align:1px}
+  .grade .kb{margin:3px 0 0}
+  #grade:not([hidden]) ~ .nav .kb{visibility:hidden}
+}
+.nav{display:flex; gap:10px; margin-top:12px}
+.nav button{flex:1; min-height:44px; padding:0 12px; font-size:15px}
+.empty{margin:auto; text-align:center; color:var(--ink2); line-height:2}
+
+/* 一覧 */
+.lsearch{margin:0 0 14px}
+.lsearch input{width:100%; font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+#list{display:grid; gap:26px}
+.lhead{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
+.lhow{margin:0; font-size:13px; color:var(--ink2); line-height:1.8; flex:1 1 320px; min-width:0}
+.ltier h2{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; font-size:17px; margin:0; padding-bottom:6px; border-bottom:2px solid var(--ink)}
+.ltier h2 small{font-size:13px; font-weight:400; color:var(--ink2)}
+.lrow{display:grid; grid-template-columns:minmax(0,6fr) minmax(0,6fr); gap:4px 20px; padding:10px 0; border-bottom:1px solid var(--line)}
+.ltier h3{font-size:13px; color:var(--mark); margin:18px 0 2px; letter-spacing:.04em}
+.lq{margin:0; font-size:15px; line-height:1.75; overflow-wrap:anywhere}
+.lq .ln{color:var(--mark); font-size:12px; margin-right:6px; font-variant-numeric:tabular-nums}
+.lmeta{margin:3px 0 0; font-size:12px; color:var(--ink3)}
+.la{min-width:0}
+.la p{margin:0 0 3px; font-size:14px; line-height:1.75; overflow-wrap:anywhere}
+.la .lk{font-size:11px; color:var(--ink3); margin-right:6px}
+.la .lm{font-weight:600; font-size:15px}
+#list.hideans .lrow{cursor:pointer}
+#list.hideans .la{visibility:hidden}
+#list.hideans .lrow.open .la{visibility:visible}
+.lnone{color:var(--ink3); font-size:13px}
+.note{font-size:12px; color:var(--ink3); text-align:center; margin:16px 0 0}
+.note button, .expbtn{min-height:30px; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:0 12px}
+.exp{display:grid; gap:6px; margin:10px 0 0; font-size:13px; color:var(--ink2)}
+.exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+@media (max-width:520px){
+  .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .decks:has(> :only-child){grid-template-columns:minmax(0,1fr)}   /* 1つだけの群れは全幅（ほかの群れの2つ分とそろえる） */
+  .fc{padding:22px 18px}
+  .fcq.ja{font-size:19px}
+  .lrow{grid-template-columns:minmax(0,1fr)}
+  #list.hideans .la{display:none}
+  #list.hideans .lrow.open .la{display:block}
+}
+/* 勉強ホームへ戻るリンク。カードを読み込むまでは見出しと案内だけ出す */
+.home{display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 12px 0 9px; margin:0 0 12px; border:1px solid var(--accent); border-radius:999px; background:var(--surface); color:var(--accent); font-size:13px; font-weight:500; line-height:1; text-decoration:none}
+.home:hover{background:var(--accent-bg)}
+.home svg{width:15px; height:15px; flex:none}
+body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
+/* 一覧：元の判断の根拠（小さく）と、カードにしなかった根拠 */
+.la .lsrc{font-size:12px; line-height:1.7; color:var(--ink3)}
+.lskip{border-top:1px solid var(--line); padding-top:10px}
+.lskip summary{cursor:pointer; font-size:14px; color:var(--ink2)}
+.lskip .lrow{grid-template-columns:minmax(0,1fr)}
+.lskip .lwhy{color:var(--mark); font-size:12px; margin-right:6px}
+</style>
+</head>
+<body class="wl">
+<div class="wrap">
+  <a class="home" href="../"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る</a>
+  <script>
+  /* ホームから来たときは「戻る」で帰る。ブラウザが残しておいたホームの画面がそのまま出るので、
+     ホームを読み込み直すより速い（残っていなければ、ふつうに読み込み直すのと同じ） */
+  (function(){
+    var a = document.currentScript.previousElementSibling;
+    a.addEventListener("click", function(e){
+      try {
+        var home = new URL(a.getAttribute("href"), location.href);
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.origin === location.origin && ref.pathname === home.pathname && history.length > 1) {
+          e.preventDefault();
+          history.back();
+        }
+      } catch (err) {}
+    });
+  })();
+  </script>
+  <h1>共通テスト 一問一答カード</h1>
+  <p class="sub">共通テストの過去問の「判断の根拠」から作った一問一答（試作：生物の2025・2026年の本試・追試と、2020年の本試）</p>
+  <div id="decks"></div>
+
+  <div class="filters">
+    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
+    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
+    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
+    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
+  </div>
+  <div class="bar">
+    <div class="segm" role="group" aria-label="出し方">
+      <button id="mDue" aria-pressed="true">今日の復習</button>
+      <button id="mAll" aria-pressed="false">全カード</button>
+      <button id="mList" aria-pressed="false">一覧</button>
+    </div>
+    <label class="newper" for="newper">新規/日
+      <select id="newper"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
+    </label>
+    <span class="count" id="count"></span>
+  </div>
+  <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
+  <div class="stats" id="stats"></div>
+
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty" id="loading">カードを読み込んでいます…</div></div>
+  <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="問題・答え・根拠で検索" aria-label="一覧を検索"></div>
+  <div id="list" hidden></div>
+
+  <div class="grade" id="grade" hidden>
+    <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A</kbd></button>
+    <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
+    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D・Enter</kbd></button>
+    <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にしたものだけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
+    <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
+  </div>
+  <div class="nav" id="nav" hidden>
+    <button id="prev">前へ<kbd class="kb">A</kbd></button>
+    <button id="next">次へ<kbd class="kb">D</kbd></button>
+  </div>
+  <p class="note" id="sync">読み込んでいます…</p>
+  <p class="note">出典：共通テスト過去問演習の「判断の根拠」（問題ごとの解説）。1つの根拠から1〜数枚を作り、表から答えが1つに決まるか解き直して確かめています。グラフ・実験の読み取りや計算の途中など、覚えることがない根拠はカードにしていません（一覧のいちばん下で見られます）。</p>
+  <p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button></p>
+  <div class="exp" id="expBox" hidden>
+    <span>今までの記録の控えです。コピーするかファイルで保存して、どこかに残しておけます。</span>
+    <textarea id="expTx" readonly aria-label="書き出した記録"></textarea>
+    <span><button id="expCopy" type="button">コピー</button> <button id="expSave" type="button">ファイルで保存</button> <span id="expMsg" role="status"></span></span>
+  </div>
+</div>
+
+<script type="text/x-ichimon" id="app">
+/* カードの中身は public/ichimon/data.bin（暗号化。bridge.ts が開く。docs/ICHIMON.md）。共通テスト過去問演習の「判断の根拠」から作った一問一答。
+   デッキは教科ごと（今は生物だけ）、区分は分野（過去問演習の分野の大きな分け方）。地理 一問一答カード（chiri/）と同じ作り */
+let DECKS = [], GROUPS = [];
+
+const DAY = 86400000, LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper";
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+let NEWPER = lsGet(NPKEY);
+const deckOf = dk => DECKS.find(d => d.key === dk);
+const famOf = dk => (deckOf(dk) || {}).parent || dk;
+const kidsOf = dk => DECKS.filter(d => d.parent === dk);
+const newLimit = dk => NEWPER[dk] || 10;
+const sk = c => c.id;   // 記録のキー（カードID）
+const SEC = {}, STA = {}, IMPS = {};
+const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
+const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
+const impOf = c => "";   // 重要度（A・B・C）は地理 一問一答カードだけ
+const IMP_ITEMS = [];
+/* 定着の基準：英熟語・英単語と同じく、7日以上あけても覚えていれば「定着」 */
+const SOLID_IV = 7;
+let listHide = false, listQ = "";
+const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
+   アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
+let SRS = lsGet(LSKEY);
+const NSH = 4;
+const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
+const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const synced = Array.from({length: NSH}, () => ({}));
+let shardRefs = null, writing = false, dirty = false;
+function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
+function dirtyShards(){
+  const s = new Set();
+  for (const k in SRS) { const i = shardOf(k); if (!s.has(i) && synced[i][k] !== canon(SRS[k])) s.add(i); }
+  return s;
+}
+function showSync(ok){
+  document.getElementById("sync").textContent = ok
+    ? "記録はアカウントに保存され、どの端末からでも続きができます"
+    : "アカウントへの保存に失敗しました。次に評価したときに、もう一度保存します";
+}
+function mergeRemote(snap){
+  if (!snap || !snap.exists) return false;
+  const remote = (snap.data() || {}).cards || {};
+  for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
+  let changed = false;
+  for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed && applyLevelFix()) changed = true;
+  if (changed) lsSet(LSKEY, SRS);
+  return changed;
+}
+async function pushRemote(){
+  if (!shardRefs) return;
+  if (writing) { dirty = true; return; }
+  writing = true;
+  let ok = true;
+  for (const i of dirtyShards()) {
+    try {
+      mergeRemote(await shardRefs[i].get());   // 別の端末で進めた分を先に取り込む
+      const cards = shardCards(i);
+      await shardRefs[i].set({cards, updated: Date.now()});
+      for (const k in cards) synced[i][k] = canon(cards[k]);
+    } catch(e) { ok = false; }
+  }
+  writing = false;
+  showSync(ok);
+  if (dirty) { dirty = false; pushRemote(); }
+}
+/* アカウントへの保存は、20枚ごと（または最初の未保存から30秒後・今日の分を終えたとき・画面を離れたとき）にまとめる。
+   1回の保存で、変わった文書ごとに「読む＋書く」が1回ずつかかるため（無料枠は1日 読み5万・書き2万。2026-12-09 本人の了承）。
+   端末（localStorage）にはすぐ保存するので、保存前に閉じても次に開いたときに送られる */
+const PUSH_EVERY = 20, PUSH_DELAY_MS = 30000;
+let pushT = null, unsent = 0;
+function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
+function saveAll(){
+  todaySoon();
+  lsSet(LSKEY, SRS);
+  if (++unsent >= PUSH_EVERY) pushNow();
+  else if (!pushT) pushT = setTimeout(pushNow, PUSH_DELAY_MS);
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && unsent) pushNow(); });
+window.addEventListener("pagehide", () => { if (unsent) pushNow(); });
+
+/* 復習の間隔（和文英訳 復習カードと同じ計算）：
+   できなかった＝10分後にもう一度・間隔は0から、あやしい＝1日（2回目からは前の間隔×1.2）、
+   できた＝1日→3日→前の間隔×易しさ（最初2.5、できなかった・あやしいで下がる） */
+function schedule(st, g, now){
+  const s = Object.assign({ef:2.5, iv:0, reps:0, due:0, lapses:0, first:now}, st || {});
+  if (g === 0) { s.reps = 0; s.iv = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.lapses++; s.due = now + 10*60*1000; }
+  else if (g === 1) { s.iv = s.reps === 0 ? 1 : Math.max(1, Math.round(s.iv * 1.2)); s.ef = Math.max(1.3, s.ef - 0.15); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : Math.round(s.iv * s.ef)); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  s.last = now; s.g = g; return s;
+}
+
+/* 初めて出るカード（記録がまだない）で「できた」＝定着済み（本人の希望・2026-12-06）：すぐ定着済みに数え、定着の日数（SOLID_IV）あけて次の復習。
+   次からは前の間隔×易しさで延びる。「できなかった」「あやしい」と、2回目からは今までどおり。
+   答えが2つ以上のカードは初回も1つずつ○×をつけ、初回に○にしたものは定着済み、×にしたものは10分後（本人の希望・2026-12-06） */
+function firstSolid(now){
+  return { ef: 2.5, iv: SOLID_IV, reps: 2, due: startOfDay(now) + SOLID_IV*DAY, lapses: 0, first: now, last: now, g: 2 };
+}
+/* 復習の日を分散する（日ならし。本人の希望・2026-12-15「暗記カード全てならす機能つけれん？」。英単語（鉄壁）・地理と同じ仕組み）。
+   次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
+   このページのカード（全部のデッキ）で期限が来るカードがいちばん少ない日に置く。同じ枚数なら予定日に近い日、さらに同じなら早い日。
+   翌日・3日後（4日未満）の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる。
+   ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
+   早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
+const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
+const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const spreadIv = (iv, days) => iv >= SOLID_IV ? Math.max(days, SOLID_IV) : days;
+function spreadRec(c, rec, now){
+  if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
+  const today = startOfDay(now), target = startOfDay(rec.due), [early, late] = spreadWin(rec.iv);
+  const days = [];
+  for (let i = -early; i <= late; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
+  const load = new Map(days.map(d => [d, 0])), seen = new Set([sk(c)]);   // 自分は数えない。2つのデッキにあるカードも1枚と数える
+  DECKS.forEach(dk => dk.cards.forEach(x => {
+    const k = sk(x); if (seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const d = startOfDay(st.due); if (load.has(d)) load.set(d, load.get(d) + 1);
+  }));
+  let best = target;
+  days.forEach(d => { const a = load.get(d), b = load.has(best) ? load.get(best) : Infinity;
+    if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d; });
+  if (best === target) return rec;
+  return Object.assign({}, rec, { due: best, iv: spreadIv(rec.iv, Math.round((best - today) / DAY)) });
+}
+const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(now) : schedule(prev, g, now), now);
+/* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
+   押したカードは定着済みにして、ふだんの復習から外し、共通テスト（2027-01-16）の前（1/4〜1/13。共通テストの過去問から作ったカードなので、地理と同じ）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
+   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
+   答えが2つ以上のカードでは、○にした答えだけを定着済みにし、×にした答えはふだんどおり早めに出す */
+const FIX_FROM_MD = [0, 4], FIX_DAYS = 10;   // 1月4日から10日間（1/4〜1/13）
+function fixDue(id, now){
+  const y = new Date(now).getFullYear();
+  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
+  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+}
+function fixRec(c, prev, now){
+  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
+  const due = lapses ? today + Math.max(20, SOLID_IV) * DAY : fixDue(c.id, now);
+  const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(SOLID_IV, Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
+           due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
+  return lapses ? spreadRec(c, rec, now) : rec;
+}
+/* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
+   対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
+   カードの id で決まる順に1枚ずつ、予定日の4割前〜1割半後のうち、このページのカードで期限が来るもの（自分は数えない）がいちばん少ない日に置く。今の日より少ない日がなければ動かさない。
+   動かしたことで空いた日に動けるカードが出るので、動くカードがなくなるまでくり返す（ページを開くたびに少しずつ動き続けないように）。
+   同じ枚数なら予定日に近い日、さらに同じなら早い日。置いた記録には lv: 1 を付けて、2回目からは動かさない
+   （置いた日を基準にまた前へ動かして、どんどんずれていかないように）。間隔（iv）は動かした日数だけ足す（定着済みだった記録は7日を下回らない。spreadIv）。
+   答えが2つ以上のカードは、カードと同じ日に来る答えの記録も同じ日に動かす。
+   置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
+const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
+const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+function levelRec(st, due){ const r = moveRec(st, due); r.iv = spreadIv(st.iv || 0, r.iv); r.lv = 1; return r; }
+function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
+  let changed = false;
+  for (let n = 0; n < 10 && levelPass(now || Date.now()); n++) changed = true;
+  return changed;
+}
+function levelPass(now){
+  const today = startOfDay(now), items = [], load = new Map(), seen = new Set();
+  DECKS.forEach(d => d.cards.forEach(c => {
+    const k = sk(c); if (seen.has(k)) return; seen.add(k);
+    const st = SRS[k]; if (!st || !st.due) return;
+    const day = startOfDay(st.due);
+    load.set(day, (load.get(day) || 0) + 1);
+    if (!st.lv && !st.fx && st.iv >= SPREAD_MIN_IV && day > today && (st.last || 0) < LEVEL_AT) items.push(c);
+  }));
+  items.sort((a, b) => (idHash(a.id) - idHash(b.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let changed = false;
+  items.forEach(c => {
+    const k = sk(c), st = SRS[k], target = startOfDay(st.due), [early, late] = spreadWin(st.iv);
+    const own = d => (load.get(d) || 0) - (d === target ? 1 : 0);   // 自分は数えない
+    let best = target;
+    for (let i = -early; i <= late; i++) {
+      const d = startOfDay(target + i * DAY + DAY / 2);
+      if (d <= today || d === target) continue;
+      const a = own(d), b = own(best);
+      if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d;
+    }
+    if (best === target) return;
+    SRS[k] = levelRec(st, best);
+    (c.ss && c.ss.length > 1 ? c.ss : []).forEach((t, i) => {   // 答えごとの記録も、カードと同じ日に来るものは同じ日に
+      const s = SRS[senseKey(c, i)];
+      if (s && !s.fx && s.due && startOfDay(s.due) === target) SRS[senseKey(c, i)] = levelRec(s, best);
+    });
+    load.set(target, load.get(target) - 1); load.set(best, (load.get(best) || 0) + 1);
+    changed = true;
+  });
+  return changed;
+}
+
+let deckKey = "";
+let mode = "due", queue = [], qpos = 0, allPos = 0;
+const deckAll = () => deckOf(deckKey);
+function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => !s || c.sec === s); }
+/* 区分と重要度で絞ったカード（定着度の絞り込みの前） */
+function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => !m || impOf(c) === m); }
+/* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
+function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
+function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => !t || stOf(c) === t); }
+const deck = () => ({ name: deckAll().name, cards: pool(deckKey) });
+function dueIds(dk){
+  const cs = pool(dk), all = deckOf(dk).cards, now = Date.now(), today = startOfDay(now);
+  const due = cs.filter(c => SRS[sk(c)] && SRS[sk(c)].due <= now).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due);
+  const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
+  const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday));
+  return due.concat(fresh).map(c => c.id);
+}
+/* 勉強ホームの「今日やること」に、今日の復習の残りを知らせる（docs/TODAY.md。本人の希望・2026-12-11）。
+   デッキごと（子のデッキは親にまとめる。デッキの「今日」の数と同じ数え方）に、今日の残り（left）と最後に解いた時刻（last）を
+   users/{uid}/ichimon/today に書く（地理と同じ形。試作のあいだは todayRef を入れないので書かない）。
+   書く回数を抑えるため、残りが0になった・0でなくなった・デッキが増えた・日が変わったときはすぐ、それ以外は1分に1回まで */
+let todayRef = null, todaySent = null, todayT = null;
+function todayDecks(){
+  const out = {};
+  DECKS.filter(d => !d.parent).forEach(d => {
+    const fam = [d].concat(kidsOf(d.key));
+    let last = 0;
+    fam.forEach(x => x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; }));
+    out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + dueIds(x.key).length, 0), last };
+  });
+  return out;
+}
+function todayReport(force){
+  clearTimeout(todayT); todayT = null;
+  if (!todayRef) return;
+  const now = Date.now(), t = new Date(now), pad = n => String(n).padStart(2, "0");
+  const day = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const decks = todayDecks(), prev = todaySent;
+  if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
+  const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
+  const urgent = force || !prev || prev.day !== day || shape(prev.decks) !== shape(decks);
+  if (!urgent && now - prev.at < 60000) { todayT = setTimeout(todayReport, 60000 - (now - prev.at)); return; }
+  todaySent = { day, decks, at: now };
+  todayRef.set({ day, decks, at: now }).catch(() => { todaySent = prev; });
+}
+function todaySoon(){ if (!todayRef) return; clearTimeout(todayT); todayT = setTimeout(todayReport, 3000); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") todayReport(true); else todaySoon(); });
+window.addEventListener("pagehide", () => todayReport(true));
+function buildQueue(){ if (!DECKS.length) return; queue = dueIds(deckKey); qpos = 0; }
+
+function chips(boxId, items, state){
+  const box = document.getElementById(boxId); box.innerHTML = "";
+  [["すべて", ""]].concat(items).forEach(([lb, v]) => {
+    const b = document.createElement("button"); b.textContent = lb;
+    b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
+    b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
+    box.appendChild(b);
+  });
+}
+function drawFilters(){
+  const all = deckAll().cards;
+  const fam = DECKS.filter(d => d.key === famOf(deckKey) || d.parent === famOf(deckKey));
+  const tkRow = document.getElementById("tkRow");
+  tkRow.hidden = fam.length < 2;
+  if (!tkRow.hidden) {
+    const box = document.getElementById("tks"); box.innerHTML = "";
+    fam.forEach(d => {
+      const b = document.createElement("button"); b.textContent = (d.label || d.name) + "（" + d.cards.length + "）";
+      b.setAttribute("aria-pressed", d.key === deckKey);
+      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      box.appendChild(b);
+    });
+  }
+  const secs = [...new Set(all.map(c => c.sec))];
+  document.getElementById("secRow").hidden = secs.length < 2;
+  chips("secs", secs.map(s => [s + "（" + all.filter(c => c.sec === s).length + "）", s]), SEC);
+  const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
+  document.getElementById("impRow").hidden = !hasImp;
+  if (hasImp) chips("imps", IMP_ITEMS.map(([k, lb]) => [k + " " + lb + "（" + sp.filter(c => impOf(c) === k).length + "）", k]), IMPS);
+  const base = basePool(deckKey);
+  chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
+  document.getElementById("newper").value = String(newLimit(deckKey));
+}
+function drawDecks(){
+  const box = document.getElementById("decks"); box.innerHTML = "";
+  GROUPS.forEach(label => {
+    const ds = DECKS.filter(d => d.group === label && !d.parent);
+    if (!ds.length) return;
+    const g = document.createElement("div");
+    g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
+    const grid = document.createElement("div"); grid.className = "decks";
+    ds.forEach(d => {
+      const b = document.createElement("button"); b.className = "deck";
+      const kids = kidsOf(d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
+      b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
+      const n = dueIds(d.key).length + kids.reduce((s, x) => s + dueIds(x.key).length, 0), pp = progressOf(fcs);
+      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%' + (n ? '　今日 <b>' + n + '</b>' : '') + '</span>';
+      b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      grid.appendChild(b);
+    });
+    g.appendChild(grid); box.appendChild(g);
+  });
+}
+function progressOf(cs){
+  const today = startOfDay(Date.now());
+  let solid = 0, learn = 0, doneToday = 0;
+  cs.forEach(c => {
+    const st = SRS[sk(c)];
+    if (!st) return;
+    if (st.iv >= SOLID_IV) solid++; else learn++;
+    if (st.last >= today) doneToday++;
+  });
+  const seen = solid + learn;
+  return { total: cs.length, seen, solid, learn, none: cs.length - seen, doneToday,
+           pct: cs.length ? Math.round(seen / cs.length * 100) : 0,
+           solidPct: cs.length ? Math.round(solid / cs.length * 100) : 0 };
+}
+function drawProgress(){
+  const box = document.getElementById("prog"), cs = deck().cards;
+  if (!cs.length || mode === "list") { box.hidden = true; return; }
+  box.hidden = false;
+  const p = progressOf(cs), sec = [SEC[deckKey] || "", IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
+  const left = dueIds(deckKey).length;
+  const todayTotal = p.doneToday + left;
+  const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
+  const w = n => (p.total ? (n / p.total * 100) : 0) + "%";
+  box.innerHTML =
+    '<div class="prow"><span class="plab">' + (sec ? esc(sec) + ' の' : '') + '解いたカード</span>' +
+      '<span class="pbig">' + p.pct + '%</span><span class="psub">' + p.seen + ' / ' + p.total + '枚</span>' +
+      '<span class="pright">定着 <b>' + p.solidPct + '%</b></span></div>' +
+    '<div class="ptrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.pct + '" aria-label="解いたカードの割合">' +
+      (p.solid ? '<span class="s-solid" style="width:' + w(p.solid) + '"></span>' : '') +
+      (p.learn ? '<span class="s-learn" style="width:' + w(p.learn) + '"></span>' : '') +
+      (p.none ? '<span class="s-none" style="flex:1"></span>' : '') + '</div>' +
+    '<div class="plegend"><span><i class="s-solid"></i>定着 ' + p.solid + '</span><span><i class="s-learn"></i>学習中 ' + p.learn + '</span><span><i class="s-none"></i>まだ解いていない ' + p.none + '</span></div>' +
+    '<div class="ptoday' + (left === 0 ? ' done' : '') + '"><span>今日の分</span>' +
+      '<span class="ttrack"><span style="width:' + tPct + '%"></span></span>' +
+      '<span>' + (left === 0 ? '<b>完了</b>' : '<b>' + p.doneToday + '</b> / ' + todayTotal + '枚') + '</span></div>';
+}
+function drawStats(){
+  const el = document.getElementById("stats");
+  if (mode === "list") { el.innerHTML = ""; return; }
+  const now = Date.now(), vals = deck().cards.map(c => SRS[sk(c)]).filter(Boolean);
+  const overdue = vals.filter(x => x.due <= now).length;
+  const weak = vals.filter(x => x.lapses >= 2).length, forgot = vals.filter(x => x.lapses >= 1).length;
+  el.innerHTML = "<span>期限切れ <b>" + overdue + "</b></span><span>一度でも忘れた <b>" + forgot + "</b></span><span>苦手（2回以上忘れた） <b>" + weak + "</b></span>";
+}
+function statusOf(c, now){
+  const st = SRS[sk(c)];
+  return !st ? '未学習' : (st.due <= now ? '復習の時期' : '間隔 ' + fmtIv(st.iv).replace('後', ''));
+}
+/* 一覧：分野ごと、その中は回（年度・本試／追試）ごとに問題と答えを並べる。答えの下に元の判断の根拠を小さく添える。
+   いちばん下に、カードにしなかった根拠（グラフの読み取りなど）と理由を並べる（区分・検索の絞り込みも効く） */
+function drawList(){
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim().toLowerCase();
+  const hit = c => !q || (c.q + " " + c.a + " " + c.sheet + " " + (c.n || "") + " " + (c.src || "")).toLowerCase().includes(q);
+  const cs = deck().cards.filter(hit);
+  let h = '<div class="lhead"><p class="lhow">分野ごと・回ごとに並べています。「答えを隠す」を押すと答えが隠れます。問題をタップすると、その答えだけ表示されます。</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  [...new Set(cs.map(c => c.sec))].forEach(s => {
+    const rows = cs.filter(c => c.sec === s);
+    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + '枚</small></h2>';
+    let ex = "";
+    rows.forEach(c => {
+      if (c.ex !== ex) { ex = c.ex; h += '<h3>' + esc(ex) + '（' + rows.filter(x => x.ex === ex).length + '）</h3>'; }
+      h += '<div class="lrow"><div><p class="lq"><span class="ln">' + esc(c.qn) + '</span>' + esc(c.q) + '</p>' +
+        '<p class="lmeta">' + statusOf(c, now) + '</p></div><div class="la">' +
+        '<p class="lm">' + (c.ss ? c.ss.map(x => '・' + esc(x)).join('<br>') : esc(c.a)) + '</p>' +
+        (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : '') +
+        (c.src ? '<p class="lsrc"><span class="lk">根拠</span>' + esc(c.src) + '</p>' : '') +
+        '</div></div>';
+    });
+    h += '</section>';
+  });
+  const sec = SEC[deckKey] || "", sk2 = (deckAll().skips || []).filter(x => (!sec || x.sec === sec) && (!q || (x.src + " " + x.why + " " + x.ex + " " + x.qn).toLowerCase().includes(q)));
+  if (sk2.length) {
+    h += '<details class="lskip"><summary>カードにしなかった根拠（' + sk2.length + '）</summary>' +
+      sk2.map(x => '<div class="lrow"><p class="lq"><span class="ln">' + esc(x.ex + ' ' + x.qn) + '</span><span class="lwhy">' + esc(x.why) + '</span>' + esc(x.src) + '</p></div>').join("") + '</details>';
+  }
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + "枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".ltier .lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+
+const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
+const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
+const HINTS = KB ? {
+  one: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
+  multi: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の答えを定着済みに）"]
+} : {
+  one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
+  multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかったものを2回タップして×にして、下で記録"]
+};
+let HINT = HINTS.one;
+let flipped = false;
+
+/* 答えが2つ以上あるカード（c.ss）は、答えの面で1つずつ○×をつけ、記録も1つずつ持つ（鉄壁の英和と同じ仕組み。本人の希望・2026-12-06）。
+   項目ごとの記録のキーは「カードID~s番号」。カード自体の記録は項目ごとの記録のまとめ（復習日は一番早い項目、間隔は一番短い項目）で、
+   ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。項目に分ける前に解いたカードは、その記録をすべての項目に引き継ぐ */
+const senseKey = (c, i) => c.id + "~s" + i;
+const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+let msCard = null;   // 今出している、答えが2つ以上のカード（項目・記録・評価できる項目・×にした項目）
+function senseState(c){
+  const ss = c && c.ss; if (!ss || ss.length < 2) return null;
+  const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
+  const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
+  const open = recs.map(r => mode !== "due" || !r || r.due <= now);
+  /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い項目だけ評価する。
+     さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
+  if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? r.due : 0)); recs.forEach((r, i) => { open[i] = (r ? r.due : 0) <= md; }); }
+  /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
+  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv)] : null);
+  return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+}
+function senseHTML(ms){
+  return '<div><p class="fclab">答え（出てこなかったものは2回' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+    ms.ss.map((t, i) => ms.open[i]
+      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span><span class="sd nx">' + ms.nx[i][0] + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
+      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
+    '</div></div>';
+}
+function paintSense(i){
+  const b = cardEl.querySelector('.sn[data-i="' + i + '"]'); if (!b) return;
+  const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
+  b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
+  b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
+  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : 0];   // 今の○×での次の復習
+}
+/* タップ・クリック・数字キー：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
+   （前は評価前→×→✓の順だった。本人の希望・2026-12-13「⭕→❌の順で変わるように」）。
+   もとは：×と✓（わかった）を切りかえる。評価前の項目は×になる。
+   ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。和文英訳と同じ直し・2026-12-09）。
+   キー操作の位置もその項目に移し、続けてD・Aで付け直せるようにする */
+function toggleSense(i){
+  if (!msCard || msCard.done || !msCard.open[i]) return;
+  if (msCard.ok.has(i)) { msCard.ok.delete(i); msCard.x.add(i); } else { msCard.x.delete(i); msCard.ok.add(i); }
+  paintSense(i);
+  setCur(i);
+}
+function setCur(i){
+  msCard.cur = i;
+  cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
+  document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
+}
+/* キー操作：上から順に、D＝言えた（✓）・A＝出てこなかった（×）で評価して次の項目へ。S・Backspace＝1つ前に戻る。
+   全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
+function judgeSense(x){
+  const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
+  if (ms.cur >= ms.ss.length) { if (!x) submitSenses(); return; }
+  const i = ms.cur;
+  if (x) { ms.x.add(i); ms.ok.delete(i); } else { ms.ok.add(i); ms.x.delete(i); }
+  paintSense(i);
+  const nxt = ms.open.findIndex((o, j) => o && j > i);
+  setCur(nxt < 0 ? ms.ss.length : nxt);
+}
+function backSense(){
+  const ms = msCard; if (!ms || ms.done) return;
+  let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
+  if (p >= 0) setCur(p);
+}
+/* Enter＝1つ進む（Backspace の逆。本人の希望・2026-12-10「例文暗記、消すボタンで戻るからエンターで進めるように」）。
+   答えを隠しているときは答えを出す。答えが1つのカードでは「できた」で次へ（D と同じ）。
+   意味（答え）ごとの○×では、付けた○×は変えずに次へ（まだ付けていなければ✓）、「記録して次へ」の位置では記録して次のカードへ */
+function goNext(){
+  if (grade.hidden) { flip(); return; }
+  const ms = msCard;
+  if (!ms) { const b = grade.querySelectorAll("button[data-g]")[2]; if (b) b.click(); return; }
+  if (ms.done || ms.cur < 0) return;
+  if (ms.cur >= ms.ss.length) { submitSenses(); return; }
+  const i = ms.cur;
+  if (!ms.x.has(i)) { ms.ok.add(i); paintSense(i); }
+  const nxt = ms.open.findIndex((o, j) => o && j > i);
+  setCur(nxt < 0 ? ms.ss.length : nxt);
+}
+function submitSenses(fix){
+  const ms = msCard, c = ms && ms.c; if (!c || c !== curCard() || ms.done) return;
+  ms.done = true;
+  const now = Date.now(), prev = SRS[c.id];
+  let anyX = false, allX = true, graded = 0;
+  ms.ss.forEach((t, i) => {
+    const k = senseKey(c, i);
+    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
+    else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった項目も、引き継いだ記録を項目ごとの記録として残す
+  });
+  if (!graded) allX = false;
+  const g = anyX ? (allX ? 0 : 1) : 2;   // カードのまとめの評価：全部○＝できた、一部×＝あやしい、全部×＝できなかった
+  const rs = ms.ss.map((t, i) => SRS[senseKey(c, i)]).filter(Boolean);
+  const sum = Object.assign({}, prev || {}, {
+    due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
+    reps: Math.min(...rs.map(r => r.reps)), lapses: ((prev && prev.lapses) || 0) + (anyX ? 1 : 0), last: now, ms: now, g });
+  if (!prev) sum.first = now;
+  SRS[c.id] = sum;
+  saveAll();
+  if (mode === "due") { if (anyX) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+/* カードを作り直して ID が変わったときに、前の ID（c.old）の記録を引き継ぐ（地理と同じ） */
+function migrateOld(){
+  if (!DECKS.length) return false;
+  let ch = false;
+  DECKS.forEach(d => d.cards.forEach(c => {
+    if (c.old && !SRS[c.id] && SRS[c.old]) { SRS[c.id] = pickRec(SRS[c.old]); ch = true; }
+  }));
+  if (ch) saveAll();
+  return ch;
+}
+function curCard(){
+  if (mode === "due") { const id = queue[qpos]; return id ? (deckAll().cards.find(x => x.id === id) || null) : null; }
+  return deck().cards[allPos] || null;
+}
+function row(lab, html, cls){ return '<div><p class="fclab">' + esc(lab) + '</p><p class="fctx' + (cls ? ' ' + cls : '') + '">' + html + '</p></div>'; }
+function syncModes(){
+  document.getElementById("mDue").setAttribute("aria-pressed", mode === "due");
+  document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
+  document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
+}
+function render(){
+  if (!DECKS.length) return;
+  syncModes();
+  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true;
+  msCard = null; HINT = HINTS.one;
+  document.getElementById("nav").hidden = !(mode === "all" && deck().cards.length);
+  const cs = deck().cards, listEl = document.getElementById("list");
+  cardEl.hidden = mode === "list" && cs.length > 0; listEl.hidden = !cardEl.hidden;
+  document.getElementById("lsearch").hidden = listEl.hidden;
+  if (!cs.length) {
+    cardEl.innerHTML = '<div class="empty">この条件に合うカードはありません。</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  if (mode === "list") { drawList(); return; }
+  const c = curCard();
+  if (!c) {
+    if (unsent) pushNow();   /* 今日の分を終えたら、枚数に届いていなくてもすぐアカウントへ保存する */
+    const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
+    const w = next ? new Date(next) : null;
+    const left = cs.filter(x => !SRS[sk(x)]).length;
+    cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
+      (w ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
+      (left ? '<br>未学習があと' + left + '枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
+    document.getElementById("count").textContent = ""; return;
+  }
+  const st = SRS[sk(c)];
+  const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
+  msCard = senseState(c); HINT = msCard ? HINTS.multi : HINTS.one;
+  const nAsk = msCard ? '（' + msCard.ss.length + 'つ）' : '';
+  const ans = [msCard ? senseHTML(msCard) : row("答え", esc(c.a), "head")];
+  if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
+  if (c.n) ans.push(row("メモ", esc(c.n), "memo"));
+  cardEl.innerHTML =
+    '<p class="fcid"><span>' + esc(c.sheet) + '</span><span class="st">' + status + '</span></p>' +
+    '<p class="fcq ja">' + esc(c.q) + '</p><p class="fcask">答えは？' + nAsk + '</p>' +
+    '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
+  const now = Date.now();
+  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(c, st, g, now).iv); });
+  grade.classList.toggle("multi", !!msCard);
+  grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
+  document.getElementById("gsub").hidden = !msCard;
+  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(SOLID_IV) + "）・×は10分後に出ます" : "×にしたものだけ早めにもう一度出ます";
+  document.getElementById("gsub").classList.remove("cur");
+  document.getElementById("count").textContent = mode === "due" ? "残り" + (queue.length - qpos) + "枚" : (allPos + 1) + " / " + cs.length;
+}
+function flip(){
+  const a = cardEl.querySelector(".fcans"); if (!a) return;
+  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped;
+  cardEl.querySelector(".fchint").textContent = HINT[flipped ? 1 : 0];
+}
+cardEl.onclick = e => {
+  const b = e.target && e.target.closest ? e.target.closest(".sn[data-i]") : null;
+  if (b) { e.stopPropagation(); toggleSense(+b.dataset.i); return; }
+  flip();
+};
+document.getElementById("gsub").onclick = submitSenses;
+/* 項目をクリックしたあと（ボタンにフォーカスが残っている）のスペースは何もしない。
+   答えが隠れたり、操作の位置と別の項目が切りかわったりしないように（和文英訳と同じ直し・2026-12-09）。
+   Enter は下のキー操作で「1つ進む」に使う（2026-12-10） */
+cardEl.onkeydown = e => {
+  if (e.key !== " ") return;
+  e.preventDefault();
+  if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
+  flip();
+};
+function fixCard(){
+  const c = curCard(); if (!c || grade.hidden) return;
+  if (msCard) { if (!msCard.done) submitSenses(true); return; }
+  const k = sk(c), prev = SRS[k];
+  SRS[k] = fixRec(c, prev, Date.now());
+  saveAll();
+  if (mode === "due") qpos++;
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+}
+document.getElementById("gfix").onclick = fixCard;
+grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
+  const g = +b.dataset.g, c = curCard(); if (!c) return;
+  SRS[sk(c)] = gradeRec(c, SRS[sk(c)], g, Date.now());
+  saveAll();
+  if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
+  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
+  render();
+});
+document.getElementById("prev").onclick = () => { const n = deck().cards.length; allPos = (allPos - 1 + n) % n; render(); };
+document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
+function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
+document.getElementById("newper").onchange = e => { NEWPER[deckKey] = +e.target.value; lsSet(NPKEY, NEWPER); buildQueue(); render(); };
+document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
+document.getElementById("mDue").onclick = () => setMode("due");
+document.getElementById("mAll").onclick = () => setMode("all");
+document.getElementById("mList").onclick = () => setMode("list");
+document.addEventListener("keydown", e => {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
+  if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
+  if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
+  if (mode === "all" && e.key === "ArrowRight") document.getElementById("next").click();
+  if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
+});
+/* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
+   「全カード」で答えを隠しているときは A＝前へ、D＝次へ。Enter＝1つ進む・Backspace＝1つ戻る。入力欄では効かない。押しっぱなしでは連続しない */
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  /* Backspace・Delete（Mac の delete）：1つ戻る（本人の希望・2026-12-10）。答えを出しているときだけ効く。
+     意味（答え）ごとの○×では S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。いちばん上では何もしない）。
+     答えが1つのカードでは答えを隠して問題に戻る（Enter の逆） */
+  if (e.key === "Backspace" || e.key === "Delete") {
+    if (grade.hidden || mode === "list") return;
+    e.preventDefault();
+    if (!e.repeat) { if (msCard) backSense(); else flip(); }
+    return;
+  }
+  /* Enter：1つ進む（goNext）。ボタンを押したあと（フォーカスが残っている）でも、そのボタンをもう一度押さずにこちらを使う。
+     一覧・カードがないとき・リンクと記録の書き出しの欄では、ふだんの Enter のまま */
+  if (e.key === "Enter") {
+    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox"))) return;
+    e.preventDefault();
+    if (!e.repeat) goNext();
+    return;
+  }
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
+  if (!k || mode === "list") return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === "w") { flip(); return; }
+  if (k === "f") { fixCard(); return; }   // 定着済みにする（答えを出しているときだけ）
+  if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
+  if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
+  if (mode === "all" && k === "a") document.getElementById("prev").click();
+  if (mode === "all" && k === "d") document.getElementById("next").click();
+});
+/* 記録の書き出し（控え）：和文英訳・地理・古文単語330で同じ形（文字をコピー／ファイルで保存。docs/DESIGN.md） */
+const expText = () => JSON.stringify({app: "ichimon-cards", v: 1, exported: Date.now(), cards: SRS});
+document.getElementById("exp").onclick = () => {
+  const box = document.getElementById("expBox"), tx = document.getElementById("expTx");
+  if (!box.hidden) { box.hidden = true; return; }
+  tx.value = expText();
+  box.hidden = false; tx.focus(); tx.select();
+};
+document.getElementById("expCopy").onclick = async () => {
+  const tx = document.getElementById("expTx"), msg = document.getElementById("expMsg");
+  try { await navigator.clipboard.writeText(tx.value); msg.textContent = "コピーしました"; }
+  catch(e) { tx.focus(); tx.select(); msg.textContent = "コピーできなかったので、文字を選んだ状態にしました。長押しかCtrl+Cでコピーしてください"; }
+};
+document.getElementById("expSave").onclick = () => {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([document.getElementById("expTx").value || expText()], {type: "application/json"}));
+  a.download = "ichimon-records-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+/* カードの中身は bridge.ts が data.bin を開いて window.ICHIMON に入れてから、この本体を動かす */
+Promise.resolve(window.ICHIMON.data).then(o => {
+  DECKS = o.decks; deckKey = DECKS[0].key;
+  GROUPS = [...new Set(DECKS.map(d => d.group))];
+  migrateOld();
+  if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし）
+  buildQueue(); render();
+}).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
+
+/* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const db = await claude.use("db"), user = await claude.use("user");
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const refs = Array.from({length: NSH}, (_, i) => db.doc("data/users/" + uid + "/ichimon-srs-" + i));
+    const pullAll = async () => {
+      const snaps = await Promise.all(refs.map(r => r.get()));
+      let changed = false;
+      snaps.forEach(sn => { if (mergeRemote(sn)) changed = true; });
+      return changed;
+    };
+    await pullAll();
+    migrateOld();
+    if (!flipped && mode !== "list") { buildQueue(); render(); }
+    shardRefs = refs;
+    /* 勉強ホームの「今日やること」にはまだ出さない（試作のあいだ。出すときは todayRef を "ichimon-today" にして src/today に足す） */
+    showSync(true);
+    if (dirtyShards().size) pushRemote();
+    /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible" || writing) return;
+      try { if (await pullAll() && !flipped && mode !== "list") { buildQueue(); render(); } } catch(e) {}
+    });
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
