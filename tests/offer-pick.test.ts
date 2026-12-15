@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error 型のない .mjs（tools/claude-offer/core.mjs）
 import * as core from '../tools/claude-offer/core.mjs';
 import {
-  choiceKeys,
   NO_PICK,
+  pickOn,
+  setBases,
+  setPick,
+  usedPickKeys,
   pickAllows,
   pickChoices,
   pickKeyOf,
@@ -12,7 +15,6 @@ import {
   readPick,
   sameKey,
   togglePick,
-  triedBases,
 } from '../src/today/logic';
 import type { KSet } from '../src/kakoset/logic';
 
@@ -86,10 +88,11 @@ describe('案の文 → 教材のキー（勉強ホームと毎朝の案作り�
 });
 
 describe('入れてよいか', () => {
-  const pick = { allow: ['共テ 物理（設問別）', '東大 物理', '旧帝大 化学 京大', '和文英訳 鉄壁 英和'], free: true };
+  const pick = { allow: ['共テ 物理（設問別）', '東大 物理', '旧帝大 化学 京大', '和文英訳 鉄壁 英和'], free: true, texts: [] };
   const sp = core.readPick(pick);
   it('一度も選んでいなければ全部（今までどおり）', () => {
     expect(readPick({ code: 'x' })).toEqual(NO_PICK);
+    expect(core.readPick({ code: 'x', texts: [] })).toBeNull();
     expect(core.readPick({ code: 'x', auto: true })).toBeNull();
     expect(pickAllows(NO_PICK, '共テ 生物（設問別）')).toBe(true);
     expect(core.pickAllows(null, '共テ 生物（設問別）')).toBe(true);
@@ -113,39 +116,61 @@ describe('入れてよいか', () => {
     expect(core.pickAllows(core.readPick({ allow: ['和文英訳 鉄壁 英和 多義語'] }), '和文英訳 鉄壁 英和', BASES)).toBe(false);
   });
   it('教材でない項目は free が false のときだけ入れない', () => {
-    expect(pickAllows({ allow: null, free: false }, null)).toBe(false);
-    expect(pickAllows({ allow: null, free: false }, '共テ 生物（設問別）')).toBe(true);
+    expect(pickAllows({ allow: null, free: false, texts: [] }, null)).toBe(false);
+    expect(pickAllows({ allow: null, free: false, texts: [] }, '共テ 生物（設問別）')).toBe(true);
     expect(core.pickAllows(core.readPick({ free: false }), null)).toBe(false);
   });
 });
 
-describe('並べるもの・切り替え', () => {
+describe('並べるもの・切り替え（2026-12-16〜 まだ使っていない教材も並べる）', () => {
   const c = pickChoices({
     sum: readKyotsuSum(KSUM),
     decks: [
-      { group: '英語系暗記カード', label: '和文英訳 鉄壁 英和' },
-      { group: '古漢系暗記カード', label: '精選漢文 句形' },
+      { group: '英語系暗記カード', label: '和文英訳 鉄壁 英和', used: true },
+      { group: '英語系暗記カード', label: '和文英訳 鉄壁 和英', used: false },
+      { group: '古漢系暗記カード', label: '精選漢文 句形', used: true },
     ],
-    machigai: true,
-    niji: ['東大 物理'],
+    machigai: { used: true },
+    niji: [
+      { name: '東大 物理', used: true },
+      { name: '京大 化学', used: false },
+    ],
   });
-  it('共テは記録のある科目だけ、解き方ごと（設問別か大問別・通し・解き直し）', () => {
-    expect(c.ky).toEqual([
-      { n: '物理', cells: [{ key: '共テ 物理（設問別）', tag: '設問別' }, { key: '共テ 物理（通し）', tag: '通し' }, { key: '共テ 物理（解き直し）', tag: '解き直し' }] },
-      { n: '国語', cells: [{ key: '共テ 国語（大問別）', tag: '大問別' }, { key: '共テ 国語（通し）', tag: '通し' }, { key: '共テ 国語（解き直し）', tag: '解き直し' }] },
+  it('共テは科目すべて（まだ解いていない科目も）。解き方ごと（設問別か大問別・通し・解き直し）', () => {
+    expect(c.ky.map((s) => [s.n, s.used, s.cells.map((x) => x.label)])).toEqual([
+      ['物理', true, ['設問別', '通し', '解き直し']],
+      ['国語', true, ['大問別', '通し', '解き直し']],
+      ['生物', false, ['設問別', '解き直し']],
     ]);
-    expect(c.cards.map((g) => g.group)).toEqual(['英語系暗記カード', '古漢系暗記カード', 'まちがいカード']);
+    expect(c.cards.map((g) => g.group)).toEqual(['英語系暗記カード', '古漢系暗記カード', 'そのほかの教材']);
+    expect(c.cards[2].items.map((x) => x.key)).toEqual(['まちがいカード', '東大リスニング']);
   });
-  it('初めて切り替えるときは、並べているもの全部から1つ外す。並べていないキーは前の選びのまま残す', () => {
-    const keys = choiceKeys(c);
-    const a = togglePick(NO_PICK, keys, '共テ 物理（通し）');
+  it('一度も選んでいないうちは、使ったことのあるものと登録した教材だけ ✓', () => {
+    const used = usedPickKeys(c, [{ n: '青チャート 数学IA', m: '' }]);
+    expect(pickOn(NO_PICK, used, '共テ 物理（通し）')).toBe(true);
+    expect(pickOn(NO_PICK, used, '共テ 生物（設問別）')).toBe(false);
+    expect(pickOn(NO_PICK, used, '和文英訳 鉄壁 和英')).toBe(false);
+    expect(pickOn(NO_PICK, used, '京大 化学')).toBe(false);
+    expect(pickOn(NO_PICK, used, '青チャート 数学IA')).toBe(true);
+  });
+  it('初めて切り替えるときは、使ったことのあるもの全部から始める。科目の追加はその科目の解き方をまとめて入れる', () => {
+    const used = usedPickKeys(c);
+    const a = togglePick(NO_PICK, used, '共テ 物理（通し）');
     expect(a).not.toContain('共テ 物理（通し）');
-    expect(a).toHaveLength(keys.length - 1);
-    expect(togglePick({ allow: ['昔の教材'], free: true }, keys, '共テ 物理（通し）')).toEqual(['昔の教材', '共テ 物理（通し）']);
+    expect(a).toHaveLength(used.length - 1);
+    const b = setPick({ ...NO_PICK, allow: a }, used, ['共テ 生物（設問別）', '共テ 生物（解き直し）'], true);
+    expect(b.slice(-2)).toEqual(['共テ 生物（設問別）', '共テ 生物（解き直し）']);
+    expect(setPick({ ...NO_PICK, allow: b }, used, ['共テ 生物（設問別）', '共テ 生物（解き直し）'], false)).toEqual(a);
+    expect(togglePick({ allow: ['昔の教材'], free: true, texts: [] }, used, '京大 化学')).toEqual(['昔の教材', '京大 化学']);
   });
-  it('過去問セットの名前は、解いた記録のあるセットだけ', () => {
+  it('過去問セットの名前は全部のセット（解いていないものも）', () => {
     const set = (name: string, rec: Record<string, unknown[]>) => ({ id: name, name, rec }) as unknown as KSet;
-    expect(triedBases([set('東大 物理 1999–2026', { a: [{ d: '2026-12-01' }] }), set('京大 化学 2000–2026', {})])).toEqual(['東大 物理']);
+    expect(setBases([set('東大 物理 1999–2026', { a: [{ d: '2026-12-01' }] }), set('京大 化学 2000–2026', {})])).toEqual(['東大 物理', '京大 化学']);
+  });
+  it('登録した教材は、名前・メモの長さと数をそろえて読む', () => {
+    const p = readPick({ texts: [{ n: '  青チャート   数学IA ', m: ' 例題を1日10題 ' }, { n: '青チャート 数学IA', m: '重複' }, { n: '', m: 'x' }, 5] });
+    expect(p.texts).toEqual([{ n: '青チャート 数学IA', m: '例題を1日10題' }]);
+    expect(core.readTexts([{ n: '  青チャート   数学IA ', m: ' 例題を1日10題 ' }])).toEqual(p.texts);
   });
 });
 
@@ -255,5 +280,68 @@ describe('暗記カードの行の名前（精選漢文は頭に古文単語330�
     expect(core.deckLabel('古文単語330', '日本語訳', ['精選漢文'])).toBe('古文単語330 日本語訳');
     const u = core.usedMaterials({ reports: { kobun330: { day: '2026-12-15', at: 0, decks: { a: { n: '精選漢文 句形', left: 1, last: 5 } } } } }, '2026-12-15', 10);
     expect(u.decks[0].label).toBe('精選漢文 句形');
+  });
+});
+
+describe('まだ使っていない教材も、選べば案に入る（2026-12-16「今使ってない教材も入れていいよ」）', () => {
+  const pick = core.readPick({
+    allow: ['共テ 物理（設問別）', '共テ 生物（設問別）', '共テ 国語（通し）', '和文英訳 鉄壁 和英', '京大 化学', '青チャート 数学IA'],
+    texts: [
+      { n: '青チャート 数学IA', m: '例題を1日10題。今は2章' },
+      { n: '重要問題集 化学', m: '' },
+    ],
+  });
+  const km = core.pickKeys({ decks: ['和文英訳 鉄壁 英和', '和文英訳 鉄壁 和英'], bases: ['東大 物理', '京大 化学'], ksum: KSUM, texts: pick.texts.map((t: { n: string }) => t.n) });
+  const used0 = {
+    decks: [{ label: '和文英訳 鉄壁 英和', last: 2, lastDay: '2026-12-14', left: 10 }],
+    never: ['和文英訳 鉄壁 和英'],
+    machigai: null,
+    ky: [
+      { n: '物理', done: 1, part: 1, total: 4 },
+      { n: '国語', done: 1, part: 1, total: 2 },
+    ],
+    kyCands: ['共テ 物理（解き直し）', '共テ 物理 2020 本試（設問別）', '共テ 2024 追試 国語（通し）'],
+    kyRec: null,
+    sets: [{ base: '東大 物理', n: 4, last: '2026-12-10' }],
+  };
+  const m = core.pickMaterials(used0, pick, km, { never: used0.never, allBases: ['東大 物理', '京大 化学'], ksum: KSUM });
+  it('選んだ、まだ使っていない暗記カード・過去問セット・共テの科目を足す（選んでいない使った教材は外す）', () => {
+    expect(m.decks.map((d: { label: string; fresh?: boolean }) => [d.label, !!d.fresh])).toEqual([['和文英訳 鉄壁 和英', true]]);
+    expect(m.sets.map((x: { base: string; fresh?: boolean }) => [x.base, !!x.fresh])).toEqual([['京大 化学', true]]);
+    expect(m.ky.map((k: { n: string; fresh?: boolean }) => [k.n, !!k.fresh])).toEqual([
+      ['物理', false],
+      ['国語', false],
+      ['生物', true],
+    ]);
+    const facts = core.factsText({ days: 0, q: 0, dai: 0 }, m);
+    expect(facts).toContain('- 暗記カード：和文英訳 鉄壁 和英（まだ使っていない。本人が入れてよいと選んだ）');
+    expect(facts).toContain('- 過去問セット：京大 化学（まだ使っていない。本人が入れてよいと選んだ）');
+    expect(facts).toContain('- 共通テスト過去問：生物（まだ使っていない。本人が入れてよいと選んだ）');
+    expect(facts).toContain('- 本人が登録した教材：青チャート 数学IA（メモ：例題を1日10題。今は2章）');
+    expect(facts).not.toContain('重要問題集');
+    expect(facts).not.toContain('和文英訳 鉄壁 英和（');
+  });
+  it('候補のない科目と解き方は、まだ解いていない本試のいちばん古い回から始める', () => {
+    expect(core.starterKy(KSUM, pick)).toEqual([{ k: 'd:b2020', l: '共テ 生物 2020 本試（設問別）', u: '問', n: 20 }]);
+    expect(m.kyCands).toEqual(['共テ 物理 2020 本試（設問別）', '共テ 2024 追試 国語（通し）', '共テ 生物 2020 本試（設問別）']);
+    const ky = core.cleanKy({ kyotsu: [{ text: '共テ 生物 2020 本試（設問別）', minutes: 40 }] }, '2026-12-15', m.kyCands);
+    expect(ky.items).toEqual(['共テ 生物 2020 本試（設問別）']);
+    expect(core.kyIts(ky.items, [...KSUM.items, ...m.kyStart])).toEqual([{ k: 'd:b2020', u: '問', n: 20 }]);
+  });
+  it('登録した教材の名前が入った文はその教材。選んでいない登録した教材は落とす', () => {
+    expect(core.materialKey('青チャート 数学IA 例題51〜60', km)).toBe('青チャート 数学IA');
+    expect(pickKeyOf('青チャート 数学IA 例題51〜60', pickKeys({ decks: [], bases: [], sum: null, texts: ['青チャート 数学IA'] }))).toBe('青チャート 数学IA');
+    expect(core.materialKey('東大リスニング 1回分', km)).toBe('東大リスニング');
+    const deny = (t: string) => !core.pickAllows(pick, core.materialKey(t, km), km.bases);
+    const r = core.cleanOffer({ items: [{ text: '青チャート 数学IA 例題51〜60', minutes: 60 }, { text: '重要問題集 化学 1〜10', minutes: 60 }, { text: '和文英訳 鉄壁 和英', minutes: 20 }] }, '2026-12-15', 480, [], [], deny);
+    expect(r.items).toEqual(['青チャート 数学IA 例題51〜60', '和文英訳 鉄壁 和英']);
+    expect(core.pickText(pick)).toContain('名前を文の頭にそのまま書き');
+  });
+  it('一度も選んでいなくても、登録した教材は入れてよい', () => {
+    const p = core.readPick({ texts: [{ n: '青チャート 数学IA', m: 'メモ' }] });
+    expect(p.allow).toBeNull();
+    expect(core.pickTexts(p)).toEqual([{ n: '青チャート 数学IA', m: 'メモ' }]);
+    expect(core.pickMaterials(used0, p, km).texts).toHaveLength(1);
+    expect(core.hasMaterial('', { decks: [], machigai: null, ky: [], kyRec: null, sets: [], texts: [{ n: 'x', m: '' }] })).toBe(true);
   });
 });

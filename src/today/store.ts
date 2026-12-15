@@ -57,10 +57,14 @@ export function watchOfferCode(uid: string, cb: (code: string | null, auto: bool
 
 /** 「Claudeの案に入れてよいもの」を保存する（合言葉などほかの値はそのまま。本人の希望・2026-12-15） */
 export function savePick(uid: string, pick: OfferPick): Promise<void> {
-  return setDoc(codeRef(uid), { allow: pick.allow ?? deleteField(), free: pick.free ? deleteField() : false, pickAt: Date.now() }, { merge: true });
+  return setDoc(
+    codeRef(uid),
+    { allow: pick.allow ?? deleteField(), free: pick.free ? deleteField() : false, texts: pick.texts.length ? pick.texts : deleteField(), pickAt: Date.now() },
+    { merge: true },
+  );
 }
 
-/** 初めに戻す（選んだものを消し、使ったことのある教材を全部入れる今までの形に） */
+/** 初めに戻す（選んだものを消し、使ったことのある教材を全部入れる今までの形に。登録した教材はそのまま） */
 export function resetPick(uid: string): Promise<void> {
   return setDoc(codeRef(uid), { allow: deleteField(), free: deleteField(), pickAt: Date.now() }, { merge: true });
 }

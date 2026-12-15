@@ -631,11 +631,11 @@ button.today-mark {
 .today-pickrow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .today-pickname {
-  flex: 0 0 6em;
+  flex: 0 0 4.5em;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -652,7 +652,7 @@ button.today-mark {
   gap: 2px;
   max-width: 100%;
   min-height: 32px;
-  padding: 4px 10px 4px 6px;
+  padding: 4px 8px 4px 4px;
   font-size: 13px;
   line-height: 1.4;
   text-align: left;
@@ -666,6 +666,45 @@ button.today-mark {
 .today-pickpill:not(.on) {
   color: var(--text-3);
   background: var(--surface-2);
+}
+.today-pickrow > .today-x,
+.today-textrow > .today-x {
+  flex: none;
+  width: 28px;
+  margin-left: auto;
+}
+.today-textrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-textrow > .today-pickpill {
+  flex: none;
+  max-width: 55%;
+}
+.today-textmemo {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.today-textform {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.today-textform .today-goal-acts {
+  gap: 8px;
 }
 .today-offer-foot {
   display: flex;

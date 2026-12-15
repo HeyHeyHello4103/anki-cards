@@ -270,22 +270,24 @@ export function fallbackDigest({ today, goal = '', kinds = {}, snap = null, ksum
 /** Claude に渡す「記録から数えたこと」。act は kyActivity、m は usedMaterials */
 export function factsText(act, m) {
   const focus = kyFocus(act);
+  const NEW = '（まだ使っていない。本人が入れてよいと選んだ）';
   const out = [
     '## 記録から数えたこと（サーバーが付け足したもの）',
     '',
     `- 直近7日の共通テスト過去問演習：${act.days}日、設問 ${act.q}問、通し ${act.dai}大問`,
     `- 方針：${focus ? '共通テスト中心（共通テスト過去問演習を積極的に進めている）' : '記録に合わせる（共通テスト中心にはしない）'}`,
     '',
-    '## この人が使ったことのある教材（案に入れる教材はこの中からだけ。ここにない単語帳・暗記カードのデッキ・問題集・過去問セットは入れない）',
+    '## この人が使ったことのある教材（本人が入れてよいと選んだ、まだ使っていない教材も含む。案に入れる教材はこの中からだけ。ここにない単語帳・暗記カードのデッキ・問題集・過去問セットは入れない）',
     '',
   ];
   const n0 = out.length;
-  for (const d of m.decks) out.push(`- 暗記カード：${d.label}（最後に解いた日 ${d.lastDay}${d.left === null ? '' : `、今日の残り ${d.left}枚`}）`);
+  for (const d of m.decks) out.push(d.fresh ? `- 暗記カード：${d.label}${NEW}` : `- 暗記カード：${d.label}（最後に解いた日 ${d.lastDay}${d.left === null ? '' : `、今日の残り ${d.left}枚`}）`);
   if (m.machigai) out.push(`- まちがいカード（最後に解いた日 ${m.machigai.lastDay}、今日の復習 ${m.machigai.left}枚）`);
-  for (const k of m.ky) out.push(`- 共通テスト過去問：${k.n}（解いた回 ${k.done}・途中 ${k.part} / ${k.total}回）`);
+  for (const k of m.ky) out.push(k.fresh ? `- 共通テスト過去問：${k.n}${NEW}` : `- 共通テスト過去問：${k.n}（解いた回 ${k.done}・途中 ${k.part} / ${k.total}回）`);
   if (!m.ky.length && m.kyRec) out.push(`- 共通テスト過去問演習（これまで 設問 ${m.kyRec.q}問・通し ${m.kyRec.dai}大問）`);
   if (m.kyCands.length) out.push(`- 共テの候補（kyotsu に名前のまま書く）：${m.kyCands.join('、')}`);
-  for (const s of m.sets) out.push(`- 過去問セット：${s.base}（記録のある大問 ${s.n}${s.last ? `、最後に解いた日 ${s.last}` : ''}）`);
+  for (const s of m.sets) out.push(s.fresh ? `- 過去問セット：${s.base}${NEW}` : `- 過去問セット：${s.base}（記録のある大問 ${s.n}${s.last ? `、最後に解いた日 ${s.last}` : ''}）`);
+  for (const t of m.texts ?? []) out.push(`- 本人が登録した教材：${t.n}${t.m ? `（メモ：${t.m}）` : ''}`);
   if (out.length === n0) out.push('- まだありません');
   return out.join('\n');
 }
@@ -396,8 +398,31 @@ export function readPick(offer) {
   if (!offer || typeof offer !== 'object') return null;
   const allow = Array.isArray(offer.allow) ? new Set(offer.allow.filter((s) => typeof s === 'string' && s)) : null;
   const free = offer.free !== false;
-  return allow || !free ? { allow, free } : null;
+  const texts = readTexts(offer.texts);
+  return allow || !free || texts.length ? { allow, free, texts } : null;
 }
+
+/** 本人が登録した教材（「その他」の問題集・参考書など。2026-12-16、本人の希望「テキストの名前登録してその内容メモして後でAIが決める時に参照できるように」）の数と長さ */
+export const TEXT_MAX = 20;
+export const TEXT_NAME_MAX = 40;
+export const TEXT_MEMO_MAX = 300;
+/** users/{uid}/home/offer の texts（[{ n: 名前, m: メモ }]）。名前のないもの・同じ名前は捨てる */
+export function readTexts(raw) {
+  const out = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const n = x && typeof x.n === 'string' ? x.n.replace(/\s+/g, ' ').trim().slice(0, TEXT_NAME_MAX) : '';
+    if (!n || out.some((t) => t.n === n)) continue;
+    out.push({ n, m: typeof x.m === 'string' ? x.m.trim().slice(0, TEXT_MEMO_MAX) : '' });
+    if (out.length === TEXT_MAX) break;
+  }
+  return out;
+}
+
+/** 案に入れてよい登録した教材（一度も選んでいなければ全部） */
+export const pickTexts = (pick) => (pick ? pick.texts.filter((t) => !pick.allow || pick.allow.has(t.n)) : []);
+
+/** 勉強ホームの、残りを数えない教材（勉強ホームの src/today/logic.ts の APPS と同じ名前） */
+export const APP_NAMES = ['東大リスニング'];
 
 const normT = (t) => String(t).replace(/\s+/g, ' ').trim();
 const compactT = (t) => String(t).replace(/\s+/g, '');
@@ -410,7 +435,7 @@ const kyTag = (g, unit) => (g === 't' ? '通し' : g === 'r' ? '解き直し' : 
  * 案の文から教材のキーを決めるための材料。decks は暗記カードの行の名前（一度も解いていないものも）、bases は過去問セットの名前（後ろの年度を落としたもの）、
  * ksum は共通テスト側のまとめ（候補の名前 → 科目と解き方を cat から引く。cat にない古いまとめは offerKey）
  */
-export function pickKeys({ decks = [], bases = [], ksum = null }) {
+export function pickKeys({ decks = [], bases = [], ksum = null, texts = [] }) {
   const byK = new Map();
   const cat = Array.isArray(ksum?.cat) ? ksum.cat : [];
   for (const c of cat) {
@@ -425,13 +450,13 @@ export function pickKeys({ decks = [], bases = [], ksum = null }) {
   };
   for (const c of cat) for (const x of Array.isArray(c?.ex) ? c.ex : []) if (x) put(x.l, x.k);
   for (const it of Array.isArray(ksum?.items) ? ksum.items : []) if (it) put(it.l, it.k);
-  return { decks: new Set(decks.map(normT)), bases: [...new Set(bases.map(normT))].filter(Boolean), ky };
+  return { decks: new Set(decks.map(normT)), bases: [...new Set(bases.map(normT))].filter(Boolean), ky, names: [...new Set([...texts.map(normT), ...APP_NAMES])].filter(Boolean) };
 }
 
 /**
  * 案の文（または候補の名前）の教材のキー。暗記カードの行は名前そのまま、まちがいカードは「まちがいカード」、
  * 過去問セットの年度（「東大 物理 2015」）は年度を落とした名前（大学が複数のセットは「セット 大学」）、共テの回・解き直しは科目と解き方（kyPickKey）。
- * 名前どおりでない文も、暗記カード・過去問セットの名前が入っていればその教材（空白は見ない。長い名前を先に）。どれでもなければ null（教材でない項目）
+ * 名前どおりでない文も、暗記カード・過去問セット・登録した教材・東大リスニングの名前が入っていればその教材（空白は見ない。長い名前を先に）。どれでもなければ null（教材でない項目）
  */
 export function materialKey(t, km) {
   const s = normT(t);
@@ -444,7 +469,7 @@ export function materialKey(t, km) {
   const c = compactT(s);
   if (c.includes('まちがいカード')) return 'まちがいカード';
   let best = null;
-  for (const l of [...km.decks, ...km.bases]) {
+  for (const l of [...km.decks, ...km.bases, ...(km.names ?? [])]) {
     const lc = compactT(l);
     if (lc.length >= 3 && c.includes(lc) && (!best || lc.length > compactT(best).length)) best = l;
   }
@@ -463,20 +488,68 @@ export function pickAllows(pick, key, bases = []) {
   return bases.includes(key) && [...pick.allow].some((a) => a.startsWith(key + ' '));
 }
 
-/** 使ったことのある教材（usedMaterials）から、入れてよいものだけを残す。factsText に渡す */
-export function pickMaterials(m, pick, km) {
-  if (!pick || !pick.allow) return m;
+/**
+ * 使ったことのある教材（usedMaterials）から、入れてよいものだけを残す。factsText に渡す。
+ * 2026-12-16〜（本人の希望「今使ってない教材も入れていいよ」）：まだ使っていない教材も、本人が選んだものは足す（fresh）。
+ * never は一度も解いていない暗記カードの行の名前、allBases は過去問セットすべての名前（解いていないものも）、ksum は共テのまとめ（科目の一覧 cat）。
+ * 登録した教材（texts）は入れてよいものを足す
+ */
+export function pickMaterials(m, pick, km, { never = [], allBases = [], ksum = null } = {}) {
+  if (!pick) return m;
+  const texts = pickTexts(pick);
+  if (!pick.allow) return { ...m, texts };
   const allow = [...pick.allow];
   const ok = (key) => pickAllows(pick, key, km.bases);
+  const usedDecks = new Set(m.decks.map((d) => d.label));
+  const usedSets = new Set(m.sets.map((x) => x.base));
+  const usedKy = new Set(m.ky.map((k) => k.n));
+  const kyOk = (n) => allow.some((a) => a.startsWith(`共テ ${n}（`));
+  const freshKy = [];
+  for (const c of Array.isArray(ksum?.cat) ? ksum.cat : []) {
+    const n = c && typeof c.n === 'string' ? c.n.slice(0, 60) : '';
+    if (n && !usedKy.has(n) && kyOk(n) && !freshKy.some((k) => k.n === n)) freshKy.push({ n, done: 0, part: 0, total: Array.isArray(c.ex) ? c.ex.length : 0, fresh: true });
+  }
+  const starters = starterKy(ksum, pick);
   return {
     ...m,
-    decks: m.decks.filter((d) => ok(d.label)),
+    decks: [
+      ...m.decks.filter((d) => ok(d.label)),
+      ...[...new Set(never)].filter((l) => !usedDecks.has(l) && ok(l)).map((label) => ({ label, last: 0, lastDay: '', left: null, fresh: true })),
+    ],
     machigai: m.machigai && ok('まちがいカード') ? m.machigai : null,
-    ky: m.ky.filter((k) => allow.some((a) => a.startsWith(`共テ ${k.n}（`))),
-    kyCands: m.kyCands.filter((l) => ok(materialKey(l, km))),
+    ky: [...m.ky.filter((k) => kyOk(k.n)), ...freshKy],
+    kyCands: [...m.kyCands.filter((l) => ok(materialKey(l, km))), ...starters.map((x) => x.l).filter((l) => !m.kyCands.includes(l))],
+    kyStart: starters,
     kyRec: allow.some((a) => a.startsWith('共テ ')) ? m.kyRec : null,
-    sets: m.sets.filter((s) => ok(s.base)),
+    sets: [
+      ...m.sets.filter((x) => ok(x.base)),
+      ...[...new Set(allBases.map(normT))].filter((b) => b && !usedSets.has(b) && ok(b)).map((base) => ({ base, n: 0, last: '', fresh: true })),
+    ],
+    texts,
   };
+}
+
+/**
+ * 本人が選んだのに候補のない共テの科目と解き方（まだ解いていない科目・解き方。共通テスト側は記録のない科目・解き方に候補を出さない）の、始める回。
+ * まだ解いていない回のうち、本試のいちばん古い年度（本試がなければいちばん古い回）。返すのは候補と同じ形 { k, l, u, n }
+ */
+export function starterKy(ksum, pick) {
+  if (!pick || !pick.allow) return [];
+  const cands = new Set((Array.isArray(ksum?.items) ? ksum.items : []).filter((it) => it && it.c && typeof it.k === 'string').map((it) => it.k));
+  const out = [];
+  for (const c of Array.isArray(ksum?.cat) ? ksum.cat : []) {
+    if (!c || typeof c.n !== 'string' || !c.n) continue;
+    const n = c.n.slice(0, 60);
+    for (const g of ['d', 't']) {
+      if (!pick.allow.has(kyPickKey(n, kyTag(g, c.u)))) continue;
+      const ex = (Array.isArray(c.ex) ? c.ex : []).filter((x) => x && typeof x.k === 'string' && typeof x.l === 'string' && (x.g === 't' ? 't' : 'd') === g);
+      if (!ex.length || ex.some((x) => cands.has(x.k))) continue;
+      const open = ex.filter((x) => x.w !== 2).sort((a, b) => (Number(a.y) || 0) - (Number(b.y) || 0));
+      const pickEx = open.find((x) => String(x.e ?? x.l).includes('本試')) ?? open[0];
+      if (pickEx) out.push({ k: pickEx.k, l: normT(pickEx.l).slice(0, 60), u: g === 't' || c.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(Number(pickEx.n) || 0)) });
+    }
+  }
+  return out;
 }
 
 /** 頼み方に足す、本人が選んだ「入れてよいもの」の節。決めていなければ '' */
@@ -485,6 +558,7 @@ export function pickText(pick) {
   const out = ['## 本人が選んだ「Claudeの案に入れてよいもの」', ''];
   if (pick.allow) {
     out.push('- 「この人が使ったことのある教材」と要約の候補は、本人が入れてよいと選んだものだけにしてある。ほかの教材は、使ったことがあっても入れない。');
+    out.push('- 「まだ使っていない。本人が入れてよいと選んだ」教材は入れてよい。始めるときは量を少なめにする。');
     const kys = [...pick.allow].filter((a) => a.startsWith('共テ ')).sort();
     out.push(
       kys.length
@@ -492,6 +566,7 @@ export function pickText(pick) {
         : '- 共通テストの回と解き直しは入れない（kyotsu は空にする）。',
     );
   }
+  if (pickTexts(pick).length) out.push('- 「本人が登録した教材」は、名前を文の頭にそのまま書き、メモ（進み方・範囲）に合わせて今日やる範囲を書く（例：「青チャート 数学IA 例題51〜60」）。');
   out.push(pick.free ? '- 教材でない項目（長期の目標から考えた項目など）は入れてよい。' : '- 教材でない項目（長期の目標から考えた項目・自由な文の項目）は入れない。items は入れてよい教材だけにする。');
   return out.join('\n');
 }
@@ -521,7 +596,7 @@ export function dropDenied(text, pick, km) {
 
 /** 案を作れるだけの記録があるか（要約か、使ったことのある教材がある） */
 export function hasMaterial(text, m) {
-  return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || !!m.kyRec || m.sets.length > 0;
+  return !!text.trim() || m.decks.length > 0 || !!m.machigai || m.ky.length > 0 || !!m.kyRec || m.sets.length > 0 || (m.texts?.length ?? 0) > 0;
 }
 
 /* ── Claude への頼み方と答えの整え方 ── */
@@ -530,7 +605,7 @@ export const SYSTEM = [
   'あなたは、日本の大学受験生の勉強を手伝うコーチです。',
   '渡された学習記録の要約を読み、その生徒が今日やるとよいことを、優先度の高い順に、目安時間をつけて提案します。',
   '- 項目は1〜6個（使っている教材が少なければ少なくてよい）。text は60字以内の短い日本語で、何をやるかがすぐわかる書き方にする。',
-  '- 案に入れる教材は、要約の「この人が使ったことのある教材」・今日やること・候補にあるものだけにする。一度も使ったことのない教材（単語帳・暗記カードのデッキ・問題集・過去問セット・リスニングなど）は、名前を挙げても一般的な言い方でも入れない。本人が長期の目標に書いたことは入れてよい。',
+  '- 案に入れる教材は、要約の「この人が使ったことのある教材」（本人が選んだ、まだ使っていない教材と、本人が登録した教材を含む）・今日やること・候補にあるものだけにする。一度も使ったことのない教材（単語帳・暗記カードのデッキ・問題集・過去問セット・リスニングなど）は、名前を挙げても一般的な言い方でも入れない。本人が長期の目標に書いたことは入れてよい。',
   '- 使っている暗記カード（単語帳）があれば、今日の残りがあるもの・最近解いているものを入れる。名前は「この人が使ったことのある教材」の暗記カードの名前のまま書く。',
   '- 案は2つに分ける。items は勉強ホームの今日やること（共通テスト過去問演習の回・解き直し以外）、kyotsu は共通テスト過去問演習の今日やること（共テの回と解き直しだけ）。共テの回と解き直しは items に入れない。',
   '- 並び順がそのまま優先度になる。本人が書いた長期の目標・仕上げたいこと（期限があればその近さ）に役立つものを先にする。',

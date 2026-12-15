@@ -37,6 +37,7 @@ import {
   fromFields,
   hasMaterial,
   kyActivity,
+  setBase,
   kyFocus,
   lastActive,
   leftPercent,
@@ -198,13 +199,15 @@ async function main() {
     const kyEver = kyActivity(qs, ts, today, 3650);
     const used0 = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data), kyEver }, today, Date.now());
     // 本人が選んだ「Claudeの案に入れてよいもの」（2026-12-15〜）。選んでいない教材は、使ったことがあっても要約・頼み方・答えから外す
+    // 2026-12-16〜 まだ使っていない教材も、本人が選んだものは入れる（「今使ってない教材も入れていいよ」）。登録した教材（texts）とそのメモも渡す
     const pick = readPick(offer);
-    const km = pickKeys({ decks: [...used0.decks.map((d) => d.label), ...used0.never], bases: used0.sets.map((x) => x.base), ksum });
-    const mat = pickMaterials(used0, pick, km);
+    const allBases = sets.map((d) => (typeof d.data?.name === 'string' ? setBase(d.data.name) : '')).filter(Boolean);
+    const km = pickKeys({ decks: [...used0.decks.map((d) => d.label), ...used0.never], bases: allBases, ksum, texts: (pick?.texts ?? []).map((x) => x.n) });
+    const mat = pickMaterials(used0, pick, km, { never: used0.never, allBases, ksum });
     const deny = pick ? (t) => !pickAllows(pick, materialKey(t, km), km.bases) : null;
     const block = [...blocked.stop, ...blocked.rest];
     const raw = digestText(digest);
-    let text = raw ? dropDenied(dropUntriedKako(raw, used0.sets.map((x) => x.base), block), pick, km) : '';
+    let text = raw ? dropDenied(dropUntriedKako(raw, mat.sets.map((x) => x.base), block), pick, km) : '';
     if (!digest?.home?.text) {
       const snap = prev && Array.isArray(prev.snap) ? { day: yesterday, rows: prev.snap } : null;
       const fb = dropDenied(dropUntriedKako(fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum }), [], block), pick, km);
@@ -212,12 +215,12 @@ async function main() {
     }
     // 入れてよい教材が残らず、教材でない項目も入れない人には作らない
     const none = pick && !pick.free && !hasMaterial('', mat);
-    if (!hasMaterial(raw, used0) || none || (KY_ONLY && !mat.kyCands.length)) {
+    if ((!hasMaterial(raw, used0) && !hasMaterial('', mat)) || none || (KY_ONLY && !mat.kyCands.length)) {
       skipped.empty++;
       continue;
     }
     if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
-    const used = new Set(used0.decks.map((d) => d.label));
+    const used = new Set(mat.decks.map((d) => d.label));
     const reply = replyText(replies, blocked);
     const pt = pickText(pick);
     if (pick) pickN++;
@@ -226,7 +229,7 @@ async function main() {
       code,
       box,
       cands: mat.kyCands,
-      kyItems: Array.isArray(ksum?.items) ? ksum.items : [],
+      kyItems: [...(Array.isArray(ksum?.items) ? ksum.items : []), ...(mat.kyStart ?? [])],
       text: `${text}\n\n${factsText(act, mat)}${pt ? `\n\n${pt}` : ''}${reply ? `\n\n${reply}` : ''}`,
       focus: kyFocus(act),
       drop: used0.never.filter((l) => !used.has(l)),
