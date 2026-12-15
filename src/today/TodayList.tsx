@@ -59,6 +59,18 @@ import {
   kyotsuLine,
   mergeRows,
   KY_LINE_LABEL,
+  CARD_SOURCES,
+  deckLabel,
+  kakoPickNames,
+  NO_PICK,
+  pickKeys,
+  pickKeyOf,
+  pickAllows,
+  pickChoices,
+  choiceKeys,
+  togglePick,
+  triedBases,
+  type OfferPick,
   type CardReport,
   type CardRow,
   type CardSource,
@@ -70,7 +82,7 @@ import {
   type Offer,
   type RowMeta,
 } from './logic';
-import { ensureOfferCode, loadDays, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { ensureOfferCode, loadDays, resetPick, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, savePick, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -129,6 +141,18 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
         決める
       </button>
     </form>
+  );
+}
+
+/** 「Claudeの案に入れてよいもの」の1つ。✓ の付いたものだけが案に出る（押すと切り替わる） */
+function PickPill({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={'today-pill today-pickpill' + (on ? ' on' : '')} aria-pressed={on} title={title} onClick={onClick}>
+      <span className="today-pickmark" aria-hidden="true">
+        {on ? '✓' : ''}
+      </span>
+      {label}
+    </button>
   );
 }
 
@@ -201,6 +225,13 @@ export function TodayList({ uid }: { uid: string }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState<string | null | undefined>(undefined);
   const [auto, setAuto] = useState(true);
+  /** Claudeの案に入れてよいもの（users/{uid}/home/offer の allow・free。本人の希望・2026-12-15） */
+  const [allowCfg, setAllowCfg] = useState<OfferPick>(NO_PICK);
+  /** 「入れてよいもの」を開いたときに、その場所まで送る */
+  const [pickFocus, setPickFocus] = useState(false);
+  /** 読み終えたもの（「入れてよいもの」を初めて選ぶとき、並べるものがそろってから選べるように） */
+  const [loaded, setLoaded] = useState<Record<string, true>>({});
+  const mark = (k: string) => setLoaded((o) => (o[k] ? o : { ...o, [k]: true }));
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
@@ -227,16 +258,47 @@ export function TodayList({ uid }: { uid: string }) {
       (e) => setError(errText(e)),
     );
   }, [uid, day]);
-  useEffect(() => watchReports(uid, (src, r) => setReports((cur) => ({ ...cur, [src]: r }))), [uid]);
-  useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
-  useEffect(() => watchDoc(uid, setMdoc, () => {}), [uid]);
+  useEffect(() => setLoaded({}), [uid]);
+  useEffect(
+    () =>
+      watchReports(uid, (src, r) => {
+        setReports((cur) => ({ ...cur, [src]: r }));
+        mark('r:' + src);
+      }),
+    [uid],
+  );
+  useEffect(
+    () =>
+      watchSets(
+        uid,
+        (ss) => {
+          setSets(ss);
+          mark('sets');
+        },
+        () => mark('sets'),
+      ),
+    [uid],
+  );
+  useEffect(
+    () =>
+      watchDoc(
+        uid,
+        (d) => {
+          setMdoc(d);
+          mark('mdoc');
+        },
+        () => mark('mdoc'),
+      ),
+    [uid],
+  );
   useEffect(
     () =>
       watchOfferCode(
         uid,
-        (c, a) => {
+        (c, a, pk) => {
           setCode(c);
           setAuto(a);
+          setAllowCfg(pk);
         },
         () => setCode(null),
       ),
@@ -249,7 +311,14 @@ export function TodayList({ uid }: { uid: string }) {
     codeTried.current = uid;
     ensureOfferCode(uid, newOfferCode).catch(() => {});
   }, [uid, code]);
-  useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
+  useEffect(
+    () =>
+      watchKyotsuSum(uid, (k) => {
+        setKyotsu(k);
+        mark('ky');
+      }),
+    [uid],
+  );
   useEffect(
     () =>
       watchGoal(uid, (t) => {
@@ -310,7 +379,16 @@ export function TodayList({ uid }: { uid: string }) {
   const hide = (key: string) => save({ ...list, hide: [...list.hide, key] });
 
   // 朝の案：追加すると今日の項目になる。過去問セットの年度の名前と同じなら、その年度（自動で済みが付く）
-  const offerItems = offerLeft(offer, day, list.off);
+  const offerAll = offerLeft(offer, day, list.off);
+  // 「Claudeの案に入れてよいもの」に選んでいない教材の案は出さない（選んだのが案の届いた後でも、その場で外す。外した案は○×に数えない。2026-12-15）
+  const pickOn = allowCfg.allow !== null || !allowCfg.free;
+  const km = pickKeys({
+    decks: CARD_SOURCES.flatMap(({ src, short }) => Object.values(reports[src]?.decks ?? {}).map((d) => deckLabel(src, short, d.n))),
+    bases: triedBases(sets),
+    sum: kyotsu,
+  });
+  const offerItems = pickOn ? offerAll.filter((t) => pickAllows(allowCfg, pickKeyOf(t, km), km.bases)) : offerAll;
+  const offerHidden = offerAll.length - offerItems.length;
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
   const makeCode = () => {
@@ -362,6 +440,43 @@ export function TodayList({ uid }: { uid: string }) {
     const last = Math.max(0, ...ms.map((c) => c.s?.lr ?? 0));
     return last > 0 ? { last, left: ms.filter((c) => !c.s || c.s.due <= now).length } : null;
   })();
+  // 「Claudeの案に入れてよいもの」に並べるもの（使ったことのある教材だけ）。並べるものがそろうまでは選べない（初めて選ぶとき、そろっていないものを外さないため）
+  const pickReady =
+    code !== undefined && !!loaded.sets && !!loaded.mdoc && !!loaded.ky && CARD_SOURCES.every(({ src }) => loaded['r:' + src]) && (!hasSets || !!byId);
+  const choices = pickChoices({
+    sum: kyotsu,
+    decks: CARD_SOURCES.flatMap(({ src, short, app }) =>
+      Object.values(reports[src]?.decks ?? {})
+        .filter((d) => d.last > 0)
+        .sort((a, b) => b.last - a.last)
+        .map((d) => ({ group: app, label: deckLabel(src, short, d.n) })),
+    ),
+    machigai: !!machigaiUse,
+    niji: byId ? kakoPickNames(sets, byId) : [],
+  });
+  const shownKeys = choiceKeys(choices);
+  const keepPick = (next: OfferPick) =>
+    savePick(uid, next).then(
+      () => setError(''),
+      (e) => setError(errText(e)),
+    );
+  const flipPick = (key: string) => keepPick({ allow: togglePick(allowCfg, shownKeys, key), free: allowCfg.free });
+  const flipFree = () => keepPick({ allow: allowCfg.allow, free: !allowCfg.free });
+  const pickBack = () =>
+    resetPick(uid).then(
+      () => setError(''),
+      (e) => setError(errText(e)),
+    );
+  const isAllowed = (key: string) => allowCfg.allow === null || allowCfg.allow.includes(key);
+  const openPick = () => {
+    setAdding(true);
+    setPickFocus(true);
+  };
+  useEffect(() => {
+    if (!adding || !pickFocus) return;
+    document.getElementById('today-pick')?.scrollIntoView({ block: 'start' });
+    setPickFocus(false);
+  }, [adding, pickFocus]);
   const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
@@ -758,6 +873,12 @@ export function TodayList({ uid }: { uid: string }) {
                   決める
                 </button>
               </div>
+              <div className="today-offer-foot">
+                {offerHidden > 0 && <span>入れてよいものに選んでいない案（{offerHidden}つ）は出していません。</span>}
+                <button type="button" className="today-linkbtn" onClick={openPick}>
+                  案に入れてよいものを選ぶ
+                </button>
+              </div>
             </div>
           )}
           {body}
@@ -1112,6 +1233,66 @@ export function TodayList({ uid }: { uid: string }) {
               <span className="today-hint">
                 初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・長期の目標・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
               </span>
+            </div>
+            <div className="today-part" id="today-pick" role="group" aria-label="Claudeの案に入れてよいもの">
+              <span className="today-part-title">Claudeの案に入れてよいもの</span>
+              <span className="today-hint">
+                {allowCfg.allow
+                  ? '✓ の付いたものだけが毎朝の案に出ます。新しく使い始めた教材は、ここで ✓ を付けるまで出ません。'
+                  : '今は、使ったことのある教材が全部、毎朝の案に出ます。押して ✓ を外したものは出なくなり、それからは新しく使い始めた教材も、ここで ✓ を付けるまで出ません。'}
+              </span>
+              {!pickReady ? (
+                <span className="today-hint">読み込み中…</span>
+              ) : (
+                <>
+                  {choices.ky.length > 0 && (
+                    <div className="today-deckgroup">
+                      <span className="today-kytag">共通テスト</span>
+                      {choices.ky.map((sj) => (
+                        <div key={sj.n} className="today-pickrow">
+                          <span className="today-pickname">{sj.n}</span>
+                          <span className="today-chips">
+                            {sj.cells.map((c) => (
+                              <PickPill key={c.key} label={c.tag} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} />
+                            ))}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {choices.niji.length > 0 && (
+                    <div className="today-deckgroup">
+                      <span className="today-kytag">二次試験（過去問セット）</span>
+                      <div className="today-chips">
+                        {choices.niji.map((k) => (
+                          <PickPill key={k} label={k} on={isAllowed(k)} onClick={() => flipPick(k)} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {choices.cards.map((g) => (
+                    <div key={g.group} className="today-deckgroup">
+                      <span className="today-kytag">{g.group}</span>
+                      <div className="today-chips">
+                        {g.keys.map((k) => (
+                          <PickPill key={k} label={k} on={isAllowed(k)} onClick={() => flipPick(k)} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="today-deckgroup">
+                    <span className="today-kytag">そのほか</span>
+                    <div className="today-chips">
+                      <PickPill label="教材でない項目（目標から考えたもの）" on={allowCfg.free} onClick={flipFree} />
+                    </div>
+                  </div>
+                  {pickOn && (
+                    <button type="button" className="btn small today-make" onClick={pickBack}>
+                      初めに戻す（全部入れる）
+                    </button>
+                  )}
+                </>
+              )}
             </div>
             <div className="today-part">
               <span className="today-part-title">Claudeの案の宛先</span>

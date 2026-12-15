@@ -1007,3 +1007,143 @@ export function mergeRows<T>(rows: T[], isKy: (r: T) => boolean, make: (ky: T[])
   }
   return out;
 }
+
+/* ── Claudeの案に入れてよいもの（本人の希望・2026-12-15「一回触っちゃったらいらんやつもやってしまうことになるから、
+   案として入れてもいいよって内容をあらかじめ選択しておく」）。docs/TODAY.md・docs/CLAUDE-OFFER.md ──
+   users/{uid}/home/offer の allow（入れてよい教材のキー）と free（教材でない項目を入れてよいか）。
+   一度も選んでいないうち（allow なし）は今までどおり、使ったことのある教材を全部入れる。一度選ぶと、ここにない教材は（あとから使い始めたものも）入れない。
+   キーの付け方は毎朝の案作り（tools/claude-offer/core.mjs の materialKey・kyPickKey）と同じ。 */
+
+/** allow：入れてよい教材のキー（null は一度も選んでいない＝全部）、free：教材でない項目（目標から考えた項目など）を入れてよいか */
+export type OfferPick = { allow: string[] | null; free: boolean };
+export const NO_PICK: OfferPick = { allow: null, free: true };
+
+/** users/{uid}/home/offer から読む */
+export function readPick(raw: unknown): OfferPick {
+  if (!isObj(raw)) return NO_PICK;
+  const allow = Array.isArray(raw.allow) ? [...new Set(raw.allow.filter((s): s is string => typeof s === 'string' && !!s))] : null;
+  return { allow, free: raw.free !== false };
+}
+
+/** 年度（4けた）と「本試・追試」を落とした名前（毎朝の案作りの offerKey と同じ。同じ教材とみなす） */
+export function sameKey(t: string): string {
+  return String(t)
+    .replace(/\d{4}/g, ' ')
+    .replace(/本試|追試/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+（/g, '（')
+    .trim();
+}
+
+/** 共テの科目と解き方のキー：「共テ 物理（設問別）」「共テ 物理（通し）」「共テ 物理（解き直し）」 */
+export const kyPickKey = (subject: string, tag: string) => `共テ ${subject}（${tag}）`;
+const kyPickTag = (g: 'd' | 't' | 'r', unit: string) => (g === 't' ? '通し' : g === 'r' ? '解き直し' : unit === '大問' ? '大問別' : '設問別');
+
+/** 案の文から教材のキーを決めるための材料（decks 暗記カードの行の名前・bases 解いた記録のある過去問セットの名前・ky 共テの回の名前 → キー） */
+export type PickKeys = { decks: Set<string>; bases: string[]; ky: Map<string, string> };
+
+export function pickKeys(p: { decks: string[]; bases: string[]; sum: KyotsuSum | null }): PickKeys {
+  const subj = new Map((p.sum?.subj ?? []).map((s) => [s.s, s]));
+  const ky = new Map<string, string>();
+  for (const it of p.sum?.items ?? []) {
+    const sj = it.s ? subj.get(it.s) : undefined;
+    ky.set(norm(it.l), sj && it.g ? kyPickKey(sj.n, kyPickTag(it.g, sj.u)) : sameKey(norm(it.l)));
+  }
+  return { decks: new Set(p.decks.map(norm)), bases: [...new Set(p.bases.map(norm))].filter(Boolean), ky };
+}
+
+const compact = (t: string) => t.replace(/\s+/g, '');
+
+/**
+ * 案の文の教材のキー。暗記カードの行は名前そのまま、まちがいカードは「まちがいカード」、過去問セットの年度は年度を落とした名前、共テの回は科目と解き方。
+ * 名前どおりでない文も、暗記カード・過去問セットの名前が入っていればその教材。どれでもなければ null（教材でない項目）
+ */
+export function pickKeyOf(t: string, km: PickKeys): string | null {
+  const s = norm(t);
+  if (!s) return null;
+  if (km.decks.has(s)) return s;
+  const k = km.ky.get(s);
+  if (k) return k;
+  if (KY_LABEL.test(s)) return sameKey(s);
+  const y = s.match(/^(.*\S)\s+\d{4}$/);
+  if (y && km.bases.some((b) => y[1] === b || y[1].startsWith(b + ' '))) return y[1];
+  const c = compact(s);
+  if (c.includes('まちがいカード')) return 'まちがいカード';
+  let best: string | null = null;
+  for (const l of [...km.decks, ...km.bases]) {
+    const lc = compact(l);
+    if (lc.length >= 3 && c.includes(lc) && (!best || lc.length > compact(best).length)) best = l;
+  }
+  return best;
+}
+
+/** その教材（null は教材でない項目）を案に入れてよいか。大学が複数の過去問セットの名前だけのときは、どれかの大学を入れていればよい */
+export function pickAllows(pick: OfferPick, key: string | null, bases: string[] = []): boolean {
+  if (key === null) return pick.free;
+  if (!pick.allow) return true;
+  if (pick.allow.includes(key)) return true;
+  return bases.includes(key) && pick.allow.some((a) => a.startsWith(key + ' '));
+}
+
+/** 「Claudeの案に入れてよいもの」に並べるもの。どれも使ったことのある教材だけ（まだ使っていない教材は案に出ないので並べない） */
+export type PickChoices = {
+  ky: { n: string; cells: { key: string; tag: string }[] }[];
+  niji: string[];
+  cards: { group: string; keys: string[] }[];
+};
+
+/**
+ * 共テ：記録のある科目ごとに、その科目の解き方（設問別か大問別・通し・解き直し）。過去問セット：解いた記録のあるセットと大学の名前（kakoLabel の年度なし）。
+ * 暗記カード：一度でも解いたデッキの行の名前（ページごと）と、まちがいカード
+ */
+export function pickChoices(p: { sum: KyotsuSum | null; decks: { group: string; label: string }[]; machigai: boolean; niji: string[] }): PickChoices {
+  const ky: PickChoices['ky'] = [];
+  for (const sj of p.sum?.subj ?? []) {
+    const mine = (p.sum?.items ?? []).filter((it) => it.s === sj.s);
+    const used = mine.some((it) => it.c || (it.w ?? 0) > 0 || it.t > 0 || it.g === 'r');
+    if (!used) continue;
+    const gs = (['d', 't', 'r'] as const).filter((g) => g === 'r' || mine.some((it) => it.g === g));
+    ky.push({ n: sj.n, cells: gs.map((g) => ({ key: kyPickKey(sj.n, kyPickTag(g, sj.u)), tag: kyPickTag(g, sj.u) })) });
+  }
+  const cards: PickChoices['cards'] = [];
+  for (const d of p.decks) {
+    const g = cards.find((x) => x.group === d.group) ?? (cards.push({ group: d.group, keys: [] }), cards[cards.length - 1]);
+    if (!g.keys.includes(d.label)) g.keys.push(d.label);
+  }
+  if (p.machigai) cards.push({ group: 'まちがいカード', keys: ['まちがいカード'] });
+  return { ky, niji: [...new Set(p.niji)], cards };
+}
+
+/** 並べているキーすべて */
+export const choiceKeys = (c: PickChoices): string[] => [...c.ky.flatMap((s) => s.cells.map((x) => x.key)), ...c.niji, ...c.cards.flatMap((g) => g.keys)];
+
+/**
+ * 1つ切り替えたあとの allow。まだ一度も選んでいなければ、並べているものを全部入れた状態から切り替える
+ * （並べていないキー＝今は使っていない教材は、前に選んだものをそのまま残す）
+ */
+export function togglePick(pick: OfferPick, shown: string[], key: string): string[] {
+  const cur = pick.allow ?? shown;
+  return cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+}
+
+/** 解いた記録のある過去問セットの名前（年度を落とした名前。毎朝の案作りの bases と同じ） */
+export function triedBases(sets: KSet[]): string[] {
+  return [...new Set(sets.filter((s) => Object.values(s.rec ?? {}).some((a) => Array.isArray(a) && a.length > 0)).map((s) => setBase(s.name)))];
+}
+
+/** 解いた記録のあるセットと大学の名前（kakoLabel の年度なし。「東大 物理」、大学が複数のセットは「セット 大学」）。案の過去問セットのキーと同じ */
+export function kakoPickNames(sets: KSet[], byId: Map<string, Item>): string[] {
+  const out: string[] = [];
+  for (const set of sets) {
+    const us = new Set<string>();
+    for (const id of set.ids) {
+      const it = byId.get(id);
+      if (it && (set.rec[id] ?? []).length > 0) us.add(it.u);
+    }
+    for (const u of us) {
+      const name = kakoLabel(set, byId, u, 0).replace(/\s*0$/, '');
+      if (!out.includes(name)) out.push(name);
+    }
+  }
+  return out;
+}
