@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import * as core from '../tools/claude-offer/core.mjs';
 import {
   NO_PICK,
+  kakoCandidates,
+  kakoCells,
+  kakoPickNames,
+  kakoYearOk,
+  nijiTable,
+  pickInRange,
+  readYears,
+  setYears,
+  yearOf,
   pickOn,
   setBases,
   setPick,
@@ -16,7 +25,7 @@ import {
   sameKey,
   togglePick,
 } from '../src/today/logic';
-import type { KSet } from '../src/kakoset/logic';
+import type { Item, KSet } from '../src/kakoset/logic';
 
 // Claudeの案に入れてよいもの（本人の希望・2026-12-15「一回触っちゃったらいらんやつもやってしまうことになるから、
 // 案として入れてもいいよって内容をあらかじめ選択しておく」）。勉強ホーム（src/today/logic.ts）と毎朝の案作り（tools/claude-offer/core.mjs）で同じキーになること
@@ -88,7 +97,7 @@ describe('案の文 → 教材のキー（勉強ホームと毎朝の案作り�
 });
 
 describe('入れてよいか', () => {
-  const pick = { allow: ['共テ 物理（設問別）', '東大 物理', '旧帝大 化学 京大', '和文英訳 鉄壁 英和'], free: true, texts: [] };
+  const pick = { allow: ['共テ 物理（設問別）', '東大 物理', '旧帝大 化学 京大', '和文英訳 鉄壁 英和'], free: true, texts: [], yr: [] };
   const sp = core.readPick(pick);
   it('一度も選んでいなければ全部（今までどおり）', () => {
     expect(readPick({ code: 'x' })).toEqual(NO_PICK);
@@ -116,8 +125,8 @@ describe('入れてよいか', () => {
     expect(core.pickAllows(core.readPick({ allow: ['和文英訳 鉄壁 英和 多義語'] }), '和文英訳 鉄壁 英和', BASES)).toBe(false);
   });
   it('教材でない項目は free が false のときだけ入れない', () => {
-    expect(pickAllows({ allow: null, free: false, texts: [] }, null)).toBe(false);
-    expect(pickAllows({ allow: null, free: false, texts: [] }, '共テ 生物（設問別）')).toBe(true);
+    expect(pickAllows({ allow: null, free: false, texts: [], yr: [] }, null)).toBe(false);
+    expect(pickAllows({ allow: null, free: false, texts: [], yr: [] }, '共テ 生物（設問別）')).toBe(true);
     expect(core.pickAllows(core.readPick({ free: false }), null)).toBe(false);
   });
 });
@@ -132,8 +141,9 @@ describe('並べるもの・切り替え（2026-12-16〜 まだ使っていな�
     ],
     machigai: { used: true },
     niji: [
-      { name: '東大 物理', used: true },
-      { name: '京大 化学', used: false },
+      { name: '東大 物理', u: '東大', s: '物理', used: true, years: [2010, 2011] },
+      { name: '京大 化学', u: '京大', s: '化学', used: false, years: [2015] },
+      { name: '東大 物理 力学', u: '東大', s: '物理', used: false, years: [2001, 2010] },
     ],
   });
   it('共テは科目すべて（まだ解いていない科目も）。解き方ごと（設問別か大問別・通し・解き直し）', () => {
@@ -161,7 +171,7 @@ describe('並べるもの・切り替え（2026-12-16〜 まだ使っていな�
     const b = setPick({ ...NO_PICK, allow: a }, used, ['共テ 生物（設問別）', '共テ 生物（解き直し）'], true);
     expect(b.slice(-2)).toEqual(['共テ 生物（設問別）', '共テ 生物（解き直し）']);
     expect(setPick({ ...NO_PICK, allow: b }, used, ['共テ 生物（設問別）', '共テ 生物（解き直し）'], false)).toEqual(a);
-    expect(togglePick({ allow: ['昔の教材'], free: true, texts: [] }, used, '京大 化学')).toEqual(['昔の教材', '京大 化学']);
+    expect(togglePick({ allow: ['昔の教材'], free: true, texts: [], yr: [] }, used, '京大 化学')).toEqual(['昔の教材', '京大 化学']);
   });
   it('過去問セットの名前は全部のセット（解いていないものも）', () => {
     const set = (name: string, rec: Record<string, unknown[]>) => ({ id: name, name, rec }) as unknown as KSet;
@@ -343,5 +353,103 @@ describe('まだ使っていない教材も、選べば案に入る（2026-12-16
     expect(core.pickTexts(p)).toEqual([{ n: '青チャート 数学IA', m: 'メモ' }]);
     expect(core.pickMaterials(used0, p, km).texts).toHaveLength(1);
     expect(core.hasMaterial('', { decks: [], machigai: null, ky: [], kyRec: null, sets: [], texts: [{ n: 'x', m: '' }] })).toBe(true);
+  });
+});
+
+describe('年度の範囲（2026-12-16「範囲指定もできるようにしたい年度だとか」）', () => {
+  // 過去問セット：東大 物理（東大だけ）と、東大・京大 化学（大学が2つ）
+  const item = (id: string, u: string, sub: string, y: number): Item => ({ id, u, s: sub, y, n: 1, lab: '第1問', t: '', an: false, sol: false, b: null }) as unknown as Item;
+  const items = [item('a1', '東大', '物理', 2000), item('a2', '東大', '物理', 2010), item('a3', '東大', '物理', 2020), item('b1', '東大', '化学', 2015), item('b2', '京大', '化学', 2016)];
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const ks = (id: string, name: string, u: string[], sub: string, ids: string[], rec: Record<string, unknown[]> = {}) =>
+    ({ id, name, cond: { u, s: sub, y0: 2000, y1: 2020, n: [], kw: '' }, ids, skip: [], rec, redo: [] }) as unknown as KSet;
+  const sets = [ks('s1', '東大 物理', ['東大'], '物理', ['a1', 'a2', 'a3'], { a1: [{ d: '2026-12-01' }] }), ks('s2', '化学セット', ['東大', '京大'], '化学', ['b1', 'b2'])];
+  const names = kakoPickNames(sets, byId);
+  const cCells = kakoCells(names);
+  const sCells = core.kakoCells(sets);
+  const raw = { allow: null, yr: [{ k: '共テ 物理', a: 2021, b: 2025 }, { k: '東大 物理', a: 2005, b: 2015 }, { k: ' 京大  化学 ', a: 2016, b: 2016 }, { k: 'x', a: 2020, b: 2010 }, { k: 'y', a: 1800, b: 2000 }] };
+  const cp = readPick(raw);
+  const sp = core.readPick(raw);
+  const ckm = pickKeys({ decks: [], bases: setBases(sets), sum: readKyotsuSum(KSUM), cells: cCells });
+  const skm = core.pickKeys({ decks: [], bases: sets.map((x) => x.name), ksum: KSUM, cells: sCells });
+  it('読み方は同じ（逆さ・おかしな年度は捨てる）', () => {
+    expect(cp.yr).toEqual([
+      { k: '共テ 物理', a: 2021, b: 2025 },
+      { k: '東大 物理', a: 2005, b: 2015 },
+      { k: '京大 化学', a: 2016, b: 2016 },
+    ]);
+    expect(sp.yr).toEqual(cp.yr);
+    expect(readYears('x')).toEqual([]);
+    expect(core.readPick({ yr: [{ k: '共テ 物理', a: 2021, b: 2025 }] })).not.toBeNull();
+  });
+  it('過去問セットの名前 → 大学と科目は同じ', () => {
+    expect([...cCells]).toEqual([
+      ['東大 物理', ['東大 物理']],
+      ['化学セット 東大', ['東大 化学']],
+      ['化学セット 京大', ['京大 化学']],
+    ]);
+    expect([...sCells]).toEqual([...cCells]);
+  });
+  it('案の文の年度が範囲に入っているか（勉強ホームと毎朝の案作りで同じ）', () => {
+    const cases: [string, boolean][] = [
+      ['共テ 物理 2020 本試（設問別）', false],
+      ['共テ 物理 2021 本試（通し）', true],
+      ['共テ 物理（解き直し）', true],
+      ['共テ 2024 追試 国語（通し）', true],
+      ['東大 物理 2000', false],
+      ['東大 物理 2010', true],
+      ['化学セット 京大 2015', false],
+      ['化学セット 京大 2016', true],
+      ['化学セット 東大 2015', true],
+      ['英語の授業の予習 2020', true],
+    ];
+    for (const [t, want] of cases) {
+      expect([t, pickInRange(cp, pickKeyOf(t, ckm), t, ckm)]).toEqual([t, want]);
+      expect([t, core.pickInRange(sp, core.materialKey(t, skm), t, skm)]).toEqual([t, want]);
+    }
+    expect(yearOf('東大 物理 2015 第1問')).toBe(2015);
+    expect(yearOf('第12問')).toBeNull();
+    expect(core.yearOf('共テ 2024 追試 国語（通し）')).toBe(2024);
+  });
+  it('表：大学×科目のますに、そのセットの名前と年度をまとめる', () => {
+    const c = pickChoices({ sum: null, decks: [], machigai: null, niji: names });
+    expect(c.niji.map((x) => [x.u, x.s, x.items.map((i) => i.key), x.years])).toEqual([
+      ['東大', '物理', ['東大 物理'], [2000, 2010, 2020]],
+      ['東大', '化学', ['化学セット 東大'], [2015]],
+      ['京大', '化学', ['化学セット 京大'], [2016]],
+    ]);
+    expect(nijiTable(c.niji)).toEqual({ univs: ['東大', '京大'], subjs: ['物理', '化学'] });
+    expect(usedPickKeys(c)).toEqual(['東大 物理', '東大リスニング']);
+  });
+  it('範囲を全部の年度にしたら消す', () => {
+    const p = { ...NO_PICK, yr: [{ k: '共テ 物理', a: 2021, b: 2025 }] };
+    expect(setYears(p, '東大 物理', 2010, 2005, [2000, 2010, 2020])).toEqual([...p.yr, { k: '東大 物理', a: 2005, b: 2010 }]);
+    expect(setYears(p, '共テ 物理', 2020, 2025, [2020, 2021, 2025])).toEqual([]);
+  });
+  it('勉強ホームの要約の過去問の候補も、範囲の中の年度から', () => {
+    const all = kakoCandidates(sets, byId, []);
+    expect(all.find((c) => c.set === 's1')?.y).toBe(2010);
+    const inr = kakoCandidates(sets, byId, [], kakoYearOk({ ...NO_PICK, yr: [{ k: '東大 物理', a: 2015, b: 2020 }] }, ckm, byId));
+    expect(inr.find((c) => c.set === 's1')?.y).toBe(2020);
+  });
+  it('毎朝の案作り：範囲の外の共テの候補を外し、範囲の中のまだ解いていない回から始める。頼み方に範囲を書く', () => {
+    const used0 = { decks: [], never: [], machigai: null, ky: [{ n: '物理', done: 0, part: 1, total: 4 }], kyCands: ['共テ 物理（解き直し）', '共テ 物理 2020 本試（設問別）'], kyRec: null, sets: [] };
+    const m = core.pickMaterials(used0, sp, skm, { ksum: KSUM });
+    expect(m.kyCands).toEqual(['共テ 物理（解き直し）', '共テ 物理 2021 本試（設問別）']);
+    expect(m.kyStart.map((x: { k: string }) => x.k)).toEqual(['d:p2021h']);
+    const t = core.pickText(sp);
+    expect(t).toContain('年度の範囲');
+    expect(t).toContain('共テの物理 2021〜2025年度');
+    expect(t).toContain('東大 物理 2005〜2015年度');
+    const text = ['## 「＋ 追加」に出ている候補（…）', '- 東大 物理 2000', '- 東大 物理 2010', '- 共テ 物理 2020 本試（設問別）'].join('\n');
+    expect(core.dropDenied(text, sp, skm)).toBe(['## 「＋ 追加」に出ている候補（…）', '- 東大 物理 2010'].join('\n'));
+    const deny = (x: string) => !core.pickInRange(sp, core.materialKey(x, skm), x, skm);
+    const r = core.cleanOffer({ items: [{ text: '東大 物理 2000', minutes: 60 }, { text: '東大 物理 2010', minutes: 60 }] }, '2026-12-16', 480, [], [], deny);
+    expect(r.items).toEqual(['東大 物理 2010']);
+  });
+  it('「入れてよいもの」を選んでいて、候補が範囲の外の科目も、範囲の中から始める', () => {
+    const p = core.readPick({ allow: ['共テ 物理（設問別）'], yr: [{ k: '共テ 物理', a: 2021, b: 2025 }] });
+    expect(core.starterKy(KSUM, p).map((x: { k: string }) => x.k)).toEqual(['d:p2021h']);
+    expect(core.starterKy(KSUM, core.readPick({ allow: ['共テ 物理（設問別）'] }))).toEqual([]);
   });
 });

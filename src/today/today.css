@@ -628,24 +628,6 @@ button.today-mark {
 }
 
 /* Claudeの案に入れてよいもの（本人の希望・2026-12-15）。✓ の付いたものだけが毎朝の案に出る */
-.today-pickrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.today-pickname {
-  flex: 0 0 4.5em;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--text-2);
-}
-.today-pickrow > .today-chips {
-  flex: 1 1 0;
-  min-width: 0;
-  gap: 6px;
-}
 .today-pickpill {
   display: inline-flex;
   align-items: center;
@@ -672,17 +654,111 @@ button.today-mark {
   width: 28px;
   margin-left: auto;
 }
-/* 選んだ共テの科目ごとの解き方（科目の ✓ の下に出す） */
-.today-pickkinds {
+/* 見出し（押すと開け閉め。2026-12-16） */
+.today-pickfold {
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 36px;
+}
+.today-pickfold .today-chev {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.today-pickfold .today-count {
+  font-size: 12px;
+  font-weight: 600;
+}
+/* 共通テスト（科目 × 解き方）・二次試験（大学 × 科目）の表（本人が見本から選んだ形・2026-12-16） */
+.today-picktable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.today-picktable thead th {
+  padding: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-3);
+  text-align: center;
+}
+.today-picktable tbody th {
+  padding: 4px 0 4px 2px;
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+  color: var(--text-3);
+}
+.today-picktable tbody tr.on th {
+  font-weight: 600;
+  color: var(--text);
+}
+.today-picktable td {
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--border);
+}
+.today-pickbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.today-pickbox.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+/* ✓ を付けたものの年度の範囲 */
+.today-pickyears {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-top: 4px;
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--surface-2);
 }
-.today-pickkinds .today-pickpill:not(.on) {
-  background: var(--surface);
+.today-pickyears-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.today-yrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.today-yname {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.today-yrow select {
+  flex: none;
+  width: auto;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 16px;
+}
+.today-ytilde {
+  flex: none;
+  color: var(--text-3);
 }
 .today-textrow {
   display: flex;

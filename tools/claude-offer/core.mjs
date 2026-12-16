@@ -392,14 +392,80 @@ export function replyText(stats, blocked, max = 20) {
 /**
  * users/{uid}/home/offer の allow（入れてよい教材のキーの並び。勉強ホームの「Claudeの案に入れてよいもの」で一度でも選ぶとできる。
  * ここにない教材は、あとから使い始めたものも入れない）と free（教材でない項目を入れてよいか。false のときだけ入れない）。
- * どちらも決めていなければ null（今までどおり、使ったことのある教材を全部）
+ * texts は登録した教材、yr は年度の範囲（2026-12-16〜）。
+ * どれも決めていなければ null（今までどおり、使ったことのある教材を全部）
  */
 export function readPick(offer) {
   if (!offer || typeof offer !== 'object') return null;
   const allow = Array.isArray(offer.allow) ? new Set(offer.allow.filter((s) => typeof s === 'string' && s)) : null;
   const free = offer.free !== false;
   const texts = readTexts(offer.texts);
-  return allow || !free || texts.length ? { allow, free, texts } : null;
+  const yr = readYears(offer.yr);
+  return allow || !free || texts.length || yr.length ? { allow, free, texts, yr } : null;
+}
+
+/**
+ * 年度の範囲（2026-12-16、本人の希望「範囲指定もできるようにしたい年度だとか」）：[{ k: 範囲のキー, a: から, b: まで }]。
+ * k は共テが「共テ 物理」（科目）、過去問セットが「東大 物理」（大学と科目）。範囲のない科目は全部の年度
+ */
+export const YEAR_MAX = 60;
+export function readYears(raw) {
+  const out = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    if (!x || typeof x.k !== 'string') continue;
+    const k = x.k.replace(/\s+/g, ' ').trim().slice(0, 60);
+    const a = Math.round(Number(x.a) || 0);
+    const b = Math.round(Number(x.b) || 0);
+    if (!k || a < 1900 || b > 2100 || a > b || out.some((r) => r.k === k)) continue;
+    out.push({ k, a, b });
+    if (out.length === YEAR_MAX) break;
+  }
+  return out;
+}
+
+/** 文の中の年度（4けたの西暦。なければ null） */
+export function yearOf(t) {
+  const m = String(t).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** 教材のキー（materialKey）の年度の範囲のキー：共テは科目（「共テ 物理」）、過去問セットは大学と科目（km.cells。なければキーそのまま） */
+export function rangeKeys(key, km) {
+  if (!key) return [];
+  if (key.startsWith('共テ ')) return [key.replace(/（[^（）]*）$/, '')];
+  return km?.cells?.get(key) ?? [key];
+}
+
+/** 案の文の年度が、本人が決めた年度の範囲に入っているか（年度のない文・範囲を決めていない科目は入っている） */
+export function pickInRange(pick, key, t, km) {
+  if (!pick || !pick.yr?.length) return true;
+  const y = yearOf(t);
+  if (y === null) return true;
+  const ks = rangeKeys(key, km);
+  if (!ks.length) return true;
+  return ks.some((k) => {
+    const r = pick.yr.find((x) => x.k === k);
+    return !r || (y >= r.a && y <= r.b);
+  });
+}
+
+/**
+ * 過去問セットの名前（年度なし。materialKey と同じ）→ 大学と科目（「東大 物理」）。users/{uid}/kakoset の各文書の name と cond（u 大学の並び・s 科目）から。
+ * 大学が複数のセットは「セット 大学」（名前に大学が入っていればセットの名前のまま）を、その大学に。勉強ホームの kakoCells と同じ付け方（あちらは問題の大学から数える）
+ */
+export function kakoCells(sets) {
+  const m = new Map();
+  const put = (name, cell) => {
+    const cur = m.get(name) ?? [];
+    if (!cur.includes(cell)) m.set(name, [...cur, cell]);
+  };
+  for (const st of Array.isArray(sets) ? sets : []) {
+    if (!st || typeof st.name !== 'string' || !st.cond || typeof st.cond.s !== 'string') continue;
+    const base = normT(setBase(st.name));
+    const us = (Array.isArray(st.cond.u) ? st.cond.u : []).filter((u) => typeof u === 'string' && u);
+    for (const u of us) put(us.length > 1 && !base.includes(u) ? `${base} ${u}` : base, `${u} ${st.cond.s}`);
+  }
+  return m;
 }
 
 /** 本人が登録した教材（「その他」の問題集・参考書など。2026-12-16、本人の希望「テキストの名前登録してその内容メモして後でAIが決める時に参照できるように」）の数と長さ */
@@ -435,7 +501,7 @@ const kyTag = (g, unit) => (g === 't' ? '通し' : g === 'r' ? '解き直し' : 
  * 案の文から教材のキーを決めるための材料。decks は暗記カードの行の名前（一度も解いていないものも）、bases は過去問セットの名前（後ろの年度を落としたもの）、
  * ksum は共通テスト側のまとめ（候補の名前 → 科目と解き方を cat から引く。cat にない古いまとめは offerKey）
  */
-export function pickKeys({ decks = [], bases = [], ksum = null, texts = [] }) {
+export function pickKeys({ decks = [], bases = [], ksum = null, texts = [], cells = new Map() }) {
   const byK = new Map();
   const cat = Array.isArray(ksum?.cat) ? ksum.cat : [];
   for (const c of cat) {
@@ -450,7 +516,7 @@ export function pickKeys({ decks = [], bases = [], ksum = null, texts = [] }) {
   };
   for (const c of cat) for (const x of Array.isArray(c?.ex) ? c.ex : []) if (x) put(x.l, x.k);
   for (const it of Array.isArray(ksum?.items) ? ksum.items : []) if (it) put(it.l, it.k);
-  return { decks: new Set(decks.map(normT)), bases: [...new Set(bases.map(normT))].filter(Boolean), ky, names: [...new Set([...texts.map(normT), ...APP_NAMES])].filter(Boolean) };
+  return { decks: new Set(decks.map(normT)), bases: [...new Set(bases.map(normT))].filter(Boolean), ky, names: [...new Set([...texts.map(normT), ...APP_NAMES])].filter(Boolean), cells };
 }
 
 /**
@@ -497,7 +563,17 @@ export function pickAllows(pick, key, bases = []) {
 export function pickMaterials(m, pick, km, { never = [], allBases = [], ksum = null } = {}) {
   if (!pick) return m;
   const texts = pickTexts(pick);
-  if (!pick.allow) return { ...m, texts };
+  if (!pick.allow) {
+    if (!pick.yr?.length) return { ...m, texts };
+    // 年度の範囲だけ決めた人：範囲の外の共テの候補を外し、範囲の中の回から始める
+    const starters = starterKy(ksum, pick);
+    return {
+      ...m,
+      kyCands: [...m.kyCands.filter((l) => pickInRange(pick, materialKey(l, km), l, km)), ...starters.map((x) => x.l).filter((l) => !m.kyCands.includes(l))],
+      kyStart: starters,
+      texts,
+    };
+  }
   const allow = [...pick.allow];
   const ok = (key) => pickAllows(pick, key, km.bases);
   const usedDecks = new Set(m.decks.map((d) => d.label));
@@ -518,7 +594,7 @@ export function pickMaterials(m, pick, km, { never = [], allBases = [], ksum = n
     ],
     machigai: m.machigai && ok('まちがいカード') ? m.machigai : null,
     ky: [...m.ky.filter((k) => kyOk(k.n)), ...freshKy],
-    kyCands: [...m.kyCands.filter((l) => ok(materialKey(l, km))), ...starters.map((x) => x.l).filter((l) => !m.kyCands.includes(l))],
+    kyCands: [...m.kyCands.filter((l) => ok(materialKey(l, km)) && pickInRange(pick, materialKey(l, km), l, km)), ...starters.map((x) => x.l).filter((l) => !m.kyCands.includes(l))],
     kyStart: starters,
     kyRec: allow.some((a) => a.startsWith('共テ ')) ? m.kyRec : null,
     sets: [
@@ -534,17 +610,25 @@ export function pickMaterials(m, pick, km, { never = [], allBases = [], ksum = n
  * まだ解いていない回のうち、本試のいちばん古い年度（本試がなければいちばん古い回）。返すのは候補と同じ形 { k, l, u, n }
  */
 export function starterKy(ksum, pick) {
-  if (!pick || !pick.allow) return [];
+  if (!pick || (!pick.allow && !pick.yr?.length)) return [];
+  const inYr = (n, y) => {
+    const r = (pick.yr ?? []).find((x) => x.k === `共テ ${n}`);
+    return !r || !(Number(y) > 0) || (Number(y) >= r.a && Number(y) <= r.b);
+  };
+  // 「入れてよいもの」を選んでいない人は、年度の範囲を決めた科目の、使ったことのある解き方だけ
+  const usedKind = (n, g, c) =>
+    (pick.yr ?? []).some((r) => r.k === `共テ ${n}`) && (Array.isArray(c.ex) ? c.ex : []).some((x) => x && (x.g === 't' ? 't' : 'd') === g && (x.w ?? 0) > 0);
   const cands = new Set((Array.isArray(ksum?.items) ? ksum.items : []).filter((it) => it && it.c && typeof it.k === 'string').map((it) => it.k));
   const out = [];
   for (const c of Array.isArray(ksum?.cat) ? ksum.cat : []) {
     if (!c || typeof c.n !== 'string' || !c.n) continue;
     const n = c.n.slice(0, 60);
     for (const g of ['d', 't']) {
-      if (!pick.allow.has(kyPickKey(n, kyTag(g, c.u)))) continue;
+      // 選んだ解き方（選んでいない人は、使ったことのある解き方）
+      if (pick.allow ? !pick.allow.has(kyPickKey(n, kyTag(g, c.u))) : !usedKind(n, g, c)) continue;
       const ex = (Array.isArray(c.ex) ? c.ex : []).filter((x) => x && typeof x.k === 'string' && typeof x.l === 'string' && (x.g === 't' ? 't' : 'd') === g);
-      if (!ex.length || ex.some((x) => cands.has(x.k))) continue;
-      const open = ex.filter((x) => x.w !== 2).sort((a, b) => (Number(a.y) || 0) - (Number(b.y) || 0));
+      if (!ex.length || ex.some((x) => cands.has(x.k) && inYr(n, x.y))) continue;
+      const open = ex.filter((x) => x.w !== 2 && inYr(n, x.y)).sort((a, b) => (Number(a.y) || 0) - (Number(b.y) || 0));
       const pickEx = open.find((x) => String(x.e ?? x.l).includes('本試')) ?? open[0];
       if (pickEx) out.push({ k: pickEx.k, l: normT(pickEx.l).slice(0, 60), u: g === 't' || c.u === '大問' ? '大問' : '問', n: Math.max(0, Math.round(Number(pickEx.n) || 0)) });
     }
@@ -566,6 +650,10 @@ export function pickText(pick) {
         : '- 共通テストの回と解き直しは入れない（kyotsu は空にする）。',
     );
   }
+  if (pick.yr?.length)
+    out.push(
+      `- 年度の範囲（この外の年度の回・問題は入れない。ほかの科目は全部の年度）：${pick.yr.map((r) => `${r.k.replace(/^共テ /, '共テの')} ${r.a}〜${r.b}年度`).join('、')}`,
+    );
   if (pickTexts(pick).length) out.push('- 「本人が登録した教材」は、名前を文の頭にそのまま書き、メモ（進み方・範囲）に合わせて今日やる範囲を書く（例：「青チャート 数学IA 例題51〜60」）。');
   out.push(pick.free ? '- 教材でない項目（長期の目標から考えた項目など）は入れてよい。' : '- 教材でない項目（長期の目標から考えた項目・自由な文の項目）は入れない。items は入れてよい教材だけにする。');
   return out.join('\n');
@@ -576,8 +664,11 @@ export function pickText(pick) {
  * 今日やることと前の日までの記録の行は残す（本人が入れたもの・やったことなので）
  */
 export function dropDenied(text, pick, km) {
-  if (!pick || !pick.allow) return text;
-  const ok = (t) => pickAllows(pick, materialKey(t, km) ?? normT(t), km.bases);
+  if (!pick || (!pick.allow && !pick.yr?.length)) return text;
+  const ok = (t) => {
+    const k = materialKey(t, km) ?? normT(t);
+    return pickAllows(pick, k, km.bases) && pickInRange(pick, k, t, km);
+  };
   const out = [];
   let sec = '';
   for (const line of text.split('\n')) {

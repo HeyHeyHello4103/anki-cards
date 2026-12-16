@@ -62,6 +62,11 @@ import {
   CARD_SOURCES,
   deckLabel,
   kakoPickNames,
+  kakoCells,
+  kakoYearOk,
+  nijiTable,
+  pickInRange,
+  setYears,
   NO_PICK,
   pickKeys,
   pickKeyOf,
@@ -76,6 +81,7 @@ import {
   TEXT_NAME_MAX,
   TEXT_MEMO_MAX,
   type OfferPick,
+  type PickYear,
   type CardReport,
   type CardRow,
   type CardSource,
@@ -150,6 +156,72 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
 }
 
 /** 「Claudeの案に入れてよいもの」の1つ。✓ の付いたものだけが案に出る（押すと切り替わる） */
+/** 「Claudeの案に入れてよいもの」の見出し（押すと開け閉め。「今日やること」と同じしるし）。count は ✓ の数 */
+function PickGroup({ title, count, open, onToggle, children }: { title: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div className="today-deckgroup">
+      <button type="button" className="today-fold today-pickfold" aria-expanded={open} onClick={onToggle}>
+        <span className={'today-chev' + (open ? '' : ' is-closed')} aria-hidden="true">
+          ▽
+        </span>
+        <span className="today-kytag">{title}</span>
+        <span className="today-count">✓ {count}</span>
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+/** 表のます（✓ の箱） */
+function PickBox({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={'today-pickbox' + (on ? ' on' : '')} aria-pressed={on} aria-label={label} title={title} onClick={onClick}>
+      {on ? '✓' : ''}
+    </button>
+  );
+}
+
+/** ✓ を付けた科目の年度の範囲（年度が2つ以上あるものだけ）。範囲のない科目は全部の年度 */
+function PickYears({ rows, yr, onChange }: { rows: { k: string; label: string; years: number[] }[]; yr: PickYear[]; onChange: (k: string, a: number, b: number, years: number[]) => void }) {
+  const list = rows.filter((r) => r.years.length > 1);
+  if (!list.length) return null;
+  return (
+    <div className="today-pickyears">
+      <span className="today-pickyears-head">年度</span>
+      {list.map((r) => {
+        const lo = r.years[0];
+        const hi = r.years[r.years.length - 1];
+        const cur = yr.find((x) => x.k === r.k);
+        const a = cur ? Math.max(lo, cur.a) : lo;
+        const b = cur ? Math.min(hi, cur.b) : hi;
+        return (
+          <div key={r.k} className="today-yrow">
+            <span className="today-yname">{r.label}</span>
+            <select value={a} aria-label={`${r.label}の年度（から）`} onChange={(e) => onChange(r.k, Number(e.target.value), Math.max(b, Number(e.target.value)), r.years)}>
+              {r.years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            <span className="today-ytilde">〜</span>
+            <select value={b} aria-label={`${r.label}の年度（まで）`} onChange={(e) => onChange(r.k, Math.min(a, Number(e.target.value)), Number(e.target.value), r.years)}>
+              {r.years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 共通テストの表の列（解き方）。設問別と大問別は科目によってどちらか */
+const KY_COLS = [['設問別', '大問別'], ['通し'], ['解き直し']];
+
 function PickPill({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" className={'today-pill today-pickpill' + (on ? ' on' : '')} aria-pressed={on} title={title} onClick={onClick}>
@@ -234,9 +306,10 @@ export function TodayList({ uid }: { uid: string }) {
   const [allowCfg, setAllowCfg] = useState<OfferPick>(NO_PICK);
   /** 「入れてよいもの」を開いたときに、その場所まで送る */
   const [pickFocus, setPickFocus] = useState(false);
-  /** 共通テストの「＋ 科目を追加」を開いているか */
   /** その他の教材の登録・直す欄（edit は直している教材の名前。null は新しく登録） */
   const [textForm, setTextForm] = useState<{ edit: string | null; n: string; m: string } | null>(null);
+  // 「Claudeの案に入れてよいもの」の見出しごとの開け閉め（本人の希望・2026-12-16「共通テストだとかもこう閉じる」）。開いている見出し
+  const [pickOpen, setPickOpen] = useState<string[]>([]);
   /** 読み終えたもの（「入れてよいもの」を初めて選ぶとき、並べるものがそろってから選べるように） */
   const [loaded, setLoaded] = useState<Record<string, true>>({});
   const mark = (k: string) => setLoaded((o) => (o[k] ? o : { ...o, [k]: true }));
@@ -389,14 +462,21 @@ export function TodayList({ uid }: { uid: string }) {
   // 朝の案：追加すると今日の項目になる。過去問セットの年度の名前と同じなら、その年度（自動で済みが付く）
   const offerAll = offerLeft(offer, day, list.off);
   // 「Claudeの案に入れてよいもの」に選んでいない教材の案は出さない（選んだのが案の届いた後でも、その場で外す。外した案は○×に数えない。2026-12-15）
-  const pickSet = allowCfg.allow !== null || !allowCfg.free;
+  // 年度の範囲（2026-12-16）の外の年度の案も出さない
+  const pickSet = allowCfg.allow !== null || !allowCfg.free || allowCfg.yr.length > 0;
+  const kakoNames = byId ? kakoPickNames(sets, byId) : [];
   const km = pickKeys({
     decks: CARD_SOURCES.flatMap(({ src, short }) => Object.values(reports[src]?.decks ?? {}).map((d) => deckLabel(src, short, d.n))),
     bases: setBases(sets),
     sum: kyotsu,
     texts: allowCfg.texts.map((t) => t.n),
+    cells: kakoCells(kakoNames),
   });
-  const offerItems = pickSet ? offerAll.filter((t) => pickAllows(allowCfg, pickKeyOf(t, km), km.bases)) : offerAll;
+  const pickOk = (t: string) => {
+    const k = pickKeyOf(t, km);
+    return pickAllows(allowCfg, k, km.bases) && pickInRange(allowCfg, k, t, km);
+  };
+  const offerItems = pickSet ? offerAll.filter(pickOk) : offerAll;
   const offerHidden = offerAll.length - offerItems.length;
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
@@ -460,7 +540,7 @@ export function TodayList({ uid }: { uid: string }) {
         .map((d) => ({ group: app, label: deckLabel(src, short, d.n), used: d.last > 0 })),
     ),
     machigai: mdoc && (machigaiUse || Object.keys(mdoc.cards).length > 0) ? { used: !!machigaiUse } : null,
-    niji: byId ? kakoPickNames(sets, byId) : [],
+    niji: kakoNames,
   });
   const usedKeys = usedPickKeys(choices, allowCfg.texts);
   const keepPick = (next: Partial<OfferPick>) =>
@@ -469,7 +549,9 @@ export function TodayList({ uid }: { uid: string }) {
       (e) => setError(errText(e)),
     );
   const flipPick = (key: string) => keepPick({ allow: togglePick(allowCfg, usedKeys, key) });
-  const putSubj = (keys: string[], on: boolean) => keepPick({ allow: setPickKeys(allowCfg, usedKeys, keys, on) });
+  const putKeys = (keys: string[], on: boolean) => keepPick({ allow: setPickKeys(allowCfg, usedKeys, keys, on) });
+  const putYears = (k: string, a: number, b: number, years: number[]) => keepPick({ yr: setYears(allowCfg, k, a, b, years) });
+  const flipGroup = (g: string) => setPickOpen((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
   const flipFree = () => keepPick({ free: !allowCfg.free });
   // 登録した教材：名前とメモ。登録したものは ✓ を付けて入れる（名前を変えたら ✓ も移す）
   const putText = (old: string | null, n: string, m: string) => {
@@ -487,6 +569,8 @@ export function TodayList({ uid }: { uid: string }) {
     );
   const isAllowed = (key: string) => pickIsOn(allowCfg, usedKeys, key);
   const kyAdded = choices.ky.filter((sj) => sj.cells.some((c) => isAllowed(c.key)));
+  const niji = nijiTable(choices.niji);
+  const nijiOn = choices.niji.filter((c) => c.items.some((x) => isAllowed(x.key)));
   const openPick = () => {
     setAdding(true);
     setPickFocus(true);
@@ -714,8 +798,10 @@ export function TodayList({ uid }: { uid: string }) {
           day,
           rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
           // 解いていないセットも、本人が「入れてよいもの」に選んでいれば候補に入れる（2026-12-16）
-          kako: candidates.filter((c) => tried.has(`${c.set}:${c.u}`) || (!!allowCfg.allow && pickAllows(allowCfg, c.label.replace(/\s*\d{4}$/, ''), km.bases))).map((c) => c.label),
-          kyotsu: ktCands.map((c) => c.l),
+          kako: (allowCfg.yr.length && byId ? kakoCandidates(sets, byId, list.items, kakoYearOk(allowCfg, km, byId)) : candidates)
+            .filter((c) => tried.has(`${c.set}:${c.u}`) || (!!allowCfg.allow && pickAllows(allowCfg, c.label.replace(/\s*\d{4}$/, ''), km.bases)))
+            .map((c) => c.label),
+          kyotsu: ktCands.filter((c) => pickInRange(allowCfg, pickKeyOf(c.l, km), c.l, km)).map((c) => c.l),
           overview: byId ? kakoOverview(sets, byId) : [],
           goal,
           history: historyLines(history),
@@ -1266,54 +1352,80 @@ export function TodayList({ uid }: { uid: string }) {
                 <span className="today-hint">読み込み中…</span>
               ) : (
                 <>
-                  <div className="today-deckgroup">
-                    <span className="today-kytag">共通テスト</span>
+                  <PickGroup title="共通テスト" count={kyAdded.length} open={pickOpen.includes('ky')} onToggle={() => flipGroup('ky')}>
                     {!choices.ky.length ? (
                       <span className="today-hint">共通テスト過去問演習を一度開くと選べます。</span>
                     ) : (
-                      <div className="today-chips">
-                        {choices.ky.map((sj) => (
-                          <PickPill key={sj.s} label={sj.n} on={kyAdded.includes(sj)} onClick={() => putSubj(sj.cells.map((c) => c.key), !kyAdded.includes(sj))} />
-                        ))}
-                      </div>
+                      <>
+                        <table className="today-picktable">
+                          <thead>
+                            <tr>
+                              <th scope="col" aria-label="科目" />
+                              <th scope="col">
+                                設問別
+                                <br />
+                                大問別
+                              </th>
+                              <th scope="col">通し</th>
+                              <th scope="col">解き直し</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {choices.ky.map((sj) => (
+                              <tr key={sj.s} className={kyAdded.includes(sj) ? 'on' : undefined}>
+                                <th scope="row">{sj.n}</th>
+                                {KY_COLS.map((col) => {
+                                  const c = sj.cells.find((x) => col.includes(x.label));
+                                  return <td key={col[0]}>{c ? <PickBox label={`${sj.n} ${c.label}`} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} /> : '－'}</td>;
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        <PickYears rows={kyAdded.map((sj) => ({ k: `共テ ${sj.n}`, label: sj.n, years: sj.years }))} yr={allowCfg.yr} onChange={putYears} />
+                      </>
                     )}
-                    {kyAdded.length > 0 && (
-                      <div className="today-pickkinds">
-                        {kyAdded.map((sj) => (
-                          <div key={sj.s} className="today-pickrow">
-                            <span className="today-pickname">{sj.n}</span>
-                            <span className="today-chips">
-                              {sj.cells.map((c) => (
-                                <PickPill key={c.key} label={c.label} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} />
-                              ))}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  </PickGroup>
                   {choices.niji.length > 0 && (
-                    <div className="today-deckgroup">
-                      <span className="today-kytag">二次試験（過去問セット）</span>
-                      <div className="today-chips">
-                        {choices.niji.map((x) => (
-                          <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
-                        ))}
-                      </div>
-                    </div>
+                    <PickGroup title="二次試験（過去問セット）" count={nijiOn.length} open={pickOpen.includes('niji')} onToggle={() => flipGroup('niji')}>
+                      <table className="today-picktable">
+                        <thead>
+                          <tr>
+                            <th scope="col" aria-label="大学" />
+                            {niji.subjs.map((sb) => (
+                              <th key={sb} scope="col">
+                                {sb}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {niji.univs.map((u) => (
+                            <tr key={u} className={nijiOn.some((c) => c.u === u) ? 'on' : undefined}>
+                              <th scope="row">{u}</th>
+                              {niji.subjs.map((sb) => {
+                                const c = choices.niji.find((x) => x.u === u && x.s === sb);
+                                const keys = c ? c.items.map((x) => x.key) : [];
+                                const on = keys.some(isAllowed);
+                                return <td key={sb}>{c ? <PickBox label={`${u} ${sb}`} title={keys.join('・')} on={on} onClick={() => putKeys(keys, !on)} /> : '－'}</td>;
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <PickYears rows={nijiOn.map((c) => ({ k: `${c.u} ${c.s}`, label: `${c.u} ${c.s}`, years: c.years }))} yr={allowCfg.yr} onChange={putYears} />
+                    </PickGroup>
                   )}
                   {choices.cards.map((g) => (
-                    <div key={g.group} className="today-deckgroup">
-                      <span className="today-kytag">{g.group}</span>
+                    <PickGroup key={g.group} title={g.group} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
                       <div className="today-chips">
                         {g.items.map((x) => (
                           <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
                         ))}
                       </div>
-                    </div>
+                    </PickGroup>
                   ))}
-                  <div className="today-deckgroup">
-                    <span className="today-kytag">その他（問題集・参考書など）</span>
+                  <PickGroup title="その他（問題集・参考書など）" count={allowCfg.texts.filter((t) => isAllowed(t.n)).length} open={pickOpen.includes('texts')} onToggle={() => flipGroup('texts')}>
                     {allowCfg.texts.map((t) =>
                       textForm?.edit === t.n ? null : (
                         <div key={t.n} className="today-textrow">
@@ -1354,9 +1466,9 @@ export function TodayList({ uid }: { uid: string }) {
                         </button>
                       )
                     )}
-                    <div className="today-chips">
-                      <PickPill label="教材でない項目（目標から考えたもの）" on={allowCfg.free} onClick={flipFree} />
-                    </div>
+                  </PickGroup>
+                  <div className="today-chips">
+                    <PickPill label="教材でない項目（目標から考えたもの）" on={allowCfg.free} onClick={flipFree} />
                   </div>
                   {pickSet && (
                     <button type="button" className="btn small today-make" onClick={pickBack}>

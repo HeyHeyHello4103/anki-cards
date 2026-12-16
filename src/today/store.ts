@@ -59,14 +59,20 @@ export function watchOfferCode(uid: string, cb: (code: string | null, auto: bool
 export function savePick(uid: string, pick: OfferPick): Promise<void> {
   return setDoc(
     codeRef(uid),
-    { allow: pick.allow ?? deleteField(), free: pick.free ? deleteField() : false, texts: pick.texts.length ? pick.texts : deleteField(), pickAt: Date.now() },
+    {
+      allow: pick.allow ?? deleteField(),
+      free: pick.free ? deleteField() : false,
+      texts: pick.texts.length ? pick.texts : deleteField(),
+      yr: pick.yr.length ? pick.yr : deleteField(),
+      pickAt: Date.now(),
+    },
     { merge: true },
   );
 }
 
-/** 初めに戻す（選んだものを消し、使ったことのある教材を全部入れる今までの形に。登録した教材はそのまま） */
+/** 初めに戻す（選んだものと年度の範囲を消し、使ったことのある教材を全部入れる今までの形に。登録した教材はそのまま） */
 export function resetPick(uid: string): Promise<void> {
-  return setDoc(codeRef(uid), { allow: deleteField(), free: deleteField(), pickAt: Date.now() }, { merge: true });
+  return setDoc(codeRef(uid), { allow: deleteField(), free: deleteField(), yr: deleteField(), pickAt: Date.now() }, { merge: true });
 }
 
 /** 合言葉を作る（「毎朝自動で受け取る」などほかの値はそのまま） */

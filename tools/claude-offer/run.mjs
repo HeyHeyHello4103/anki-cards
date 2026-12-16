@@ -38,6 +38,8 @@ import {
   hasMaterial,
   kyActivity,
   setBase,
+  kakoCells,
+  pickInRange,
   kyFocus,
   lastActive,
   leftPercent,
@@ -202,9 +204,21 @@ async function main() {
     // 2026-12-16〜 まだ使っていない教材も、本人が選んだものは入れる（「今使ってない教材も入れていいよ」）。登録した教材（texts）とそのメモも渡す
     const pick = readPick(offer);
     const allBases = sets.map((d) => (typeof d.data?.name === 'string' ? setBase(d.data.name) : '')).filter(Boolean);
-    const km = pickKeys({ decks: [...used0.decks.map((d) => d.label), ...used0.never], bases: allBases, ksum, texts: (pick?.texts ?? []).map((x) => x.n) });
+    // 年度の範囲（2026-12-16〜）のため、過去問セットの名前 → 大学と科目
+    const km = pickKeys({
+      decks: [...used0.decks.map((d) => d.label), ...used0.never],
+      bases: allBases,
+      ksum,
+      texts: (pick?.texts ?? []).map((x) => x.n),
+      cells: kakoCells(sets.map((d) => d.data)),
+    });
     const mat = pickMaterials(used0, pick, km, { never: used0.never, allBases, ksum });
-    const deny = pick ? (t) => !pickAllows(pick, materialKey(t, km), km.bases) : null;
+    const deny = pick
+      ? (t) => {
+          const k = materialKey(t, km);
+          return !pickAllows(pick, k, km.bases) || !pickInRange(pick, k, t, km);
+        }
+      : null;
     const block = [...blocked.stop, ...blocked.rest];
     const raw = digestText(digest);
     let text = raw ? dropDenied(dropUntriedKako(raw, mat.sets.map((x) => x.base), block), pick, km) : '';
