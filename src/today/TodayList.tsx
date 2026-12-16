@@ -235,7 +235,6 @@ export function TodayList({ uid }: { uid: string }) {
   /** 「入れてよいもの」を開いたときに、その場所まで送る */
   const [pickFocus, setPickFocus] = useState(false);
   /** 共通テストの「＋ 科目を追加」を開いているか */
-  const [kyAddOpen, setKyAddOpen] = useState(false);
   /** その他の教材の登録・直す欄（edit は直している教材の名前。null は新しく登録） */
   const [textForm, setTextForm] = useState<{ edit: string | null; n: string; m: string } | null>(null);
   /** 読み終えたもの（「入れてよいもの」を初めて選ぶとき、並べるものがそろってから選べるように） */
@@ -488,7 +487,6 @@ export function TodayList({ uid }: { uid: string }) {
     );
   const isAllowed = (key: string) => pickIsOn(allowCfg, usedKeys, key);
   const kyAdded = choices.ky.filter((sj) => sj.cells.some((c) => isAllowed(c.key)));
-  const kyRest = choices.ky.filter((sj) => !kyAdded.includes(sj));
   const openPick = () => {
     setAdding(true);
     setPickFocus(true);
@@ -1270,37 +1268,29 @@ export function TodayList({ uid }: { uid: string }) {
                 <>
                   <div className="today-deckgroup">
                     <span className="today-kytag">共通テスト</span>
-                    {kyAdded.map((sj) => (
-                      <div key={sj.s} className="today-pickrow">
-                        <span className="today-pickname">{sj.n}</span>
-                        <span className="today-chips">
-                          {sj.cells.map((c) => (
-                            <PickPill key={c.key} label={c.label} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} />
-                          ))}
-                        </span>
-                        <button type="button" className="today-x" aria-label={`${sj.n}を外す`} title="外す" onClick={() => putSubj(sj.cells.map((c) => c.key), false)}>
-                          ×
-                        </button>
-                      </div>
-                    ))}
                     {!choices.ky.length ? (
                       <span className="today-hint">共通テスト過去問演習を一度開くと選べます。</span>
-                    ) : kyRest.length > 0 && !kyAddOpen ? (
-                      <button type="button" className="btn small today-make" onClick={() => setKyAddOpen(true)}>
-                        ＋ 科目を追加
-                      </button>
-                    ) : kyRest.length > 0 ? (
+                    ) : (
                       <div className="today-chips">
-                        {kyRest.map((sj) => (
-                          <button key={sj.s} type="button" className="today-chip" onClick={() => putSubj(sj.cells.map((c) => c.key), true)}>
-                            <span className="today-chip-plus" aria-hidden="true">
-                              ＋
-                            </span>
-                            {sj.n}
-                          </button>
+                        {choices.ky.map((sj) => (
+                          <PickPill key={sj.s} label={sj.n} on={kyAdded.includes(sj)} onClick={() => putSubj(sj.cells.map((c) => c.key), !kyAdded.includes(sj))} />
                         ))}
                       </div>
-                    ) : null}
+                    )}
+                    {kyAdded.length > 0 && (
+                      <div className="today-pickkinds">
+                        {kyAdded.map((sj) => (
+                          <div key={sj.s} className="today-pickrow">
+                            <span className="today-pickname">{sj.n}</span>
+                            <span className="today-chips">
+                              {sj.cells.map((c) => (
+                                <PickPill key={c.key} label={c.label} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} />
+                              ))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   {choices.niji.length > 0 && (
                     <div className="today-deckgroup">

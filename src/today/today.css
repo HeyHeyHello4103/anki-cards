@@ -667,11 +667,22 @@ button.today-mark {
   color: var(--text-3);
   background: var(--surface-2);
 }
-.today-pickrow > .today-x,
 .today-textrow > .today-x {
   flex: none;
   width: 28px;
   margin-left: auto;
+}
+/* 選んだ共テの科目ごとの解き方（科目の ✓ の下に出す） */
+.today-pickkinds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.today-pickkinds .today-pickpill:not(.on) {
+  background: var(--surface);
 }
 .today-textrow {
   display: flex;
