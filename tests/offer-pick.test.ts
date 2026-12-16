@@ -10,6 +10,7 @@ import {
   nijiTable,
   pickInRange,
   readYears,
+  GOAL_HEAD,
   setYears,
   yearOf,
   pickOn,
@@ -451,5 +452,12 @@ describe('年度の範囲（2026-12-16「範囲指定もできるようにした
     const p = core.readPick({ allow: ['共テ 物理（設問別）'], yr: [{ k: '共テ 物理', a: 2021, b: 2025 }] });
     expect(core.starterKy(KSUM, p).map((x: { k: string }) => x.k)).toEqual(['d:p2021h']);
     expect(core.starterKy(KSUM, core.readPick({ allow: ['共テ 物理（設問別）'] }))).toEqual([]);
+  });
+});
+
+describe('AI案の要望（2026-12-16）', () => {
+  it('要約の要望の見出しは勉強ホームと毎朝の案作りで同じ', () => {
+    expect(GOAL_HEAD).toBe(core.GOAL_HEAD);
+    expect(core.fallbackDigest({ today: '2026-12-16', goal: '数学は多めに' })).toContain(GOAL_HEAD + '\n\n数学は多めに');
   });
 });

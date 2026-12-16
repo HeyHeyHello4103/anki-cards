@@ -290,6 +290,8 @@ export function TodayList({ uid }: { uid: string }) {
   const [mdoc, setMdoc] = useState<MDoc | null>(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  // 「＋ AI案の要望」：長期の目標・平日休日・Claudeの案の決まり（本人の希望・2026-12-16「＋追加の横に一個、＋AI案の要望って書いてつけてそっちに目標だとかかけるようにして」）
+  const [wish, setWish] = useState(false);
   // 「＋ 追加」：共通テスト・二次試験・その他に分けて、科目から選ぶ（本人の希望・2026-12-11）
   const [addTab, setAddTab] = useState<'ky' | 'niji' | 'other'>('ky');
   const [kySel, setKySel] = useState<string | null>(null);
@@ -572,14 +574,14 @@ export function TodayList({ uid }: { uid: string }) {
   const niji = nijiTable(choices.niji);
   const nijiOn = choices.niji.filter((c) => c.items.some((x) => isAllowed(x.key)));
   const openPick = () => {
-    setAdding(true);
+    setWish(true);
     setPickFocus(true);
   };
   useEffect(() => {
-    if (!adding || !pickFocus) return;
+    if (!wish || !pickFocus) return;
     document.getElementById('today-pick')?.scrollIntoView({ block: 'start' });
     setPickFocus(false);
-  }, [adding, pickFocus]);
+  }, [wish, pickFocus]);
   const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
@@ -921,9 +923,14 @@ export function TodayList({ uid }: { uid: string }) {
         )}
         <span className="spacer" />
         {open && (
-          <button type="button" className="btn small" onClick={() => setAdding(true)}>
-            ＋ 追加
-          </button>
+          <span className="today-head-acts">
+            <button type="button" className="btn small" onClick={() => setAdding(true)}>
+              ＋ 追加
+            </button>
+            <button type="button" className="btn small" onClick={() => setWish(true)}>
+              ＋ AI案の要望
+            </button>
+          </span>
         )}
       </div>
       {error && <div className="notice error">今日やることを保存できませんでした：{error}</div>}
@@ -1254,6 +1261,19 @@ export function TodayList({ uid }: { uid: string }) {
                 </form>
               </>
             )}
+            <button type="button" className="btn block" onClick={() => setAdding(false)}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+      {wish && (
+        <div className="portal-sheet-bg" onClick={() => setWish(false)}>
+          <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="AI案の要望" onClick={(e) => e.stopPropagation()}>
+            <div className="today-sheet-head">
+              <b className="portal-sheet-title">AI案の要望</b>
+              <span className="today-hint">毎朝の Claude の案は、ここに書いたことに合わせて作られます。</span>
+            </div>
             <form
               className="today-part"
               onSubmit={(e) => {
@@ -1268,7 +1288,7 @@ export function TodayList({ uid }: { uid: string }) {
               }}
             >
               <label className="today-part-title" htmlFor="today-goal">
-                長期の目標
+                要望
               </label>
               <textarea
                 id="today-goal"
@@ -1280,7 +1300,7 @@ export function TodayList({ uid }: { uid: string }) {
                   setGoalText(e.target.value);
                   setGoalSaved(false);
                 }}
-                placeholder="例：化学の有機を12月末までに仕上げたい。英作文は毎日1題。"
+                placeholder="例：化学の有機を12月末までに仕上げたい。英作文は毎日1題。数学は多めに。"
               />
               <div className="today-goal-acts">
                 <button type="submit" className="btn" disabled={goal === undefined || goalText.trim() === (goal ?? '').trim()}>
@@ -1288,63 +1308,6 @@ export function TodayList({ uid }: { uid: string }) {
                 </button>
               </div>
             </form>
-            <div className="today-part" role="group" aria-label="平日・休日">
-              <span className="today-part-title">平日・休日</span>
-              {week.map((d, i) => {
-                const k = dayKind(d, kinds ?? {});
-                return (
-                  <div key={d} className="today-kind">
-                    <span>{i === 0 ? '今日' : shortDay(d)}</span>
-                    <span className="today-seg">
-                      {(['w', 'h'] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          className={k === v ? 'on' : ''}
-                          aria-pressed={k === v}
-                          disabled={kinds === undefined}
-                          onClick={() =>
-                            k !== v &&
-                            saveKinds(uid, setKind(kinds ?? {}, d, v, day)).then(
-                              () => setError(''),
-                              (err) => setError(errText(err)),
-                            )
-                          }
-                        >
-                          {KIND_NAME[v]}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            {list.off.fix && offer && offer.day === day && (
-              <div className="today-part">
-                <span className="today-part-title">Claudeの案を選び直す</span>
-                <div>
-                  <button type="button" className="btn small" onClick={reopenOffer}>
-                    今日の案をもう一度出す
-                  </button>
-                </div>
-                <span className="today-hint">今日はもう決めてあります。押すと今日届いている案がリストの上に出て、○×で選び直せます。入れてある項目は消えません。</span>
-              </div>
-            )}
-            <div className="today-part">
-              <span className="today-part-title">毎朝自動でClaudeの案を受け取る</span>
-              <label className="today-auto">
-                <input
-                  type="checkbox"
-                  checked={auto}
-                  disabled={code === undefined}
-                  onChange={(e) => toggleAuto(e.currentTarget.checked)}
-                />
-                <span>{auto ? 'オン' : 'オフ'}</span>
-              </label>
-              <span className="today-hint">
-                初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・長期の目標・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
-              </span>
-            </div>
             <div className="today-part" id="today-pick" role="group" aria-label="Claudeの案に入れてよいもの">
               <span className="today-part-title">Claudeの案に入れてよいもの</span>
               <span className="today-hint">✓ のものだけ毎朝の案に出ます。</span>
@@ -1478,6 +1441,63 @@ export function TodayList({ uid }: { uid: string }) {
                 </>
               )}
             </div>
+            <div className="today-part" role="group" aria-label="平日・休日">
+              <span className="today-part-title">平日・休日</span>
+              {week.map((d, i) => {
+                const k = dayKind(d, kinds ?? {});
+                return (
+                  <div key={d} className="today-kind">
+                    <span>{i === 0 ? '今日' : shortDay(d)}</span>
+                    <span className="today-seg">
+                      {(['w', 'h'] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={k === v ? 'on' : ''}
+                          aria-pressed={k === v}
+                          disabled={kinds === undefined}
+                          onClick={() =>
+                            k !== v &&
+                            saveKinds(uid, setKind(kinds ?? {}, d, v, day)).then(
+                              () => setError(''),
+                              (err) => setError(errText(err)),
+                            )
+                          }
+                        >
+                          {KIND_NAME[v]}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {list.off.fix && offer && offer.day === day && (
+              <div className="today-part">
+                <span className="today-part-title">Claudeの案を選び直す</span>
+                <div>
+                  <button type="button" className="btn small" onClick={reopenOffer}>
+                    今日の案をもう一度出す
+                  </button>
+                </div>
+                <span className="today-hint">今日はもう決めてあります。押すと今日届いている案がリストの上に出て、○×で選び直せます。入れてある項目は消えません。</span>
+              </div>
+            )}
+            <div className="today-part">
+              <span className="today-part-title">毎朝自動でClaudeの案を受け取る</span>
+              <label className="today-auto">
+                <input
+                  type="checkbox"
+                  checked={auto}
+                  disabled={code === undefined}
+                  onChange={(e) => toggleAuto(e.currentTarget.checked)}
+                />
+                <span>{auto ? 'オン' : 'オフ'}</span>
+              </label>
+              <span className="today-hint">
+                初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・要望・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
+              </span>
+            </div>
             <div className="today-part">
               <span className="today-part-title">Claudeの案の宛先</span>
               <span className="today-hint">毎朝の Claude にこの宛先を伝えると、その日の案がリストの上に届きます。</span>
@@ -1496,7 +1516,7 @@ export function TodayList({ uid }: { uid: string }) {
                 </button>
               )}
             </div>
-            <button type="button" className="btn block" onClick={() => setAdding(false)}>
+            <button type="button" className="btn block" onClick={() => setWish(false)}>
               閉じる
             </button>
           </div>

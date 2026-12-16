@@ -11,7 +11,14 @@
 .today-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+}
+/* 「＋ 追加」と「＋ AI案の要望」（2026-12-16） */
+.today-head-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 .today-head h2 {
   margin: 0;

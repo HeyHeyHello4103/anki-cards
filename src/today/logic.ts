@@ -482,7 +482,9 @@ export function matchCardKey(t: string, rows: { key: string; label: string }[]):
   return rows.find((r) => norm(r.label) === want)?.key ?? null;
 }
 
-/** 長期の目標の長さの上限 */
+/** 要約の、本人が書いた要望（長期の目標など）の見出し（毎朝の案作りの fallbackDigest と同じ。2026-12-16「AI案の要望」に） */
+export const GOAL_HEAD = '# 本人が書いた要望（長期の目標・仕上げたいこと・案への希望）';
+/** 要望（長期の目標）の長さの上限 */
 export const GOAL_MAX = 1000;
 
 /* ── 共通テスト過去問演習（別のリポジトリ kyotsu-kakomon。その src/home-sum.js が users/{uid}/kakomon_home/sum に書く） ── */
@@ -768,7 +770,7 @@ export type DigestRow = { label: string; sub: string; done: boolean; mins?: numb
 /** 毎朝の Claude に渡す要約（Markdown）。今日やることの中身と、次の候補、過去問セットの進み具合 */
 export function homeDigest(p: { day: string; rows: DigestRow[]; kako: string[]; kyotsu: string[]; overview: string[]; goal?: string; history?: string[]; kinds?: string[]; decks?: string[] }): string {
   const out: string[] = [];
-  if (p.goal?.trim()) out.push('# 本人が書いた長期の目標・仕上げたいこと', '', p.goal.trim(), '');
+  if (p.goal?.trim()) out.push(GOAL_HEAD, '', p.goal.trim(), '');
   if (p.kinds?.length) out.push('# 平日と休日（その日の案は、目安の合計をこの上限までにする）', '', ...p.kinds, '');
   out.push(`# 勉強ホームの今日やること（学習日 ${p.day}、朝4時区切り）`, '');
   if (p.rows.length) {
