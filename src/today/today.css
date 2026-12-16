@@ -678,7 +678,7 @@ button.today-mark {
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface-2);
 }
 .today-pickkinds .today-pickpill:not(.on) {
