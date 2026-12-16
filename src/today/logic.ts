@@ -226,16 +226,17 @@ export type KakoCandidate = { set: string; u: string; y: number; label: string }
  * その先がなければ、その年度より前でいちばん近い、まだ解いていない年度（新しい年度から戻る人向け）。
  * 「最近解いた年度」を基準にすると、年度をとびとびに解く人で古い年度に戻ってしまうので、いちばん新しい年度を基準にする。
  * 解いた年度がなければ、いちばん最近記録のある年度（途中の年度）。記録がなければいちばん古い年度。
- * 1題だけ試しに解いた年度に引っぱられないように、半分を境にしている。すでにリストに入っている年度は出さない
+ * 1題だけ試しに解いた年度に引っぱられないように、半分を境にしている。すでにリストに入っている年度は出さない。
+ * yearOk があれば、その年度だけから選ぶ（毎朝の案の要約に入れる候補。本人が決めた年度の範囲・2026-12-16）
  */
-export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: Entry[]): KakoCandidate[] {
+export function kakoCandidates(sets: KSet[], byId: Map<string, Item>, entries: Entry[], yearOk?: (set: KSet, u: string, y: number) => boolean): KakoCandidate[] {
   const have = new Set(entries.map((e) => e.id));
   const out: KakoCandidate[] = [];
   for (const set of sets) {
     const rows = gridOf(set, byId).rows;
     for (const u of [...new Set(rows.map((r) => r.u))]) {
       const mine = rows
-        .filter((r) => r.u === u)
+        .filter((r) => r.u === u && (!yearOk || yearOk(set, u, r.y)))
         .map((r) => {
           const ps = r.cells.filter((c): c is Item => !!c);
           const days = ps.flatMap((it) => (set.rec[it.id] ?? []).map((a) => a.d));
@@ -1006,4 +1007,289 @@ export function mergeRows<T>(rows: T[], isKy: (r: T) => boolean, make: (ky: T[])
     }
   }
   return out;
+}
+
+/* ── Claudeの案に入れてよいもの（本人の希望・2026-12-15「一回触っちゃったらいらんやつもやってしまうことになるから、
+   案として入れてもいいよって内容をあらかじめ選択しておく」。2026-12-16「今使ってない教材も入れていいよ。共通テストで一個括って、
+   そんで科目追加していく」「その他のやつもテキストの名前登録してその内容メモして後でAIが決める時に参照できるように」）。docs/TODAY.md・docs/CLAUDE-OFFER.md ──
+   users/{uid}/home/offer の allow（入れてよい教材のキー）・free（教材でない項目を入れてよいか）・texts（本人が登録した教材の名前とメモ）。
+   一度も選んでいないうち（allow なし）は今までどおり、使ったことのある教材（と登録した教材）を全部入れる。
+   一度選ぶと、✓ の付いたものだけ（まだ使っていない教材も選べる）。ここにない教材は、あとから使い始めたものも入れない。
+   キーの付け方は毎朝の案作り（tools/claude-offer/core.mjs の materialKey・kyPickKey）と同じ。 */
+
+/** 本人が登録した教材（問題集・参考書など）：n 名前・m メモ（進み方・範囲など。毎朝の Claude が読む） */
+export type PickText = { n: string; m: string };
+/**
+ * 年度の範囲（本人の希望・2026-12-16「範囲指定もできるようにしたい年度だとか」）：k 範囲のキー（共テは「共テ 物理」、二次は「東大 物理」）・a〜b 年度。
+ * 範囲のない科目は全部の年度
+ */
+export type PickYear = { k: string; a: number; b: number };
+/** allow：入れてよい教材のキー（null は一度も選んでいない＝使ったことのある教材を全部）、free：教材でない項目を入れてよいか、texts：登録した教材、yr：年度の範囲 */
+export type OfferPick = { allow: string[] | null; free: boolean; texts: PickText[]; yr: PickYear[] };
+export const NO_PICK: OfferPick = { allow: null, free: true, texts: [], yr: [] };
+export const YEAR_MAX = 60;
+export const TEXT_MAX = 20;
+export const TEXT_NAME_MAX = 40;
+export const TEXT_MEMO_MAX = 300;
+
+export function readTexts(raw: unknown): PickText[] {
+  const out: PickText[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const n = isObj(x) && typeof x.n === 'string' ? norm(x.n).slice(0, TEXT_NAME_MAX) : '';
+    if (!n || out.some((t) => t.n === n)) continue;
+    out.push({ n, m: isObj(x) && typeof x.m === 'string' ? x.m.trim().slice(0, TEXT_MEMO_MAX) : '' });
+    if (out.length === TEXT_MAX) break;
+  }
+  return out;
+}
+
+export function readYears(raw: unknown): PickYear[] {
+  const out: PickYear[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    if (!isObj(x) || typeof x.k !== 'string') continue;
+    const k = norm(x.k).slice(0, 60);
+    const a = Math.round(num(x.a));
+    const b = Math.round(num(x.b));
+    if (!k || a < 1900 || b > 2100 || a > b || out.some((r) => r.k === k)) continue;
+    out.push({ k, a, b });
+    if (out.length === YEAR_MAX) break;
+  }
+  return out;
+}
+
+/** users/{uid}/home/offer から読む */
+export function readPick(raw: unknown): OfferPick {
+  if (!isObj(raw)) return NO_PICK;
+  const allow = Array.isArray(raw.allow) ? [...new Set(raw.allow.filter((s): s is string => typeof s === 'string' && !!s))] : null;
+  return { allow, free: raw.free !== false, texts: readTexts(raw.texts), yr: readYears(raw.yr) };
+}
+
+/** 年度（4けた）と「本試・追試」を落とした名前（毎朝の案作りの offerKey と同じ。同じ教材とみなす） */
+export function sameKey(t: string): string {
+  return String(t)
+    .replace(/\d{4}/g, ' ')
+    .replace(/本試|追試/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+（/g, '（')
+    .trim();
+}
+
+/** 共テの科目と解き方のキー：「共テ 物理（設問別）」「共テ 物理（通し）」「共テ 物理（解き直し）」 */
+export const kyPickKey = (subject: string, tag: string) => `共テ ${subject}（${tag}）`;
+const kyPickTag = (g: 'd' | 't' | 'r', unit: string) => (g === 't' ? '通し' : g === 'r' ? '解き直し' : unit === '大問' ? '大問別' : '設問別');
+
+/**
+ * 案の文から教材のキーを決めるための材料（decks 暗記カードの行の名前・bases 過去問セットの名前・ky 共テの回の名前 → キー・names 登録した教材と東大リスニング・
+ * cells 過去問セットの名前 → 大学と科目（「東大 物理」。年度の範囲のキー））
+ */
+export type PickKeys = { decks: Set<string>; bases: string[]; ky: Map<string, string>; names: string[]; cells: Map<string, string[]> };
+
+export function pickKeys(p: { decks: string[]; bases: string[]; sum: KyotsuSum | null; texts?: string[]; cells?: Map<string, string[]> }): PickKeys {
+  const subj = new Map((p.sum?.subj ?? []).map((s) => [s.s, s]));
+  const ky = new Map<string, string>();
+  for (const it of p.sum?.items ?? []) {
+    const sj = it.s ? subj.get(it.s) : undefined;
+    ky.set(norm(it.l), sj && it.g ? kyPickKey(sj.n, kyPickTag(it.g, sj.u)) : sameKey(norm(it.l)));
+  }
+  const names = [...new Set([...(p.texts ?? []).map(norm), ...APPS.map((a) => a.label)])].filter(Boolean);
+  return { decks: new Set(p.decks.map(norm)), bases: [...new Set(p.bases.map(norm))].filter(Boolean), ky, names, cells: p.cells ?? new Map() };
+}
+
+const compact = (t: string) => t.replace(/\s+/g, '');
+
+/**
+ * 案の文の教材のキー。暗記カードの行は名前そのまま、まちがいカードは「まちがいカード」、過去問セットの年度は年度を落とした名前、共テの回は科目と解き方。
+ * 名前どおりでない文も、暗記カード・過去問セット・登録した教材・東大リスニングの名前が入っていればその教材。どれでもなければ null（教材でない項目）
+ */
+export function pickKeyOf(t: string, km: PickKeys): string | null {
+  const s = norm(t);
+  if (!s) return null;
+  if (km.decks.has(s)) return s;
+  const k = km.ky.get(s);
+  if (k) return k;
+  if (KY_LABEL.test(s)) return sameKey(s);
+  const y = s.match(/^(.*\S)\s+\d{4}$/);
+  if (y && km.bases.some((b) => y[1] === b || y[1].startsWith(b + ' '))) return y[1];
+  const c = compact(s);
+  if (c.includes('まちがいカード')) return 'まちがいカード';
+  let best: string | null = null;
+  for (const l of [...km.decks, ...km.bases, ...km.names]) {
+    const lc = compact(l);
+    if (lc.length >= 3 && c.includes(lc) && (!best || lc.length > compact(best).length)) best = l;
+  }
+  return best;
+}
+
+/** その教材（null は教材でない項目）を案に入れてよいか。大学が複数の過去問セットの名前だけのときは、どれかの大学を入れていればよい */
+export function pickAllows(pick: OfferPick, key: string | null, bases: string[] = []): boolean {
+  if (key === null) return pick.free;
+  if (!pick.allow) return true;
+  if (pick.allow.includes(key)) return true;
+  return bases.includes(key) && pick.allow.some((a) => a.startsWith(key + ' '));
+}
+
+/** 文の中の年度（4けたの西暦。なければ null） */
+export function yearOf(t: string): number | null {
+  const m = String(t).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** 教材のキーの年度の範囲のキー：共テは科目（「共テ 物理」）、過去問セットは大学と科目（「東大 物理」。大学が複数のセットの名前だけのときはそのどれも） */
+export function rangeKeys(key: string | null, km: PickKeys): string[] {
+  if (!key) return [];
+  if (key.startsWith('共テ ')) return [key.replace(/（[^（）]*）$/, '')];
+  return km.cells.get(key) ?? [key];
+}
+
+/** 案の文の年度が、本人が決めた年度の範囲に入っているか（年度のない文・範囲を決めていない科目は入っている） */
+export function pickInRange(pick: OfferPick, key: string | null, t: string, km: PickKeys): boolean {
+  if (!pick.yr.length) return true;
+  const y = yearOf(t);
+  if (y === null) return true;
+  const ks = rangeKeys(key, km);
+  if (!ks.length) return true;
+  return ks.some((k) => {
+    const r = pick.yr.find((x) => x.k === k);
+    return !r || (y >= r.a && y <= r.b);
+  });
+}
+
+/** 並べる1つ：key 教材のキー、label 見せる名前、used 使ったことがある（一度も選んでいないうちは、使ったことのあるものだけが ✓） */
+export type PickItem = { key: string; label: string; used: boolean };
+/** 「Claudeの案に入れてよいもの」に並べるもの（まだ使っていない教材も） */
+export type PickChoices = {
+  /** 共テの科目（共通テスト側のまとめの科目すべて）。cells は解き方（設問別か大問別・通し・解き直し）、years は回のある年度（古い順） */
+  ky: { s: string; n: string; used: boolean; cells: PickItem[]; years: number[] }[];
+  /** 過去問セットの大学と科目（表のます）。items はそのますの過去問セットの名前、years はセットに入っている年度（古い順） */
+  niji: { u: string; s: string; items: PickItem[]; years: number[] }[];
+  /** 暗記カード（ページごと）・まちがいカード・東大リスニング */
+  cards: { group: string; items: PickItem[] }[];
+};
+
+/**
+ * sum は共通テスト側のまとめ（科目すべての一覧 subj と、回 items）。decks は暗記カードのデッキ（一度も解いていないものも）、
+ * niji は過去問セットと大学の名前（kakoPickNames）と解いた記録があるか
+ */
+export function pickChoices(p: {
+  sum: KyotsuSum | null;
+  decks: { group: string; label: string; used: boolean }[];
+  machigai: { used: boolean } | null;
+  niji: KakoPickName[];
+}): PickChoices {
+  const ky: PickChoices['ky'] = [];
+  for (const sj of p.sum?.subj ?? []) {
+    const mine = (p.sum?.items ?? []).filter((it) => it.s === sj.s);
+    const used = mine.some((it) => it.c || (it.w ?? 0) > 0 || it.t > 0 || it.g === 'r');
+    const gs = (['d', 't', 'r'] as const).filter((g) => g === 'r' || mine.some((it) => it.g === g));
+    const years = [...new Set(mine.filter((it) => it.g !== 'r' && (it.y ?? 0) > 0).map((it) => it.y as number))].sort((a, b) => a - b);
+    ky.push({ s: sj.s, n: sj.n, used, cells: gs.map((g) => ({ key: kyPickKey(sj.n, kyPickTag(g, sj.u)), label: kyPickTag(g, sj.u), used })), years });
+  }
+  const cards: PickChoices['cards'] = [];
+  for (const d of p.decks) {
+    let g = cards.find((x) => x.group === d.group);
+    if (!g) cards.push((g = { group: d.group, items: [] }));
+    if (!g.items.some((x) => x.key === d.label)) g.items.push({ key: d.label, label: d.label, used: d.used });
+  }
+  const other: PickItem[] = [];
+  if (p.machigai) other.push({ key: 'まちがいカード', label: 'まちがいカード', used: p.machigai.used });
+  // 東大リスニングは記録を数えないので、今までどおり（教材でない項目と同じく）入れてよい扱い
+  for (const a of APPS) other.push({ key: a.label, label: a.label, used: true });
+  cards.push({ group: 'そのほかの教材', items: other });
+  const niji: PickChoices['niji'] = [];
+  for (const x of p.niji) {
+    let c = niji.find((y) => y.u === x.u && y.s === x.s);
+    if (!c) niji.push((c = { u: x.u, s: x.s, items: [], years: [] }));
+    const have = c.items.find((y) => y.key === x.name);
+    if (have) have.used ||= x.used;
+    else c.items.push({ key: x.name, label: x.name, used: x.used });
+    c.years = [...new Set([...c.years, ...x.years])].sort((a, b) => a - b);
+  }
+  return { ky, niji, cards };
+}
+
+/** 使ったことのある教材のキー（一度も選んでいないうちに ✓ が付いているもの）。登録した教材も入れる */
+export const usedPickKeys = (c: PickChoices, texts: PickText[] = []): string[] => [
+  ...c.ky.flatMap((s) => s.cells.filter((x) => x.used).map((x) => x.key)),
+  ...c.niji.flatMap((x) => x.items.filter((y) => y.used).map((y) => y.key)),
+  ...c.cards.flatMap((g) => g.items.filter((x) => x.used).map((x) => x.key)),
+  ...texts.map((t) => t.n),
+];
+
+/** ✓ が付いているか（一度も選んでいなければ、使ったことのあるものと登録した教材） */
+export const pickOn = (pick: OfferPick, used: string[], key: string) => (pick.allow ?? used).includes(key);
+
+/**
+ * いくつかのキーをまとめて入れる・外したあとの allow。まだ一度も選んでいなければ、使ったことのあるものを全部入れた状態から始める
+ * （並べていないキー＝今は並んでいない教材の前の選びはそのまま残す）
+ */
+export function setPick(pick: OfferPick, used: string[], keys: string[], on: boolean): string[] {
+  const cur = pick.allow ?? used;
+  return on ? [...cur, ...keys.filter((k) => !cur.includes(k))] : cur.filter((k) => !keys.includes(k));
+}
+
+/** 1つ切り替えたあとの allow */
+export const togglePick = (pick: OfferPick, used: string[], key: string): string[] => setPick(pick, used, [key], !pickOn(pick, used, key));
+
+/** 過去問セットの名前（年度を落とした名前。毎朝の案作りの bases と同じ。解いていないセットも） */
+export const setBases = (sets: KSet[]): string[] => [...new Set(sets.map((s) => setBase(s.name)))];
+
+/** 過去問セットの名前（kakoLabel の年度なし）と、その大学・科目（表のます）・解いた記録があるか・入っている年度 */
+export type KakoPickName = { name: string; u: string; s: string; used: boolean; years: number[] };
+
+/** セットと大学の名前（kakoLabel の年度なし。「東大 物理」、大学が複数のセットは「セット 大学」）。案の過去問セットのキーと同じ */
+export function kakoPickNames(sets: KSet[], byId: Map<string, Item>): KakoPickName[] {
+  const out: KakoPickName[] = [];
+  for (const set of sets) {
+    const us = new Map<string, { used: boolean; s: string; years: Set<number> }>();
+    for (const id of set.ids) {
+      const it = byId.get(id);
+      if (!it) continue;
+      const cur = us.get(it.u) ?? { used: false, s: it.s || set.cond.s, years: new Set<number>() };
+      cur.used ||= (set.rec[id] ?? []).length > 0;
+      cur.years.add(it.y);
+      us.set(it.u, cur);
+    }
+    for (const [u, x] of us) {
+      const name = kakoLabel(set, byId, u, 0).replace(/\s*0$/, '');
+      const have = out.find((y) => y.name === name && y.u === u && y.s === x.s);
+      if (have) {
+        have.used ||= x.used;
+        have.years = [...new Set([...have.years, ...x.years])].sort((a, b) => a - b);
+      } else out.push({ name, u, s: x.s, used: x.used, years: [...x.years].sort((a, b) => a - b) });
+    }
+  }
+  return out;
+}
+
+/** 過去問セットの年度が、本人が決めた年度の範囲に入っているか（kakoCandidates の yearOk） */
+export const kakoYearOk = (pick: OfferPick, km: PickKeys, byId: Map<string, Item>) => (set: KSet, u: string, y: number) =>
+  pickInRange(pick, kakoLabel(set, byId, u, 0).replace(/\s*0$/, ''), String(y), km);
+
+/** 二次試験の表の大学と科目の並び（羅針盤の順。ないものはあとに出てきた順） */
+const NIJI_UNIVS = ['東大', '京大', '阪大', '名大', '東北大', '東工大', '北大', '九大'];
+const NIJI_SUBJS = ['数学', '物理', '化学', '生物', '英語'];
+const byOrder = (order: string[]) => (a: string, b: string) => (order.includes(a) ? order.indexOf(a) : 99) - (order.includes(b) ? order.indexOf(b) : 99);
+/** 二次試験の表：行（大学）と列（科目） */
+export function nijiTable(niji: PickChoices['niji']): { univs: string[]; subjs: string[] } {
+  return { univs: [...new Set(niji.map((c) => c.u))].sort(byOrder(NIJI_UNIVS)), subjs: [...new Set(niji.map((c) => c.s))].sort(byOrder(NIJI_SUBJS)) };
+}
+
+/** 年度の範囲を変えたあとの yr（全部の年度にしたら消す） */
+export function setYears(pick: OfferPick, k: string, a: number, b: number, years: number[]): PickYear[] {
+  const rest = pick.yr.filter((r) => r.k !== k);
+  if (!years.length) return rest;
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  return lo <= years[0] && hi >= years[years.length - 1] ? rest : [...rest, { k, a: lo, b: hi }];
+}
+
+/** 過去問セットの名前 → 大学と科目（年度の範囲のキー）。毎朝の案作りの kakoCells と同じ付け方 */
+export function kakoCells(names: KakoPickName[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const x of names) {
+    const k = `${x.u} ${x.s}`;
+    const cur = m.get(x.name) ?? [];
+    if (!cur.includes(k)) m.set(x.name, [...cur, k]);
+  }
+  return m;
 }

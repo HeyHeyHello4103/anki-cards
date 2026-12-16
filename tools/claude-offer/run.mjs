@@ -29,6 +29,7 @@ import {
   DAY_CAP,
   dayKind,
   digestText,
+  dropDenied,
   dropUntriedKako,
   factsText,
   fallbackDigest,
@@ -36,11 +37,20 @@ import {
   fromFields,
   hasMaterial,
   kyActivity,
+  setBase,
+  kakoCells,
+  pickInRange,
   kyFocus,
   lastActive,
   leftPercent,
+  materialKey,
   newCode,
   periodKey,
+  pickAllows,
+  pickKeys,
+  pickMaterials,
+  pickText,
+  readPick,
   replyStats,
   replyText,
   startUsage,
@@ -137,6 +147,7 @@ async function main() {
   let newCodes = 0;
   let kyN = 0; // 共テ専用の案を書いた人
   let restN = 0; // ×が続いて今日は出さない教材がある人
+  let pickN = 0; // 「Claudeの案に入れてよいもの」を選んでいる人
   for (const { uid, data: user } of await listUsers()) {
     const offer = await getDoc(`users/${uid}/home/offer`);
     if (!wantsOffer(offer)) {
@@ -188,32 +199,56 @@ async function main() {
     const ts = tDocs.map((d) => d.data);
     const act = kyActivity(qs, ts, today);
     const kyEver = kyActivity(qs, ts, today, 3650);
-    const mat = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data), kyEver }, today, Date.now());
+    const used0 = usedMaterials({ reports, mcard, ksum, sets: sets.map((d) => d.data), kyEver }, today, Date.now());
+    // 本人が選んだ「Claudeの案に入れてよいもの」（2026-12-15〜）。選んでいない教材は、使ったことがあっても要約・頼み方・答えから外す
+    // 2026-12-16〜 まだ使っていない教材も、本人が選んだものは入れる（「今使ってない教材も入れていいよ」）。登録した教材（texts）とそのメモも渡す
+    const pick = readPick(offer);
+    const allBases = sets.map((d) => (typeof d.data?.name === 'string' ? setBase(d.data.name) : '')).filter(Boolean);
+    // 年度の範囲（2026-12-16〜）のため、過去問セットの名前 → 大学と科目
+    const km = pickKeys({
+      decks: [...used0.decks.map((d) => d.label), ...used0.never],
+      bases: allBases,
+      ksum,
+      texts: (pick?.texts ?? []).map((x) => x.n),
+      cells: kakoCells(sets.map((d) => d.data)),
+    });
+    const mat = pickMaterials(used0, pick, km, { never: used0.never, allBases, ksum });
+    const deny = pick
+      ? (t) => {
+          const k = materialKey(t, km);
+          return !pickAllows(pick, k, km.bases) || !pickInRange(pick, k, t, km);
+        }
+      : null;
     const block = [...blocked.stop, ...blocked.rest];
     const raw = digestText(digest);
-    let text = raw ? dropUntriedKako(raw, mat.sets.map((x) => x.base), block) : '';
+    let text = raw ? dropDenied(dropUntriedKako(raw, mat.sets.map((x) => x.base), block), pick, km) : '';
     if (!digest?.home?.text) {
       const snap = prev && Array.isArray(prev.snap) ? { day: yesterday, rows: prev.snap } : null;
-      const fb = dropUntriedKako(fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum }), [], block);
+      const fb = dropDenied(dropUntriedKako(fallbackDigest({ today, goal: goal?.text, kinds: days?.k, snap, ksum }), [], block), pick, km);
       text = text ? `${fb}\n\n${text}` : fb;
     }
-    if (!hasMaterial(raw, mat) || (KY_ONLY && !mat.kyCands.length)) {
+    // 入れてよい教材が残らず、教材でない項目も入れない人には作らない
+    const none = pick && !pick.free && !hasMaterial('', mat);
+    if ((!hasMaterial(raw, used0) && !hasMaterial('', mat)) || none || (KY_ONLY && !mat.kyCands.length)) {
       skipped.empty++;
       continue;
     }
     if (text.length > 12000) text = text.slice(0, 12000) + '\n\n（以下省略）';
     const used = new Set(mat.decks.map((d) => d.label));
     const reply = replyText(replies, blocked);
+    const pt = pickText(pick);
+    if (pick) pickN++;
     targets.push({
       uid,
       code,
       box,
       cands: mat.kyCands,
-      kyItems: Array.isArray(ksum?.items) ? ksum.items : [],
-      text: `${text}\n\n${factsText(act, mat)}${reply ? `\n\n${reply}` : ''}`,
+      kyItems: [...(Array.isArray(ksum?.items) ? ksum.items : []), ...(mat.kyStart ?? [])],
+      text: `${text}\n\n${factsText(act, mat)}${pt ? `\n\n${pt}` : ''}${reply ? `\n\n${reply}` : ''}`,
       focus: kyFocus(act),
-      drop: mat.never.filter((l) => !used.has(l)),
+      drop: used0.never.filter((l) => !used.has(l)),
       block,
+      deny,
     });
     if (blocked.stop.length || blocked.rest.length) restN++;
   }
@@ -223,6 +258,7 @@ async function main() {
   );
   say(`- 作らない人：前の日に使っていない ${skipped.stale}人／「毎朝自動で受け取る」をオフ ${skipped.off}人`);
   if (restN) say(`- ×が続いた教材を今日は出さない人：${restN}人`);
+  if (pickN) say(`- 「Claudeの案に入れてよいもの」を選んでいる人：${pickN}人`);
 
   const last = { day: today, made: 0, failed: 0, stopped: 0, targets: targets.length };
   if (!(LIMIT > 0)) {
@@ -272,7 +308,7 @@ async function main() {
       const parsed = res.stop_reason === 'end_turn' && text ? JSON.parse(text) : null;
       const cap = DAY_CAP[dayKind(today, t.text)];
       const ky = parsed ? cleanKy(parsed, today, t.cands, cap, t.block) : null;
-      const offer = parsed && !KY_ONLY ? cleanOffer(parsed, today, Math.max(60, cap - kyTotal(ky)), t.drop, t.block) : null;
+      const offer = parsed && !KY_ONLY ? cleanOffer(parsed, today, Math.max(60, cap - kyTotal(ky)), t.drop, t.block, t.deny) : null;
       if (ky) {
         // 行ごとに案を作ったときの回・解き直し（k・u・n）も書く。朝の後で候補が変わっても、共テ側が同じ回に当てられるように
         const its = kyIts(ky.items, t.kyItems);

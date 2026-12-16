@@ -1,13 +1,14 @@
-import { collection, doc, documentId, getDocs, onSnapshot, query, runTransaction, setDoc, where } from 'firebase/firestore';
+import { collection, deleteField, doc, documentId, getDocs, onSnapshot, query, runTransaction, setDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { CARD_SOURCES, GOAL_MAX, readDay, readKyotsuSum, readOffer, readKinds, readReport, type CardReport, type CardSource, type DayKind, type DayList, type KyotsuSum, type Offer } from './logic';
+import { CARD_SOURCES, GOAL_MAX, NO_PICK, readDay, readKyotsuSum, readOffer, readKinds, readPick, readReport, type CardReport, type CardSource, type DayKind, type DayList, type KyotsuSum, type Offer, type OfferPick } from './logic';
 
 /**
  * 「今日やること」の保存先（docs/TODAY.md）。どれも firestore.rules の users/{uid}/** のまま（本人が読み書き、管理者は読むだけ）。
  * - users/{uid}/today/{学習日 YYYY-MM-DD} … その日のリスト（items・hide・off・koff・meta・at）
  * - users/{uid}/home/goal … 本人が書く長期の目標（text）。毎朝の Claude が読む要約に入れる
  * - users/{uid}/{wabun|kobun330|chiri}/today … 暗記カードの各ページが書く今日の残り（ここでは読むだけ）
- * - users/{uid}/home/offer … 朝の案の合言葉（code）と、毎朝自動で受け取るか（auto。docs/CLAUDE-OFFER.md）。なければ勉強ホームかサーバーが作る
+ * - users/{uid}/home/offer … 朝の案の合言葉（code）と、毎朝自動で受け取るか（auto。docs/CLAUDE-OFFER.md）。なければ勉強ホームかサーバーが作る。
+ *   案に入れてよいもの（allow・free。2026-12-15〜）もここに持つ
  * - users/{uid}/inbox/{合言葉} … 毎朝の Claude がログインなしで書く今日の案（day・items・note）。ここでは読むだけ。
  *   ログインなしで書けるのは firestore.rules の inbox の決まりだけ（合言葉が合い、形が合うとき）
  * - users/{uid}/kakomon_home/sum … 共通テスト過去問演習（kyotsu-kakomon）が書く、次の回の候補と今日の進み（ここでは読むだけ）
@@ -40,18 +41,38 @@ export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | 
 const codeRef = (uid: string) => doc(db, 'users', uid, 'home', 'offer');
 
 /**
- * 合言葉と「毎朝自動で受け取る」（auto）。auto は docs/CLAUDE-OFFER.md のサーバー側の案を受け取るかどうか。
+ * 合言葉と「毎朝自動で受け取る」（auto）と「Claudeの案に入れてよいもの」（pick）。auto は docs/CLAUDE-OFFER.md のサーバー側の案を受け取るかどうか。
  * 2026-12-12 からオンが初めの値（本人の希望「前日ログインしてる人全員に配布されるように」）。本人がオフにした（auto: false）ときだけオフ
  */
-export function watchOfferCode(uid: string, cb: (code: string | null, auto: boolean) => void, onError: (e: Error) => void) {
+export function watchOfferCode(uid: string, cb: (code: string | null, auto: boolean, pick: OfferPick) => void, onError: (e: Error) => void) {
   return onSnapshot(
     codeRef(uid),
     (s) => {
       const c = s.exists() ? s.data().code : null;
-      cb(typeof c === 'string' && c ? c : null, !(s.exists() && s.data().auto === false));
+      cb(typeof c === 'string' && c ? c : null, !(s.exists() && s.data().auto === false), s.exists() ? readPick(s.data()) : NO_PICK);
     },
     onError,
   );
+}
+
+/** 「Claudeの案に入れてよいもの」を保存する（合言葉などほかの値はそのまま。本人の希望・2026-12-15） */
+export function savePick(uid: string, pick: OfferPick): Promise<void> {
+  return setDoc(
+    codeRef(uid),
+    {
+      allow: pick.allow ?? deleteField(),
+      free: pick.free ? deleteField() : false,
+      texts: pick.texts.length ? pick.texts : deleteField(),
+      yr: pick.yr.length ? pick.yr : deleteField(),
+      pickAt: Date.now(),
+    },
+    { merge: true },
+  );
+}
+
+/** 初めに戻す（選んだものと年度の範囲を消し、使ったことのある教材を全部入れる今までの形に。登録した教材はそのまま） */
+export function resetPick(uid: string): Promise<void> {
+  return setDoc(codeRef(uid), { allow: deleteField(), free: deleteField(), yr: deleteField(), pickAt: Date.now() }, { merge: true });
 }
 
 /** 合言葉を作る（「毎朝自動で受け取る」などほかの値はそのまま） */

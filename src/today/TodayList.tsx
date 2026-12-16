@@ -59,6 +59,29 @@ import {
   kyotsuLine,
   mergeRows,
   KY_LINE_LABEL,
+  CARD_SOURCES,
+  deckLabel,
+  kakoPickNames,
+  kakoCells,
+  kakoYearOk,
+  nijiTable,
+  pickInRange,
+  setYears,
+  NO_PICK,
+  pickKeys,
+  pickKeyOf,
+  pickAllows,
+  pickChoices,
+  usedPickKeys,
+  pickOn as pickIsOn,
+  setPick as setPickKeys,
+  togglePick,
+  setBases,
+  TEXT_MAX,
+  TEXT_NAME_MAX,
+  TEXT_MEMO_MAX,
+  type OfferPick,
+  type PickYear,
   type CardReport,
   type CardRow,
   type CardSource,
@@ -70,7 +93,7 @@ import {
   type Offer,
   type RowMeta,
 } from './logic';
-import { ensureOfferCode, loadDays, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { ensureOfferCode, loadDays, resetPick, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, savePick, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
 import './today.css';
 
 /**
@@ -129,6 +152,84 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
         決める
       </button>
     </form>
+  );
+}
+
+/** 「Claudeの案に入れてよいもの」の1つ。✓ の付いたものだけが案に出る（押すと切り替わる） */
+/** 「Claudeの案に入れてよいもの」の見出し（押すと開け閉め。「今日やること」と同じしるし）。count は ✓ の数 */
+function PickGroup({ title, count, open, onToggle, children }: { title: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div className="today-deckgroup">
+      <button type="button" className="today-fold today-pickfold" aria-expanded={open} onClick={onToggle}>
+        <span className={'today-chev' + (open ? '' : ' is-closed')} aria-hidden="true">
+          ▽
+        </span>
+        <span className="today-kytag">{title}</span>
+        <span className="today-count">✓ {count}</span>
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+/** 表のます（✓ の箱） */
+function PickBox({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={'today-pickbox' + (on ? ' on' : '')} aria-pressed={on} aria-label={label} title={title} onClick={onClick}>
+      {on ? '✓' : ''}
+    </button>
+  );
+}
+
+/** ✓ を付けた科目の年度の範囲（年度が2つ以上あるものだけ）。範囲のない科目は全部の年度 */
+function PickYears({ rows, yr, onChange }: { rows: { k: string; label: string; years: number[] }[]; yr: PickYear[]; onChange: (k: string, a: number, b: number, years: number[]) => void }) {
+  const list = rows.filter((r) => r.years.length > 1);
+  if (!list.length) return null;
+  return (
+    <div className="today-pickyears">
+      <span className="today-pickyears-head">年度</span>
+      {list.map((r) => {
+        const lo = r.years[0];
+        const hi = r.years[r.years.length - 1];
+        const cur = yr.find((x) => x.k === r.k);
+        const a = cur ? Math.max(lo, cur.a) : lo;
+        const b = cur ? Math.min(hi, cur.b) : hi;
+        return (
+          <div key={r.k} className="today-yrow">
+            <span className="today-yname">{r.label}</span>
+            <select value={a} aria-label={`${r.label}の年度（から）`} onChange={(e) => onChange(r.k, Number(e.target.value), Math.max(b, Number(e.target.value)), r.years)}>
+              {r.years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            <span className="today-ytilde">〜</span>
+            <select value={b} aria-label={`${r.label}の年度（まで）`} onChange={(e) => onChange(r.k, Math.min(a, Number(e.target.value)), Number(e.target.value), r.years)}>
+              {r.years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 共通テストの表の列（解き方）。設問別と大問別は科目によってどちらか */
+const KY_COLS = [['設問別', '大問別'], ['通し'], ['解き直し']];
+
+function PickPill({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={'today-pill today-pickpill' + (on ? ' on' : '')} aria-pressed={on} title={title} onClick={onClick}>
+      <span className="today-pickmark" aria-hidden="true">
+        {on ? '✓' : ''}
+      </span>
+      {label}
+    </button>
   );
 }
 
@@ -201,6 +302,17 @@ export function TodayList({ uid }: { uid: string }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState<string | null | undefined>(undefined);
   const [auto, setAuto] = useState(true);
+  /** Claudeの案に入れてよいもの（users/{uid}/home/offer の allow・free。本人の希望・2026-12-15） */
+  const [allowCfg, setAllowCfg] = useState<OfferPick>(NO_PICK);
+  /** 「入れてよいもの」を開いたときに、その場所まで送る */
+  const [pickFocus, setPickFocus] = useState(false);
+  /** その他の教材の登録・直す欄（edit は直している教材の名前。null は新しく登録） */
+  const [textForm, setTextForm] = useState<{ edit: string | null; n: string; m: string } | null>(null);
+  // 「Claudeの案に入れてよいもの」の見出しごとの開け閉め（本人の希望・2026-12-16「共通テストだとかもこう閉じる」）。開いている見出し
+  const [pickOpen, setPickOpen] = useState<string[]>([]);
+  /** 読み終えたもの（「入れてよいもの」を初めて選ぶとき、並べるものがそろってから選べるように） */
+  const [loaded, setLoaded] = useState<Record<string, true>>({});
+  const mark = (k: string) => setLoaded((o) => (o[k] ? o : { ...o, [k]: true }));
   const [offer, setOffer] = useState<Offer | null>(null);
   const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
@@ -227,16 +339,47 @@ export function TodayList({ uid }: { uid: string }) {
       (e) => setError(errText(e)),
     );
   }, [uid, day]);
-  useEffect(() => watchReports(uid, (src, r) => setReports((cur) => ({ ...cur, [src]: r }))), [uid]);
-  useEffect(() => watchSets(uid, setSets, () => {}), [uid]);
-  useEffect(() => watchDoc(uid, setMdoc, () => {}), [uid]);
+  useEffect(() => setLoaded({}), [uid]);
+  useEffect(
+    () =>
+      watchReports(uid, (src, r) => {
+        setReports((cur) => ({ ...cur, [src]: r }));
+        mark('r:' + src);
+      }),
+    [uid],
+  );
+  useEffect(
+    () =>
+      watchSets(
+        uid,
+        (ss) => {
+          setSets(ss);
+          mark('sets');
+        },
+        () => mark('sets'),
+      ),
+    [uid],
+  );
+  useEffect(
+    () =>
+      watchDoc(
+        uid,
+        (d) => {
+          setMdoc(d);
+          mark('mdoc');
+        },
+        () => mark('mdoc'),
+      ),
+    [uid],
+  );
   useEffect(
     () =>
       watchOfferCode(
         uid,
-        (c, a) => {
+        (c, a, pk) => {
           setCode(c);
           setAuto(a);
+          setAllowCfg(pk);
         },
         () => setCode(null),
       ),
@@ -249,7 +392,14 @@ export function TodayList({ uid }: { uid: string }) {
     codeTried.current = uid;
     ensureOfferCode(uid, newOfferCode).catch(() => {});
   }, [uid, code]);
-  useEffect(() => watchKyotsuSum(uid, setKyotsu), [uid]);
+  useEffect(
+    () =>
+      watchKyotsuSum(uid, (k) => {
+        setKyotsu(k);
+        mark('ky');
+      }),
+    [uid],
+  );
   useEffect(
     () =>
       watchGoal(uid, (t) => {
@@ -310,7 +460,24 @@ export function TodayList({ uid }: { uid: string }) {
   const hide = (key: string) => save({ ...list, hide: [...list.hide, key] });
 
   // 朝の案：追加すると今日の項目になる。過去問セットの年度の名前と同じなら、その年度（自動で済みが付く）
-  const offerItems = offerLeft(offer, day, list.off);
+  const offerAll = offerLeft(offer, day, list.off);
+  // 「Claudeの案に入れてよいもの」に選んでいない教材の案は出さない（選んだのが案の届いた後でも、その場で外す。外した案は○×に数えない。2026-12-15）
+  // 年度の範囲（2026-12-16）の外の年度の案も出さない
+  const pickSet = allowCfg.allow !== null || !allowCfg.free || allowCfg.yr.length > 0;
+  const kakoNames = byId ? kakoPickNames(sets, byId) : [];
+  const km = pickKeys({
+    decks: CARD_SOURCES.flatMap(({ src, short }) => Object.values(reports[src]?.decks ?? {}).map((d) => deckLabel(src, short, d.n))),
+    bases: setBases(sets),
+    sum: kyotsu,
+    texts: allowCfg.texts.map((t) => t.n),
+    cells: kakoCells(kakoNames),
+  });
+  const pickOk = (t: string) => {
+    const k = pickKeyOf(t, km);
+    return pickAllows(allowCfg, k, km.bases) && pickInRange(allowCfg, k, t, km);
+  };
+  const offerItems = pickSet ? offerAll.filter(pickOk) : offerAll;
+  const offerHidden = offerAll.length - offerItems.length;
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
   const makeCode = () => {
@@ -362,6 +529,57 @@ export function TodayList({ uid }: { uid: string }) {
     const last = Math.max(0, ...ms.map((c) => c.s?.lr ?? 0));
     return last > 0 ? { last, left: ms.filter((c) => !c.s || c.s.due <= now).length } : null;
   })();
+  // 「Claudeの案に入れてよいもの」に並べるもの（まだ使っていない教材も。2026-12-16）。並べるものがそろうまでは選べない（初めて選ぶとき、そろっていないものを外さないため）
+  const pickReady =
+    code !== undefined && !!loaded.sets && !!loaded.mdoc && !!loaded.ky && CARD_SOURCES.every(({ src }) => loaded['r:' + src]) && (!hasSets || !!byId);
+  const choices = pickChoices({
+    sum: kyotsu,
+    decks: CARD_SOURCES.flatMap(({ src, short, app }) =>
+      Object.values(reports[src]?.decks ?? {})
+        .sort((a, b) => b.last - a.last)
+        .map((d) => ({ group: app, label: deckLabel(src, short, d.n), used: d.last > 0 })),
+    ),
+    machigai: mdoc && (machigaiUse || Object.keys(mdoc.cards).length > 0) ? { used: !!machigaiUse } : null,
+    niji: kakoNames,
+  });
+  const usedKeys = usedPickKeys(choices, allowCfg.texts);
+  const keepPick = (next: Partial<OfferPick>) =>
+    savePick(uid, { ...allowCfg, ...next }).then(
+      () => setError(''),
+      (e) => setError(errText(e)),
+    );
+  const flipPick = (key: string) => keepPick({ allow: togglePick(allowCfg, usedKeys, key) });
+  const putKeys = (keys: string[], on: boolean) => keepPick({ allow: setPickKeys(allowCfg, usedKeys, keys, on) });
+  const putYears = (k: string, a: number, b: number, years: number[]) => keepPick({ yr: setYears(allowCfg, k, a, b, years) });
+  const flipGroup = (g: string) => setPickOpen((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
+  const flipFree = () => keepPick({ free: !allowCfg.free });
+  // 登録した教材：名前とメモ。登録したものは ✓ を付けて入れる（名前を変えたら ✓ も移す）
+  const putText = (old: string | null, n: string, m: string) => {
+    const name = n.replace(/\s+/g, ' ').trim().slice(0, TEXT_NAME_MAX);
+    if (!name) return;
+    const texts = old === null ? [...allowCfg.texts.filter((t) => t.n !== name), { n: name, m: m.trim().slice(0, TEXT_MEMO_MAX) }] : allowCfg.texts.map((t) => (t.n === old ? { n: name, m: m.trim().slice(0, TEXT_MEMO_MAX) } : t));
+    const allow = allowCfg.allow ? [...allowCfg.allow.filter((k) => k !== old && k !== name), name] : null;
+    keepPick({ texts, allow });
+  };
+  const dropText = (n: string) => keepPick({ texts: allowCfg.texts.filter((t) => t.n !== n), allow: allowCfg.allow ? allowCfg.allow.filter((k) => k !== n) : null });
+  const pickBack = () =>
+    resetPick(uid).then(
+      () => setError(''),
+      (e) => setError(errText(e)),
+    );
+  const isAllowed = (key: string) => pickIsOn(allowCfg, usedKeys, key);
+  const kyAdded = choices.ky.filter((sj) => sj.cells.some((c) => isAllowed(c.key)));
+  const niji = nijiTable(choices.niji);
+  const nijiOn = choices.niji.filter((c) => c.items.some((x) => isAllowed(x.key)));
+  const openPick = () => {
+    setAdding(true);
+    setPickFocus(true);
+  };
+  useEffect(() => {
+    if (!adding || !pickFocus) return;
+    document.getElementById('today-pick')?.scrollIntoView({ block: 'start' });
+    setPickFocus(false);
+  }, [adding, pickFocus]);
   const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
@@ -462,8 +680,9 @@ export function TodayList({ uid }: { uid: string }) {
 
   // 朝の案を決める：印を付けた案を、案の順（優先度の順）に今日の項目にし、目安と順番を付ける。決めたらその日は変えない
   // 案に出た暗記カードは、この1週間に解いていないデッキでも（一度でも解いていれば）その行にする
+  // 2026-12-16〜 まだ解いていないデッキも、本人が「入れてよいもの」に選べば案に出るので、全部のデッキを当てる
   const allCards = [
-    ...cardRows(reports, now, dayStart, [], usedDeckKeys(reports)),
+    ...cardRows(reports, now, dayStart, [], [...usedDeckKeys(reports), ...CARD_SOURCES.flatMap(({ src }) => Object.keys(reports[src]?.decks ?? {}).map((dk) => `${src}:${dk}`))]),
     ...(() => {
       const r = mdoc ? machigaiRow(mdoc.cards, now, [], machigaiUse ? ['machigai'] : []) : null;
       return r ? [r] : [];
@@ -518,7 +737,11 @@ export function TodayList({ uid }: { uid: string }) {
             ? km
               ? { ...kyotsuEntry(kt), mins: km }
               : kyotsuEntry(kt)
-            : (sameFree ?? { id: newEntryId() + i, k: 'free', t, done: false });
+            : (sameFree ?? (() => {
+                // 東大リスニングなど残りを数えない教材の名前なら、その教材を開ける項目にする
+                const app = APPS.find((a) => a.label === t.trim());
+                return { id: newEntryId() + i, k: 'free' as const, t, done: false, ...(app ? { a: app.key } : {}) };
+              })());
         key = e.id;
         if (!have.has(e.id)) {
           have.add(e.id);
@@ -574,8 +797,11 @@ export function TodayList({ uid }: { uid: string }) {
       ? homeDigest({
           day,
           rows: sorted.map((r) => ({ label: r.label, sub: r.sub, done: r.done, mins: r.mins, p: r.p })),
-          kako: candidates.filter((c) => tried.has(`${c.set}:${c.u}`)).map((c) => c.label),
-          kyotsu: ktCands.map((c) => c.l),
+          // 解いていないセットも、本人が「入れてよいもの」に選んでいれば候補に入れる（2026-12-16）
+          kako: (allowCfg.yr.length && byId ? kakoCandidates(sets, byId, list.items, kakoYearOk(allowCfg, km, byId)) : candidates)
+            .filter((c) => tried.has(`${c.set}:${c.u}`) || (!!allowCfg.allow && pickAllows(allowCfg, c.label.replace(/\s*\d{4}$/, ''), km.bases)))
+            .map((c) => c.label),
+          kyotsu: ktCands.filter((c) => pickInRange(allowCfg, pickKeyOf(c.l, km), c.l, km)).map((c) => c.l),
           overview: byId ? kakoOverview(sets, byId) : [],
           goal,
           history: historyLines(history),
@@ -756,6 +982,12 @@ export function TodayList({ uid }: { uid: string }) {
                 </span>
                 <button type="button" className="btn small primary" disabled={!offerReady || !allPicked} onClick={decideOffer}>
                   決める
+                </button>
+              </div>
+              <div className="today-offer-foot">
+                {offerHidden > 0 && <span>入れてよいものに選んでいない案（{offerHidden}つ）は出していません。</span>}
+                <button type="button" className="today-linkbtn" onClick={openPick}>
+                  案に入れてよいものを選ぶ
                 </button>
               </div>
             </div>
@@ -1112,6 +1344,139 @@ export function TodayList({ uid }: { uid: string }) {
               <span className="today-hint">
                 初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・長期の目標・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
               </span>
+            </div>
+            <div className="today-part" id="today-pick" role="group" aria-label="Claudeの案に入れてよいもの">
+              <span className="today-part-title">Claudeの案に入れてよいもの</span>
+              <span className="today-hint">✓ のものだけ毎朝の案に出ます。</span>
+              {!pickReady ? (
+                <span className="today-hint">読み込み中…</span>
+              ) : (
+                <>
+                  <PickGroup title="共通テスト" count={kyAdded.length} open={pickOpen.includes('ky')} onToggle={() => flipGroup('ky')}>
+                    {!choices.ky.length ? (
+                      <span className="today-hint">共通テスト過去問演習を一度開くと選べます。</span>
+                    ) : (
+                      <>
+                        <table className="today-picktable">
+                          <thead>
+                            <tr>
+                              <th scope="col" aria-label="科目" />
+                              <th scope="col">
+                                設問別
+                                <br />
+                                大問別
+                              </th>
+                              <th scope="col">通し</th>
+                              <th scope="col">解き直し</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {choices.ky.map((sj) => (
+                              <tr key={sj.s} className={kyAdded.includes(sj) ? 'on' : undefined}>
+                                <th scope="row">{sj.n}</th>
+                                {KY_COLS.map((col) => {
+                                  const c = sj.cells.find((x) => col.includes(x.label));
+                                  return <td key={col[0]}>{c ? <PickBox label={`${sj.n} ${c.label}`} title={c.key} on={isAllowed(c.key)} onClick={() => flipPick(c.key)} /> : '－'}</td>;
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        <PickYears rows={kyAdded.map((sj) => ({ k: `共テ ${sj.n}`, label: sj.n, years: sj.years }))} yr={allowCfg.yr} onChange={putYears} />
+                      </>
+                    )}
+                  </PickGroup>
+                  {choices.niji.length > 0 && (
+                    <PickGroup title="二次試験（過去問セット）" count={nijiOn.length} open={pickOpen.includes('niji')} onToggle={() => flipGroup('niji')}>
+                      <table className="today-picktable">
+                        <thead>
+                          <tr>
+                            <th scope="col" aria-label="大学" />
+                            {niji.subjs.map((sb) => (
+                              <th key={sb} scope="col">
+                                {sb}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {niji.univs.map((u) => (
+                            <tr key={u} className={nijiOn.some((c) => c.u === u) ? 'on' : undefined}>
+                              <th scope="row">{u}</th>
+                              {niji.subjs.map((sb) => {
+                                const c = choices.niji.find((x) => x.u === u && x.s === sb);
+                                const keys = c ? c.items.map((x) => x.key) : [];
+                                const on = keys.some(isAllowed);
+                                return <td key={sb}>{c ? <PickBox label={`${u} ${sb}`} title={keys.join('・')} on={on} onClick={() => putKeys(keys, !on)} /> : '－'}</td>;
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <PickYears rows={nijiOn.map((c) => ({ k: `${c.u} ${c.s}`, label: `${c.u} ${c.s}`, years: c.years }))} yr={allowCfg.yr} onChange={putYears} />
+                    </PickGroup>
+                  )}
+                  {choices.cards.map((g) => (
+                    <PickGroup key={g.group} title={g.group} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
+                      <div className="today-chips">
+                        {g.items.map((x) => (
+                          <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
+                        ))}
+                      </div>
+                    </PickGroup>
+                  ))}
+                  <PickGroup title="その他（問題集・参考書など）" count={allowCfg.texts.filter((t) => isAllowed(t.n)).length} open={pickOpen.includes('texts')} onToggle={() => flipGroup('texts')}>
+                    {allowCfg.texts.map((t) =>
+                      textForm?.edit === t.n ? null : (
+                        <div key={t.n} className="today-textrow">
+                          <PickPill label={t.n} on={isAllowed(t.n)} onClick={() => flipPick(t.n)} />
+                          <button type="button" className="today-textmemo" onClick={() => setTextForm({ edit: t.n, n: t.n, m: t.m })}>
+                            {t.m || 'メモを書く'}
+                          </button>
+                          <button type="button" className="today-x" aria-label={`${t.n}を消す`} title="消す" onClick={() => dropText(t.n)}>
+                            ×
+                          </button>
+                        </div>
+                      ),
+                    )}
+                    {textForm ? (
+                      <form
+                        className="today-textform"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          putText(textForm.edit, textForm.n, textForm.m);
+                          setTextForm(null);
+                        }}
+                      >
+                        <input type="text" value={textForm.n} maxLength={TEXT_NAME_MAX} onChange={(e) => setTextForm({ ...textForm, n: e.target.value })} placeholder="名前（例：青チャート 数学IA）" aria-label="教材の名前" />
+                        <textarea className="today-goal" rows={2} value={textForm.m} maxLength={TEXT_MEMO_MAX} onChange={(e) => setTextForm({ ...textForm, m: e.target.value })} placeholder="メモ（例：例題を1日10題。今は2章）" aria-label="メモ" />
+                        <div className="today-goal-acts">
+                          <button type="button" className="btn small" onClick={() => setTextForm(null)}>
+                            やめる
+                          </button>
+                          <button type="submit" className="btn small primary" disabled={!textForm.n.trim()}>
+                            {textForm.edit === null ? '登録' : '保存'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      allowCfg.texts.length < TEXT_MAX && (
+                        <button type="button" className="btn small today-make" onClick={() => setTextForm({ edit: null, n: '', m: '' })}>
+                          ＋ 教材を登録
+                        </button>
+                      )
+                    )}
+                  </PickGroup>
+                  <div className="today-chips">
+                    <PickPill label="教材でない項目（目標から考えたもの）" on={allowCfg.free} onClick={flipFree} />
+                  </div>
+                  {pickSet && (
+                    <button type="button" className="btn small today-make" onClick={pickBack}>
+                      初めに戻す
+                    </button>
+                  )}
+                </>
+              )}
             </div>
             <div className="today-part">
               <span className="today-part-title">Claudeの案の宛先</span>
