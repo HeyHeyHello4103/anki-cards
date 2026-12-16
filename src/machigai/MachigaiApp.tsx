@@ -111,7 +111,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
     return () => clearInterval(t);
   }, []);
 
-  // キー：W（スペース）＝答えを見る・隠す、A・S・D（1・2・3）＝評価（カードのページと同じ）
+  // キー：W・↑（スペース）＝答えを見る・隠す、A・S・D・←↓→（1・2・3）＝評価（カードのページと同じ）
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const on = (e: KeyboardEvent) => keyRef.current(e);
@@ -124,13 +124,17 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
     if (!cur || fix || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select')) return;
-    if (e.key === 'w' || e.key === 'W' || e.key === ' ') {
+    // 矢印キーは押しっぱなしでは続けない（何枚も評価しないように）
+    const arrow = e.key.startsWith('Arrow');
+    if (arrow && (e.repeat || e.shiftKey)) return;
+    if (e.key === 'w' || e.key === 'W' || e.key === ' ' || e.key === 'ArrowUp') {
       e.preventDefault();
       setOpen((o) => !o);
       return;
     }
     const g = open ? gradeOfKey(e.key) : undefined;
     if (g) {
+      if (arrow) e.preventDefault(); // 評価したあとにページがスクロールしないように
       const t2 = Date.now();
       report(putCard(uid, cur[0], { ...cur[1], s: nextState(cur[1], g.rating, t2, exam) }));
       setNow(t2);
@@ -199,7 +203,9 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
               <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
                 <b>{g.label}</b>
                 <span>{preview(g.rating)}</span>
-                <kbd className="kb">{g.letter}</kbd>
+                <kbd className="kb">
+                  {g.letter}・{g.mark}
+                </kbd>
               </button>
             ))}
           </div>
