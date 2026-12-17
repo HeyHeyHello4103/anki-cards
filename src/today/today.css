@@ -297,15 +297,15 @@ button.today-mark {
 .today-plan-row.is-off .today-num {
   opacity: 0.5;
 }
-/* ○ と × のボタン（押せる大きさは 40px） */
+/* ○ と × のボタン（行の中のボタンなので 36px。共通テスト過去問演習の AI案の ○× と同じ形。docs/DESIGN.md） */
 .today-ox {
   flex: none;
   display: inline-flex;
   gap: 4px;
 }
 .today-ox button {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 10px;
   border: 1px solid var(--border);
