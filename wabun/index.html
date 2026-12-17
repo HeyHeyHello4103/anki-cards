@@ -43,7 +43,7 @@
 :root{
   /* 色・書体・角丸は両サイト共通の値（docs/DESIGN.md）。茶（--mark）はカードの区分名などの小さな目印だけに使う */
   --bg:#f6f5f2; --surface:#fcfcfb; --ink:#1c1b19; --ink2:#52514e; --ink3:#75746f;
-  --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b;
+  --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b; --surface2:#f0efec;
   --mark:#8a4b2a; --mark-bg:#f6efe9;
   --radius:10px;
   --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
@@ -59,14 +59,14 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b;
+    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --surface2:#232321;
     --mark:#d79a72; --mark-bg:#2a2320;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-  --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b;
+  --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --surface2:#232321;
   --mark:#d79a72; --mark-bg:#2a2320;
   color-scheme:dark;
 }
@@ -86,7 +86,8 @@ button:hover{border-color:var(--ink3)}
 button:focus-visible, select:focus-visible, input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--accent); color:var(--accent)}
 /* 1つを選ぶ切り替え（今日の復習／全カード／一覧）：勉強ホームの切り替えと同じ白く浮かせる形（外枠 36px・角丸10、中 30px・角丸7） */
-.segm{display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--bg))}
+/* 切り替えの溝は「面2」（勉強ホーム・過去問演習の切り替えと同じ色。スマホでは横いっぱい。2026-12-17 見た目の統一） */
+.segm{display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:var(--surface2)}
 .segm button{min-height:30px; padding:0 12px; border:0; border-radius:7px; background:none; color:var(--ink2); font-size:14px}
 .segm button[aria-pressed="true"]{background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04)}
 
@@ -108,7 +109,12 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .secs button{min-height:30px; font-size:13px; padding:0 12px; border-radius:999px}
 .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
 .newper{font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px}
-.newper select{font:inherit; font-size:14px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink2)}
+/* 1日の上限の欄（新規/日・復習/日・定着済み/日）：どれも数字を自由に入れる欄で、同じ幅・高さ・文字の大きさ（空欄＝上限なし）。
+   入力欄の文字は 16px（スマホで入力のときに画面が拡大されないように。docs/DESIGN.md。2026-12-17 見た目の統一） */
+.newper input{font:inherit; font-size:16px; width:4.6em; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink2); font-variant-numeric:tabular-nums}
+.newper input::placeholder{color:var(--ink3); font-size:12px}
+.revnow{font-variant-numeric:tabular-nums}
+.revnow b{color:var(--ink2); font-weight:600}
 .count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
 .stats{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--ink2); margin:0 0 12px}
 .stats b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
@@ -179,7 +185,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 
 /* 英熟語の一覧 */
 .lsearch{margin:0 0 14px}
-.lsearch input{width:100%; font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
+.lsearch input{width:100%; font:inherit; font-size:16px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
 #list{display:grid; gap:26px}
 .lhead{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between}
 .lhow{margin:0; font-size:13px; color:var(--ink2); line-height:1.8; flex:1 1 320px; min-width:0}
@@ -202,7 +208,14 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .exp{display:grid; gap:6px; margin:10px 0 0; font-size:13px; color:var(--ink2)}
 .exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
 .expbtn{min-height:30px; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:0 12px}
+/* 「このカードは変」：答えを出しているときだけ、評価のボタンの下の右に出す（まちがいカードと同じ言葉・置き方。2026-12-17 見た目の統一） */
+.badrow{display:flex; justify-content:flex-end; margin:10px 0 0}
+#grade[hidden] + .badrow{display:none}
+/* 東大過去問・自由英作文の一覧：日本語は長い文なので、ふつうの書体・太さで（2026-12-17。ほかのデッキと同じく一覧を出す） */
+.lq.lj{font-family:var(--sans); font-size:15px; font-weight:400; line-height:1.8}
 @media (max-width:520px){
+  .segm{display:flex; width:100%}
+  .segm button{flex:1 1 0; padding:0 8px}
   .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
   .decks:has(> :only-child){grid-template-columns:minmax(0,1fr)}   /* 1つだけの群れは全幅（ほかの群れの2つ分とそろえる） */
   .fc{padding:22px 18px}
@@ -276,28 +289,30 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 
   <div id="decks"></div>
 
+  <!-- 絞り込みの行の順は、どの暗記カードのページも 種類・形式・区分・（上限）・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一） -->
   <div class="filters">
     <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
     <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="secs" id="dirs"></div></div>
+    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
     <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
     <div class="frow" id="srcRow" hidden><span class="flab">出典</span><div class="secs" id="srcs"></div></div>
-    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
     <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
   </div>
   <div class="bar">
     <div class="segm" role="group" aria-label="出し方">
       <button id="mDue" aria-pressed="true">今日の復習</button>
       <button id="mAll" aria-pressed="false">全カード</button>
-      <button id="mList" aria-pressed="false" hidden>一覧</button>
+      <button id="mList" aria-pressed="false">一覧</button>
     </div>
     <label class="newper" for="newper">新規/日
-      <select id="newper"><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
+      <input id="newper" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし">
     </label>
     <label class="newper" for="solidper" id="solidWrap">定着済み/日
-      <select id="solidper"><option>10</option><option selected>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
+      <input id="solidper" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし">
     </label>
     <label class="newper" for="revper" id="revWrap" hidden>復習/日
-      <select id="revper"><option>100</option><option>150</option><option selected>200</option><option>300</option><option>500</option><option value="9999">上限なし</option></select>
+      <input id="revper" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-describedby="revNow">
+      <span class="revnow" id="revNow"></span>
     </label>
     <span class="count" id="count"></span>
   </div>
@@ -315,6 +330,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
     <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
+  <p class="badrow"><button type="button" class="expbtn" id="bad">このカードは変</button></p>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
     <button id="next">次へ<kbd class="kb">D</kbd></button>
@@ -362,16 +378,33 @@ const isT = dk => kindOf(dk) === "tango";
 /* 英熟語と英単語は、英→日／日→英の形式を選べる */
 const hasDir = dk => isJ(dk) || isT(dk);
 const npKey = dk => hasDir(dk) ? dk + ":" + (isT(dk) ? "ej" : DIR) : dk;   // 鉄壁は形式の切りかえなし
-const newLimit = dk => NEWPER[npKey(dk)] || 10;
+/* 1日の上限の欄（新規/日・復習/日・定着済み/日）：数字を自由に入れる（全角の数字も読む。最初の数字のまとまりだけ使う）。
+   空欄は上限なし（9999 として覚える。前の選ぶ欄の「上限なし」と同じ値）。0 も入れられる。Enter で確定。
+   2026-12-17 見た目の統一（古文・漢文の「復習/日」と同じ入れ方。本人の希望・2026-12-17「数字は自由で自分で入力する形にして、無制限ならなんもなし」） */
+const NOLIM = 9999;
+const limOf = (v, dflt) => Number.isInteger(v) && v >= 0 ? v : dflt;
+function readLim(el){
+  const m = el.value.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).match(/\d+/);
+  return m ? Math.min(NOLIM, parseInt(m[0], 10)) : NOLIM;
+}
+function showLim(id, n){ const el = document.getElementById(id); if (document.activeElement !== el) el.value = n >= NOLIM ? "" : String(n); }
+function limField(id, save){
+  const el = document.getElementById(id);
+  el.onchange = () => { const n = readLim(el); save(n); el.value = n >= NOLIM ? "" : String(n); buildQueue(); render(); };
+  el.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); el.blur(); } };
+}
+const newLimit = dk => limOf(NEWPER[npKey(dk)], 10);
 /* 和文英訳：定着済み（間隔3週間以上）のカードの復習は1日この枚数まで。あふれた分は期限の古い順に翌日以降へ回す */
 const SPKEY = "wabun-cards-solidper";
 let SOLIDPER = lsGet(SPKEY);
-const solidLimit = dk => SOLIDPER[dk] || 20;
+const solidLimit = dk => limOf(SOLIDPER[dk], 20);
 /* 英熟語・英単語：1日に復習するカードはこの枚数まで（今日すでに復習した分も数える）。あふれた分は翌日以降へ回す。
    一周目のあとの「今日の復習」が1000枚近くになったため（本人の希望・2026-12-07） */
 const RPKEY = "wabun-cards-revper";
 let REVPER = lsGet(RPKEY);
-const revLimit = dk => REVPER[npKey(dk)] || 200;
+const revLimit = dk => limOf(REVPER[npKey(dk)], 200);
+/* 今日の復習の枚数（今日より前に解き始めたカードを今日解いた枚数。新規は数えない）。「復習/日」の横に出す */
+const revDone = (dk, today) => deckOf(dk).cards.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
 /* 英熟語：わからなかった熟語は1回目からやり直す。ここに入れた熟語は、前の記録を使わず新規カードとして出題する */
 const JUKU_RESTART = new Set([]);
 /* 記録のキー：英熟語は形式（英→日／日→英）ごとに別の記録。やり直す熟語は別のキーで新しく始める */
@@ -1135,11 +1168,12 @@ function drawFilters(){
   chips("secs", secs.map(s => [s + "（" + all.filter(c => c.sec === s).length + "）", s]), SEC);   // 数つき（地理・古文と同じ）
   const base = basePool(deckKey);
   chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
-  document.getElementById("newper").value = String(newLimit(deckKey));
+  showLim("newper", newLimit(deckKey));
   document.getElementById("solidWrap").hidden = j || t;
-  document.getElementById("solidper").value = String(solidLimit(deckKey));
+  showLim("solidper", solidLimit(deckKey));
   document.getElementById("revWrap").hidden = !(j || t);
-  document.getElementById("revper").value = String(revLimit(deckKey));
+  showLim("revper", revLimit(deckKey));
+  document.getElementById("revNow").innerHTML = (j || t) && revLimit(deckKey) < NOLIM ? '今日 <b>' + revDone(deckKey, startOfDay(Date.now())) + '</b>枚' : '';
 }
 
 const GROUPS = [["wabun", "和文英訳"], ["juku", "英熟語"], ["tango", "英単語"]];
@@ -1245,8 +1279,32 @@ function drawTangoList(){
   document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
   box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
 }
+/* 東大過去問・自由英作文の一覧：区分ごとに日本語と模範解答（添削したものは添削後）を並べる（2026-12-17 見た目の統一。ほかのデッキと同じく一覧を出す） */
+function drawWabunList(){
+  const box = document.getElementById("list"), now = Date.now();
+  const q = listQ.trim().toLowerCase();
+  const cs = deck().cards.filter(c => !q || ((c.jp || "") + " " + (c.model || "") + " " + (c.no || "") + " " + c.id).toLowerCase().includes(q));
+  let h = '<div class="lhead"><p class="lhow">日本語と模範解答の一覧です。「答えを隠す」を押すと英文が隠れ、行を押すとその行だけ表示されます。</p>' +
+    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
+  [...new Set(cs.map(c => c.sec || ""))].forEach(s => {
+    const rows = cs.filter(c => (c.sec || "") === s);
+    h += '<section class="ltier">' + (s ? '<h2>' + esc(s) + ' <small>' + rows.length + '枚</small></h2>' : '');
+    rows.forEach(c => {
+      h += '<div class="lrow"><div><p class="lq lj">' + esc(c.jp) + '</p><p class="lmeta">' + (c.no ? esc(c.no) + '　' : '') + esc(c.id) + '　' + statusOf(c, now) + '</p></div>' +
+        '<div class="la"><p><span class="lk">' + (c.fixed ? '添削後' : '模範解答') + '</span></p><p class="lex" lang="en">' + esc(c.model) + '</p></div></div>';
+    });
+    h += '</section>';
+  });
+  box.innerHTML = h;
+  document.getElementById("count").textContent = cs.length + "枚";
+  box.classList.toggle("hideans", listHide);
+  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
+  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
 function drawList(){
   if (isT(deckKey)) { drawTangoList(); return; }
+  if (kindOf(deckKey) === "wabun") { drawWabunList(); return; }
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + plain(c.e) + " " + plain(c.j)).toLowerCase().includes(q));
@@ -1296,12 +1354,10 @@ function curCard(){
 }
 function row(lab, html, cls){ return '<div><p class="fclab">' + esc(lab) + '</p><p class="fctx' + (cls ? ' ' + cls : '') + '">' + html + '</p></div>'; }
 function syncModes(){
-  if (mode === "list" && !hasDir(deckKey)) { mode = "due"; buildQueue(); }
   document.getElementById("mDue").setAttribute("aria-pressed", mode === "due");
   document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
   document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
-  document.getElementById("mList").hidden = !hasDir(deckKey);
-  document.getElementById("q").placeholder = isT(deckKey) ? "単語・意味で検索" : "熟語・意味・例文で検索";
+  document.getElementById("q").placeholder = isT(deckKey) ? "単語・意味で検索" : kindOf(deckKey) === "wabun" ? "日本語・英文で検索" : "熟語・意味・例文で検索";
 }
 function render(){
   msCard = null;
@@ -1324,10 +1380,10 @@ function render(){
     const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
     cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
       (held ? (kindOf(deckKey) === "wabun"
-        ? '<br>定着済みの復習があと' + held + '枚ありますが、1日' + solidLimit(deckKey) + '枚までなので明日以降に回します。'
-        : '<br>復習があと' + held + '枚ありますが、1日' + revLimit(deckKey) + '枚までなので明日以降に回します。「復習/日」を増やすと今日のうちに進められます。') : '') +
+        ? '<br>定着済みの復習があと' + held + '枚ありますが、1日' + solidLimit(deckKey) + '枚までなので明日以降に回します。「定着済み/日」の数字を増やすか空欄にすると、今日のうちに進められます。'
+        : '<br>復習があと' + held + '枚ありますが、1日' + revLimit(deckKey) + '枚までなので明日以降に回します。「復習/日」の数字を増やすか空欄にすると、今日のうちに進められます。') : '') +
       (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
-      (left ? '<br>未学習があと' + left + '枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
+      (left ? '<br>未学習があと' + left + '枚あります。「新規/日」の数字を増やすか空欄にすると、今日のうちに進められます。' : '') + '</div>';
     document.getElementById("count").textContent = ""; return;
   }
   const st = SRS[sk(c)];
@@ -1441,17 +1497,22 @@ grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
 document.getElementById("prev").onclick = () => { const n = deck().cards.length; allPos = (allPos - 1 + n) % n; render(); };
 document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
 function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
-document.getElementById("newper").onchange = e => {
-  NEWPER[npKey(deckKey)] = +e.target.value; lsSet(NPKEY, NEWPER);
-  buildQueue(); render();
-};
-document.getElementById("solidper").onchange = e => {
-  SOLIDPER[deckKey] = +e.target.value; lsSet(SPKEY, SOLIDPER);
-  buildQueue(); render();
-};
-document.getElementById("revper").onchange = e => {
-  REVPER[npKey(deckKey)] = +e.target.value; lsSet(RPKEY, REVPER);
-  buildQueue(); render();
+limField("newper", n => { NEWPER[npKey(deckKey)] = n; lsSet(NPKEY, NEWPER); });
+limField("solidper", n => { SOLIDPER[deckKey] = n; lsSet(SPKEY, SOLIDPER); });
+limField("revper", n => { REVPER[npKey(deckKey)] = n; lsSet(RPKEY, REVPER); });
+/* 「このカードは変」（2026-12-17 見た目の統一。まちがいカードと同じ言葉）：答えを出しているときに評価のボタンの下に出す。
+   押すと勉強ホームの「要望を送る」を、ページ名・デッキ・カードの中身を書きかけにして開く（sessionStorage の youbou-prefill。src/lib/youbou.ts の readPrefill）。
+   送るのは本人が「送る」を押したときだけ。まだアカウントに送っていない記録は、ページを離れるとき（pagehide）に送る */
+const BAD_PAGE = "英語 復習カード";
+document.getElementById("bad").onclick = () => {
+  const c = curCard(); if (!c || grade.hidden) return;
+  const hint = cardEl.querySelector(".fchint");
+  let body = cardEl.innerText;
+  if (hint && hint.innerText) body = body.replace(hint.innerText, "");
+  body = body.replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 600);
+  const text = "「このカードは変」から（" + deckAll().name + "・カード " + c.id + "）\n" + body + "\n\nどこが変か：";
+  try { sessionStorage.setItem("youbou-prefill", JSON.stringify({ kind: "fix", page: BAD_PAGE, text })); } catch (e) {}
+  location.href = "../";
 };
 document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
 document.getElementById("mDue").onclick = () => setMode("due");
