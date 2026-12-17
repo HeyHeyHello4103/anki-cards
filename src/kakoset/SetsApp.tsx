@@ -28,6 +28,7 @@ import {
   fixedName,
   newMatches,
   rowTotal,
+  firstRec,
   shade,
   subjectsFor,
   inTable,
@@ -127,8 +128,15 @@ export default function SetsApp({ uid }: { uid: string }) {
   }, [sub, third, pid]);
 
   let body;
-  if (error) body = <div className="notice error">問題の一覧を読み込めませんでした：{error}</div>;
-  else if (!loaded) body = <Spinner />;
+  // 読み込めないとき・読み込み中も、ほかのページと同じく「ホームへ戻る」と題名を出す（2026-12-17 見た目の統一）
+  if (error || !loaded)
+    body = (
+      <div className="stack">
+        <HomeLink />
+        <h1 className="ks-h1">{pageName(uid, '#/sets', '過去問セット')}</h1>
+        {error ? <div className="notice error">問題の一覧を読み込めませんでした：{error}</div> : <Spinner />}
+      </div>
+    );
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
   else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
@@ -299,10 +307,10 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
             <ul className="ks-list">
               {plan.subjects.map((p) => (
                 <li key={p.s}>
-                  <b>{p.name}</b>：{p.set ? '前からあるセットに足す' : `新しく作る（${p.cond.y0}–${p.cond.y1}年度・${p.addIds.length}題）`}
+                  <b>{p.name}</b>：{p.set ? '前からあるセットに追加' : `新しく作成（${p.cond.y0}–${p.cond.y1}年度・${p.addIds.length}題）`}
                   {' ・ '}記録 {p.added}件（{p.problems}題、{p.years[0] === p.years[1] ? p.years[0] : `${p.years[0]}–${p.years[1]}`}年度）
                   {p.dup > 0 && ` ・ すでに入っている ${p.dup}件は飛ばす`}
-                  {p.set && p.addIds.length > 0 && ` ・ 表に ${p.addIds.length}題を足す`}
+                  {p.set && p.addIds.length > 0 && ` ・ 表に ${p.addIds.length}題を追加`}
                 </li>
               ))}
             </ul>
@@ -675,7 +683,27 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
  * 表の上の数字（終わった割合など）・まだの大問・各大問の点・「演習した年度だけ表示」は出さない（本人の希望・2026-12-06）。
  * マスを押すと、その大問の問題が開く（記録はそこで付ける）。
  */
+/* 表の点数を初回の結果で出すか最新の結果で出すか（この端末に覚える。はじめは初回。共通テスト過去問演習の得点表と同じ。2026-12-17 見た目の統一） */
+const LB_KEY = 'kakoset:lb';
+function readLb(): 'f' | 'l' {
+  try {
+    return localStorage.getItem(LB_KEY) === 'l' ? 'l' : 'f';
+  } catch {
+    return 'f';
+  }
+}
+
 function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> }) {
+  const [lb, setLbState] = useState<'f' | 'l'>(readLb);
+  const setLb = (v: 'f' | 'l') => {
+    setLbState(v);
+    try {
+      localStorage.setItem(LB_KEY, v);
+    } catch {
+      // 覚えておけなくても、この画面では切り替わる
+    }
+  };
+  const pick = lb === 'f' ? firstRec : latest;
   const oneUniv = new Set(grid.rows.map((r) => r.u)).size <= 1;
   const rows = grid.rows;
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
@@ -683,6 +711,21 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   return (
     <>
       {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
+      <div className="row ks-lbrow">
+        <span className="small muted">点数</span>
+        <div className="ks-seg" role="group" aria-label="表の点数">
+          {(
+            [
+              ['f', '初回の結果'],
+              ['l', '最新の結果'],
+            ] as const
+          ).map(([v, l]) => (
+            <button key={v} type="button" aria-pressed={lb === v} onClick={() => setLb(v)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
       <ul className="kg-legend" aria-label="表の見かた">
         <li>
           得点率 50%
@@ -720,7 +763,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                 </th>
               ))}
               <th scope="col" className="tot">
-                計
+                合計
               </th>
             </tr>
           </thead>
@@ -735,16 +778,15 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
               </tr>
             )}
             {rows.map((r) => {
-              const tot = rowTotal(set, r);
+              const tot = rowTotal(set, r, pick);
               const inRow = r.cells.filter(Boolean).length;
-              const done = r.cells.filter((it) => it && latest(set, it.id)).length;
+              const done = r.cells.filter((it) => it && pick(set, it.id)).length;
               return (
                 <tr key={r.key}>
                   <th scope="row">{oneUniv ? r.y : r.key}</th>
                   {r.cells.map((it, i) => {
                     if (!it) return <td key={i} className="kg-empty" />;
-                    const list = set.rec[it.id] ?? [];
-                    const l = list[list.length - 1];
+                    const l = pick(set, it.id);
                     const mk = set.redo.includes(it.id);
                     if (!l)
                       return (

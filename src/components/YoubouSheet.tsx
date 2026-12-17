@@ -140,8 +140,9 @@ export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: 
           </div>
         )}
         <div className="portal-sheet-row">
+          {/* 窓のボタンは「やめる｜（する動き）」。送ったあとは「閉じる」（目標を足す窓と同じ。2026-12-17 見た目の統一） */}
           <button type="button" className="btn" onClick={onClose}>
-            閉じる
+            {msg?.tone === 'ok' ? '閉じる' : 'やめる'}
           </button>
           <button type="submit" className="btn primary" disabled={busy}>
             送る

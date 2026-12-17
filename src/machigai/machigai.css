@@ -47,7 +47,7 @@
 .mc-card hr {
   width: 100%;
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px dashed var(--border);
   margin: 0;
 }
 /* カードの表と答えは明朝 19px（和文英訳・地理・古文のカードと同じ。docs/DESIGN.md） */
@@ -165,4 +165,10 @@
 }
 .mc-li .mc-a {
   font-size: 15px;
+}
+/* 残りの枚数（右寄せ。和文英訳・地理・古文のカードと同じ位置） */
+.mc-count {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

@@ -91,7 +91,7 @@ button,input{font:inherit;color:inherit}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 header.top{display:flex;align-items:center;gap:12px;padding:24px 0 4px}
-header.top .mark{flex:none;color:var(--ink)}
+/* 題名の左の羅針盤の絵は外した（ほかのページの題名と同じ形。2026-12-17 見た目の統一） */
 header.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em;line-height:1.4;text-wrap:balance}
 .lede{margin:4px 0 6px;color:var(--muted);font-size:15px}
 .stats{margin:0 0 16px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -227,13 +227,6 @@ footer p{margin:0}
 <div class="wrap" id="app">
 
   <header class="top">
-    <svg class="mark" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-      <circle cx="17" cy="17" r="15" fill="none" stroke="currentColor" stroke-width="1.6"/>
-      <path d="M17 1.5v3M17 29.5v3M1.5 17h3M29.5 17h3" stroke="currentColor" stroke-width="1.6"/>
-      <path d="M17 6 L20.6 17 L13.4 17 Z" style="fill:var(--needle)"/>
-      <path d="M17 28 L20.6 17 L13.4 17 Z" fill="currentColor" opacity=".3"/>
-      <circle cx="17" cy="17" r="1.8" style="fill:var(--surface)" stroke="currentColor" stroke-width="1.2"/>
-    </svg>
     <h1>受験の羅針盤</h1>
   </header>
 

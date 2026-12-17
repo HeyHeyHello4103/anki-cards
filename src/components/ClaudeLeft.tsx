@@ -10,7 +10,7 @@ export function ClaudeLeft() {
   const { used, limit, left } = offerLeft(st);
   if (left === null) return null;
   return (
-    <a className="claude-left" href="#/admin/progress" aria-label={`Claudeの案のトークン 残り ${left}%。管理の学習状況を開く`}>
+    <a className="claude-left" href="#/admin/progress" aria-label={`AI案のトークン 残り ${left}%。管理の学習状況を開く`}>
       <span>Claudeのトークン 残り <strong>{left}%</strong></span>
       <span className="claude-left-bar" aria-hidden="true">
         <span style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />

@@ -447,30 +447,34 @@ button.today-mark {
 .today-kind > span:first-child {
   flex: 1 1 auto;
 }
+/* 1つを選ぶ切り替え：勉強ホーム・過去問演習の .segmented と同じ形（灰色の溝の中で選んだものを白く浮かせる。外 36・中 30。docs/DESIGN.md） */
 .today-seg {
   display: inline-flex;
   flex: none;
-  border: 1px solid var(--border);
+  gap: 2px;
+  padding: 3px;
   border-radius: 10px;
-  overflow: hidden;
+  background: var(--surface-2);
 }
 .today-seg button {
   min-width: 64px;
-  min-height: 36px;
+  min-height: 30px;
   padding: 0 12px;
   border: 0;
-  background: var(--surface);
+  border-radius: 7px;
+  background: none;
   color: var(--text-2);
   font-size: 14px;
   cursor: pointer;
 }
-.today-seg button + button {
-  border-left: 1px solid var(--border);
-}
 .today-seg button.on {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.today-seg button:disabled {
+  cursor: default;
 }
 /* 共通テストの項目の時間（本人が入れる。入れた時間に見合う大問数が出る） */
 .today-kytime {
@@ -530,7 +534,7 @@ button.today-mark {
   flex: 1 1 0;
 }
 .today-pill {
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -573,7 +577,7 @@ button.today-mark {
 .today-years.is-ky .today-year {
   align-items: center;
   text-align: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 4px;
 }
 .today-years.is-ky .today-year small {
@@ -640,7 +644,7 @@ button.today-mark {
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  min-height: 32px;
+  min-height: 36px;
   padding: 4px 8px 4px 4px;
   font-size: 13px;
   line-height: 1.4;
@@ -758,9 +762,9 @@ button.today-mark {
 .today-yrow select {
   flex: none;
   width: auto;
-  min-height: 34px;
+  min-height: 36px;
   padding: 2px 6px;
-  border-radius: 7px;
+  border-radius: 10px;
   font-size: 16px;
 }
 .today-ytilde {

@@ -136,9 +136,9 @@ describe('並べるもの・切り替え（2026-12-16〜 まだ使っていな�
   const c = pickChoices({
     sum: readKyotsuSum(KSUM),
     decks: [
-      { group: '英語系暗記カード', label: '和文英訳 鉄壁 英和', used: true },
-      { group: '英語系暗記カード', label: '和文英訳 鉄壁 和英', used: false },
-      { group: '古漢系暗記カード', label: '精選漢文 句形', used: true },
+      { group: '英語 復習カード', label: '和文英訳 鉄壁 英和', used: true },
+      { group: '英語 復習カード', label: '和文英訳 鉄壁 和英', used: false },
+      { group: '古文・漢文 復習カード', label: '精選漢文 句形', used: true },
     ],
     machigai: { used: true },
     niji: [
@@ -153,7 +153,7 @@ describe('並べるもの・切り替え（2026-12-16〜 まだ使っていな�
       ['国語', true, ['大問別', '通し', '解き直し']],
       ['生物', false, ['設問別', '解き直し']],
     ]);
-    expect(c.cards.map((g) => g.group)).toEqual(['英語系暗記カード', '古漢系暗記カード', 'そのほかの教材']);
+    expect(c.cards.map((g) => g.group)).toEqual(['英語 復習カード', '古文・漢文 復習カード', 'そのほかの教材']);
     expect(c.cards[2].items.map((x) => x.key)).toEqual(['まちがいカード', '東大リスニング']);
   });
   it('一度も選んでいないうちは、使ったことのあるものと登録した教材だけ ✓', () => {

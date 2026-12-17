@@ -83,7 +83,7 @@ export function AiReport(props: { uid: string; date: string; cards: CardPart }) 
         <span className="spacer" />
         {text == null ? (
           <button className="btn small primary" onClick={make} disabled={busy}>
-            {busy ? '作っています…' : '作る'}
+            {busy ? '作成しています…' : '作成'}
           </button>
         ) : (
           <button className="btn small" onClick={() => setText(null)}>

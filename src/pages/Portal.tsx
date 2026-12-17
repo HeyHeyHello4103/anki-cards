@@ -62,7 +62,7 @@ export const PAGES: PortalPage[] = [
   // アイコンは共通テスト過去問演習と同じ（本人の希望・2026-12-06）
   { title: '過去問セット', href: '#/sets', icon: 'exam', group: '問題演習' },
   // 暗記カードの並びは 和文英訳 → 古文単語330 → 地理（本人の希望・2026-12-06）
-  { title: '和文英訳 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
+  { title: '英語 復習カード', href: './wabun/', icon: 'cards', group: '暗記カード' },
   // 古文単語330（単語・例文・付録）と精選漢文（句形・重要語・語句・例文・基礎。2026-12-13）。docs/KOBUN330.md。利用者みんなに出す（本人の希望・2026-12-06）
   { title: '古文・漢文 復習カード', href: './kobun330/', icon: 'cards', group: '暗記カード' },
   // 地理プリント一問一答・生産品の特徴・国の特徴・統計の指標（docs/CHIRI.md）
@@ -606,7 +606,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             <span className="small muted">空にすると元の名前（{renamePage.title}）に戻ります。自分の画面だけに効きます。</span>
             <div className="portal-sheet-row">
               <button type="button" className="btn" onClick={() => setRenaming(null)}>
-                キャンセル
+                やめる
               </button>
               <button type="submit" className="btn primary">
                 保存

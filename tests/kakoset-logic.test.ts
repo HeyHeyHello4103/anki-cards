@@ -19,6 +19,7 @@ import {
   questionsFor,
   scoreFromMarks,
   rowTotal,
+  firstRec,
   subjectsFor,
   inTable,
   ruiDue,
@@ -127,6 +128,11 @@ describe('過去問セット：演習記録の表', () => {
     expect(rowTotal(s, g.rows[0])).toEqual({ got: 10, max: 20 });
     expect(colAverages(s, g)).toEqual([14, 14, null]);
     expect(summary(s)).toEqual({ solved: 3, total: 5, ratio: 42 / 60 });
+  });
+  it('初回の結果で数えると、2回解いた大問ははじめの点数（表の「初回の結果」。2026-12-17）', () => {
+    expect(firstRec(s, 't19-2')?.p).toBe(6);
+    expect(firstRec(s, 't19-3')).toBeNull();
+    expect(rowTotal(s, g.rows[1], firstRec)).toEqual({ got: 24, max: 40 });
   });
   it('条件に入るほかの大学の問題は、その大学の行が後ろに増える', () => {
     const c = { u: ['東大', '京大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2, 3], kw: '' };

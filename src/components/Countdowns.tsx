@@ -92,7 +92,7 @@ export function Countdowns({ uid, sync, kyotsu }: { uid: string; sync: boolean; 
             <PillText name={g.name} days={g.days} />
           </button>
         ))}
-        <button type="button" className="portal-pill portal-pill-btn portal-pill-add" aria-label="目標を足す" onClick={() => setSheet({ kind: 'add' })}>
+        <button type="button" className="portal-pill portal-pill-btn portal-pill-add" aria-label="目標を追加" onClick={() => setSheet({ kind: 'add' })}>
           ＋
         </button>
       </div>
@@ -101,8 +101,8 @@ export function Countdowns({ uid, sync, kyotsu }: { uid: string; sync: boolean; 
         <div className="portal-sheet-bg" onClick={() => setSheet(null)}>
           {sheet.kind === 'add' ? (
             <GoalForm
-              title="目標を足す"
-              submitLabel="足す"
+              title="目標を追加"
+              submitLabel="追加"
               full={data.goals.length >= GOALS_MAX}
               onCancel={() => setSheet(null)}
               onSubmit={(name, date) => {
@@ -190,7 +190,7 @@ function GoalForm({
     >
       <b className="portal-sheet-title">{title}</b>
       {full ? (
-        <span className="small muted">目標は{GOALS_MAX}個まで足せます。足すときは、一覧から消してください。</span>
+        <span className="small muted">目標は{GOALS_MAX}個まで追加できます。追加するときは、一覧から消してください。</span>
       ) : (
         <>
           <label className="field">

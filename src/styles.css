@@ -520,35 +520,24 @@ h3 {
   background: #f3ece6;
   color: #8a4b2a;
 }
+/* 入口の絵の色は決まりの色から（docs/DESIGN.md。2026-12-17 見た目の統一）：過去問は基調の青、リスニングは「よい」の緑、羅針盤は文字2の灰色 */
 .portal-icon.exam {
-  background: #e8eef5;
-  color: #2f5b8a;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .portal-icon.listen {
-  background: #e7f1ec;
-  color: #2f6b4f;
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+  color: var(--good);
 }
 .portal-icon.compass {
-  background: #ecebe7;
-  color: #3a3935;
+  background: var(--surface-2);
+  color: var(--text-2);
 }
 /* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts が <html data-theme> を決める。
    :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
 :where(:root[data-theme='dark']) .portal-icon.cards {
   background: #2a2320;
   color: #d79a72;
-}
-:where(:root[data-theme='dark']) .portal-icon.exam {
-  background: #1b2633;
-  color: #8fb3dc;
-}
-:where(:root[data-theme='dark']) .portal-icon.listen {
-  background: #1c2a23;
-  color: #8fcfae;
-}
-:where(:root[data-theme='dark']) .portal-icon.compass {
-  background: #2a2a27;
-  color: #d6d4cd;
 }
 .portal-foot {
   margin-top: auto;

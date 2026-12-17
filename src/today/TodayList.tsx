@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addDays, dayKey, studyDayStart } from '../lib/dates';
 import { errText } from '../lib/errText';
+import { pageName } from '../lib/pageName';
 import { loadSetsData } from '../kakoset/data';
 import type { Item, KSet } from '../kakoset/logic';
 import { watchSets } from '../kakoset/store';
@@ -275,6 +276,11 @@ function keepOpen(v: boolean) {
 }
 
 export function TodayList({ uid }: { uid: string }) {
+  /** 教材のまとまりの名前は、勉強ホームの入口の名前と同じにする（入口の名前を変えていればその名前。2026-12-17 見た目の統一） */
+  const groupName = (g: string) => {
+    const href = CARD_SOURCES.find((x) => x.app === g)?.href ?? (g === 'まちがいカード' ? '#/machigai' : APPS.find((x) => x.label === g)?.href);
+    return href ? pageName(uid, href, g) : g;
+  };
   const now = useNow();
   const day = dayKey(now);
   const dayStart = studyDayStart(now);
@@ -926,8 +932,8 @@ export function TodayList({ uid }: { uid: string }) {
       {open && (
         <div id="today-body" className="today-body">
           {offerItems.length > 0 && (
-            <div className="today-offer" role="group" aria-label="Claudeの案">
-              <b className="today-offer-title">Claudeの案</b>
+            <div className="today-offer" role="group" aria-label="AI案">
+              <b className="today-offer-title">AI案</b>
               <ol className="today-plan">
                 {offerItems.map((t, i) => {
                   const v = pick[t];
@@ -1193,7 +1199,7 @@ export function TodayList({ uid }: { uid: string }) {
                       <span className="today-part-title">勉強ホームの教材</span>
                       {groups.map((gname) => (
                         <div key={gname} className="today-deckgroup">
-                          <span className="today-hint">{gname}</span>
+                          <span className="today-hint">{groupName(gname)}</span>
                           <div className="today-chips">
                             {ds
                               .filter((d) => d.group === gname)
@@ -1257,7 +1263,7 @@ export function TodayList({ uid }: { uid: string }) {
           <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="AI案の要望" onClick={(e) => e.stopPropagation()}>
             <div className="today-sheet-head">
               <b className="portal-sheet-title">AI案の要望</b>
-              <span className="today-hint">毎朝の Claude の案は、ここに書いたことに合わせて作られます。</span>
+              <span className="today-hint">毎朝のAI案は、ここに書いたことに合わせて作られます。</span>
             </div>
             <form
               className="today-part"
@@ -1293,9 +1299,9 @@ export function TodayList({ uid }: { uid: string }) {
                 </button>
               </div>
             </form>
-            <div className="today-part" id="today-pick" role="group" aria-label="Claudeの案に入れてよいもの">
-              <span className="today-part-title">Claudeの案に入れてよいもの</span>
-              <span className="today-hint">✓ のものだけ毎朝の案に出ます。</span>
+            <div className="today-part" id="today-pick" role="group" aria-label="AI案に入れてよいもの">
+              <span className="today-part-title">AI案に入れてよいもの</span>
+              <span className="today-hint">✓ のものだけAI案に出ます。</span>
               {!pickReady ? (
                 <span className="today-hint">読み込み中…</span>
               ) : (
@@ -1365,7 +1371,7 @@ export function TodayList({ uid }: { uid: string }) {
                     </PickGroup>
                   )}
                   {choices.cards.map((g) => (
-                    <PickGroup key={g.group} title={g.group} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
+                    <PickGroup key={g.group} title={groupName(g.group)} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
                       <div className="today-chips">
                         {g.items.map((x) => (
                           <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
@@ -1459,7 +1465,7 @@ export function TodayList({ uid }: { uid: string }) {
             </div>
             {list.off.fix && offer && offer.day === day && (
               <div className="today-part">
-                <span className="today-part-title">Claudeの案を選び直す</span>
+                <span className="today-part-title">AI案を選び直す</span>
                 <div>
                   <button type="button" className="btn small" onClick={reopenOffer}>
                     今日の案をもう一度出す
@@ -1469,7 +1475,7 @@ export function TodayList({ uid }: { uid: string }) {
               </div>
             )}
             <div className="today-part">
-              <span className="today-part-title">毎朝自動でClaudeの案を受け取る</span>
+              <span className="today-part-title">毎朝自動でAI案を受け取る</span>
               <label className="today-auto">
                 <input
                   type="checkbox"
@@ -1484,13 +1490,13 @@ export function TodayList({ uid }: { uid: string }) {
               </span>
             </div>
             <div className="today-part">
-              <span className="today-part-title">Claudeの案の宛先</span>
+              <span className="today-part-title">AI案の宛先</span>
               <span className="today-hint">毎朝の Claude にこの宛先を伝えると、その日の案がリストの上に届きます。</span>
               {code === undefined ? (
                 <span className="today-hint">読み込み中…</span>
               ) : code ? (
                 <div className="today-free">
-                  <input type="text" readOnly value={address} aria-label="Claudeの案の宛先" onFocus={(e) => e.currentTarget.select()} />
+                  <input type="text" readOnly value={address} aria-label="AI案の宛先" onFocus={(e) => e.currentTarget.select()} />
                   <button type="button" className="btn" onClick={copyAddress}>
                     {copied ? 'コピーしました' : 'コピー'}
                   </button>
