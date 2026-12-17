@@ -98,13 +98,13 @@ export function UserDetail({ uid, today }: { uid: string; today: string }) {
           今日やること（決めたもの） <b>{data.todayItems}</b>件
         </span>
         <span>
-          今日のClaudeの案 <b>{data.offerItems}</b>件
+          今日のAI案 <b>{data.offerItems}</b>件
         </span>
         <span>
           直近7日でリストを作った日 <b>{data.listDays}</b>日
         </span>
         <span>
-          毎朝の案 <b>{data.offer === false ? '受け取らない' : '受け取る'}</b>
+          毎朝のAI案 <b>{data.offer === false ? '受け取らない' : '受け取る'}</b>
         </span>
       </div>
       <h3>今日やること</h3>
