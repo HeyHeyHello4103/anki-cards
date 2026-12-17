@@ -809,19 +809,6 @@ button.today-mark {
   line-height: 1.5;
   color: var(--text-2);
 }
-.today-linkbtn {
-  margin-left: auto;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
 
 /* スマホ（520px まで）の並び（本人の希望・2026-12-12「パソコン版は綺麗だがスマホ版のやることリストが汚い」）。パソコンの並びは変えない。
    行の右に時間の欄・目安・開く・× を横一列に並べると、名前の幅が数文字までつぶれて縦に伸びるため、
