@@ -747,7 +747,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
           <i className="yel" aria-hidden="true" />
           「もう一度解く」の印を付けた大問
         </li>
-        <li>— まだ記録がない（押すと問題が開く）</li>
+        <li>/{fmtScore(set.full)} まだ記録がない（満点。押すと問題が開く）</li>
       </ul>
       <div className="kg-wrap">
         <table className="kg-grid">
@@ -793,7 +793,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                         <td key={i}>
                           <a className={'kg-dash' + (mk ? ' yel' : '')} href={link(it.id)} aria-label={`${r.key} ${it.lab} まだ記録がない。押すと問題が開く`}>
                             <span className="dm" aria-hidden="true">
-                              —
+                              /{fmtScore(set.full)}
                             </span>
                           </a>
                         </td>
@@ -811,12 +811,14 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                     );
                   })}
                   <td className="tot">
-                    {tot && (
+                    {tot ? (
                       <>
                         <span className="tn">{fmtScore(tot.got)}</span>
                         <small>/{fmtScore(tot.max)}</small>
                         {done < inRow && <span className="part">{done}題分</span>}
                       </>
+                    ) : (
+                      inRow > 0 && <span className="kg-totdash">/{fmtScore(inRow * set.full)}</span>
                     )}
                   </td>
                 </tr>

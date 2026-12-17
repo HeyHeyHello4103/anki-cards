@@ -870,12 +870,20 @@ a.ks-rg-h:hover .ks-name {
   font-size: 19px;
   font-weight: 700;
 }
+/* まだ記録がないマスは「/満点」を薄く（共通テスト過去問演習の得点表と同じ。2026-12-17 見た目の統一） */
 .kg-dash {
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .kg-dash .dm {
-  opacity: 0.45;
+  opacity: 0.7;
+}
+.kg-totdash {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  opacity: 0.7;
 }
 .kg-dash:hover .dm {
   opacity: 1;
