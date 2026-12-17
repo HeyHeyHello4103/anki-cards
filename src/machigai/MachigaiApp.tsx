@@ -7,7 +7,7 @@ import { SaveNote } from '../components/SaveNote';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { Rich } from '../components/Rich';
-import { GRADES, formatDue, gradeOfKey, type Grade } from '../lib/scheduler';
+import { GRADES, Rating, formatDue, gradeOfKey, type Grade } from '../lib/scheduler';
 import { go, useRoute } from '../lib/router';
 import { kakomonUrl, loadDrafts, loadExamDate } from './data';
 import {
@@ -60,7 +60,7 @@ export default function MachigaiApp({ uid }: { uid: string }) {
         <h1 className="mc-h1">{pageName(uid, '#/machigai', 'まちがいカード')}</h1>
         <nav className="segmented three mc-tabs" aria-label="画面">
           <button type="button" aria-pressed={tab === 'study'} onClick={() => go('/machigai')}>
-            復習{nDue > 0 && <span className="mc-n">{nDue}</span>}
+            今日の復習{nDue > 0 && <span className="mc-n">{nDue}</span>}
           </button>
           <button type="button" aria-pressed={tab === 'drafts'} onClick={() => go('/machigai/drafts')}>
             下書き{nDraft > 0 && <span className="mc-n">{nDraft}</span>}
@@ -129,6 +129,25 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
       setOpen((o) => !o);
       return;
     }
+    // Enter＝1つ進む（答えを出す →「できた」）、Backspace・Delete＝1つ戻る（答えを隠す）。和文英訳・地理・古文のカードと同じ（2026-12-17 見た目の統一）
+    if (e.key === 'Enter' && !e.isComposing) {
+      if (t.closest('a, button')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (!open) setOpen(true);
+      else {
+        const t2 = Date.now();
+        report(putCard(uid, cur[0], { ...cur[1], s: nextState(cur[1], Rating.Good, t2, exam) }));
+        setNow(t2);
+      }
+      return;
+    }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      if (!open) return;
+      e.preventDefault();
+      if (!e.repeat) setOpen(false);
+      return;
+    }
     const g = open ? gradeOfKey(e.key) : undefined;
     if (g) {
       const t2 = Date.now();
@@ -166,9 +185,8 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
 
   return (
     <div className="stack">
-      <p className="small muted" style={{ margin: 0 }}>
-        残り{due.length}枚
-      </p>
+      {/* 残りの枚数は右に（和文英訳・地理・古文のカードの「残り○枚」と同じ位置。2026-12-17 見た目の統一） */}
+      <p className="small muted mc-count">残り{due.length}枚</p>
       {/* カードを押して答えを出す・隠す（和文英訳・地理・古文のカードと同じ。キーは W） */}
       <div
         className="panel mc-card"

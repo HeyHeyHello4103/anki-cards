@@ -139,9 +139,9 @@ describe('その他：勉強ホームの教材を全部（本人の希望・2026
   const rep = { day: '2026-12-11', at: now, decks: { tep: { n: '鉄壁 英和', left: 0, last: now - 1000 }, tepj: { n: '鉄壁 和英', left: 44, last: now - 500 }, never: { n: '構文', left: 10, last: 0 } } };
   it('まだ解いていない教材（last 0）は、その他には並ぶが今日の行には出ない', () => {
     expect(deckPicks({ wabun: rep }, now, dayStart, [], []).map((d) => [d.key, d.state, d.group])).toEqual([
-      ['wabun:tepj', 'on', '英語系暗記カード'],
-      ['wabun:tep', 'on', '英語系暗記カード'],
-      ['wabun:never', 'off', '英語系暗記カード'],
+      ['wabun:tepj', 'on', '英語 復習カード'],
+      ['wabun:tep', 'on', '英語 復習カード'],
+      ['wabun:never', 'off', '英語 復習カード'],
     ]);
     expect(cardRows({ wabun: rep }, now, dayStart, []).map((r) => r.label)).toEqual(['和文英訳 鉄壁 英和', '和文英訳 鉄壁 和英']);
   });

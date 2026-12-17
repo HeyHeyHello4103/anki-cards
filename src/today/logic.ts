@@ -45,11 +45,11 @@ export type DeckReport = { n: string; left: number; last: number };
 export type CardReport = { day: string; at: number; decks: Record<string, DeckReport> };
 
 export const CARD_SOURCES = [
-  { src: 'wabun', short: '和文英訳', app: '英語系暗記カード', href: './wabun/' },
-  { src: 'kobun330', short: '古文単語330', app: '古漢系暗記カード', href: './kobun330/' },
+  { src: 'wabun', short: '和文英訳', app: '英語 復習カード', href: './wabun/' },
+  { src: 'kobun330', short: '古文単語330', app: '古文・漢文 復習カード', href: './kobun330/' },
   { src: 'chiri', short: '地理', app: '地理 一問一答カード', href: './chiri/' },
 ] as const;
-/** デッキの名前にこれが入っていれば、頭に short を付けない（古漢系暗記カードの精選漢文。2026-12-13） */
+/** デッキの名前にこれが入っていれば、頭に short を付けない（古文・漢文 復習カードの精選漢文。2026-12-13） */
 const OWN_NAMES: Partial<Record<string, readonly string[]>> = { kobun330: ['精選漢文'] };
 /** 今日やることに出すデッキの名前。名前に教材名が入っていなければ頭に付ける（「日本語訳」→「古文単語330 日本語訳」） */
 export const deckLabel = (src: string, short: string, n: string) =>

@@ -3,15 +3,25 @@
   padding-top: calc(24px + env(safe-area-inset-top));
 }
 /* 一つ上の画面へ戻るリンク（「← 過去問セット」）。ホームへ戻るボタン（.home）と同じ位置・同じすき間 */
+/* セットの中のページの「← 過去問セット」：「ホームへ戻る」と同じ丸いボタン（高さ 30・青。docs/DESIGN.md。2026-12-17 見た目の統一） */
 .ks-back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
   font-size: 13px;
-  color: var(--text-2);
+  font-weight: 500;
+  line-height: 1;
   text-decoration: none;
 }
 .ks-back:hover {
-  color: var(--text);
+  background: var(--accent-soft);
 }
 .ks .stack > .ks-back {
   margin-bottom: -4px;
@@ -24,6 +34,10 @@
 }
 /* 題名とボタンの行：PC は題名の右にボタン、スマホは題名の下にボタンを横一列（一覧・セットの中とも同じ。ボタンは中 36px） */
 @media (max-width: 520px) {
+  /* 題名とその下のボタンの間を、ほかの行の間（12px）と同じにあける */
+  .ks-headrow {
+    row-gap: 12px;
+  }
   .ks-headrow > .ks-h1 {
     flex-basis: 100%;
   }
@@ -856,12 +870,20 @@ a.ks-rg-h:hover .ks-name {
   font-size: 19px;
   font-weight: 700;
 }
+/* まだ記録がないマスは「/満点」を薄く（共通テスト過去問演習の得点表と同じ。2026-12-17 見た目の統一） */
 .kg-dash {
   color: var(--text-2);
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .kg-dash .dm {
-  opacity: 0.45;
+  opacity: 0.7;
+}
+.kg-totdash {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  opacity: 0.7;
 }
 .kg-dash:hover .dm {
   opacity: 1;
@@ -1265,4 +1287,9 @@ a.ks-rg-h:hover .ks-name {
   cursor: nwse-resize;
   touch-action: none;
   background: linear-gradient(135deg, transparent 50%, var(--text-3) 50%, var(--text-3) 58%, transparent 58%, transparent 70%, var(--text-3) 70%, var(--text-3) 78%, transparent 78%);
+}
+/* 得点表の上の「点数　初回の結果／最新の結果」（共通テスト過去問演習の得点表と同じ並び。2026-12-17） */
+.ks-lbrow {
+  gap: 10px;
+  margin-bottom: 8px;
 }

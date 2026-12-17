@@ -206,12 +206,18 @@ export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
   };
 }
 
-/** 行の合計（点数を入れた大問だけ）。入れた大問がなければ null */
-export function rowTotal(set: KSet, row: GridRow): { got: number; max: number } | null {
+/** 初めての記録（表の「初回の結果」。共通テスト過去問演習の得点表と同じ切り替え。2026-12-17） */
+export function firstRec(set: KSet, id: string): Attempt | null {
+  const a = set.rec[id];
+  return a && a.length ? a[0] : null;
+}
+
+/** 行の合計（点数を入れた大問だけ）。入れた大問がなければ null。pick は初回（firstRec）か最新（latest）か */
+export function rowTotal(set: KSet, row: GridRow, pick: (set: KSet, id: string) => Attempt | null = latest): { got: number; max: number } | null {
   let got = 0;
   let n = 0;
   for (const it of row.cells) {
-    const l = it && latest(set, it.id);
+    const l = it && pick(set, it.id);
     if (l) {
       got += l.p;
       n++;
