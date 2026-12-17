@@ -475,7 +475,7 @@ function Invites() {
               {codes.map(({ code, createdAt }) => (
                 <tr key={code}>
                   <td>
-                    <b style={{ fontSize: 18, letterSpacing: '0.06em' }}>{code}</b>
+                    <b style={{ fontSize: 17, letterSpacing: '0.06em' }}>{code}</b>
                   </td>
                   <td className="small muted">{createdAt ? new Date(createdAt).toLocaleDateString('ja-JP') + ' に作成' : ''}</td>
                   <td className="num">
@@ -491,7 +491,7 @@ function Invites() {
       )}
       <div>
         <button className="btn" onClick={create} disabled={codes === null}>
-          招待コードを作る
+          招待コードを作成
         </button>
       </div>
       {msg && <div className="notice error">{msg}</div>}
@@ -508,7 +508,7 @@ function ClaudeUsage() {
   const why = last?.why === 'nolimit' ? '上限が決まっていないので止めました' : last?.why === 'nokey' ? '鍵がないので止めました' : last?.why === 'auth' ? '鍵が使えませんでした' : '';
   return (
     <section className="panel stack">
-      <h2 style={{ margin: 0 }}>Claudeの案（毎朝の自動）</h2>
+      <h2 style={{ margin: 0 }}>AI案（毎朝の自動）</h2>
       {!st ? (
         <p className="muted">まだ一度も動いていません（docs/CLAUDE-OFFER.md）。</p>
       ) : (
@@ -670,8 +670,12 @@ function Progress() {
           active.map((r) => (
             <div className="user-card" key={r.uid}>
               <div className="row">
-                <button className="link-btn" aria-expanded={open === r.uid} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
-                  <b>{r.label}</b> <span className="small muted">{open === r.uid ? '▲ 閉じる' : '▼ 詳しく'}</span>
+                {/* 開け閉めのしるしは今日やることと同じ左の ▽（閉じているときは ▷。2026-12-17 見た目の統一） */}
+                <button className="link-btn fold-btn" aria-expanded={open === r.uid} title={open === r.uid ? '閉じる' : '詳しく'} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
+                  <span className={'chev' + (open === r.uid ? '' : ' is-closed')} aria-hidden="true">
+                    ▽
+                  </span>
+                  <b>{r.label}</b>
                 </button>
                 {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
                 <span className="spacer" />
@@ -696,13 +700,13 @@ function Progress() {
                   今日やること（決めたもの） <b>{r.todayItems}</b>件
                 </span>
                 <span>
-                  今日のClaudeの案 <b>{r.offerItems}</b>件
+                  今日のAI案 <b>{r.offerItems}</b>件
                 </span>
                 <span>
                   直近7日でリストを作った日 <b>{r.listDays}</b>日
                 </span>
                 <span>
-                  毎朝の案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
+                  毎朝のAI案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
                 </span>
               </div>
               {open === r.uid && <UserDetail uid={r.uid} today={dayKey(now)} />}
@@ -710,7 +714,7 @@ function Progress() {
           ))
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「画面を見る」を押すと、このタブでその人の勉強ホームをその人と同じように開けます。そこから和文英訳・地理・古文・共通テスト過去問演習などに進めば、その人の記録（カードの定着など）がそのまま見られます。見ているあいだは何も保存されず、その人の記録や画面には何も起きません。上の帯の「やめる」でここに戻ります。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝の Claude の案は本人が「決める」を押すまで入らないので、「今日のClaudeの案」として別に数えています。1日の区切りは朝4時です。
+          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「画面を見る」を押すと、このタブでその人の勉強ホームをその人と同じように開けます。そこから和文英訳・地理・古文・共通テスト過去問演習などに進めば、その人の記録（カードの定着など）がそのまま見られます。見ているあいだは何も保存されず、その人の記録や画面には何も起きません。上の帯の「やめる」でここに戻ります。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝のAI案は本人が「決める」を押すまで入らないので、「今日のAI案」として別に数えています。1日の区切りは朝4時です。
         </p>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
