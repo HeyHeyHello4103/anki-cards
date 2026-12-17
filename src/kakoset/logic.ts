@@ -165,9 +165,28 @@ export function isWeak(set: KSet, id: string): boolean {
 export type GridRow = { key: string; u: string; y: number; cells: (Item | null)[] };
 export type Grid = { cols: number[]; rows: GridRow[] };
 
-/** 演習記録の表：行は「大学 年度」（大学の並び → 新しい年度が上。本人の希望・2026-12-06）、列は大問の番号 */
+/**
+ * 表に入る問題か：作ったときの条件の大学・科目・年度・大問に入る問題（キーワードは見ない。羅針盤の題名が変わっても表から落ちないように）。
+ * それ以外（前に類題の「セットに追加」で足した問題、類題として開いて記録した問題）は表・合計に入れず、「類題」の切り替えのほうに出す
+ * （本人の希望・2026-12-17「今のセットに付け加える形は形が汚くなって嫌」）。条件が読めない古いセット（大学・科目・大問が空）は全部を表に入れる
+ */
+export function inTable(set: KSet, it: Item): boolean {
+  const c = set.cond;
+  if (!c.u.length || !c.s || !c.n.length) return true;
+  return c.u.includes(it.u) && it.s === c.s && it.y >= c.y0 && it.y <= c.y1 && c.n.includes(it.n);
+}
+
+/** 表に入っている問題の id（羅針盤から消えた問題は、わからないので表の側に数える） */
+export function tableIds(set: KSet, byId: Map<string, Item>): string[] {
+  return set.ids.filter((id) => {
+    const it = byId.get(id);
+    return !it || inTable(set, it);
+  });
+}
+
+/** 演習記録の表：行は「大学 年度」（大学の並び → 新しい年度が上。本人の希望・2026-12-06）、列は大問の番号。類題は入れない（inTable） */
 export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
-  const items = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+  const items = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x && inTable(set, x));
   const cols = [...new Set(items.map((it) => it.n))].sort((a, b) => a - b);
   const order = [...set.cond.u];
   for (const u of univList(items)) if (!order.includes(u)) order.push(u);
@@ -212,49 +231,115 @@ export function colAverages(set: KSet, grid: Grid): (number | null)[] {
   });
 }
 
-/** セット全体：解いた大問の数と、点数の割合 */
-export function summary(set: KSet): { solved: number; total: number; ratio: number | null } {
+/** セット全体：解いた大問の数と、点数の割合。byId を渡すと表の問題だけ（類題は数えない） */
+export function summary(set: KSet, byId?: Map<string, Item>): { solved: number; total: number; ratio: number | null } {
   let got = 0;
   let solved = 0;
-  for (const id of set.ids) {
+  const ids = byId ? tableIds(set, byId) : set.ids;
+  for (const id of ids) {
     const l = latest(set, id);
     if (l) {
       got += l.p;
       solved++;
     }
   }
-  return { solved, total: set.ids.length, ratio: solved ? got / (solved * set.full) : null };
+  return { solved, total: ids.length, ratio: solved ? got / (solved * set.full) : null };
 }
 
-export type Suggestion = { from: Item; list: { it: Item; score: number; inSet: boolean; solved: boolean }[] };
+/* ---------- 類題（「過去問｜類題」の「類題」。本人の希望・2026-12-17：表には入れず、元の大問ごとにまとめる） ---------- */
+
+/** いちばん新しい記録で×を付けた設問の名前 */
+export function lostQs(set: KSet, id: string): string[] {
+  const q = latest(set, id)?.q;
+  return q ? Object.keys(q).filter((k) => q[k] === 'x') : [];
+}
+
+/** 類題を出す大問：点数が6割に届かない・「もう一度解く」の印がある・いちばん新しい記録に×の設問がある */
+export const needsRui = (set: KSet, id: string): boolean => isWeak(set, id) || lostQs(set, id).length > 0;
+
+/** YYYY-MM-DD に n 日足す（読めない日付は null） */
+export function addDays(day: string, n: number): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10);
+}
 
 /**
- * 類題：点数が6割に届かないか「もう一度解く」の印がある、東大・京大の物理・化学の大問ごとに。
- * 候補は分析のある問題（sets.json で計算ずみ）。まだ解いていない問題 → 東大・京大 → 近い順に、each 個まで。
+ * 類題の解き直しの時期。claude.ai の「東大過去問 演習記録」の復習問題と同じ決め方（ミスの種類は記録にないので点数で決める）：
+ * 満点は済。1回目が9割以上なら14日後に×の設問だけ、9割未満なら7日後に全体。2回目からは9割以上で済。
+ * 「もう一度解く」の印があれば済にせず、7日後に全体
  */
-export function suggestions(set: KSet, data: SetsData, byId: Map<string, Item>, each = 4): Suggestion[] {
-  const out: Suggestion[] = [];
-  for (const id of set.ids) {
-    const sim = data.sim[id];
-    const from = byId.get(id);
-    if (!sim || !from || !isWeak(set, id)) continue;
-    const list = sim
-      .map(([sid, score]) => {
-        const it = byId.get(sid);
-        return it ? { it, score, inSet: set.ids.includes(sid), solved: !!latest(set, sid) } : null;
-      })
-      .filter((x): x is NonNullable<typeof x> => !!x)
-      .sort(
-        (a, b) =>
-          Number(a.solved) - Number(b.solved) ||
-          Number(!FIRST.includes(a.it.u)) - Number(!FIRST.includes(b.it.u)) ||
-          b.score - a.score,
-      )
-      .slice(0, each);
-    if (list.length) out.push({ from, list });
+export type RuiState =
+  | { k: 'todo' }
+  | { k: 'due' | 'later'; last: Attempt; next: string; part: '全体' | '×の設問' }
+  | { k: 'done'; last: Attempt };
+
+export function ruiState(set: KSet, id: string, day: string): RuiState {
+  const list = set.rec[id] ?? [];
+  const last = list[list.length - 1];
+  if (!last) return { k: 'todo' };
+  // 「もう一度解く」の印（点数を付ける画面で6割未満なら初めから付く）：済にせず、7日後に全体
+  const redo = set.redo.includes(id);
+  const r = last.p / set.full + 1e-9;
+  if (!redo && (r >= 1 || (list.length >= 2 && r >= 0.9))) return { k: 'done', last };
+  const part = !redo && list.length === 1 && r >= 0.9 ? '×の設問' : '全体';
+  const next = addDays(last.d, part === '全体' ? 7 : 14) ?? day;
+  return { k: next <= day ? 'due' : 'later', last, next, part };
+}
+
+export type RuiRow = { it: Item; st: RuiState };
+/** from は元の大問（表の大問）。null は、どの大問の候補にもない類題（前に「セットに追加」で足した問題など） */
+export type RuiGroup = { from: Item | null; lost: string[]; list: RuiRow[] };
+
+const FRESH_RANK = (it: Item) => Number(!FIRST.includes(it.u));
+
+/**
+ * 類題の一覧。表の並び（新しい年度が上・大問の順）で、元の大問ごとに羅針盤の近い問題（分析つき。sets.json で計算ずみ）を出す。
+ * - 表に入る問題（このセットの範囲の過去問）は候補にしない（まだ解いていない年度を先に見てしまわないように）
+ * - 出す大問は needsRui。候補のうち、記録がある・前に足した類題は全部、まだの類題は合わせて each 題になるまで（東大・京大 → 近い順）
+ * - 出す大問でなくなっても、記録のある類題はその大問の下に残す
+ * - 1題の類題は、先に来る大問の下に1回だけ出す。どの大問の候補にもない類題は最後の「そのほか」に
+ */
+export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, day: string, each = 3): RuiGroup[] {
+  const own = new Set<string>();
+  for (const id of [...set.ids, ...Object.keys(set.rec)]) {
+    const it = byId.get(id);
+    if (it && !inTable(set, it) && (set.ids.includes(id) || (set.rec[id] ?? []).length > 0)) own.add(id);
   }
+  const used = new Set<string>();
+  const row = (it: Item): RuiRow => ({ it, st: ruiState(set, it.id, day) });
+  const out: RuiGroup[] = [];
+  for (const r of gridOf(set, byId).rows) {
+    for (const from of r.cells) {
+      const sim = from && data.sim[from.id];
+      if (!from || !sim) continue;
+      const cands = sim
+        .map(([sid, score]) => ({ it: byId.get(sid), score }))
+        .filter((x): x is { it: Item; score: number } => !!x.it && !inTable(set, x.it) && !used.has(x.it.id));
+      let list = cands.filter((x) => own.has(x.it.id));
+      if (needsRui(set, from.id)) {
+        const fresh = cands
+          .filter((x) => !own.has(x.it.id))
+          .sort((a, b) => FRESH_RANK(a.it) - FRESH_RANK(b.it) || b.score - a.score)
+          .slice(0, Math.max(0, each - list.length));
+        list = [...list, ...fresh];
+      }
+      if (!list.length) continue;
+      list.sort((a, b) => b.score - a.score);
+      for (const x of list) used.add(x.it.id);
+      out.push({ from, lost: lostQs(set, from.id), list: list.map((x) => row(x.it)) });
+    }
+  }
+  const rest = [...own]
+    .filter((id) => !used.has(id))
+    .map((id) => byId.get(id) as Item)
+    .sort((a, b) => FRESH_RANK(a) - FRESH_RANK(b) || a.u.localeCompare(b.u, 'ja') || b.y - a.y || a.n - b.n);
+  if (rest.length) out.push({ from: null, lost: [], list: rest.map(row) });
   return out;
 }
+
+/** 解き直しの日が来た類題の数（切り替えの「類題」の横に出す） */
+export const ruiDue = (groups: RuiGroup[]): number => groups.reduce((n, g) => n + g.list.filter((x) => x.st.k === 'due').length, 0);
 
 /** 作ったあとで羅針盤に増えた、同じ条件に合う問題（入れないことにしたものは除く） */
 export function newMatches(set: KSet, items: Item[]): Item[] {

@@ -20,8 +20,12 @@ import {
   scoreFromMarks,
   rowTotal,
   subjectsFor,
-  suggestions,
+  inTable,
+  ruiDue,
+  ruiGroups,
+  ruiState,
   summary,
+  tableIds,
   univList,
   validScore,
   yearBounds,
@@ -124,10 +128,24 @@ describe('過去問セット：演習記録の表', () => {
     expect(colAverages(s, g)).toEqual([14, 14, null]);
     expect(summary(s)).toEqual({ solved: 3, total: 5, ratio: 42 / 60 });
   });
-  it('ほかの大学の問題を足すと、その大学の行が後ろに増える', () => {
-    const g2 = gridOf(set({ ids: ['t19-1', 'k14-2'] }), byId);
+  it('条件に入るほかの大学の問題は、その大学の行が後ろに増える', () => {
+    const c = { u: ['東大', '京大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2, 3], kw: '' };
+    const g2 = gridOf(set({ ids: ['t19-1', 'k14-2'], cond: c }), byId);
     expect(g2.rows.map((r) => r.key)).toEqual(['東大 2019', '京大 2014']);
     expect(g2.cols).toEqual([1, 2]);
+  });
+  it('類題で足した問題（条件の外）は表にも合計にも入らない（本人の希望・2026-12-17）', () => {
+    const s2 = set({ ids: ['t19-1', 'k14-2'], rec: { 'k14-2': [{ p: 5, d: '2026-12-01', t: null, m: '' }] } });
+    const g2 = gridOf(s2, byId);
+    expect(g2.rows.map((r) => r.key)).toEqual(['東大 2019']);
+    expect(g2.cols).toEqual([1]);
+    expect(tableIds(s2, byId)).toEqual(['t19-1']);
+    expect(summary(s2, byId)).toEqual({ solved: 0, total: 1, ratio: null });
+    expect(inTable(s2, byId.get('k14-2')!)).toBe(false);
+    // キーワードは見ない（羅針盤の題名が変わっても表から落ちない）
+    expect(inTable(set({ cond: { u: ['東大'], s: '物理', y0: 2019, y1: 2020, n: [1, 2, 3], kw: '誘電体' } }), byId.get('t19-1')!)).toBe(true);
+    // 条件が読めない古いセットは全部を表に
+    expect(inTable(set({ cond: { u: [], s: '', y0: 0, y1: 9999, n: [], kw: '' } }), byId.get('k14-2')!)).toBe(true);
   });
   it('6割に届かない・「もう一度解く」の印', () => {
     expect(isWeak(s, 't19-2')).toBe(false); // 最新は14点（6割＝12点以上）
@@ -153,21 +171,75 @@ describe('過去問セット：類題と新しく増えた問題', () => {
       't19-1': [['k14-2', 0.2]],
     },
   };
-  it('弱い大問にだけ。まだ解いていない問題 → 東大・京大 → 近い順（羅針盤から消えた問題は出さない）', () => {
+  it('出すのは6割未満・印・×の設問がある大問。表の問題（このセットの範囲の過去問）は候補にしない', () => {
     const s = set({
-      rec: { 't20-1': [{ p: 8, d: '2026-12-02', t: null, m: '' }], 't19-1': [{ p: 20, d: '2026-12-01', t: null, m: '' }] },
+      rec: {
+        't20-1': [{ p: 8, d: '2026-12-02', t: null, m: '' }],
+        't19-1': [{ p: 20, d: '2026-12-01', t: null, m: '' }],
+      },
     });
-    const out = suggestions(s, data, byId);
-    expect(out.map((g) => g.from.id)).toEqual(['t20-1']);
-    expect(out[0].list.map((x) => [x.it.id, x.inSet, x.solved])).toEqual([
-      ['k14-2', false, false],
-      ['w10-2', false, false],
-      ['t19-1', true, true],
+    const out = ruiGroups(s, data, byId, '2026-12-17');
+    expect(out.map((g) => g.from?.id)).toEqual(['t20-1']);
+    // t19-1 は表の問題なので出さない。東大・京大を先に選び、出すときは近い順。羅針盤から消えた問題は出さない
+    expect(out[0].list.map((x) => [x.it.id, x.st.k])).toEqual([
+      ['w10-2', 'todo'],
+      ['k14-2', 'todo'],
     ]);
+    // 満点でも、×を付けた設問があれば出す
+    const s2 = set({ rec: { 't19-1': [{ p: 20, d: '2026-12-01', t: null, m: '', q: { '(1)': 'o', '(2)': 'x' } }] } });
+    const g2 = ruiGroups(s2, data, byId, '2026-12-17');
+    expect(g2.map((g) => [g.from?.id, g.lost])).toEqual([['t19-1', ['(2)']]]);
+  });
+  it('候補は each 題まで。解いた類題は元の大問が弱くなくなっても残り、1題は1つの大問の下にだけ出る', () => {
+    const many: SetsData = { ...data, sim: { 't20-1': [['k14-2', 0.3], ['w10-2', 0.5], ['h10-1', 0.2]], 't19-1': [['k14-2', 0.9], ['w10-2', 0.1]] } };
+    const s = set({
+      rec: {
+        't20-1': [{ p: 8, d: '2026-12-02', t: null, m: '' }],
+        't19-1': [{ p: 6, d: '2026-12-01', t: null, m: '' }],
+      },
+    });
+    // 表の並び（新しい年度が上）で 2020 が先。2019 には残りの候補がない
+    expect(ruiGroups(s, many, byId, '2026-12-17', 2).map((g) => [g.from?.id, g.list.map((x) => x.it.id)])).toEqual([['t20-1', ['w10-2', 'k14-2']]]);
+    const s2 = set({
+      rec: {
+        't20-1': [{ p: 20, d: '2026-12-10', t: null, m: '' }],
+        'k14-2': [{ p: 12, d: '2026-12-05', t: null, m: '' }],
+      },
+    });
+    expect(ruiGroups(s2, many, byId, '2026-12-17').map((g) => [g.from?.id, g.list.map((x) => x.it.id)])).toEqual([['t20-1', ['k14-2']]]);
+  });
+  it('どの大問の候補にもない類題（前に「セットに追加」で足した問題）は「そのほか」に', () => {
+    const s = set({ ids: ['t19-1', 'w10-1'] });
+    expect(ruiGroups(s, data, byId, '2026-12-17').map((g) => [g.from, g.list.map((x) => x.it.id)])).toEqual([[null, ['w10-1']]]);
   });
   it('同じ条件で羅針盤に増えた問題（入れないことにしたものは除く）', () => {
     const s = set({ ids: ['t19-1', 't19-2'], skip: ['t19-3'] });
     expect(newMatches(s, items).map((x) => x.id)).toEqual(['t20-1', 't20-2']);
+  });
+});
+
+describe('過去問セット：類題の解き直しの日', () => {
+  const a = (p: number, d: string) => ({ p, d, t: null, m: '' });
+  const st = (rec: ReturnType<typeof a>[], redo = false) => ruiState(set({ rec: { x: rec }, redo: redo ? ['x'] : [] }), 'x', '2026-12-17');
+  it('まだ・満点は済', () => {
+    expect(st([]).k).toBe('todo');
+    expect(st([a(20, '2026-12-01')]).k).toBe('done');
+  });
+  it('1回目が9割以上なら14日後に×の設問だけ、9割未満なら7日後に全体', () => {
+    expect(st([a(18, '2026-12-10')])).toMatchObject({ k: 'later', next: '2026-12-24', part: '×の設問' });
+    expect(st([a(12, '2026-12-10')])).toMatchObject({ k: 'due', next: '2026-12-17', part: '全体' });
+    expect(st([a(12, '2026-12-11')])).toMatchObject({ k: 'later', next: '2026-12-18' });
+  });
+  it('2回目からは9割以上で済。印があれば済にせず7日後に全体', () => {
+    expect(st([a(12, '2026-12-01'), a(18, '2026-12-08')]).k).toBe('done');
+    expect(st([a(12, '2026-12-01'), a(16, '2026-12-08')])).toMatchObject({ k: 'due', next: '2026-12-15', part: '全体' });
+    expect(st([a(20, '2026-12-16')], true)).toMatchObject({ k: 'later', next: '2026-12-23', part: '全体' });
+    expect(st([a(10, '2026-12-10')], true)).toMatchObject({ k: 'due', next: '2026-12-17', part: '全体' });
+  });
+  it('解き直しの日が来た数', () => {
+    const s = set({ ids: ['t19-1', 'w10-1', 'w10-2'], rec: { 'w10-1': [a(10, '2026-12-01')], 'w10-2': [a(19, '2026-12-16')] } });
+    const data: SetsData = { v: 1, updated: '', items, sim: {} };
+    expect(ruiDue(ruiGroups(s, data, byId, '2026-12-17'))).toBe(1);
   });
 });
 
