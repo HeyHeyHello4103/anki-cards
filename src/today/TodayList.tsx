@@ -306,8 +306,6 @@ export function TodayList({ uid }: { uid: string }) {
   const [auto, setAuto] = useState(true);
   /** Claudeの案に入れてよいもの（users/{uid}/home/offer の allow・free。本人の希望・2026-12-15） */
   const [allowCfg, setAllowCfg] = useState<OfferPick>(NO_PICK);
-  /** 「入れてよいもの」を開いたときに、その場所まで送る */
-  const [pickFocus, setPickFocus] = useState(false);
   /** その他の教材の登録・直す欄（edit は直している教材の名前。null は新しく登録） */
   const [textForm, setTextForm] = useState<{ edit: string | null; n: string; m: string } | null>(null);
   // 「Claudeの案に入れてよいもの」の見出しごとの開け閉め（本人の希望・2026-12-16「共通テストだとかもこう閉じる」）。開いている見出し
@@ -573,15 +571,6 @@ export function TodayList({ uid }: { uid: string }) {
   const kyAdded = choices.ky.filter((sj) => sj.cells.some((c) => isAllowed(c.key)));
   const niji = nijiTable(choices.niji);
   const nijiOn = choices.niji.filter((c) => c.items.some((x) => isAllowed(x.key)));
-  const openPick = () => {
-    setWish(true);
-    setPickFocus(true);
-  };
-  useEffect(() => {
-    if (!wish || !pickFocus) return;
-    document.getElementById('today-pick')?.scrollIntoView({ block: 'start' });
-    setPickFocus(false);
-  }, [wish, pickFocus]);
   const showDeck = (key: string) => save({ ...list, show: [...list.show.filter((k) => k !== key), key], hide: list.hide.filter((h) => h !== key) });
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
@@ -991,12 +980,8 @@ export function TodayList({ uid }: { uid: string }) {
                   決める
                 </button>
               </div>
-              <div className="today-offer-foot">
-                {offerHidden > 0 && <span>入れてよいものに選んでいない案（{offerHidden}つ）は出していません。</span>}
-                <button type="button" className="today-linkbtn" onClick={openPick}>
-                  案に入れてよいものを選ぶ
-                </button>
-              </div>
+              {/* 「案に入れてよいものを選ぶ」のリンクは消した（本人の希望・2026-12-17。「＋ AI案の要望」から開ける） */}
+              {offerHidden > 0 && <div className="today-offer-foot">入れてよいものに選んでいない案（{offerHidden}つ）は出していません。</div>}
             </div>
           )}
           {body}
