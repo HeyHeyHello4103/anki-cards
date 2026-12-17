@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // 見た目の決まり（docs/DESIGN.md）。共通テスト過去問演習（kyotsu-kakomon）の tests/design.test.js も同じ値を確かめる
@@ -42,6 +42,20 @@ describe('見た目の決まり（両サイト共通）', () => {
     // 以前の青（#2A56A6・#2D5BA8・#82A9F2）を基調色に使っていない（羅針盤の科目の色・ペンの色は別）
     expect(s).not.toMatch(/--(accent|deep):\s*#(2a56a6|2d5ba8|82a9f2)/i);
     expect(s).not.toMatch(/fonts\.googleapis/);
+  });
+
+  // 画面の部品（.tsx・.ts）の中に直接書いた大きさも決まりの段だけ（2026-12-17。前は CSS だけ見ていて、管理の 18px・羅針盤の 15.5px が漏れていた）
+  it('src の .tsx・.ts の中の文字の大きさも決まりの段だけ', () => {
+    const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(tsx?)$/.test(f));
+    const bad = files.flatMap((f) => {
+      const t = read('src/' + f);
+      const vals = [
+        ...[...t.matchAll(/fontSize:\s*['"]?([\d.]+)(?:px)?['"]?/g)].map((m) => m[1]),
+        ...[...t.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => m[1]),
+      ];
+      return vals.filter((v) => !SIZES.includes(v)).map((v) => `${f}: ${v}`);
+    });
+    expect(bad).toEqual([]);
   });
 
   it('基調の青は #2A78D6（ダーク #3987E5）', () => {

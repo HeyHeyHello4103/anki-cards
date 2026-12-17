@@ -73,7 +73,7 @@ details.rs-figdesc{margin:10px 0 0;border:1px solid var(--line);border-radius:8p
 details.rs-figdesc+p{margin-top:10px}
 details.rs-figdesc>summary{cursor:pointer;padding:6px 12px;font-family:var(--font-ui);font-size:14px;line-height:1.6;color:var(--muted)}
 details.rs-figdesc[open]>summary{border-bottom:1px solid var(--line)}
-details.rs-figdesc>p{padding:10px 14px 12px;font-size:15.5px;line-height:1.85}`;
+details.rs-figdesc>p{padding:10px 14px 12px;font-size:15px;line-height:1.85}`;
 
 /** 段落の頭から n 文字（textContent で数えて）を消し、空になった頭の要素と改行も消す */
 function dropHead(p: Element, n: number) {
