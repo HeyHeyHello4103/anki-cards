@@ -110,6 +110,13 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
 .newper{font-size:12px; color:var(--ink3); display:flex; align-items:center; gap:6px}
 .newper select{font:inherit; font-size:14px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink2)}
+/* 復習/日：自由に数字を入れる欄（空欄＝上限なし）。入力欄の文字は 16px（スマホで入力のときに画面が拡大されないように。docs/DESIGN.md） */
+.newper input{font:inherit; font-size:16px; width:5.6em; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink2); font-variant-numeric:tabular-nums}
+.newper input::placeholder{color:var(--ink3)}
+.revnow{font-variant-numeric:tabular-nums}
+.revnow b{color:var(--ink2); font-weight:600}
+.revsec{margin:0 0 10px}
+.revsec .flab{width:auto}
 .count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
 .stats{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--ink2); margin:0 0 12px}
 .stats b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
@@ -334,8 +341,13 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
     <label class="newper" for="solidper" id="solidWrap">定着済み/日
       <select id="solidper"><option>10</option><option selected>20</option><option>30</option><option>50</option><option value="9999">上限なし</option></select>
     </label>
+    <label class="newper" for="revper">復習/日
+      <input id="revper" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-describedby="revNow">
+      <span class="revnow" id="revNow"></span>
+    </label>
     <span class="count" id="count"></span>
   </div>
+  <div class="frow revsec" id="revSecRow" hidden><span class="flab">上限に数える区分</span><div class="secs" id="revSecs"></div></div>
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
   <div class="stats" id="stats"></div>
 
@@ -402,6 +414,18 @@ const isT = dk => kindOf(dk) === "tango" || isKb(dk);
 const hasDir = dk => isJ(dk) || isT(dk);
 const npKey = dk => hasDir(dk) ? dk + ":" + (isT(dk) ? "ej" : DIR) : dk;   // 鉄壁は形式の切りかえなし
 const newLimit = dk => NEWPER[npKey(dk)] || 10;
+/* 復習/日（本人の希望・2026-12-17「70というか枚数で区切る機能」「数字は自由で自分で入力する形にして、無制限ならなんもなしで数字入れたらそれまで」。docs/KOBUN330.md）。
+   数字を入れたデッキは、今日の復習の枚数がその数に届いたら、残りの復習を翌日以降に回す（期限の古い順に出し、新しいほうから残す）。空欄は上限なし。
+   数えるのはデッキ全体の今日の合計（区分を切りかえて解いても合わせて数える）。今日より前に解き始めたカードを今日解いた枚数で、新規は数えない（新規は「新規/日」）。
+   「上限に数える区分」で外した区分のカードは、数えず上限もかけない（第1・2章は全部やり、第3・4章だけ合わせて70枚まで、のように使う）。
+   今日いちど見て「できなかった」カードのやり直しは、上限に届いても出し切る（数えるのは1枚として1回だけ）。日ならし（spreadRec・applyLevelFix）はそのまま効く。
+   値はデッキごと・端末ごと（localStorage。「新規/日」と同じ） */
+const RPKEY = "kobun330-cards-revper", RSKEY = "kobun330-cards-revsec";
+let REVPER = lsGet(RPKEY), REVSEC = lsGet(RSKEY);
+const revLimit = dk => { const n = REVPER[npKey(dk)]; return Number.isInteger(n) && n >= 0 ? n : Infinity; };
+const revOut = dk => new Set(REVSEC[npKey(dk)] || []);   // 上限に数えない区分
+const revToday = (dk, today) => { const out = revOut(dk); return deckOf(dk).cards.filter(c => { const st = SRS[sk(c)];
+  return st && !out.has(c.sec || "") && (st.last || 0) >= today && (st.first || 0) < today; }).length; };
 /* 和文英訳：定着済み（間隔3週間以上）のカードの復習は1日この枚数まで。あふれた分は期限の古い順に翌日以降へ回す */
 const SPKEY = "kobun330-cards-solidper";
 let SOLIDPER = lsGet(SPKEY);
@@ -1219,6 +1243,15 @@ function dueInfo(dk){
     held = Math.max(0, solid.length - keep);
     const kept = new Set(solid.slice(0, keep));
     due = due.filter(c => !isSolid(c) || kept.has(c));
+  } else if (revLimit(dk) < Infinity) {
+    /* 復習/日：今日まだ見ていない復習は、上限の残りの分だけ期限の古い順に出す。数えるのはデッキ全体（区分の絞り込みにかかわらず）。
+       今日いちど見て「できなかった」カード（今日のうちにもう一度出る）と、上限に数えない区分のカードは必ず出す */
+    const out = revOut(dk), seenToday = c => (SRS[sk(c)].last || 0) >= today;
+    const rest = due.filter(c => !out.has(c.sec || "") && !seenToday(c));
+    const keep = Math.max(0, revLimit(dk) - revToday(dk, today));
+    held = Math.max(0, rest.length - keep);
+    const drop = new Set(rest.slice(keep));
+    due = due.filter(c => !drop.has(c));
   }
   const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
   const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday)).map(c => c.id);
@@ -1323,6 +1356,24 @@ function drawFilters(){
   document.getElementById("newper").value = String(newLimit(deckKey));
   document.getElementById("solidWrap").hidden = j || t;
   document.getElementById("solidper").value = String(solidLimit(deckKey));
+  /* 復習/日：入れた数字と、今日の復習の枚数（上限に数える区分の合計）。区分が2つ以上あるデッキは、上限に数える区分を選べる */
+  const lim = revLimit(deckKey), rin = document.getElementById("revper"), out = revOut(deckKey);
+  if (document.activeElement !== rin) rin.value = lim < Infinity ? String(lim) : "";
+  document.getElementById("revNow").innerHTML = lim < Infinity ? '今日 <b>' + revToday(deckKey, startOfDay(Date.now())) + '</b>枚' : '';
+  const rrow = document.getElementById("revSecRow"), rsecs = j ? [] : secs;
+  rrow.hidden = !(lim < Infinity && rsecs.length > 1);
+  const rbox = document.getElementById("revSecs"); rbox.innerHTML = "";
+  if (!rrow.hidden) rsecs.forEach(s => {
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = s.split(/[\s　]/)[0]; b.title = s;   // 「第1章 読解必修語50」は「第1章」だけ出す
+    b.setAttribute("aria-pressed", !out.has(s));
+    b.onclick = () => {
+      const o = revOut(deckKey); if (o.has(s)) o.delete(s); else o.add(s);
+      if (o.size) REVSEC[npKey(deckKey)] = [...o]; else delete REVSEC[npKey(deckKey)];
+      lsSet(RSKEY, REVSEC); buildQueue(); render();
+    };
+    rbox.appendChild(b);
+  });
 }
 
 /* 古文（古文単語330）と漢文（精選漢文）を、英語のページのように分けて並べる（本人の希望・2026-12-13） */
@@ -1509,9 +1560,10 @@ function render(){
     if (unsent) pushNow();   /* 今日の分を終えたら、枚数に届いていなくてもすぐアカウントへ保存する */
     const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
     const w = next ? new Date(next) : null;
-    const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
-    cardEl.innerHTML = '<div class="empty">このデッキの今日の復習は終わりました。' +
-      (held ? '<br>定着済みの復習があと' + held + '枚ありますが、1日' + solidLimit(deckKey) + '枚までなので明日以降に回します。' : '') +
+    const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held, wb = kindOf(deckKey) === "wabun";
+    cardEl.innerHTML = '<div class="empty">' + (held && !wb ? '今日の復習は「復習/日」の' + revLimit(deckKey) + '枚に届きました。' : 'このデッキの今日の復習は終わりました。') +
+      (held ? (wb ? '<br>定着済みの復習があと' + held + '枚ありますが、1日' + solidLimit(deckKey) + '枚までなので明日以降に回します。'
+        : '<br>残りの復習' + held + '枚は明日以降に回します。「復習/日」の数字を増やすか空欄にすると、今日のうちに進められます。') : '') +
       (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
       (left ? '<br>未学習があと' + left + '枚あります。「新規/日」を増やすと今日のうちに進められます。' : '') + '</div>';
     document.getElementById("count").textContent = ""; return;
@@ -1641,6 +1693,16 @@ document.getElementById("solidper").onchange = e => {
   SOLIDPER[deckKey] = +e.target.value; lsSet(SPKEY, SOLIDPER);
   buildQueue(); render();
 };
+/* 復習/日：入れた数字（全角の数字も読む。最初の数字のまとまりだけ使う）。空欄・数字なしは上限なし。Enter で確定 */
+const revIn = document.getElementById("revper");
+revIn.onchange = () => {
+  const m = revIn.value.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).match(/\d+/);
+  if (m) REVPER[npKey(deckKey)] = Math.min(9999, parseInt(m[0], 10)); else delete REVPER[npKey(deckKey)];
+  lsSet(RPKEY, REVPER);
+  revIn.value = m ? String(REVPER[npKey(deckKey)]) : "";
+  buildQueue(); render();
+};
+revIn.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); revIn.blur(); } };
 document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
 document.getElementById("mDue").onclick = () => setMode("due");
 document.getElementById("mAll").onclick = () => setMode("all");
