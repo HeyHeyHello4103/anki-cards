@@ -267,7 +267,7 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
       <h1 className="ks-h1">記録を取り込む</h1>
       <p className="small muted ks-note">
         claude.ai の「東大過去問 演習記録」の「サイトへ移す」で出したコードか、チャットで採点したあとに渡されたコードを貼りつけてください。
-        東大の数学・物理・化学の記録が、セット「東大 数学」「東大 物理」「東大 化学」に入ります（同じ名前のセットがあればそこに足し、同じ記録は二重に入りません）。
+        東大の数学・物理・化学の記録が、セット「東大 数学」「東大 物理」「東大 化学」に入ります（同じ名前のセットがあればそこに追加し、同じ記録は二重に入りません）。
       </p>
       <label className="field">
         <span>コード</span>

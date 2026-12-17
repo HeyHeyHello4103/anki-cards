@@ -111,7 +111,7 @@ export function Countdowns({ uid, sync, kyotsu }: { uid: string; sync: boolean; 
               }}
             >
               <div className="portal-goal-list">
-                <span className="small muted">足した目標</span>
+                <span className="small muted">追加した目標</span>
                 {data.goals.length === 0 ? (
                   <span className="small muted">まだありません。</span>
                 ) : (
