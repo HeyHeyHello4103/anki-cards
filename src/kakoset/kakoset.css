@@ -158,27 +158,108 @@
   border-top: 1px solid var(--border);
 }
 
-/* 類題 */
-.ks-sugg-group {
-  display: grid;
-  gap: 8px;
-}
-.ks-sugg-from {
+/* 「過去問｜類題」の切り替え（.segmented。横いっぱい）と、類題の横の数（解き直しの日が来た類題。まちがいカードの数と同じ形） */
+.ks-view button {
   font-size: 14px;
 }
-.ks-sugg-row {
-  padding: 6px 0;
-  flex-wrap: nowrap;
-  align-items: flex-start;
+.ks-n {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
 }
-.ks-sugg-row + .ks-sugg-row {
+
+/* 類題（#/sets/{id}/rui）：元の大問ごとの枠。見出しは元の大問（押すと開く）、その下に類題の行 */
+.ks-rg {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  padding-bottom: 4px;
+}
+.ks-rg-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+a.ks-rg-h:hover .ks-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ks-rg-x {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.ks-rl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ks-rl li + li {
   border-top: 1px solid var(--border);
 }
-.ks-sugg-t {
-  flex: 1;
-  min-width: 0;
+.ks-rr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  color: inherit;
+  text-decoration: none;
   font-size: 14px;
-  line-height: 1.6;
+}
+.ks-rr:hover .ks-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ks-rr:focus-visible,
+.ks-rg-h:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* 点数の小さな札（表のマスと同じ色。.kg-cell の色の段階をそのまま使う） */
+.kg-cell.ks-rp {
+  display: inline-flex;
+  width: auto;
+  min-width: 40px;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.kg-cell.ks-rp:hover {
+  box-shadow: none;
+}
+/* 状態の欄は幅を決めて右にそろえ、点数の札が縦にそろうようにする */
+.ks-rs {
+  width: 9em;
+  font-size: 13px;
+  color: var(--text-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.ks-rs.due {
+  color: var(--hard);
+  font-weight: 600;
+}
+.ks-rs.later {
+  color: var(--text-2);
 }
 
 /* 問題を解く */

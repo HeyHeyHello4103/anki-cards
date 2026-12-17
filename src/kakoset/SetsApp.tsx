@@ -30,8 +30,11 @@ import {
   rowTotal,
   shade,
   subjectsFor,
-  suggestions,
+  inTable,
+  ruiDue,
+  ruiGroups,
   summary,
+  tableIds,
   today,
   univList,
   questionsFor,
@@ -44,6 +47,7 @@ import {
   type Item,
   type KSet,
   type Mark,
+  type RuiGroup,
   type SetsData,
 } from './logic';
 import {
@@ -64,7 +68,8 @@ import {
  *   #/sets            … セットの一覧
  *   #/sets/new        … セットを作る
  *   #/sets/import     … 演習記録（claude.ai）のコードから記録を取り込む
- *   #/sets/{id}       … 演習記録の表・類題
+ *   #/sets/{id}       … 演習記録の表（「過去問｜類題」の切り替えの「過去問」）
+ *   #/sets/{id}/rui   … 類題（元の大問ごとの一覧。表には入れない。本人の希望・2026-12-17）
  *   #/sets/{id}/p/{問題の id} … 問題を解く
  */
 
@@ -129,7 +134,7 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
   else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
-  else body = <SetView uid={uid} setId={sub} loaded={loaded} />;
+  else body = <SetView uid={uid} setId={sub} loaded={loaded} tab={third === 'rui' ? 'rui' : 'kako'} />;
   return (
     <div className="app ks">
       {body}
@@ -166,14 +171,14 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
         // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）
         <div className="ks-sets">
           {sets.map((s) => {
-            const sm = summary(s);
+            const sm = summary(s, loaded.byId);
             const fresh = newMatches(s, loaded.data.items).length;
             return (
               <div key={s.id} className="ks-set">
                 <a className="ks-set-a" href={`#/sets/${encodeURIComponent(s.id)}`}>
                   <b>{s.name}</b>
                   <span className="ks-set-meta">
-                    {s.ids.length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
+                    {tableIds(s, loaded.byId).length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
                   </span>
                   {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
                 </a>
@@ -570,7 +575,7 @@ function AddView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
 
 /* ---------- 演習記録の表 ---------- */
 
-function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: Loaded }) {
+function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; loaded: Loaded; tab: 'kako' | 'rui' }) {
   const { set, error } = useSet(uid, setId);
   const [editing, setEditing] = useState(false);
   useFixNames(uid, set ? [set] : null, loaded);
@@ -588,8 +593,13 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
   const { byId, data } = loaded;
   const grid = gridOf(set, byId);
   const fresh = newMatches(set, data.items);
-  const sugg = suggestions(set, data, byId);
+  const groups = ruiGroups(set, data, byId, today());
+  // 「過去問｜類題」の切り替えは、類題を出せる科目（東大・京大の物理・化学）のセットか、類題の記録・足した類題があるセットだけ
+  const canRui = groups.length > 0 || set.ids.some((id) => !!data.sim[id]);
+  const view = canRui ? tab : 'kako';
+  const due = ruiDue(groups);
   const missing = set.ids.filter((id) => !byId.has(id)).length;
+  const base = `#/sets/${encodeURIComponent(set.id)}`;
 
   return (
     <div className="stack">
@@ -607,59 +617,40 @@ function SetView({ uid, setId, loaded }: { uid: string; setId: string; loaded: L
         </button>
       </div>
       {editing && <SetSettings uid={uid} set={set} onDone={() => setEditing(false)} />}
-      {fresh.length > 0 && (
-        <div className="notice info row">
-          <span>同じ条件に合う問題が {fresh.length}題 増えました（{fresh.slice(0, 3).map(itemName).join('・')}{fresh.length > 3 ? ' など' : ''}）</span>
-          <span className="spacer" />
-          <button type="button" className="btn small primary" onClick={() => {
-              const before = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
-              const rename = renamedAfterAdd(set.name, set.cond, before, set.cond, [...before, ...fresh]);
-              report(addToSet(uid, set.id, fresh.map((it) => it.id), undefined, rename ?? undefined));
-            }}>
-            追加
+      {canRui && (
+        <nav className="segmented ks-view" aria-label="表示">
+          <button type="button" aria-pressed={view === 'kako'} onClick={() => go(base.slice(1))}>
+            過去問
           </button>
-          <button type="button" className="btn small" onClick={() => report(skipNew(uid, set.id, fresh.map((it) => it.id)))}>
-            今は追加しない
+          <button type="button" aria-pressed={view === 'rui'} onClick={() => go(base.slice(1) + '/rui')}>
+            類題{due > 0 && <span className="ks-n" aria-label={`解き直しの日が来た類題 ${due}題`}>{due}</span>}
           </button>
-        </div>
+        </nav>
       )}
-      {missing > 0 && <div className="notice warn">羅針盤から消えた問題が {missing}題 あります（記録は残っています）。</div>}
-
-      <ScoreTable set={set} grid={grid} />
-
-      {sugg.length > 0 && (
-        <section className="stack ks-sugg">
-          <h2 className="ks-h2">類題</h2>
-          <p className="small muted ks-note">
-            点数が満点の6割に届かない大問と「もう一度解く」の印を付けた大問に、羅針盤の分析付きの問題から近いものを出しています。
-          </p>
-          {sugg.map((g) => (
-            <div key={g.from.id} className="panel ks-sugg-group">
-              <div className="ks-sugg-from">
-                <span className="ks-name">{itemName(g.from)}</span>
-              </div>
-              <ul className="ks-list">
-                {g.list.map(({ it, inSet, solved }) => (
-                  <li key={it.id} className="row ks-sugg-row">
-                    <span className="ks-sugg-t">
-                      <span className="ks-name">{itemName(it)}</span>
-                      {solved ? <span className="ks-tag">解いた</span> : inSet && <span className="ks-tag">セットにある</span>}
-                    </span>
-                    {inSet ? (
-                      <a className="btn small" href={`#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(it.id)}`}>
-                        開く
-                      </a>
-                    ) : (
-                      <button type="button" className="btn small" onClick={() => report(addToSet(uid, set.id, [it.id]))}>
-                        セットに追加
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+      {view === 'rui' ? (
+        <RuiList set={set} groups={groups} />
+      ) : (
+        <>
+          {fresh.length > 0 && (
+            <div className="notice info row">
+              <span>同じ条件に合う問題が {fresh.length}題 増えました（{fresh.slice(0, 3).map(itemName).join('・')}{fresh.length > 3 ? ' など' : ''}）</span>
+              <span className="spacer" />
+              <button type="button" className="btn small primary" onClick={() => {
+                  const before = set.ids.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+                  const rename = renamedAfterAdd(set.name, set.cond, before, set.cond, [...before, ...fresh]);
+                  report(addToSet(uid, set.id, fresh.map((it) => it.id), undefined, rename ?? undefined));
+                }}>
+                追加
+              </button>
+              <button type="button" className="btn small" onClick={() => report(skipNew(uid, set.id, fresh.map((it) => it.id)))}>
+                今は追加しない
+              </button>
             </div>
-          ))}
-        </section>
+          )}
+          {missing > 0 && <div className="notice warn">羅針盤から消えた問題が {missing}題 あります（記録は残っています）。</div>}
+
+          <ScoreTable set={set} grid={grid} />
+        </>
       )}
 
       {/* セットの削除は、セットを開いたこの画面のいちばん下だけに置く（一覧や「設定」には置かない。本人の希望・2026-12-10「削除が手軽すぎる」） */}
@@ -795,6 +786,81 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
     </>
   );
 }
+
+/**
+ * 類題（#/sets/{id}/rui）。表の大問ごとに、近い問題を3題まで出す。類題の点数は表と合計には入らない（本人の希望・2026-12-17）。
+ * 行を押すと問題が開き、記録はそこで付ける（セットの記録のドキュメントに入るが、問題の一覧 ids には足さない）。
+ */
+function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
+  const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
+  const n = groups.reduce((k, g) => k + g.list.length, 0);
+  const done = groups.reduce((k, g) => k + g.list.filter((x) => x.st.k !== 'todo').length, 0);
+  return (
+    <section className="stack ks-rui">
+      <p className="small muted ks-note">
+        6割に届かない大問・×の設問がある大問・「もう一度解く」の大問に、近い問題を3題まで出しています。類題の点数は表と合計に入りません。
+      </p>
+      {groups.length === 0 ? (
+        <p className="muted">まだありません。</p>
+      ) : (
+        <>
+          <p className="kg-scale">
+            類題 {n}題 ・ 解いた {done}題
+          </p>
+          {groups.map((g) => {
+            const l = g.from && latest(set, g.from.id);
+            const mk = !!g.from && set.redo.includes(g.from.id);
+            return (
+              <div key={g.from?.id ?? '-'} className="panel ks-rg">
+                {g.from ? (
+                  <a className="ks-rg-h" href={link(g.from.id)} aria-label={`${itemName(g.from)}（元の大問）を開く`}>
+                    <span className="ks-name">{itemName(g.from)}</span>
+                    {l && <span className={'kg-cell ks-rp ' + shade(l.p / set.full) + (mk ? ' yel' : '')}>{fmtScore(l.p)}</span>}
+                    {!l && mk && <span className="kg-cell ks-rp yel">印</span>}
+                    {g.lost.length > 0 && <span className="ks-rg-x">× {g.lost.join('・')}</span>}
+                  </a>
+                ) : (
+                  <p className="ks-rg-h">
+                    <span className="ks-name">そのほかの類題</span>
+                  </p>
+                )}
+                <ul className="ks-rl">
+                  {g.list.map(({ it, st }) => (
+                    <li key={it.id}>
+                      <a className="ks-rr" href={link(it.id)}>
+                        <span className="ks-name">{itemName(it)}</span>
+                        <span className="spacer" />
+                        {st.k === 'todo' ? (
+                          <span className="ks-rs">まだ</span>
+                        ) : (
+                          <>
+                            <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full)}>{fmtScore(st.last.p)}</span>
+                            <span className={'ks-rs ' + st.k}>
+                              {st.k === 'done' ? '済' : st.k === 'due' ? `${st.part}を解き直し` : `${mdOf(st.next)}に解き直し`}
+                            </span>
+                          </>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </>
+      )}
+      <p className="small muted ks-note">
+        解き直しの日：1回目が9割以上なら14日後に×の設問だけ、9割未満なら7日後に全体。2回目からは9割以上で済（満点は1回目でも済）。「もう一度解く」の印があれば7日後に全体。
+      </p>
+    </section>
+  );
+}
+
+/** YYYY-MM-DD → 「12/24」 */
+const mdOf = (d: string) => {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d);
+  return m ? `${+m[1]}/${+m[2]}` : d;
+};
 
 function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () => void }) {
   const [name, setName] = useState(set.name);
@@ -1000,9 +1066,11 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   });
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
+  // 類題（表に入らない問題）は「類題」の一覧へ戻る
+  const rui = !!set && !!it && !inTable(set, it);
   const back = (
-    <a className="ks-back" href={set ? `#/sets/${encodeURIComponent(setId)}` : '#/sets'}>
-      ← {set ? set.name : '過去問セット'}
+    <a className="ks-back" href={set ? `#/sets/${encodeURIComponent(setId)}${rui ? '/rui' : ''}` : '#/sets'}>
+      ← {set ? set.name + (rui ? '（類題）' : '') : '過去問セット'}
     </a>
   );
   if (!set || !it)
@@ -1023,6 +1091,8 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start' }));
   };
   const redo = set.redo.includes(pid);
+  // 類題なら、どの大問の類題か（類題の一覧と同じ決め方）
+  const ruiOf = rui ? ruiGroups(set, loaded.data, loaded.byId, today()).find((g) => g.list.some((x) => x.it.id === pid))?.from : null;
   // 前の問（表の並び：上の行から、左の大問から）
   const order = gridOf(set, loaded.byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x).map((x) => x.id));
   const at = order.indexOf(pid);
@@ -1034,6 +1104,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
       <header className="ks-ph">
         {/* 問題の題名（羅針盤の「内容」。例：コンデンサーと交流）は出さない（本人の希望・2026-12-12「過去問セットは題名いらない」） */}
         <h1 className="ks-h1 ks-pt">{itemName(it)}</h1>
+        {rui && <p className="small muted ks-src">{ruiOf ? `${itemName(ruiOf)} の類題（点数は表に入りません）` : '類題（点数は表に入りません）'}</p>}
         {entry?.source && <p className="small muted ks-src">{entry.source}</p>}
       </header>
 
@@ -1211,7 +1282,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           </a>
         )}
       </nav>
-      {!set.ids.includes(pid) && (
+      {!set.ids.includes(pid) && !rui && (
         <div className="notice info row">
           <span>この問題はセットに入っていません。</span>
           <span className="spacer" />

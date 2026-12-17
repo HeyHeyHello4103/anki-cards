@@ -1,4 +1,4 @@
-import { gridOf, type Item, type KSet } from '../kakoset/logic';
+import { gridOf, inTable, type Item, type KSet } from '../kakoset/logic';
 
 /**
  * 勉強ホームの「今日やること」（docs/TODAY.md）の計算。画面と保存からは切り離して、テストできるようにしている。
@@ -195,8 +195,9 @@ export function setBase(name: string): string {
   return name.replace(/\s*\d{4}(\s*[–〜~-]\s*\d{4})?\s*$/, '').trim() || name;
 }
 
+/** セットの表に入っている大学（類題で足したほかの大学の問題は数えない。kakoset/logic.ts の inTable） */
 function univs(set: KSet, byId: Map<string, Item>): string[] {
-  return [...new Set(set.ids.map((id) => byId.get(id)?.u).filter((u): u is string => !!u))];
+  return [...new Set(set.ids.map((id) => byId.get(id)).filter((it): it is Item => !!it && inTable(set, it)).map((it) => it.u))];
 }
 
 export function kakoLabel(set: KSet, byId: Map<string, Item>, u: string, y: number): string {
@@ -208,7 +209,7 @@ export function kakoLabel(set: KSet, byId: Map<string, Item>, u: string, y: numb
 export function kakoProblems(set: KSet, byId: Map<string, Item>, u: string, y: number): Item[] {
   return set.ids
     .map((id) => byId.get(id))
-    .filter((it): it is Item => !!it && it.y === y && (!u || it.u === u))
+    .filter((it): it is Item => !!it && inTable(set, it) && it.y === y && (!u || it.u === u))
     .sort((a, b) => a.n - b.n);
 }
 
@@ -269,7 +270,7 @@ export function kakoTried(sets: KSet[], byId: Map<string, Item>): Set<string> {
   for (const set of sets) {
     for (const id of set.ids) {
       const it = byId.get(id);
-      if (it && (set.rec[id] ?? []).length > 0) out.add(`${set.id}:${it.u}`);
+      if (it && inTable(set, it) && (set.rec[id] ?? []).length > 0) out.add(`${set.id}:${it.u}`);
     }
   }
   return out;
@@ -1245,7 +1246,7 @@ export function kakoPickNames(sets: KSet[], byId: Map<string, Item>): KakoPickNa
     const us = new Map<string, { used: boolean; s: string; years: Set<number> }>();
     for (const id of set.ids) {
       const it = byId.get(id);
-      if (!it) continue;
+      if (!it || !inTable(set, it)) continue;
       const cur = us.get(it.u) ?? { used: false, s: it.s || set.cond.s, years: new Set<number>() };
       cur.used ||= (set.rec[id] ?? []).length > 0;
       cur.years.add(it.y);
