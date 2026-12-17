@@ -4,7 +4,7 @@ import { Countdowns } from '../components/Countdowns';
 import { YoubouSheet } from '../components/YoubouSheet';
 import { auth } from '../lib/firebase';
 import { useTheme, type Theme } from '../lib/theme';
-import { PAGE_ANY } from '../lib/youbou';
+import { PAGE_ANY, PREFILL_KEY, readPrefill, type YoubouPrefill } from '../lib/youbou';
 import {
   move,
   NAME_MAX,
@@ -259,6 +259,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
   const [renaming, setRenaming] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [youbou, setYoubou] = useState(false);
+  const [youbouInit, setYoubouInit] = useState<YoubouPrefill | null>(null);
   const press = useRef<Press | null>(null);
   const suppressClick = useRef(false);
   /** メニューを開いた時刻。指を離した直後のクリックは、開いたばかりのメニューの背景に当たるので、そのあいだは閉じない */
@@ -266,6 +267,27 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
   const closeSoon = () => performance.now() - openedAt.current > 400;
   const live = useRef({ groups, layout, allHrefs });
   live.current = { groups, layout, allHrefs };
+
+  // 暗記カードの「このカードは変」から来たら、要望を送る窓をその書きかけで開く（src/lib/youbou.ts の readPrefill。2026-12-17 見た目の統一）。
+  // ログインの確認（sync）のあと、管理者だけのページを選べるかが分かってから読む。読んだらすぐ消す（読み込み直しでまた開かないように）
+  useEffect(() => {
+    if (!sync) return;
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem(PREFILL_KEY);
+      if (raw === null) return;
+      sessionStorage.removeItem(PREFILL_KEY);
+    } catch {
+      return;
+    }
+    const p = readPrefill(
+      raw,
+      youbouPages(isAdmin).map((x) => x.value),
+    );
+    if (!p) return;
+    setYoubouInit(p);
+    setYoubou(true);
+  }, [sync, isAdmin]);
 
   /** 見出し1つの中の並びを ids にして保存する */
   const commitGroup = (ids: string[]) => {
@@ -584,7 +606,15 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         </div>
       )}
 
-      <YoubouSheet open={youbou} onClose={() => setYoubou(false)} pages={youbouPages(isAdmin, (p) => nameOf(layout, p))} />
+      <YoubouSheet
+        open={youbou}
+        onClose={() => {
+          setYoubou(false);
+          setYoubouInit(null);
+        }}
+        pages={youbouPages(isAdmin, (p) => nameOf(layout, p))}
+        initial={youbouInit}
+      />
 
       {renamePage && (
         <div className="portal-sheet-bg" onClick={() => closeSoon() && setRenaming(null)}>
