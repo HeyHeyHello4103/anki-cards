@@ -248,15 +248,6 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ks-ry-c {
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  font-size: 13px;
-  line-height: 24px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
 .ks-ryh .ks-n {
   margin-left: 0;
 }

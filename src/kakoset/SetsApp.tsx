@@ -838,8 +838,6 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
  */
 function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
-  const n = groups.reduce((k, g) => k + g.list.length, 0);
-  const done = groups.reduce((k, g) => k + g.list.filter((x) => x.st.k !== 'todo').length, 0);
   const years = ruiByYear(groups);
   // 年度ごとに開け閉め。最初は全部閉じる（本人の希望・2026-12-18）。問題を開いて戻ったときに閉じないよう、開いた年度はこのタブのあいだだけ覚える
   const okey = `ks:ruiopen:${set.id}`;
@@ -862,16 +860,10 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   };
   return (
     <section className="stack ks-rui">
-      <p className="small muted ks-note">
-        6割に届かない大問・×の設問がある大問・「もう一度解く」の大問に、近い問題を3題まで出しています。類題の点数は表と合計に入りません。
-      </p>
       {groups.length === 0 ? (
         <p className="muted">まだありません。</p>
       ) : (
         <>
-          <p className="kg-scale">
-            類題 {n}題 ・ 解いた {done}題
-          </p>
           <div className="ks-rys">
             {years.map((y) => {
               const isOpen = open.includes(y.key);
@@ -889,9 +881,6 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                         {y.due}
                       </span>
                     )}
-                    <span className="ks-ry-c">
-                      {y.n}題{y.done > 0 ? ` ・ 解いた ${y.done}` : ''}
-                    </span>
                   </button>
                   {isOpen && (
                     <div id={bodyId} className="stack ks-ryb">
@@ -907,24 +896,18 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                                 {!l && mk && <span className="kg-cell ks-rp yel">印</span>}
                                 {g.lost.length > 0 && <span className="ks-rg-x">× {g.lost.join('・')}</span>}
                               </a>
-                            ) : (
-                              <p className="ks-rg-h">
-                                <span className="ks-name">そのほかの類題</span>
-                              </p>
-                            )}
+                            ) : null}
                             <ul className="ks-rl">
                               {g.list.map(({ it, st }) => (
                                 <li key={it.id}>
                                   <a className="ks-rr" href={link(it.id)}>
                                     <span className="ks-name">{itemName(it)}</span>
                                     <span className="spacer" />
-                                    {st.k === 'todo' ? (
-                                      <span className="ks-rs">まだ</span>
-                                    ) : (
+                                    {st.k === 'todo' ? null : (
                                       <>
                                         <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full)}>{fmtScore(st.last.p)}</span>
                                         <span className={'ks-rs ' + st.k}>
-                                          {st.k === 'done' ? '済' : st.k === 'due' ? `${st.part}を解き直し` : `${mdOf(st.next)}に解き直し`}
+                                          {st.k === 'done' ? '済' : st.k === 'due' ? (st.part === '全体' ? '解き直し' : '×を解き直し') : mdOf(st.next)}
                                         </span>
                                       </>
                                     )}
@@ -943,9 +926,6 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
           </div>
         </>
       )}
-      <p className="small muted ks-note">
-        解き直しの日：1回目が9割以上なら14日後に×の設問だけ、9割未満なら7日後に全体。2回目からは9割以上で済（満点は1回目でも済）。「もう一度解く」の印があれば7日後に全体。
-      </p>
     </section>
   );
 }
