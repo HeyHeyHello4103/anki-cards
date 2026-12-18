@@ -22,6 +22,7 @@ import {
   firstRec,
   subjectsFor,
   inTable,
+  ruiByYear,
   ruiDue,
   ruiGroups,
   ruiState,
@@ -31,6 +32,7 @@ import {
   validScore,
   yearBounds,
   type Item,
+  type RuiRow,
   type KSet,
   type SetsData,
 } from '../src/kakoset/logic';
@@ -340,5 +342,32 @@ describe('過去問セット：あとから足す', () => {
     expect(fixedName('京大 物理 2015', c, [byId.get('k14-2')!])).toBeNull();
     expect(fixedName('京大 物理', c, [byId.get('k14-2')!])).toBeNull();
     expect(fixedName('京大 物理 2000–2026', c, [])).toBeNull();
+  });
+});
+
+describe('ruiByYear（類題を年度ごとに閉じて並べる）', () => {
+  const it0 = (u: string, y: number, n: number) => ({ id: `${u}${y}-${n}`, u, s: '物理', y, n, lab: `第${n}問`, t: '', an: true }) as unknown as Item;
+  const row = (k: 'todo' | 'due' | 'done') =>
+    ({ it: it0('京大', 2000, 1), st: k === 'todo' ? { k } : k === 'done' ? { k, last: { p: 60, d: '2026-12-01', t: null, m: '' } } : { k, last: { p: 10, d: '2026-12-01', t: null, m: '' }, next: '2026-12-08', part: '全体' } }) as RuiRow;
+  it('同じ年度の大問を1つにまとめ、並びと数を保つ。大学が1つなら年度だけ', () => {
+    const g = [
+      { from: it0('東大', 2016, 1), lost: [], list: [row('todo'), row('due')] },
+      { from: it0('東大', 2016, 3), lost: [], list: [row('done')] },
+      { from: it0('東大', 2015, 2), lost: [], list: [row('todo')] },
+      { from: null, lost: [], list: [row('todo')] },
+    ];
+    const y = ruiByYear(g);
+    expect(y.map((x) => [x.label, x.groups.length, x.n, x.done, x.due])).toEqual([
+      ['2016', 2, 3, 2, 1],
+      ['2015', 1, 1, 0, 0],
+      ['そのほか', 1, 1, 0, 0],
+    ]);
+  });
+  it('大学が2つ以上なら見出しに大学も付ける', () => {
+    const g = [
+      { from: it0('東大', 2016, 1), lost: [], list: [row('todo')] },
+      { from: it0('京大', 2016, 1), lost: [], list: [row('todo')] },
+    ];
+    expect(ruiByYear(g).map((x) => x.label)).toEqual(['東大 2016', '京大 2016']);
   });
 });
