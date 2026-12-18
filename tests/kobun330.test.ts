@@ -51,7 +51,7 @@ describe('精選漢文：ページ', () => {
   });
   it('記録のキーはアーティファクト版と同じ（kb-001・kb-y01・kb-g-…・kb-f-…）', () => {
     expect(page).toContain('id: "kb-" + pad(k.n)');
-    expect(page).toContain('id: "kb-y" + p2');
+    expect(page).toContain('yid = "kb-y" + p2');   // 重要語は読みごとに分けた（2026-12-18）。字の記録のキーと意味ごとの記録のキー（kb-y01~s0）は前と同じ
     expect(page).toContain('{ id: "kb-g-" + g.id }');
     expect(page).toContain('{ id: "kb-f-" + f.id }');
   });

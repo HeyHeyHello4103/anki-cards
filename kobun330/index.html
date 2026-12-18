@@ -296,6 +296,9 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 .fctx rt, .la rt{font-size:.5em}
 .la .lkd{font-family:var(--mincho); font-size:15px}
 .lq.lbig{font-size:26px; line-height:1.3}
+/* 重要語：同じ送り仮名で読みが2つ以上ある字は、表と一覧に読みを出す（2026-12-18） */
+.fcask.kyrd{margin:8px 0 0; font-family:var(--mincho); font-size:19px; color:var(--ink)}
+.lkyrd{margin-left:6px; font-size:15px; font-weight:400; color:var(--ink2)}
 .lq.lg{font-family:var(--mincho); font-size:22px; line-height:1.4}
 .gw{font-family:var(--mincho); font-size:26px; line-height:1.4; text-align:center; margin:18px 0 6px; word-break:keep-all; overflow-wrap:anywhere}
 .gw.gl{font-size:22px}
@@ -718,6 +721,7 @@ function mergeRemote(snap, isShard){
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
   if (changed && fixJukuKnown()) changed = true;
   if (changed && applyTangoSolid()) changed = true;
+  if (changed && applyKbySplit()) changed = true;
   if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
@@ -808,7 +812,8 @@ function sensesOf(c){
   if (c._ssm !== c.m) { c._ss = splitSenses(c.m); c._ssm = c.m; }
   return c._ss;
 }
-const senseKey = (c, i) => c.id + "~s" + i;
+/* 精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk） */
+const senseKey = (c, i) => c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i;
 const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
 let msCard = null;   // 今出している、意味が2つ以上の英和カード（意味・記録・評価できる意味・×にした意味）
 function senseState(c){
@@ -1117,6 +1122,80 @@ const KNUM = "①②③④⑤⑥⑦⑧⑨⑩";
 const kbmark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>").replace(/(?:｜([^《｜<>]+)|([々㐀-鿿]+))《([^》]+)》/g, (m, a, b, r) => "<ruby>" + (a || b) + "<rt>" + r + "</rt></ruby>");
 const kbplain = s => String(s || "").replace(/《[^》]*》|〈[^〉]*〉|\[[^\]]*\]/g, "").replace(/[{}｜〔〕-]/g, "");
 const nlab = n => "No." + String(n).replace(/r\d+$/, "（関連）");
+/* ===== 重要語を読みごとのカードに分ける（本人の希望・2026-12-18。docs/KOBUN330.md）=====
+   はじめの希望「漢文の重要語句一個あたり8個意味ヤバすぎるからこれ送り仮名ごとに変えるんはどう？」、
+   続けて「自ら(みずから) 自ら(おのずから) だったら2枚作ってそれぞれ鉄壁みたいな感じで意味まるばつってできる？」（「自」の4枚の例を見て「いいね」）。
+   1字の読み（r）を読みごとに1枚にする（自 → 自ラ（みづから）・自ラ（おのづから）・自リ・自ル）。表には送り仮名つきの字を出す。
+   同じ読みで意味（本の①②）がいくつもあるもの（以テ＝もつテの6つ）は1枚にして、鉄壁と同じく意味ごとに○×をつける。
+   表に読みを出すのは、同じ送り仮名で読みが2つ以上ある字だけ（自ラ・為ル など。出さないとどちらのカードか決まらない）。ほかは表は字だけで、裏で読みと意味を確かめる。
+   送り仮名は本の読みのカタカナの部分（もつテ → テ）。送り仮名がない読み（これ・の・置き字・受身の「る・らる」・音読み・名詞）は字だけ。
+   再読文字は左の送り仮名も出す（応ニ〈シ〉。左の送り仮名がない「なホ（やはり）」とは送り仮名がちがう）。使役の「しム」は訓点どおり ム（使ム）。
+   本の読みの書き方（ひらがな）と訓点の送り仮名が違うものは KBY_OKU・KBY_OKU_N で直す（しからバ → 然ラバ、より → 自リ、すくなシ → 少ナシ など。直した先は本の例文の訓点）。
+   1つの読みに書き方が2つ以上あるもの（みル・みユ）は、その送り仮名どうしを同じまとまりにする（見ル・見ユ・見ス。まとまりの中に読みが2つ以上あれば表に読みを出す）。
+   ただし、字だけの読み（れい）と送り仮名のある読み（れいス）を並べたものは、その字にほかに字だけの読みがなければ送り仮名のあるほうに入れる（令ス） */
+const KBY_OKU = { "より": "リ", "たり": "リ", "しからバ": "ラバ", "しかり": "リ", "ことさらニ": "ラニ", "つぶさニ": "サニ", "くらフ": "ラフ",
+  "すくなシ": "ナシ", "かはル": "ハル", "あたル": "タル", "むベナリ": "ナリ", "いひ": "ヒ", "あるヒト": "ルヒト", "おもへラク": "ヘラク", "ところ（ノ）": "" };
+const KBY_OKU_N = { "13:より": "リハ", "103:しばらク": "" };   // 字ごとの直し（与リハ＝よりは。間＝しばらく は「有間」のように送り仮名なしで読む）
+const kbyKata = s => (String(s).match(/[ァ-ヶー]/g) || []).join("");
+/* 「・」で区切る（かっこの中の「・」では区切らない） */
+function kbySplit(s){
+  const out = []; let cur = "", d = 0;
+  for (const ch of String(s)) {
+    if (ch === "（") d++; else if (ch === "）") d = Math.max(0, d - 1);
+    if (ch === "・" && !d) { out.push(cur); cur = ""; } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+/* 読みの書き方1つ（もつテ・まさニ〜ベシ など）から、漢字につく送り仮名を出す */
+function kbyOku(n, f){
+  if (/^〜しム/.test(f)) return "ム";
+  if (/^〜しメバ/.test(f)) return "メバ";
+  if (/^(置き字|〜|（〜)/.test(f)) return "";
+  if (KBY_OKU_N[n + ":" + f] !== undefined) return KBY_OKU_N[n + ":" + f];
+  if (KBY_OKU[f] !== undefined) return KBY_OKU[f];
+  const w = f.indexOf("〜");
+  if (w > 0) {
+    const head = f.slice(0, w), tail = f.slice(w + 1).replace(/（[^）]*）/g, "");
+    if (tail) {   // 再読文字：二度目の読みの最後の字を左の送り仮名にする（べシ → 〈シ〉、ず → 〈ズ〉）
+      const last = tail.slice(-1);
+      return kbyKata(head) + "〈" + (/[ぁ-ゖ]/.test(last) ? String.fromCharCode(last.charCodeAt(0) + 0x60) : last) + "〉";
+    }
+    f = head;   // たダ〜（ノミ）・いく〜：後ろの「〜（ノミ）」は漢字につかない
+  }
+  const m = /^(.*?)（(.*?)）$/.exec(f);
+  if (m) f = kbyKata(m[1]) ? m[1] : m[1] + m[2];   // ため（ニ）→ ニ、ともニ（ス）→ ニ
+  return kbyKata(f);
+}
+/* 1字の読みをカードに分ける。返すのは [{ forms: 表の送り仮名の並び, rd: 表に出す読み（出さないときは ""）, items: 読みの番号（○×1つずつ）, g: まとまりの番号 }] */
+const kbyHira = s => String(s).replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+const kbyRead = a => /^置き字/.test(a[0]) ? "置き字" : a[0].replace("（〜モ）", "").replace("〜（ノミ）", "");   // 同じ読みとみなすもの（置き字どうし・たダ〜（ノミ）とたダ）
+function kbyCards(y){
+  const n = String(y.n), forms = y.r.map(a => kbySplit(a[0]).map(f => kbyOku(n, f)));
+  const pure = forms.map(ks => ks.every(k => !k));
+  const parent = Object.create(null);
+  const find = k => { while (parent[k] !== k) k = parent[k]; return k; };
+  const keysOf = forms.map((ks, i) => {
+    let u = [...new Set(ks)];
+    if (u.length > 1 && u.includes("") && !pure.some((p, j) => p && j !== i)) u = u.filter(Boolean);
+    u.forEach(k => { if (parent[k] === undefined) parent[k] = k; });
+    u.slice(1).forEach(k => { parent[find(k)] = find(u[0]); });
+    return u;
+  });
+  const gs = new Map();   // 送り仮名のまとまり（同じ送り仮名がほかのまとまりに出ない）→ 読みごとのカード
+  keysOf.forEach((u, i) => {
+    const root = find(u[0]);
+    if (!gs.has(root)) gs.set(root, new Map());
+    const by = gs.get(root), k = kbyRead(y.r[i]);
+    if (!by.has(k)) by.set(k, { forms: [], items: [] });
+    const c = by.get(k);
+    u.forEach(f => { if (!c.forms.includes(f)) c.forms.push(f); });
+    c.items.push(i);
+  });
+  const out = [];
+  [...gs.values()].forEach((by, g) => by.forEach((c, k) => out.push({ forms: c.forms, rd: by.size > 1 ? kbyHira(k) : "", items: c.items, g })));
+  return out;
+}
 /* デッキを作る。句形（本の番号順）・重要語（用字編）・語句・例文（句形と重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
 function buildKanbun(KB){
   if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
@@ -1133,11 +1212,21 @@ function buildKanbun(KB){
   });
   /* 重要語：区分は大きく3つ（本の章名はカードの見出しに出す。本人の希望・2026-12-13「分類が多すぎます」） */
   const YGRP = s => /基本重要語|再読文字/.test(s) ? "基本・再読" : /置き字|疑問形|受身形|仮定形/.test(s) ? "句形に使う語" : "品詞別の語";
+  /* 重要語は読みごとに1枚（2026-12-18。kbyCards）。カードID：読みが1つの字は今までどおり kb-y01。
+     読みが2つ以上の字は、○×が1つのカードは前の意味ごとの記録と同じキー（kb-y01~s6）、2つ以上のカードは kb-y01~g（先頭の読みの番号）。
+     意味ごとの記録のキーは前と同じ「kb-y01~s（本の読みの番号）」（sb・sk。senseKey）なので、前の○×の記録がそのまま続く（引き継ぎは applyKbySplit） */
   KB.y.forEach(y => {
-    const p2 = String(y.n).padStart(2, "0");
-    const card = Object.assign({ id: "kb-y" + p2, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: y.memo, ex: y.x || [],
-      ss: y.r.map((a, i) => (y.r.length > 1 ? KNUM[i] : "") + a[0] + "　" + a[1]) }, base);
-    Y.push(card);
+    const p2 = String(y.n).padStart(2, "0"), yid = "kb-y" + p2;
+    const card = Object.assign({ id: yid, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: y.memo, ex: y.x || [] }, base);   // 字のまとめ（例文のカードが読む。デッキには入れない）
+    const cs = kbyCards(y), fr = c => c.forms.map(k => "{" + y.ch + "}" + k).join("、");
+    const line = i => (y.r.length > 1 ? KNUM[i] : "") + y.r[i][0] + "　" + y.r[i][1];
+    cs.forEach((c, ci) => {
+      const one = c.items.length === 1, first = c.items[0];
+      const id = y.r.length === 1 ? yid : (one ? yid + "~s" + first : yid + "~g" + first);
+      Y.push(Object.assign({}, card, { id, fr: fr(c), rd: c.rd, idx: c.items, ss: c.items.map(line), sb: one ? null : yid, sk: one ? null : c.items,
+        yb: y.r.length > 1 ? yid : null, ex: (y.x || []).filter(x => c.items.includes(x.i - 1)),
+        oth: cs.filter((h, hi) => hi !== ci).map(h => ({ fr: fr(h), y: [...new Set(h.items.map(i => kbyHira(kbyRead(y.r[i]))))].join("・") })) }));
+    });
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
   /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す） */
@@ -1170,11 +1259,15 @@ function kanbunCard(c){
     ans.push(row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(c.ref.p) + '</span><br>' + esc(c.ref.y) + '　／　' + esc(c.ref.m)));
     ans.push(row("出典", esc(c.s), "freq"));
   } else if (c.kind === "y") {
-    head = '重要語　' + c.sub + '　No.' + c.n;
-    front = '<div class="kvwrap big">' + KBN.vert("{" + c.ch + "}", 4) + '</div><p class="fcask">読みと意味は？' + (c.r.length > 1 ? '（' + c.r.length + 'つ）' : '') + '</p>';
+    head = '重要語　' + c.sub + '　No.' + c.n + '「' + c.ch + '」';
+    /* 表は送り仮名つきの字（2026-12-18）。書き方が2つ以上あるカード（見ル・見ユ）は、区切りの「、」を外して1つずつ列に分けて並べる
+       （1列の高さ 1.9：送り仮名つきの字2つは入らない）。同じ送り仮名で読みが2つ以上ある字（自ラ など）は、表に読みを出して意味だけを聞く */
+    front = '<div class="kvwrap big">' + KBN.vert(c.fr.replace(/、/g, ""), 1.9) + '</div>' + (c.rd ? '<p class="fcask kyrd">（' + esc(c.rd) + '）</p>' : '') +
+      '<p class="fcask">' + (c.rd ? '意味は？' : '読みと意味は？') + (c.ss.length > 1 ? '（' + c.ss.length + 'つ）' : '') + '</p>';
     ans.push(msCard ? senseHTML(msCard) : row("読みと意味", esc(c.ss[0])));
+    if (c.oth.length) ans.push(row("同じ字のほかのカード", c.oth.map(o => '<span class="kh">' + KBN.horiz(o.fr) + '</span>　' + esc(o.y)).join('<br>')));
     if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    if (c.ex.length) ans.push(row("例文", c.ex.map(x => '<span class="hk">' + KNUM[x.i - 1] + '</span>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
+    if (c.ex.length) ans.push(row("例文", c.ex.map(x => '<span class="hk">' + (c.r.length > 1 ? KNUM[x.i - 1] : '') + '</span>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
   } else if (c.kind === "ye") {
     const rr = c.ref.r[c.i - 1];
     head = '例文　重要語　No.' + c.n + '「' + c.ref.ch + '」';
@@ -1216,7 +1309,7 @@ function drawKanbunList(){
         h += '<div class="lrow"><div><p class="lq lg">' + esc(c.w) + '</p><p class="lmeta">' + (c.sub ? esc(c.sub.replace("漢文常識語", "")) + '　' : '') + statusOf(c, now) + '</p></div>' +
           '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + (c.ex ? '<p class="lkd">' + kbmark(c.ex.d) + '</p>' : '') + '</div></div>';
       } else if (c.kind === "y") {
-        h += '<div class="lrow"><div><p class="lq lbig">' + esc(c.ch) + '</p><p class="lmeta">No.' + esc(c.n) + '　' + esc(c.sub) + '　' + statusOf(c, now) + '</p></div>' +
+        h += '<div class="lrow"><div><p class="lq lbig">' + KBN.horiz(c.fr) + (c.rd ? '<span class="lkyrd">（' + esc(c.rd) + '）</span>' : '') + '</p><p class="lmeta">No.' + esc(c.n) + '　' + esc(c.sub) + '　' + statusOf(c, now) + '</p></div>' +
           '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + '</div></div>';
       } else if (c.kind === "e") {
         h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + '　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
@@ -1236,6 +1329,34 @@ function drawKanbunList(){
   box.classList.toggle("hideans", listHide);
   document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
   box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+}
+/* 重要語を読みごとのカードに分けた（2026-12-18）ときの記録の引き継ぎ。前の1字1枚のカード（kb-y01）を解いたことがあれば、
+   意味ごとの記録（kb-y01~s0 など。キーは前と同じ）から分けたカードの記録を作る。
+   ○×が1つのカードは、意味ごとの記録がそのままカードの記録（キーも同じ kb-y01~s6）なので、初めて解いた日（first）などを足すだけ。
+   ○×が2つ以上のカード（kb-y01~g0）は、意味ごとの記録をまとめてカードの記録にする（復習日は一番早い意味、間隔は一番短い意味。submitSenses と同じまとめ方）。
+   前のカードの記録が意味ごとの記録より新しいとき（ms と last が違う）は、前のカードの記録を意味ごとの記録として使う（senseState と同じ）。
+   引き継いだ記録には yk（前のカードの last）を付けて、同じ記録で2回引き継がない。分けたカードをもう解いた（last が前のカードより新しい）ときもそのまま。
+   古い版のページ（ほかの端末など）で前のカードを解いたときは、前のカードの last が新しくなるので、もう一度引き継ぐ。前のカードの記録は消さずに残す */
+function applyKbySplit(){
+  const d = deckOf("kby"); if (!d) return false;
+  let changed = false;
+  const put = (k, rec) => { if (canon(SRS[k]) !== canon(rec)) { SRS[k] = rec; changed = true; } };
+  d.cards.forEach(c => {
+    if (!c.yb) return;
+    const old = SRS[c.yb]; if (!old || !old.last) return;
+    const cur = SRS[c.id];
+    if (cur && ((cur.yk || 0) >= old.last || (cur.last || 0) > old.last)) return;
+    const valid = !!(old.ms && old.ms === old.last), skey = i => c.yb + "~s" + i;
+    const recs = c.idx.map(i => { const own = SRS[skey(i)]; return valid && own ? own : pickRec(old); });
+    if (c.idx.length === 1) { put(c.id, Object.assign({}, recs[0], { first: recs[0].first || old.first, yk: old.last })); return; }
+    c.idx.forEach((i, j) => { if (!valid || !SRS[skey(i)]) put(skey(i), Object.assign({}, recs[j])); });
+    const last = Math.max(...recs.map(r => r.last || 0)), num = (k, dflt) => recs.map(r => Number.isFinite(r[k]) ? r[k] : dflt);
+    const sum = { due: Math.min(...num("due", 0)), iv: Math.min(...num("iv", 0)), ef: Math.min(...num("ef", 2.5)), reps: Math.min(...num("reps", 0)),
+      lapses: Math.max(...num("lapses", 0)), first: old.first || Math.min(...num("first", last)), last, ms: last, g: old.g, yk: old.last };
+    if (old.lv || recs.some(r => r.lv)) sum.lv = 1;   // 日ならしで置き直し済みの記録は、もう動かさない（applyLevelFix）
+    put(c.id, sum);
+  });
+  return changed;
 }
 /* ===== 精選漢文ここまで ===== */
 let deckKey = "k330";
@@ -1819,6 +1940,7 @@ buildQueue(); render();
   } catch(e) { tangoState = "error"; }
   /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
   try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
+  if (applyKbySplit()) saveAll();   // 重要語を読みごとのカードに分けた分の記録を引き継ぐ（2026-12-18）
   if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）
   if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
 })();
