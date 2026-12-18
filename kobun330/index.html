@@ -1220,12 +1220,11 @@ function buildKanbun(KB){
     const card = Object.assign({ id: yid, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: y.memo, ex: y.x || [] }, base);   // 字のまとめ（例文のカードが読む。デッキには入れない）
     const cs = kbyCards(y), fr = c => c.forms.map(k => "{" + y.ch + "}" + k).join("、");
     const line = i => (y.r.length > 1 ? KNUM[i] : "") + y.r[i][0] + "　" + y.r[i][1];
-    cs.forEach((c, ci) => {
+    cs.forEach(c => {
       const one = c.items.length === 1, first = c.items[0];
       const id = y.r.length === 1 ? yid : (one ? yid + "~s" + first : yid + "~g" + first);
       Y.push(Object.assign({}, card, { id, fr: fr(c), rd: c.rd, idx: c.items, ss: c.items.map(line), sb: one ? null : yid, sk: one ? null : c.items,
-        yb: y.r.length > 1 ? yid : null, ex: (y.x || []).filter(x => c.items.includes(x.i - 1)),
-        oth: cs.filter((h, hi) => hi !== ci).map(h => ({ fr: fr(h), y: [...new Set(h.items.map(i => kbyHira(kbyRead(y.r[i]))))].join("・") })) }));
+        yb: y.r.length > 1 ? yid : null, ex: (y.x || []).filter(x => c.items.includes(x.i - 1)) }));
     });
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
@@ -1265,7 +1264,6 @@ function kanbunCard(c){
     front = '<div class="kvwrap big">' + KBN.vert(c.fr.replace(/、/g, ""), 1.9) + '</div>' + (c.rd ? '<p class="fcask kyrd">（' + esc(c.rd) + '）</p>' : '') +
       '<p class="fcask">' + (c.rd ? '意味は？' : '読みと意味は？') + (c.ss.length > 1 ? '（' + c.ss.length + 'つ）' : '') + '</p>';
     ans.push(msCard ? senseHTML(msCard) : row("読みと意味", esc(c.ss[0])));
-    if (c.oth.length) ans.push(row("同じ字のほかのカード", c.oth.map(o => '<span class="kh">' + KBN.horiz(o.fr) + '</span>　' + esc(o.y)).join('<br>')));
     if (c.memo) ans.push(row("ポイント", esc(c.memo)));
     if (c.ex.length) ans.push(row("例文", c.ex.map(x => '<span class="hk">' + (c.r.length > 1 ? KNUM[x.i - 1] : '') + '</span>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
   } else if (c.kind === "ye") {
