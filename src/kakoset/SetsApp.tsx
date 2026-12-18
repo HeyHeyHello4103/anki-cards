@@ -32,6 +32,7 @@ import {
   shade,
   subjectsFor,
   inTable,
+  ruiByYear,
   ruiDue,
   ruiGroups,
   summary,
@@ -839,6 +840,26 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
   const n = groups.reduce((k, g) => k + g.list.length, 0);
   const done = groups.reduce((k, g) => k + g.list.filter((x) => x.st.k !== 'todo').length, 0);
+  const years = ruiByYear(groups);
+  // 年度ごとに開け閉め。最初は全部閉じる（本人の希望・2026-12-18）。問題を開いて戻ったときに閉じないよう、開いた年度はこのタブのあいだだけ覚える
+  const okey = `ks:ruiopen:${set.id}`;
+  const [open, setOpen] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(okey) ?? '[]') as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (key: string) => {
+    const next = open.includes(key) ? open.filter((k) => k !== key) : [...open, key];
+    setOpen(next);
+    try {
+      sessionStorage.setItem(okey, JSON.stringify(next));
+    } catch {
+      /* 覚えられなくても開け閉めはできる */
+    }
+  };
   return (
     <section className="stack ks-rui">
       <p className="small muted ks-note">
@@ -851,46 +872,75 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
           <p className="kg-scale">
             類題 {n}題 ・ 解いた {done}題
           </p>
-          {groups.map((g) => {
-            const l = g.from && latest(set, g.from.id);
-            const mk = !!g.from && set.redo.includes(g.from.id);
-            return (
-              <div key={g.from?.id ?? '-'} className="panel ks-rg">
-                {g.from ? (
-                  <a className="ks-rg-h" href={link(g.from.id)} aria-label={`${itemName(g.from)}（元の大問）を開く`}>
-                    <span className="ks-name">{itemName(g.from)}</span>
-                    {l && <span className={'kg-cell ks-rp ' + shade(l.p / set.full) + (mk ? ' yel' : '')}>{fmtScore(l.p)}</span>}
-                    {!l && mk && <span className="kg-cell ks-rp yel">印</span>}
-                    {g.lost.length > 0 && <span className="ks-rg-x">× {g.lost.join('・')}</span>}
-                  </a>
-                ) : (
-                  <p className="ks-rg-h">
-                    <span className="ks-name">そのほかの類題</span>
-                  </p>
-                )}
-                <ul className="ks-rl">
-                  {g.list.map(({ it, st }) => (
-                    <li key={it.id}>
-                      <a className="ks-rr" href={link(it.id)}>
-                        <span className="ks-name">{itemName(it)}</span>
-                        <span className="spacer" />
-                        {st.k === 'todo' ? (
-                          <span className="ks-rs">まだ</span>
-                        ) : (
-                          <>
-                            <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full)}>{fmtScore(st.last.p)}</span>
-                            <span className={'ks-rs ' + st.k}>
-                              {st.k === 'done' ? '済' : st.k === 'due' ? `${st.part}を解き直し` : `${mdOf(st.next)}に解き直し`}
-                            </span>
-                          </>
-                        )}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+          <div className="ks-rys">
+            {years.map((y) => {
+              const isOpen = open.includes(y.key);
+              const bodyId = `ks-ry-${y.key.replace(/\s+/g, '-')}`;
+              return (
+                <div key={y.key} className={'ks-ry' + (isOpen ? ' is-open' : '')}>
+                  <button type="button" className="ks-ryh" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => toggle(y.key)}>
+                    <span className={'ks-chev' + (isOpen ? '' : ' is-closed')} aria-hidden="true">
+                      ▽
+                    </span>
+                    <span className="ks-ry-y">{y.label}</span>
+                    <span className="spacer" />
+                    {y.due > 0 && (
+                      <span className="ks-n" aria-label={`解き直しの日が来た類題 ${y.due}題`}>
+                        {y.due}
+                      </span>
+                    )}
+                    <span className="ks-ry-c">
+                      {y.n}題{y.done > 0 ? ` ・ 解いた ${y.done}` : ''}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div id={bodyId} className="stack ks-ryb">
+                      {y.groups.map((g) => {
+                        const l = g.from && latest(set, g.from.id);
+                        const mk = !!g.from && set.redo.includes(g.from.id);
+                        return (
+                          <div key={g.from?.id ?? '-'} className="panel ks-rg">
+                            {g.from ? (
+                              <a className="ks-rg-h" href={link(g.from.id)} aria-label={`${itemName(g.from)}（元の大問）を開く`}>
+                                <span className="ks-name">{itemName(g.from)}</span>
+                                {l && <span className={'kg-cell ks-rp ' + shade(l.p / set.full) + (mk ? ' yel' : '')}>{fmtScore(l.p)}</span>}
+                                {!l && mk && <span className="kg-cell ks-rp yel">印</span>}
+                                {g.lost.length > 0 && <span className="ks-rg-x">× {g.lost.join('・')}</span>}
+                              </a>
+                            ) : (
+                              <p className="ks-rg-h">
+                                <span className="ks-name">そのほかの類題</span>
+                              </p>
+                            )}
+                            <ul className="ks-rl">
+                              {g.list.map(({ it, st }) => (
+                                <li key={it.id}>
+                                  <a className="ks-rr" href={link(it.id)}>
+                                    <span className="ks-name">{itemName(it)}</span>
+                                    <span className="spacer" />
+                                    {st.k === 'todo' ? (
+                                      <span className="ks-rs">まだ</span>
+                                    ) : (
+                                      <>
+                                        <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full)}>{fmtScore(st.last.p)}</span>
+                                        <span className={'ks-rs ' + st.k}>
+                                          {st.k === 'done' ? '済' : st.k === 'due' ? `${st.part}を解き直し` : `${mdOf(st.next)}に解き直し`}
+                                        </span>
+                                      </>
+                                    )}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </>
       )}
       <p className="small muted ks-note">

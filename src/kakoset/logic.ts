@@ -344,6 +344,29 @@ export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, da
   return out;
 }
 
+/**
+ * 類題の一覧を年度ごとにまとめる（最初は閉じて年度だけを並べ、押すと開く。本人の希望・2026-12-18）。
+ * 並びは ruiGroups のまま（新しい年度が上）。大学が2つ以上のセットだけ見出しに大学も付ける。「そのほか」は最後に1つ。
+ */
+export type RuiYear = { key: string; label: string; groups: RuiGroup[]; n: number; done: number; due: number };
+export function ruiByYear(groups: RuiGroup[]): RuiYear[] {
+  const many = new Set(groups.flatMap((g) => (g.from ? [g.from.u] : []))).size > 1;
+  const out = new Map<string, RuiYear>();
+  for (const g of groups) {
+    const key = g.from ? `${g.from.u} ${g.from.y}` : '-';
+    let y = out.get(key);
+    if (!y) {
+      y = { key, label: g.from ? (many ? key : String(g.from.y)) : 'そのほか', groups: [], n: 0, done: 0, due: 0 };
+      out.set(key, y);
+    }
+    y.groups.push(g);
+    y.n += g.list.length;
+    y.done += g.list.filter((x) => x.st.k !== 'todo').length;
+    y.due += g.list.filter((x) => x.st.k === 'due').length;
+  }
+  return [...out.values()];
+}
+
 /** 解き直しの日が来た類題の数（切り替えの「類題」の横に出す） */
 export const ruiDue = (groups: RuiGroup[]): number => groups.reduce((n, g) => n + g.list.filter((x) => x.st.k === 'due').length, 0);
 

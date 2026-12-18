@@ -189,6 +189,91 @@
   font-weight: 600;
 }
 
+/* 類題を年度ごとにまとめた枠（最初は閉じて年度だけ。押すと開く。本人の希望・2026-12-18） */
+.ks-rys {
+  display: grid;
+  gap: 8px;
+}
+.ks-ry {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ks-ryh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.ks-ryh:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* 開閉のしるし（docs/DESIGN.md の決まり：枠の付いた小さな箱の ▽、閉じているときは回して ▷） */
+.ks-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.ks-chev.is-closed {
+  transform: rotate(-90deg);
+}
+.ks-ryh:hover .ks-chev,
+.ks-ryh:focus-visible .ks-chev {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ks-ry-y {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ks-ry-c {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.ks-ryh .ks-n {
+  margin-left: 0;
+}
+.ks-ryb {
+  gap: 0;
+  padding: 0 14px 6px;
+}
+/* 年度の枠の中では、大問ごとの枠は線で区切るだけにする */
+.ks-ryb > .ks-rg {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* 類題（#/sets/{id}/rui）：元の大問ごとの枠。見出しは元の大問（押すと開く）、その下に類題の行 */
 .ks-rg {
   display: grid;
