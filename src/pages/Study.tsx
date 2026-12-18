@@ -167,14 +167,24 @@ export function Study({ scope }: { scope: Scope }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.altKey) return;
+      // 矢印キーは W・A・S・D と同じ（↑＝答えを見る、←↓→＝評価。本人の希望・2026-12-17）。
+      // 押しっぱなしで何枚も評価しないよう、矢印キーは押しっぱなしでは続けない（カードのページと同じ）
+      const arrow = e.key.startsWith('Arrow');
+      if (arrow && (e.repeat || e.shiftKey || e.ctrlKey)) return;
       if (e.key === 'Escape') go('/');
       else if (e.key === 'z') undo();
-      else if (!session.revealed && (e.key === ' ' || e.key === 'Enter' || e.key === 'w' || e.key === 'W')) {
+      else if (
+        !session.revealed &&
+        (e.key === ' ' || e.key === 'Enter' || e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp')
+      ) {
         e.preventDefault();
         reveal();
       } else if (session.revealed) {
         const g = gradeOfKey(e.key);
-        if (g) answer(g.rating);
+        if (g) {
+          if (arrow) e.preventDefault(); // 評価したあとにページがスクロールしないように
+          answer(g.rating);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -320,13 +330,15 @@ export function Study({ scope }: { scope: Scope }) {
             <button key={g.key} className={`grade ${g.tone}`} onClick={() => answer(g.rating)}>
               <b>{g.label}</b>
               <span>{formatDue(options[g.rating].due, now)}</span>
-              <kbd className="kb">{g.letter}</kbd>
+              <kbd className="kb">
+                {g.letter}・{g.mark}
+              </kbd>
             </button>
           ))}
         </div>
       )}
       <p className="kbd center" style={{ margin: 0 }}>
-        キーボード：W（スペース）＝答えを見る／A・S・D（1・2・3）＝評価／Z＝戻す／Esc＝やめる
+        キーボード：W・↑（スペース）＝答えを見る／A・S・D（←↓→・1・2・3）＝評価／Z＝戻す／Esc＝やめる
       </p>
     </div>
   );
