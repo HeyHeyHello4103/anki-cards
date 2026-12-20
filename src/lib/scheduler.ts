@@ -18,16 +18,26 @@ export type Grade = (typeof Rating)[keyof typeof Rating];
 
 /**
  * 評価ボタン。言葉とキーは和文英訳・地理・古文単語330のカードと同じ（本人の希望・2026-12-09。docs/DESIGN.md）。
- * キーは A・S・D（カードのページと同じ）と 1・2・3 のどちらでも押せる。letter はボタンに出すキーの印
+ * キーは A・S・D（カードのページと同じ）と 1・2・3 のどちらでも押せる。letter はボタンに出すキーの印。
+ * 矢印キー ←・↓・→ も A・S・D と同じ（本人の希望・2026-12-17）。arrow は KeyboardEvent.key、mark はボタンに出す印
  */
-export const GRADES: { rating: Grade; label: string; key: string; letter: string; tone: 'again' | 'hard' | 'good' }[] = [
-  { rating: Rating.Again, label: 'できなかった', key: '1', letter: 'A', tone: 'again' },
-  { rating: Rating.Hard, label: 'あやしい', key: '2', letter: 'S', tone: 'hard' },
-  { rating: Rating.Good, label: 'できた', key: '3', letter: 'D', tone: 'good' },
+export const GRADES: {
+  rating: Grade;
+  label: string;
+  key: string;
+  letter: string;
+  arrow: string;
+  mark: string;
+  tone: 'again' | 'hard' | 'good';
+}[] = [
+  { rating: Rating.Again, label: 'できなかった', key: '1', letter: 'A', arrow: 'ArrowLeft', mark: '←', tone: 'again' },
+  { rating: Rating.Hard, label: 'あやしい', key: '2', letter: 'S', arrow: 'ArrowDown', mark: '↓', tone: 'hard' },
+  { rating: Rating.Good, label: 'できた', key: '3', letter: 'D', arrow: 'ArrowRight', mark: '→', tone: 'good' },
 ];
 
-/** 押したキーに当たる評価（1・2・3 か A・S・D）。当たらなければ undefined */
-export const gradeOfKey = (key: string) => GRADES.find((g) => g.key === key || g.letter === key.toUpperCase());
+/** 押したキーに当たる評価（1・2・3、A・S・D、←・↓・→）。当たらなければ undefined */
+export const gradeOfKey = (key: string) =>
+  GRADES.find((g) => g.key === key || g.letter === key.toUpperCase() || g.arrow === key);
 
 /** 易しさ係数（「できた」で間隔を何倍に伸ばすか） */
 export const EASE_START = 2.5;

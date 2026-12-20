@@ -333,16 +333,16 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <div id="list" hidden></div>
 
   <div class="grade" id="grade" hidden>
-    <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A</kbd></button>
-    <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S</kbd></button>
-    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D・Enter</kbd></button>
+    <button data-g="0" class="g0"><span>できなかった</span><small id="g0"></small><kbd class="kb">A・←</kbd></button>
+    <button data-g="1" class="g1"><span>あやしい</span><small id="g1"></small><kbd class="kb">S・↓</kbd></button>
+    <button data-g="2" class="g2"><span>できた</span><small id="g2"></small><kbd class="kb">D・→・Enter</kbd></button>
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にしたものだけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
     <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
   <p class="badrow"><button type="button" class="expbtn" id="bad">このカードは変</button></p>
   <div class="nav" id="nav" hidden>
-    <button id="prev">前へ<kbd class="kb">A</kbd></button>
-    <button id="next">次へ<kbd class="kb">D</kbd></button>
+    <button id="prev">前へ<kbd class="kb">A・←</kbd></button>
+    <button id="next">次へ<kbd class="kb">D・→</kbd></button>
   </div>
   <!-- ページの下の並びは、どの暗記カードのページも 出典（あれば）→ 記録の説明 → 記録を書き出す（2026-12-17 見た目の統一） -->
   <p class="note">出典：地理プリント31枚（確認テスト11枚・一問一答20枚）。プリントの誤りは直してあり、直したカードは答えの面のメモに元の文を載せています。白地図は Natural Earth のデータから作りました。「生産品の特徴」は知識マップ帳から作り、統計は FAOSTAT・USGS・OICA・Energy Institute・Ember・米国農務省・財務省貿易統計など（主に2022〜2025年）です。「統計の指標」は世界銀行・国連・ILO・総務省・農林水産省などの最新値（2022〜2025年）で、数字は目安です（人口ピラミッドの図は模式図）。「国の特徴」は共通テストで問われやすい自然・社会・産業の特徴を国ごと・分野ごとにまとめたもので、生産物と資源は「生産品の特徴」と食い違いがないことを確かめてあります。</p>
@@ -859,8 +859,8 @@ function drawList(){
 const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINTS = KB ? {
-  one: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
-  multi: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の答えを定着済みに）"]
+  one: ["頭の中で答えてから、クリックかW・↑・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
+  multi: ["頭の中で全部答えてから、クリックかW・↑・Enterキーで答えを表示", "上から順に、言えたものはD・出てこなかったものはA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の答えを定着済みに）"]
 } : {
   one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
   multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかったものを2回タップして×にして、下で記録"]
@@ -1145,12 +1145,18 @@ document.getElementById("mList").onclick = () => setMode("list");
 document.addEventListener("keydown", e => {
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
-  if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
   if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
-  if (mode === "all" && e.key === "ArrowRight") document.getElementById("next").click();
-  if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
 });
-/* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
+/* 矢印キー → WASD（↑＝W・←＝A・↓＝S・→＝D） */
+const ARROW_KEY = { ArrowUp: "w", ArrowLeft: "a", ArrowDown: "s", ArrowRight: "d" };
+/* 矢印キーがカードの操作になるか。ならないときは横取りせず、ページのスクロールなどに任せる */
+function arrowActs(k){
+  if (!cardEl.querySelector(".fcans")) return false;   // カードがない
+  if (k === "w") return true;                           // ↑：答えを見る・隠す
+  if (!grade.hidden) return true;                       // 答えを出しているとき：←↓→＝A・S・D
+  return mode === "all" && k !== "s";                   // 順に全部見るとき（mode "all"）は、答えを隠していても ←→＝前へ・次へ
+}
+/* キーボード操作（WASD。矢印キーも同じ）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
    「全カード」で答えを隠しているときは A＝前へ、D＝次へ。Enter＝1つ進む・Backspace＝1つ戻る。入力欄では効かない。押しっぱなしでは連続しない */
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -1173,8 +1179,12 @@ document.addEventListener("keydown", e => {
     if (!e.repeat) goNext();
     return;
   }
-  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
+  /* 矢印キーも WASD と同じ（↑＝W・←＝A・↓＝S・→＝D。本人の希望・2026-12-17）。
+     押しても何も起きない場面（答えを隠しているときの↓など）では、ふだんどおりページのスクロールに使う */
+  const arrow = e.shiftKey ? undefined : ARROW_KEY[e.key];
+  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code] || arrow;
   if (!k || mode === "list") return;
+  if (arrow && !arrowActs(arrow)) return;
   e.preventDefault();
   if (e.repeat) return;
   if (k === "w") { flip(); return; }
