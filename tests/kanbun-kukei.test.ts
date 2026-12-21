@@ -17,7 +17,7 @@ const CODE = [
   pick(/const KBY_OKU = \{[\s\S]*?\};/), pick(/const KBY_OKU_N = \{[^\n]*/), pick(/const kbyKata = [^\n]*/),
   pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
   pick(/const kbyHira = [^\n]*/), pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
-  pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
+  pick(/const KB_KX = \{[\s\S]*?\n\};/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
 ].join('\n');
 const build = (KB: unknown) => new Function('KB', 'const DECKS = [];\n' + CODE + '\nbuildKanbun(KB);\nreturn DECKS;')(KB) as Deck[];
 
@@ -30,6 +30,7 @@ const KB = {
     { n: '13', sec: '否定形', p: '{常}{不}〜', y: '', k: '', m: '' },
     { n: '18r1', sec: '否定形', p: '{無}〜', y: '', k: '', m: '' },
     { n: '29', sec: '疑問形', p: '{安}〜', y: '', k: '', m: '', q: '（理由を問う）', x: [] },
+    { n: '52r1', sec: '反語形', p: '{何}ゾ{必}ズシモ〜（セ）ン', y: '', k: '', m: '' },
   ],
   y: [{ n: '1', sec: '基本重要語', ch: '以', r: [['もつテ', '']], x: [{ i: 1, e: 'x', d: '', j: '', s: '' }] }],
   g: [],
@@ -40,8 +41,8 @@ describe('句形のデッキは例文のカード（buildKanbun）', () => {
   const decks = build(KB);
   const deck = (k: string) => decks.find((d) => d.key === k)!;
   it('句形は例文ごとに1枚（カードIDは前に例文のデッキにあったときと同じ）。例文のない句形だけ句形だけのカードを残す', () => {
-    expect(deck('kb').cards.map((c) => c.id)).toEqual(['kb-e001-1', 'kb-e008-1', 'kb-e008-2', 'kb-013', 'kb-018r1', 'kb-029']);
-    expect(deck('kb').cards.map((c) => c.kind)).toEqual(['e', 'e', 'e', 'k', 'k', 'k']);
+    expect(deck('kb').cards.map((c) => c.id)).toEqual(['kb-e001-1', 'kb-e008-1', 'kb-e008-2', 'kb-013', 'kb-018r1', 'kb-029', 'kb-e052r1-k1']);
+    expect(deck('kb').cards.map((c) => c.kind)).toEqual(['e', 'e', 'e', 'k', 'k', 'k', 'e']);
   });
   it('例文のカードは句形の中身（ポイントなど）を読む。区分は句形と同じ4つ', () => {
     const c = deck('kb').cards[0];
@@ -67,3 +68,28 @@ describe('句形の例文のカードの表と答え', () => {
     expect(body).toContain('row("書き下し文"');
   });
 });
+
+// 本に例文のない句形に足した過去問（共テ・センター本試）の例文（2026-12-21）
+describe('過去問の例文（KB_KX）', () => {
+  const code = [pick(/const KBN = \(\(\) => \{[\s\S]*?\n\}\)\(\);/), pick(/const KB_KX = \{[\s\S]*?\n\};/)].join('\n');
+  type Order = { out: { ch: string; first?: boolean; re?: boolean }[]; errs: string[] };
+  const { KBN, KB_KX } = new Function(code + '\nreturn { KBN, KB_KX };')() as {
+    KBN: { order: (s: string) => Order };
+    KB_KX: Record<string, { e: string; d: string; j: string; s: string }[]>;
+  };
+  const read = (e: string) => KBN.order(e).out.map((c) => c.ch + (c.first ? '(1)' : c.re ? '(2)' : '')).join('');
+  it('足したのは本試に出た3つ（何必・似・猶〜ごとし）だけ', () => {
+    expect(Object.keys(KB_KX)).toEqual(['52r1', '96r1', '96r2']);
+  });
+  it('返り点どおりに読むと書き下し文の順になる（読み残し・2回読みなし）', () => {
+    Object.values(KB_KX).flat().forEach((x) => expect(KBN.order(x.e).errs).toEqual([]));
+    expect(read(KB_KX['52r1'][0].e)).toBe('人子何必親生。');
+    expect(read(KB_KX['96r1'][0].e)).toBe('此迂回似、還甚便捷。');
+    expect(read(KB_KX['96r2'][0].e)).toBe('其猶(1)線矢与猶(2)也。');
+  });
+  it('本に例文がある句形には足さない', () => {
+    const decks = build({ k: [{ n: '52r1', sec: '反語形', p: '', y: '', k: '', m: '', x: [ex('book')] }], y: [], g: [], f: [] });
+    expect(decks[0].cards.map((c) => c.id)).toEqual(['kb-e052r1-1']);
+  });
+});
+
