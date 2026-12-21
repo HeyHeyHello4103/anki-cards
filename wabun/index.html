@@ -969,7 +969,7 @@ function applyTangoSolid(){
     const base3 = startOfDay(at);
     DECKS.filter(d => d.kind === "tango").forEach(d => d.cards.forEach((c, i) => {
       const n = parseInt(String(c.id).slice(3), 10);
-      if (typeof from === "string" ? c.sec !== from : !(n >= from && n <= to)) return;
+      if (typeof from === "string" ? (c.s5 || c.sec) !== from : !(n >= from && n <= to)) return;   // 区分の名前は前の5セクションずつ（s5。2026-12-21 に区分を10セクションずつにした）
       [c.id, c.id + ">je"].forEach(k => {
         const st = SRS[k];
         if (!st || st.fg !== 2 || st.lapses || st.iv >= 7 || (st.last || 0) >= at || TANGO_BATCH_ATS.includes(st.last)) return;
@@ -1017,10 +1017,10 @@ function dueInfo(dk){
     const kept = new Set(solid.slice(0, keep));
     due = due.filter(c => !isSolid(c) || kept.has(c));
   } else if (isT(dk)) {
-    /* 英単語（鉄壁）：区分（#1〜#5 など）ごとに分け、区分を順に1枚ずつ回して選び、その順に出す。
+    /* 英単語（鉄壁）：区分（#1〜#10 など）ごとに分け、区分を順に1枚ずつ回して選び、その順に出す。
        期限の順だけだと、最後のほうが最後の区分ばかりになるため（本人の希望・2026-12-07「だいたい同じ分類から同じくらいの割合で」）。
        区分の中は、今日いちど見て「できなかった」カード → 間違えたことのあるカード → 期限の古い順。
-       上限（復習/日）は区分ごとに等分する（200枚・9区分なら1区分23枚）。区分ごとに今日すでに復習した枚数も数え、
+       上限（復習/日）は区分ごとに等分する（200枚・5区分なら1区分40枚）。区分ごとに今日すでに復習した枚数も数え、
        その区分の分を使い切ったら、今日いちど見て「できなかった」カードも翌日以降に回す
        （読み込み直したときに1つの区分の×ばかり並ばないように。本人の報告・2026-12-07「ずっと最後のが出続ける」）。
        復習中に×をつけたカードは、今までどおり数枚あとにもう一度出る */
@@ -1589,8 +1589,13 @@ buildQueue(); render();
     const r = await fetch(TANGO_URL);
     if (!r.ok) throw new Error("tango " + r.status);
     const td = await r.json();
-    /* 鉄壁の区分（本人の希望・2026-11-30）：本でセクションの区切りを確認できた範囲は5セクションずつ、
-       まだ確認していない範囲はこれまでどおり500語ずつ（元のデータは100語ずつ） */
+    /* 鉄壁の区分（本人の希望・2026-11-30）：本でセクションの区切りを確認できた範囲はセクションでまとめ、
+       まだ確認していない範囲はこれまでどおり500語ずつ（元のデータは100語ずつ）。
+       2026-12-21 に5セクションずつ（10区分）から10セクションずつ（#1〜#10・#11〜#20・#21〜#30・#31〜#40・#41〜#50 の5区分）にした
+       （本人の希望「鉄壁の区分を5個に減らせる？」「1-10みたいに10区切りにしたらちょうどいける」）。英和・和英とも同じ。
+       前の5セクションずつの名前は s5 に残す（3回目以降のそろえ TANGO_BATCHES が区分の名前で指しているため） */
+    const tangoSec = sn => { const lo = Math.floor((sn - 1) / 10) * 10 + 1; return "#" + lo + "〜#" + (lo + 9); };
+    const tangoS5 = sn => { const lo = Math.floor((sn - 1) / 5) * 5 + 1; return "#" + lo + "〜#" + (lo + 4); };
     const TANGO_SECTION_STARTS = [1, 60, 117, 190, 274, 344, 399, 513, 586, 652, 726, 776, 853, 970, 1051, 1146, 1195, 1259, 1308, 1344.5, 1345, 1371, 1416, 1456.5, 1486.5, 1529.1, 1529.2, 1529.3, 1529.4, 1529.5, 1529.6, 1529.7, 1529.8, 1529.9, 1529.95, 1530, 1564, 1610, 1655, 1704, 1785, 1814];   // #1〜#41 の最初のカード番号と、その次（本で確認済み。#20・#24・#25 の最初は足したカード＝x.5。#26〜#35 は元のデッキに語がないので 1529.x は区切りの数合わせ。#42〜#45 は tp-1813 の後ろに足した語）。区切りが分かったら足す
     const TANGO_SEC_SIZE = 500, tnum = c => parseInt(String(c.id).slice(3), 10);
     const knownEnd = TANGO_SECTION_STARTS[TANGO_SECTION_STARTS.length - 1] - 1;
@@ -1603,8 +1608,7 @@ buildQueue(); render();
         if (n <= knownEnd) {
           let s = 0;
           while (s + 1 < TANGO_SECTION_STARTS.length && n >= TANGO_SECTION_STARTS[s + 1]) s++;
-          const lo = Math.floor(s / 5) * 5 + 1;
-          c.sec = "#" + lo + "〜#" + (lo + 4);
+          c.sec = tangoSec(s + 1); c.s5 = tangoS5(s + 1);
         } else {
           const blo = Math.floor((n - 1) / TANGO_SEC_SIZE) * TANGO_SEC_SIZE + 1;
           c.sec = Math.max(blo, knownEnd + 1) + "〜" + Math.min(blo + TANGO_SEC_SIZE - 1, max);
@@ -1633,6 +1637,8 @@ buildQueue(); render();
             if (d.cards.some(c => c.id === a.id)) return;
             const i = d.cards.findIndex(c => c.id === a.after); if (i < 0) return;
             const c = { id: a.id, h: a.h, m: a.m, sec: a.sec || d.cards[i].sec, _t: true };   // 元のデッキにない区分の語は a.sec で区分を指定
+            if (a.sec) { const an = /^#(\d+)/.exec(a.sec); if (an) { c.sec = tangoSec(+an[1]); c.s5 = a.sec; } }   // a.sec は前の5セクションずつの名前（#26〜#30 など）
+            else if (d.cards[i].s5) c.s5 = d.cards[i].s5;
             if (a.pic) c.pic = a.pic; if (a.n) c.n = a.n;
             d.cards.splice(i + 1, 0, c);
           });
@@ -1641,9 +1647,9 @@ buildQueue(); render();
           d.kind = "tango";
           d.cards.forEach(c => {
             c._t = true;
-            /* 和英の例文カードの区分は5セクションずつにまとめる（本人の希望・2026-11-30。元のデータはセクションごと） */
+            /* 和英の例文カードの区分も英和と同じ10セクションずつにまとめる（2026-12-21。元のデータはセクションごと。前は5セクションずつ） */
             const sn = /^#(\d+)/.exec(c.sec || "");
-            if (sn) { const lo = Math.floor((+sn[1] - 1) / 5) * 5 + 1; c.sec = "#" + lo + "〜#" + (lo + 4); }
+            if (sn) { c.sec = tangoSec(+sn[1]); c.s5 = tangoS5(+sn[1]); }
           });
           if (!deckOf(d.key) && deckOf(d.parent)) DECKS.push(d);
         });
