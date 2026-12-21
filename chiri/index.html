@@ -172,6 +172,8 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .sn[data-st="ok"] .mk{color:var(--good)}
 .sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
 .sn[data-st="x"] .mk{color:var(--bad)}
+.sn[data-st="h"]{border-color:var(--ink3); background:var(--surface2)}   /* △（あやしい）：評価のボタンの「あやしい」と同じく色を付けない */
+.sn[data-st="h"] .mk{color:var(--ink)}
 .sn.off{border-style:dashed; color:var(--ink3)}
 .sn.off .mk{color:var(--ink3)}
 .sn .sd{flex:none; font-family:var(--sans); font-size:12px; color:var(--ink3)}
@@ -833,10 +835,10 @@ const cardEl = document.getElementById("card"), grade = document.getElementById(
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
 const HINTS = KB ? {
   one: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
-  multi: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかったらD・出てこなかったらA（Sで戻る・2回クリックでも×）。全部つけたらEnterで次へ"]
+  multi: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"]
 } : {
   one: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
-  multi: ["頭の中で全部答えてから、タップして答えを表示", "出てこなかった答えを2回タップして×にして、下で記録"]
+  multi: ["頭の中で全部答えてから、タップして答えを表示", "タップで✓→×→△と変わります。つけたら下で記録"]
 };
 let HINT = HINTS.one;
 let flipped = false;
@@ -856,8 +858,8 @@ function senseState(c){
      さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
   if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? r.due : 0)); recs.forEach((r, i) => { open[i] = (r ? r.due : 0) <= md; }); }
   /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
-  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv)] : null);
-  return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
+  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv), fmtIv(gradeRec(c, r, 1, now).iv)] : null);
+  return { c, ss, recs, open, nx, x: new Set(), h: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
   return '<div><p class="fclab">答え</p><div class="ss">' +
@@ -866,21 +868,27 @@ function senseHTML(ms){
       : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
     '</div></div>';
 }
+/* 意味（答え）ごとの印：ok＝✓（わかった）、h＝△（あやしい）、x＝×（出てこなかった）、""＝まだ。
+   △は答えが1つのカードの「あやしい」と同じ間隔（本人の希望・2026-12-21） */
+const markOf = (ms, i) => ms.x.has(i) ? "x" : (ms.h.has(i) ? "h" : (ms.ok.has(i) ? "ok" : ""));
+function setMark(ms, i, m){ ms.ok.delete(i); ms.h.delete(i); ms.x.delete(i); if (m) ms[m].add(i); }
 function paintSense(i){
   const b = cardEl.querySelector('.sn[data-i="' + i + '"]'); if (!b) return;
-  const st = msCard.x.has(i) ? "x" : (msCard.ok.has(i) ? "ok" : "");
+  const st = markOf(msCard, i);
   b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
-  b.querySelector(".mk").textContent = st === "x" ? "×" : (st === "ok" ? "✓" : "○");
-  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : 0];   // 今の○×での次の復習
+  b.querySelector(".mk").textContent = { x: "×", h: "△", ok: "✓" }[st] || "○";
+  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : (st === "h" ? 2 : 0)];   // 今の○×での次の復習
 }
-/* タップ・クリック・数字キー：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
+/* タップ・クリック・数字キー：評価前→✓→×→△→✓…の順に変わる（△＝あやしいは本人の希望・2026-12-21。2回で×は前と同じ）。
+   その前は：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
    （前は評価前→×→✓の順だった。本人の希望・2026-12-13「⭕→❌の順で変わるように」）。
    もとは：×と✓（わかった）を切りかえる。評価前の項目は×になる。
    ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。和文英訳と同じ直し・2026-12-09）。
    キー操作の位置もその項目に移し、続けてD・Aで付け直せるようにする */
 function toggleSense(i){
   if (!msCard || msCard.done || !msCard.open[i]) return;
-  if (msCard.ok.has(i)) { msCard.ok.delete(i); msCard.x.add(i); } else { msCard.x.delete(i); msCard.ok.add(i); }
+  const m = markOf(msCard, i);
+  setMark(msCard, i, m === "ok" ? "x" : (m === "x" ? "h" : "ok"));
   paintSense(i);
   setCur(i);
 }
@@ -889,13 +897,13 @@ function setCur(i){
   cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
   document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
 }
-/* キー操作：上から順に、D＝わかった（✓）・A＝出てこなかった（×）で評価して次の項目へ。S・Backspace＝1つ前に戻る。
+/* キー操作：上から順に、D＝わかった（✓）・S＝あやしい（△。2026-12-21 本人の希望。前は S も戻る）・A＝出てこなかった（×）で評価して次の項目へ。Backspace＝1つ前に戻る。
    全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
-function judgeSense(x){
+function judgeSense(m){
   const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
-  if (ms.cur >= ms.ss.length) { if (!x) submitSenses(); return; }
+  if (ms.cur >= ms.ss.length) { if (m === "ok") submitSenses(); return; }
   const i = ms.cur;
-  if (x) { ms.x.add(i); ms.ok.delete(i); } else { ms.ok.add(i); ms.x.delete(i); }
+  setMark(ms, i, m);
   paintSense(i);
   const nxt = ms.open.findIndex((o, j) => o && j > i);
   setCur(nxt < 0 ? ms.ss.length : nxt);
@@ -915,7 +923,7 @@ function goNext(){
   if (ms.done || ms.cur < 0) return;
   if (ms.cur >= ms.ss.length) { submitSenses(); return; }
   const i = ms.cur;
-  if (!ms.x.has(i)) { ms.ok.add(i); paintSense(i); }
+  if (!markOf(ms, i)) { ms.ok.add(i); paintSense(i); }
   const nxt = ms.open.findIndex((o, j) => o && j > i);
   setCur(nxt < 0 ? ms.ss.length : nxt);
 }
@@ -923,14 +931,14 @@ function submitSenses(fix){
   const ms = msCard, c = ms && ms.c; if (!c || c !== curCard() || ms.done) return;
   ms.done = true;
   const now = Date.now(), prev = SRS[c.id];
-  let anyX = false, allX = true, graded = 0;
+  let anyX = false, allX = true, anyH = false, graded = 0;
   ms.ss.forEach((t, i) => {
     const k = senseKey(c, i);
-    if (ms.open[i]) { const x = ms.x.has(i); graded++; if (x) anyX = true; else allX = false; SRS[k] = (fix === true && !x) ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : 2, now); }
+    if (ms.open[i]) { const m = markOf(ms, i), x = m === "x"; graded++; if (x) anyX = true; else allX = false; if (m === "h") anyH = true; SRS[k] = (fix === true && !x && m !== "h") ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : (m === "h" ? 1 : 2), now); }
     else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった項目も、引き継いだ記録を項目ごとの記録として残す
   });
   if (!graded) allX = false;
-  const g = anyX ? (allX ? 0 : 1) : 2;   // カードのまとめの評価：全部○＝できた、一部×＝あやしい、全部×＝できなかった
+  const g = anyX ? (allX ? 0 : 1) : (anyH ? 1 : 2);   // カードのまとめの評価：全部○＝できた、一部×か△＝あやしい、全部×＝できなかった
   const rs = ms.ss.map((t, i) => SRS[senseKey(c, i)]).filter(Boolean);
   const sum = Object.assign({}, prev || {}, {
     due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
@@ -1040,7 +1048,7 @@ function render(){
   grade.classList.toggle("multi", !!msCard);
   grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
   document.getElementById("gsub").hidden = !msCard;
-  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(SOLID_IV) + "）・×は10分後に出ます" : "×にした答えだけ早めにもう一度出ます";
+  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(SOLID_IV) + "）・△は" + fmtIv(gradeRec(c, null, 1, Date.now()).iv) + "・×は10分後に出ます" : "×にした答えだけ早めにもう一度出ます";
   document.getElementById("gsub").classList.remove("cur");
   document.getElementById("count").textContent = mode === "due" ? "残り" + (queue.length - qpos) + "枚" : (allPos + 1) + " / " + cs.length;
 }
@@ -1135,7 +1143,7 @@ document.addEventListener("keydown", e => {
   if (e.repeat) return;
   if (k === "w") { flip(); return; }
   if (k === "f") { fixCard(); return; }   // 定着済みにする（答えを出しているときだけ）
-  if (!grade.hidden && msCard) { if (k === "d") judgeSense(false); else if (k === "a") judgeSense(true); else if (k === "s") backSense(); return; }
+  if (!grade.hidden && msCard) { if (k === "d") judgeSense("ok"); else if (k === "s") judgeSense("h"); else if (k === "a") judgeSense("x"); return; }
   if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
   if (mode === "all" && k === "a") document.getElementById("prev").click();
   if (mode === "all" && k === "d") document.getElementById("next").click();
