@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ALL, NOLIM, fromOld, makeStore, newOf, nowHtml, pickReviews, readDoc, readNum, revTotal } from '../src/lib/cardLimits';
+
+// 暗記カードの「上限設定」（src/lib/cardLimits.ts。docs/DESIGN.md「1日の上限」。本人の希望・2026-12-21）
+const DAY = 86400000;
+const TODAY = new Date(2026, 11, 21).getTime();
+const NOW = TODAY + 20 * 3600 * 1000;
+
+type Rec = { due: number; last?: number; first?: number; lapses?: number; fg?: number };
+type C = { id: string; sec: string; st?: Rec };
+
+describe('数の読み方', () => {
+  it('全角も読み、最初の数字のまとまりだけ使う。数字がなければ空欄（上限なし）', () => {
+    expect(readNum('')).toBeNull();
+    expect(readNum('なし')).toBeNull();
+    expect(readNum('２０')).toBe(20);
+    expect(readNum(' 15枚')).toBe(15);
+    expect(readNum('0')).toBe(0);
+    expect(readNum('120000')).toBe(NOLIM);
+  });
+  it('新規/日：入れていなければ 10、0 は 0、上限なしは 9999', () => {
+    expect(newOf(undefined)).toBe(10);
+    expect(newOf({})).toBe(10);
+    expect(newOf({ n: 0 })).toBe(0);
+    expect(newOf({ n: NOLIM })).toBe(NOLIM);
+  });
+  it('ふつうの画面の復習の上限は区分の数の合計。1つでも空欄なら上限なし', () => {
+    const secs = ['#1〜#10', '#11〜#20', '#21〜#30'];
+    expect(revTotal({ r: { '#1〜#10': 30, '#11〜#20': 40, '#21〜#30': 60 } }, secs)).toBe(130);
+    expect(revTotal({ r: { '#1〜#10': 30, '#11〜#20': 40 } }, secs)).toBe(NOLIM);
+    expect(revTotal({}, secs)).toBe(NOLIM);
+    // 区分のないデッキは1つ（ALL）
+    expect(revTotal({ r: { [ALL]: 50 } }, [])).toBe(50);
+    expect(revTotal({ r: {} }, [])).toBe(NOLIM);
+  });
+  it('今日の枚数：上限なしは「/ 上限」を出さない', () => {
+    expect(nowHtml({ newDone: 3, newLim: 10, revDone: 53, revLim: 200 })).toBe('今日 新規 <b>3</b> / 10・復習 <b>53</b> / 200');
+    expect(nowHtml({ newDone: 0, newLim: NOLIM, revDone: 5, revLim: NOLIM })).toBe('今日 新規 <b>0</b>・復習 <b>5</b>');
+  });
+  it('保存の形を読む：変な値は捨てる（上限なしの 9999 は区分には入れない）', () => {
+    expect(readDoc({ decks: { a: { n: 5, r: { x: 3, y: -1, z: 'q', w: NOLIM } }, b: 'x', c: { n: 1.5 } } })).toEqual({
+      decks: { a: { n: 5, r: { x: 3 } }, c: {} },
+    });
+    expect(readDoc(null)).toEqual({ decks: {} });
+  });
+});
+
+describe('前の欄（この端末だけ）の値を引き継ぐ', () => {
+  const secs = ['A', 'B', 'C', 'D', 'E'];
+  it('デッキ全体の復習/日は、区分に同じくらいずつ分ける（割り切れない分は前の区分から1ずつ）', () => {
+    expect(fromOld({ r: 200, secs })).toEqual({ r: { A: 40, B: 40, C: 40, D: 40, E: 40 } });
+    expect(fromOld({ r: 202, secs })).toEqual({ r: { A: 41, B: 41, C: 40, D: 40, E: 40 } });
+    expect(fromOld({ r: 3, secs })!.r).toEqual({ A: 1, B: 1, C: 1, D: 0, E: 0 });
+  });
+  it('「上限」の行で外した区分は空欄（上限なし）', () => {
+    expect(fromOld({ r: 70, out: ['A', 'B'], secs })).toEqual({ r: { C: 24, D: 23, E: 23 } });
+  });
+  it('区分のないデッキは1つ。新規/日もそのまま。空欄だったものは引き継がない', () => {
+    expect(fromOld({ n: 20, r: 50, secs: [] })).toEqual({ n: 20, r: { [ALL]: 50 } });
+    expect(fromOld({ n: NOLIM, secs })).toEqual({ n: NOLIM });
+    expect(fromOld({ r: NOLIM, secs })).toBeNull();
+    expect(fromOld({ secs })).toBeNull();
+  });
+});
+
+describe('区分ごとの復習/日で今日出す復習を選ぶ', () => {
+  let cards: C[] = [];
+  let n = 0;
+  const add = (sec: string, st?: Rec) => {
+    const c = { id: 'c' + n++, sec, st };
+    cards.push(c);
+    return c;
+  };
+  const due = (sec: string, ago: number, more: Partial<Rec> = {}) => add(sec, { due: TODAY - ago * DAY, first: TODAY - 20 * DAY, last: TODAY - (ago + 3) * DAY, ...more });
+  const done = (sec: string) => add(sec, { due: TODAY + 3 * DAY, first: TODAY - 20 * DAY, last: TODAY + 9 * 3600 * 1000 });
+  const again = (sec: string) => add(sec, { due: NOW - 60000, first: TODAY - 20 * DAY, last: NOW - 600000, lapses: 1 });
+  const pick = (r: Record<string, number> | undefined, only?: string) => {
+    const list = cards.filter((c) => c.st && c.st.due <= NOW && (!only || c.sec === only)).sort((a, b) => a.st!.due - b.st!.due);
+    const p = pickReviews({ due: list, all: cards, rec: (c) => c.st, dueAt: (c) => c.st!.due, sec: (c) => c.sec, r, today: TODAY });
+    return { ids: list.filter((c) => p.keep.has(c)).map((c) => c.id), held: p.held };
+  };
+  beforeEach(() => {
+    cards = [];
+    n = 0;
+  });
+
+  it('空欄の区分は全部出す', () => {
+    const a = [due('A', 3), due('A', 2)];
+    const b = [due('B', 1)];
+    expect(pick(undefined)).toEqual({ ids: [...a, ...b].map((c) => c.id), held: 0 });
+    expect(pick({ B: 0 })).toEqual({ ids: a.map((c) => c.id), held: 1 });
+  });
+  it('区分ごとに、今日すでに復習した枚数も数えて残りの分だけ。期限の古い順', () => {
+    done('A');
+    const a = [5, 4, 3].map((ago) => due('A', ago));
+    expect(pick({ A: 3 })).toEqual({ ids: [a[0].id, a[1].id], held: 1 });
+  });
+  it('間違えたことのあるカードを先に選ぶ', () => {
+    const old = due('A', 5);
+    const weak = due('A', 1, { lapses: 2 });
+    expect(pick({ A: 1 })).toEqual({ ids: [weak.id], held: 1 });
+    expect(pick({ A: 2 }).ids).toEqual([old.id, weak.id]);
+  });
+  it('今日いちど見て「できなかった」カードのやり直しは、上限に届いても出す', () => {
+    done('A');
+    const x = again('A');
+    due('A', 2);
+    expect(pick({ A: 1 })).toEqual({ ids: [x.id], held: 1 });
+  });
+  it('数えるのはデッキ全体（区分で絞って解いていても、その区分の今日の枚数で数える）', () => {
+    done('A');
+    done('B');
+    done('B');
+    const a = [3, 2].map((ago) => due('A', ago));
+    expect(pick({ A: 2, B: 2 }, 'A')).toEqual({ ids: [a[0].id], held: 1 });
+  });
+});
+
+describe('保存（アカウントとこの端末）', () => {
+  const ls = new Map<string, string>();
+  const g = globalThis as unknown as Record<string, unknown>;
+  beforeEach(() => {
+    ls.clear();
+    g.localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => ls.set(k, v) };
+    g.document = { addEventListener: () => {}, visibilityState: 'visible' };
+  });
+  afterEach(() => {
+    delete g.localStorage;
+    delete g.document;
+  });
+  const fakeRef = (init: unknown) => {
+    const box = { data: init as unknown, sets: 0 };
+    return {
+      box,
+      ref: {
+        get: async () => ({ exists: box.data !== null, data: () => box.data }),
+        set: async (d: unknown) => {
+          box.data = JSON.parse(JSON.stringify(d));
+          box.sets++;
+        },
+      },
+    };
+  };
+
+  it('アカウントにまだそのデッキの設定がなければ、前の欄の値を使う', async () => {
+    const st = makeStore('x-cards-limits');
+    expect(st.get('d1', () => ({ n: 20 }))).toEqual({ n: 20 });
+    expect(st.get('d1')).toEqual({});
+    const { ref } = fakeRef({ decks: { d1: { n: 5, r: { A: 3 } } } });
+    let changed = 0;
+    await st.attach(ref, () => changed++);
+    expect(changed).toBe(1);
+    expect(st.get('d1', () => ({ n: 20 }))).toEqual({ n: 5, r: { A: 3 } });
+    expect(st.account()).toBe(true);
+    // 端末の控えにも残る（次に開いたとき、アカウントを読む前から同じ値）
+    expect(makeStore('x-cards-limits').get('d1')).toEqual({ n: 5, r: { A: 3 } });
+  });
+  it('保存は読んでから書く（別の端末で変えたほかのデッキを消さない）', async () => {
+    const st = makeStore('x-cards-limits');
+    const { box, ref } = fakeRef({ decks: {} });
+    await st.attach(ref, () => {});
+    box.data = { decks: { d2: { n: 7 } } };
+    await st.set('d1', { n: 3, r: { A: 1 } });
+    expect(box.data).toMatchObject({ decks: { d1: { n: 3, r: { A: 1 } }, d2: { n: 7 } } });
+  });
+  it('ログインしていなければこの端末だけに保存する', async () => {
+    const st = makeStore('x-cards-limits');
+    await st.set('d1', { n: 0 });
+    expect(st.account()).toBe(false);
+    expect(JSON.parse(ls.get('x-cards-limits')!)).toEqual({ decks: { d1: { n: 0 } } });
+  });
+});

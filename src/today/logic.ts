@@ -1,4 +1,6 @@
 import { gridOf, inTable, type Item, type KSet } from '../kakoset/logic';
+import type { LimDeck } from '../lib/cardLimits';
+import { todayCards } from '../machigai/logic';
 
 /**
  * 勉強ホームの「今日やること」（docs/TODAY.md）の計算。画面と保存からは切り離して、テストできるようにしている。
@@ -393,19 +395,20 @@ export function cardRows(reports: Partial<Record<CardSource, CardReport | null>>
   return out;
 }
 
-/** まちがいカードの自動の項目。cards は users/{uid}/mcard/main の cards */
+/** まちがいカードの自動の項目。cards は users/{uid}/mcard/main の cards、lim はその上限設定（残りはまちがいカードの「今日の復習」と同じ数え方） */
 export function machigaiRow(
-  cards: Record<string, { bad?: unknown; s?: { due: number; lr: number | null } }>,
+  cards: Record<string, { bad?: unknown; at?: number; s?: { due: number; lr: number | null; fr?: number; l?: number } }>,
   now: number,
   hide: string[],
   show: string[] = [],
+  lim?: LimDeck,
 ): CardRow | null {
   const key = 'machigai';
   if (hide.includes(key)) return null;
   const list = Object.values(cards).filter((c) => !c.bad);
   const last = Math.max(0, ...list.map((c) => c.s?.lr ?? 0));
   if (last < now - RECENT_DAYS * DAY_MS && !show.includes(key)) return null;
-  const left = list.filter((c) => !c.s || c.s.due <= now).length;
+  const left = todayCards(cards, lim, now).list.length;
   return { key, label: 'まちがいカード', href: '#/machigai', left, done: left === 0 };
 }
 
