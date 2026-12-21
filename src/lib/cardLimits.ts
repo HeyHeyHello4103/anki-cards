@@ -286,7 +286,8 @@ const field = (id: string, v: number | undefined, label: string) =>
   `<input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-label="${esc(label)}" value="${isLim(v) ? v : ''}">`;
 
 /** 「上限設定」の窓を開く */
-export function openLimits(o: OpenOpts): void {
+/** 窓（上限設定・区分を選ぶ窓で同じものを使う） */
+function theDialog(): HTMLDialogElement {
   if (!dlg) {
     const nd = document.createElement('dialog');
     nd.className = 'lim';
@@ -303,7 +304,22 @@ export function openLimits(o: OpenOpts): void {
     document.body.append(nd);
     dlg = nd;
   }
-  const d = dlg;
+  return dlg;
+}
+
+/** 開いて、窓そのものに合わせる（スマホでいきなりキーボードが出ないように） */
+function show(d: HTMLDialogElement): void {
+  try {
+    d.showModal();
+  } catch {
+    d.setAttribute('open', '');
+  }
+  if (document.activeElement instanceof HTMLInputElement && d.contains(document.activeElement)) document.activeElement.blur();
+  if (!d.contains(document.activeElement)) d.focus();
+}
+
+export function openLimits(o: OpenOpts): void {
+  const d = theDialog();
   const per = o.secs.length > 1;
   const nv = newOf(o.value);
   const rows = per
@@ -338,11 +354,78 @@ export function openLimits(o: OpenOpts): void {
     d.close();
     o.onSave({ n: n === null ? NOLIM : n, r });
   };
-  try {
-    d.showModal();
-  } catch {
-    d.setAttribute('open', '');
-  }
-  if (document.activeElement instanceof HTMLInputElement && d.contains(document.activeElement)) document.activeElement.blur();
-  if (!d.contains(document.activeElement)) d.focus();
+  show(d);
+}
+
+/* ---------- 区分を選ぶ1行（docs/DESIGN.md「絞り込み」） ----------
+   区分のチップの行（鉄壁だとスマホで3段）を、「区分 すべて ▾」の1つのボタンにたたむ。押すと区分を選ぶ窓が出て、
+   押した区分にすぐ切りかわる（本人の希望・2026-12-21「1行にたたむ」）。選べるのは今までと同じ「すべて」か1つ */
+
+export interface ChoiceItem {
+  label: string;
+  /** 枚数（窓の右端に「n枚」） */
+  count: number;
+  /** 空文字は「すべて」 */
+  value: string;
+}
+
+export interface ChoiceOpts {
+  /** 何を選ぶか（窓の題名。「区分」） */
+  name: string;
+  /** デッキの名前（窓の題名の横に小さく。上限設定と同じ） */
+  title: string;
+  /** 先頭が「すべて」（value は空文字） */
+  items: ChoiceItem[];
+  value: string;
+  onPick: (value: string) => void;
+}
+
+const CHEVRON =
+  '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
+const CHECK =
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+
+/** ふつうの画面のボタンの文字：「すべて」、区分を選んでいれば「#21〜#30（746）」（チップのときと同じ書き方） */
+export function choiceLabel(items: ChoiceItem[], value: string): string {
+  const hit = value ? items.find((it) => it.value === value) : undefined;
+  return hit ? `${hit.label}（${hit.count}）` : 'すべて';
+}
+
+/** box の中を「すべて ▾」のボタン1つにする。区分を選んでいるときは、選んだチップと同じ青 */
+export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'pickbtn';
+  b.setAttribute('aria-haspopup', 'dialog');
+  const on = !!o.value && o.items.some((it) => it.value === o.value);
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', `${o.name}：${choiceLabel(o.items, o.value)}（押すと選ぶ）`);
+  b.innerHTML = `<span>${esc(choiceLabel(o.items, o.value))}</span>${CHEVRON}`;
+  b.onclick = () => openChoice(o);
+  box.replaceChildren(b);
+}
+
+/** 区分を選ぶ窓：1行に1区分、右端に枚数。今の区分に ✓。押したらすぐ切りかえて閉じる。ボタンは「やめる」だけ */
+export function openChoice(o: ChoiceOpts): void {
+  const d = theDialog();
+  const cur = o.items.some((it) => it.value === o.value) ? o.value : '';
+  d.innerHTML =
+    `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="limbody"">` +
+    o.items
+      .map(
+        (it, i) =>
+          `<button type="button" class="pickrow" data-i="${i}" aria-current="${it.value === cur}">` +
+          `<span class="picklb">${esc(it.label || 'その他')}</span><span class="pickn">${it.count}枚</span><span class="pickck">${it.value === cur ? CHECK : ''}</span></button>`,
+      )
+      .join('') +
+    `</div><div class="limbtns"><button type="button" class="limno">やめる</button></div></form>`;
+  (d.querySelector('.limno') as HTMLButtonElement).onclick = () => d.close();
+  d.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((b) => {
+    b.onclick = () => {
+      const it = o.items[Number(b.dataset.i)];
+      d.close();
+      if (it && it.value !== cur) o.onPick(it.value);
+    };
+  });
+  show(d);
 }

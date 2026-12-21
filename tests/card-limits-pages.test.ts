@@ -190,3 +190,34 @@ describe('4ページの上限の決め方は同じ文字', () => {
     }
   });
 });
+
+describe('区分は1行のボタン（4ページ同じ）', () => {
+  const block = (dir: string) => {
+    const page = readFileSync(new URL(`../${dir}/index.html`, import.meta.url), 'utf8');
+    const m = /\n {2}CL\.choiceButton\(document\.getElementById\("secs"\)[\s\S]*?\} \}\);/.exec(page);
+    return { page, call: m ? m[0] : '' };
+  };
+  it('チップの行はやめ、どのページも同じ呼び方', () => {
+    const w = block('wabun');
+    expect(w.call).not.toBe('');
+    for (const d of ['wabun', 'kobun330', 'chiri', 'ichimon']) {
+      const b = block(d);
+      expect(b.page, d).not.toContain('chips("secs"');
+      expect(b.call, d).toBe(w.call);
+      // 窓の題名の横は上限設定と同じデッキの名前。drawFilters より前に呼ばれても使えるよう function で書く
+      expect(b.page, d).toMatch(/\nfunction deckTitle\(dk\)\{/);
+      expect(b.page, d).toContain('CL.openLimits({ title: deckTitle(dk),');
+    }
+  });
+  it('ボタンの文字は「すべて」か「区分（枚数）」', () => {
+    const items = [
+      { label: 'すべて', count: 30, value: '' },
+      { label: '#1〜#10', count: 12, value: '#1〜#10' },
+      { label: '#11〜#20', count: 18, value: '#11〜#20' },
+    ];
+    expect(CardLimits.choiceLabel(items, '')).toBe('すべて');
+    expect(CardLimits.choiceLabel(items, '#11〜#20')).toBe('#11〜#20（18）');
+    // 今のデッキにない区分（別のデッキで選んだまま等）は「すべて」と出す
+    expect(CardLimits.choiceLabel(items, '#41〜#50')).toBe('すべて');
+  });
+});

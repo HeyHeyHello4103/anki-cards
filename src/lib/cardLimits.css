@@ -34,3 +34,19 @@ body:has(dialog.lim[open]){overflow:hidden}
   border:1px solid var(--line, var(--border)); background:var(--surface); color:var(--ink2, var(--text-2))}
 .limbtns .limok{background:var(--accent); border-color:var(--accent); color:#fff}
 .limbtns button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* 区分を選ぶ1行（choiceButton）：チップと同じ丸い形に ▾。長い名前は1行で … にする */
+.pickbtn{display:inline-flex; align-items:center; gap:4px; max-width:100%}
+.pickbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pickbtn svg{flex:none; width:12px; height:12px; margin-right:-2px}
+/* 区分を選ぶ窓（openChoice）：1行に1区分（上限設定の表と同じ線）、枚数は右端にそろえて右寄せ、今の区分に ✓ */
+.pickrow{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0; padding:6px 4px; text-align:left;
+  font:inherit; font-size:14px; line-height:1.5; color:var(--ink, var(--text)); background:none; border:0; border-bottom:1px solid var(--line, var(--border)); border-radius:0; cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow:hover{background:var(--surface2, rgba(0,0,0,.03)); border-color:var(--line, var(--border))}
+.pickrow:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+.picklb{flex:1; min-width:0; overflow-wrap:anywhere}
+.pickn{flex:none; font-size:12px; color:var(--ink3, var(--text-3)); font-variant-numeric:tabular-nums}
+.pickck{flex:none; display:inline-flex; width:16px; height:16px; color:var(--accent)}
+.pickck svg{width:16px; height:16px}
+.pickrow[aria-current="true"]{color:var(--accent); font-weight:600}

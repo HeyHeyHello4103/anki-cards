@@ -711,7 +711,10 @@ function drawFilters(){
   }
   const secs = [...new Set(all.map(c => c.sec))];
   document.getElementById("secRow").hidden = secs.length < 2;
-  chips("secs", secs.map(s => [s + "（" + all.filter(c => c.sec === s).length + "）", s]), SEC);
+  /* 区分は1行のボタン「すべて ▾」にたたみ、押すと区分を選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」） */
+  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), value: SEC[deckKey] || "",
+    items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
+    onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   /* 重要度（地理プリント一問一答だけ）：数は区分で絞ったあとの枚数 */
   const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
   document.getElementById("impRow").hidden = !hasImp;
@@ -1082,9 +1085,11 @@ document.getElementById("prev").onclick = () => { const n = deck().cards.length;
 document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
 function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
 /* 「上限設定」：窓で新規/日（デッキ全体）と復習/日（区分ごと）を決める（src/lib/cardLimits.ts） */
+/* 窓（上限設定・区分を選ぶ窓）の題名の横に出すデッキの名前と種類（「種類」の行と同じ名前） */
+function deckTitle(dk){ const d = deckOf(dk), fn = deckOf(famOf(dk)).name, lb = d.label || d.name; return kidsOf(famOf(dk)).length && lb !== fn ? fn + " " + lb : d.name; }
 document.getElementById("limBtn").onclick = () => {
-  const dk = deckKey, d = deckOf(dk), fn = deckOf(famOf(dk)).name, lb = d.label || d.name;   // 題名の横：デッキの名前と種類（「種類」の行と同じ名前）
-  CL.openLimits({ title: kidsOf(famOf(dk)).length && lb !== fn ? fn + " " + lb : d.name, secs: limSecs(dk).map(k => ({ key: k })), value: limDeck(dk), account: LIM.account(),
+  const dk = deckKey;
+  CL.openLimits({ title: deckTitle(dk), secs: limSecs(dk).map(k => ({ key: k })), value: limDeck(dk), account: LIM.account(),
     onSave: v => { LIM.set(dk, v).catch(() => {}); buildQueue(); render(); } });
 };
 /* 「このカードは変」（2026-12-17 見た目の統一。まちがいカードと同じ言葉）：答えを出しているときに評価のボタンの下に出す。
