@@ -274,9 +274,11 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
               </button>
             ))}
           </div>
-          <button type="button" className="btn small mc-bad" onClick={() => setFix(true)}>
-            このカードは変
-          </button>
+          <p className="mc-badrow">
+            <button type="button" className="mc-bad" onClick={() => setFix(true)}>
+              このカードは変
+            </button>
+          </p>
         </>
       )}
       {fix && <FixDialog uid={uid} id={id} c={c} onClose={() => setFix(false)} />}
@@ -292,6 +294,14 @@ function FixDialog({ uid, id, c, onClose }: { uid: string; id: string; c: Card; 
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  // Esc で閉じる（ほかのページの窓と同じ）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.isComposing) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   const send = async () => {
     const w = [...why, text.trim()].filter(Boolean).join('／');
     if (!w) return setMsg('どこが変かを選ぶか、書いてください');
@@ -313,7 +323,7 @@ function FixDialog({ uid, id, c, onClose }: { uid: string; id: string; c: Card; 
       <div className="panel stack" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>このカードは変</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          直した下書きを翌朝までに作ります。それまでこのカードは出しません。理由は、次からカードを作るときの決まりにも足します。
+          翌朝までに直した下書きを作ります（それまでこのカードは出しません）。
         </p>
         <div className="mc-why">
           {WHY.map((w) => (
@@ -329,7 +339,7 @@ function FixDialog({ uid, id, c, onClose }: { uid: string; id: string; c: Card; 
         </div>
         <textarea rows={3} maxLength={200} placeholder="ほかに気づいたこと（なくてもよい）" value={text} onChange={(e) => setText(e.target.value)} />
         <p className="small" style={{ margin: 0 }}>
-          送った内容（カードの表・裏と理由）は、AI が読む置き場に入ります。名前などは送られません。
+          送るのはカードの表・裏と理由だけです（名前は送りません）。
         </p>
         {msg && <p className="small mc-err">{msg}</p>}
         <div className="row">
@@ -566,7 +576,7 @@ function ListView({ uid, doc }: { uid: string; doc: MDoc }) {
             <div className="row small">
               <SrcLine src={c.src} />
               <span className="spacer" />
-              <span className="muted">{c.bad ? '直してもらっています' : c.s ? '次 ' + formatDue(c.s.due, now) : 'まだ'}</span>
+              <span className="muted">{c.bad ? '直してもらっています' : c.s ? '次 ' + formatDue(c.s.due, now) : '未学習'}</span>
             </div>
             <div className="row">
               <span className="spacer" />

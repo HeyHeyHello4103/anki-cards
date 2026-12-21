@@ -65,8 +65,22 @@
   font-size: 12px;
   color: var(--text-3);
 }
+/* 「このカードは変」：暗記カードの4ページと同じ小さな丸いボタン（.expbtn と同じ形） */
+.mc-badrow {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
 .mc-bad {
-  align-self: flex-end;
+  min-height: 30px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-3);
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  cursor: pointer;
 }
 .mc-modal {
   position: fixed;

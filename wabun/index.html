@@ -559,7 +559,7 @@ const IMP_DESC = {
   B: "東大・京大で1〜2年度出た／入試で頻出",
   C: "知っていると長文・英作文で差がつく"
 };
-const IMP_HOW = "東大・京大の過去問（2007〜2026年度）で出た年度数と、入試全般での頻度で判定。Aは東大・京大で3年度以上出た表現と入試全般で最頻出の表現、Bは東大・京大で1〜2年度出た表現と入試で頻出の表現、Cはそれ以外で難関大の長文で見かける表現。入試全般の頻度は一般的な熟語集での扱いにもとづく判断です。";
+const IMP_HOW = "重要度（A〜C）は、東大・京大の過去問（2007〜2026年度）で出た年度数と入試での頻度で決めています。";
 const SEC_ORDER = {
   v: ["句動詞", "動詞＋前置詞", "動詞 A 前置詞 B", "動詞＋名詞", "be＋形容詞＋前置詞", "群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
   p: ["群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
@@ -810,7 +810,7 @@ function senseState(c){
   return { c, ss, recs, open, nx, x: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
 }
 function senseHTML(ms){
-  return '<div><p class="fclab">意味（出てこなかった意味は2回' + (KB ? 'クリック' : 'タップ') + 'して×に）</p><div class="ss">' +
+  return '<div><p class="fclab">意味</p><div class="ss">' +
     ms.ss.map((t, i) => ms.open[i]
       ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span><span class="sd nx">' + ms.nx[i][0] + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
       : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
@@ -1138,7 +1138,7 @@ function drawDecks(){
     g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
     if (!ds.length) {
       const p = document.createElement("p"); p.className = "dload";
-      p.textContent = loadState(kind) === "loading" ? "読み込み中…" : "読み込めませんでした。ページを開き直してください。";
+      p.textContent = loadState(kind) === "loading" ? "読み込み中…" : "カードを読み込めませんでした。ページを開き直してください。";
       g.appendChild(p); box.appendChild(g); return;
     }
     const grid = document.createElement("div"); grid.className = "decks";
@@ -1259,7 +1259,7 @@ function drawList(){
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + plain(c.e) + " " + plain(c.j)).toLowerCase().includes(q));
-  let h = '<div class="lhead"><p class="lhow">重要度の決め方：' + esc(IMP_HOW) + '</p>' +
+  let h = '<div class="lhead"><p class="lhow">熟語と意味の一覧です。' + esc(IMP_HOW) + '「答えを隠す」を押すと意味が隠れ、行を押すとその行だけ表示されます。</p>' +
     '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   ["A", "B", "C"].forEach(k => {
@@ -1292,7 +1292,7 @@ const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine
 const HINT = KB ? {
   wabun: ["頭の中で英訳してから、クリックかW・Enterキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
   juku: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかった意味はD・出てこなかった意味はA（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ（Fで○の意味を定着済みに）"]
+  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかったらD・出てこなかったらA（Sで戻る・2回クリックでも×）。全部つけたらEnterで次へ"]
 } : {
   wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
   juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],

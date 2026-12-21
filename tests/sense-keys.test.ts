@@ -33,9 +33,10 @@ describe('Backspace・Enter のキー操作（3つのページで同じ）', () 
     expect(s).not.toContain('if (e.key !== " " && e.key !== "Enter") return;');
   });
 
-  it.each(PAGES)('%s：案内に Backspace と Enter を出す', (p) => {
+  it.each(PAGES)('%s：案内はおもなキーだけ（4ページ同じ文。2026-12-21 点検で短くした）', (p) => {
     const s = read(p);
-    expect(s).toContain('（SかBackspaceで1つ戻る・Enterで1つ進む）。全部つけたらD・→・Enterで次へ');
+    expect(s).toContain('"上から順に、わかったらD・出てこなかったらA（Sで戻る・2回クリックでも×）。全部つけたらEnterで次へ"');
+    expect(s).not.toContain('SかBackspaceで1つ戻る');
     expect(s).toContain('クリックかW・Enterキーで答えを表示');
     expect(s).toContain('ボタンかA・S・Dキーで評価（Enterでも「できた」');
     expect(s).toContain('<kbd class="kb">D・Enter</kbd>');
