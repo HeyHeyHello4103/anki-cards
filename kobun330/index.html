@@ -1454,12 +1454,14 @@ function drawFilters(){
   const order = SEC_ORDER[deckKey];
   const secs = (j && order) ? order.filter(s => all.some(c => c.sec === s)) : [...new Set(all.map(c => c.sec).filter(Boolean))];
   document.getElementById("secRow").hidden = j || !secs.length;
-  /* 区分は1行のボタン「すべて ▾」にたたみ、押すと区分を選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」） */
+  /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
   CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), value: SEC[deckKey] || "",
     items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
     onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   const base = basePool(deckKey);
-  chips("stas", STA_ITEMS.map(([lb, k]) => [lb + "（" + base.filter(c => stOf(c) === k).length + "）", k]), STA);
+  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), value: STA[deckKey] || "",
+    items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
+    onPick: v => { STA[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   drawLimNow();
 }
 /* 「上限設定」の横：今日の新規・復習の枚数（デッキ全体）と上限（復習は区分の数の合計。1つでも空欄なら上限なし） */

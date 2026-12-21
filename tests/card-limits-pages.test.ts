@@ -191,19 +191,22 @@ describe('4ページの上限の決め方は同じ文字', () => {
   });
 });
 
-describe('区分は1行のボタン（4ページ同じ）', () => {
-  const block = (dir: string) => {
+describe('区分・定着度は1行のボタン（4ページ同じ）', () => {
+  const block = (dir: string, id = 'secs') => {
     const page = readFileSync(new URL(`../${dir}/index.html`, import.meta.url), 'utf8');
-    const m = /\n {2}CL\.choiceButton\(document\.getElementById\("secs"\)[\s\S]*?\} \}\);/.exec(page);
+    const m = new RegExp('\\n {2}CL\\.choiceButton\\(document\\.getElementById\\("' + id + '"\\)[\\s\\S]*?\\} \\}\\);').exec(page);
     return { page, call: m ? m[0] : '' };
   };
   it('チップの行はやめ、どのページも同じ呼び方', () => {
     const w = block('wabun');
     expect(w.call).not.toBe('');
+    expect(block('wabun', 'stas').call).toContain('name: "定着度"');
     for (const d of ['wabun', 'kobun330', 'chiri', 'ichimon']) {
       const b = block(d);
       expect(b.page, d).not.toContain('chips("secs"');
+      expect(b.page, d).not.toContain('chips("stas"');
       expect(b.call, d).toBe(w.call);
+      expect(block(d, 'stas').call, d).toBe(block('wabun', 'stas').call);
       // 窓の題名の横は上限設定と同じデッキの名前。drawFilters より前に呼ばれても使えるよう function で書く
       expect(b.page, d).toMatch(/\nfunction deckTitle\(dk\)\{/);
       expect(b.page, d).toContain('CL.openLimits({ title: deckTitle(dk),');

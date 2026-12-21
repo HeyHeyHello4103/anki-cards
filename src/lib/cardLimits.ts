@@ -357,9 +357,9 @@ export function openLimits(o: OpenOpts): void {
   show(d);
 }
 
-/* ---------- 区分を選ぶ1行（docs/DESIGN.md「絞り込み」） ----------
-   区分のチップの行（鉄壁だとスマホで3段）を、「区分 すべて ▾」の1つのボタンにたたむ。押すと区分を選ぶ窓が出て、
-   押した区分にすぐ切りかわる（本人の希望・2026-12-21「1行にたたむ」）。選べるのは今までと同じ「すべて」か1つ */
+/* ---------- 区分・定着度を選ぶ1行（docs/DESIGN.md「暗記カードのページ」） ----------
+   区分・定着度のチップの行（鉄壁の区分だとスマホで3段）を、「すべて ▾」の1つのボタンにたたむ。押すと選ぶ窓が出て、
+   押したものにすぐ切りかわる（本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。2つの行は縦に並べる）。選べるのは今までと同じ「すべて」か1つ */
 
 export interface ChoiceItem {
   label: string;
@@ -370,7 +370,7 @@ export interface ChoiceItem {
 }
 
 export interface ChoiceOpts {
-  /** 何を選ぶか（窓の題名。「区分」） */
+  /** 何を選ぶか（窓の題名。「区分」「定着度」） */
   name: string;
   /** デッキの名前（窓の題名の横に小さく。上限設定と同じ） */
   title: string;
@@ -391,7 +391,7 @@ export function choiceLabel(items: ChoiceItem[], value: string): string {
   return hit ? `${hit.label}（${hit.count}）` : 'すべて';
 }
 
-/** box の中を「すべて ▾」のボタン1つにする。区分を選んでいるときは、選んだチップと同じ青 */
+/** box の中を「すべて ▾」のボタン1つにする。絞っているときは、選んだチップと同じ青 */
 export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   const b = document.createElement('button');
   b.type = 'button';
@@ -405,7 +405,7 @@ export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   box.replaceChildren(b);
 }
 
-/** 区分を選ぶ窓：1行に1区分、右端に枚数。今の区分に ✓。押したらすぐ切りかえて閉じる。ボタンは「やめる」だけ */
+/** 選ぶ窓：1行に1つ、右端に枚数。今のものに ✓。押したらすぐ切りかえて閉じる。ボタンは「やめる」だけ */
 export function openChoice(o: ChoiceOpts): void {
   const d = theDialog();
   const cur = o.items.some((it) => it.value === o.value) ? o.value : '';
