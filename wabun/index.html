@@ -204,9 +204,6 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .exp{display:grid; gap:6px; margin:10px 0 0; font-size:13px; color:var(--ink2)}
 .exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
 .expbtn{min-height:30px; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:0 12px}
-/* 「このカードは変」：答えを出しているときだけ、評価のボタンの下の右に出す（まちがいカードと同じ言葉・置き方。2026-12-17 見た目の統一） */
-.badrow{display:flex; justify-content:flex-end; margin:10px 0 0}
-#grade[hidden] + .badrow{display:none}
 /* 東大過去問・自由英作文の一覧：日本語は長い文なので、ふつうの書体・太さで（2026-12-17。ほかのデッキと同じく一覧を出す） */
 .lq.lj{font-family:var(--sans); font-size:15px; font-weight:400; line-height:1.8}
 @media (max-width:520px){
@@ -318,7 +315,6 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button id="gsub" class="g2" hidden><span>記録して次へ</span><small>×にした意味だけ早めにもう一度出ます</small><kbd class="kb">D・→・Enter</kbd></button>
     <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
-  <p class="badrow"><button type="button" class="expbtn" id="bad">このカードは変</button></p>
   <div class="nav" id="nav" hidden>
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
     <button id="next">次へ<kbd class="kb">D</kbd></button>
@@ -1453,20 +1449,6 @@ document.getElementById("limBtn").onclick = () => {
   const dk = deckKey;
   CL.openLimits({ title: deckTitle(dk), secs: limSecs(dk).map(k => ({ key: k })), value: limDeck(dk), account: LIM.account(),
     onSave: v => { LIM.set(npKey(dk), v).catch(() => {}); buildQueue(); render(); } });
-};
-/* 「このカードは変」（2026-12-17 見た目の統一。まちがいカードと同じ言葉）：答えを出しているときに評価のボタンの下に出す。
-   押すと勉強ホームの「要望を送る」を、ページ名・デッキ・カードの中身を書きかけにして開く（sessionStorage の youbou-prefill。src/lib/youbou.ts の readPrefill）。
-   送るのは本人が「送る」を押したときだけ。まだアカウントに送っていない記録は、ページを離れるとき（pagehide）に送る */
-const BAD_PAGE = "英語 復習カード";
-document.getElementById("bad").onclick = () => {
-  const c = curCard(); if (!c || grade.hidden) return;
-  const hint = cardEl.querySelector(".fchint");
-  let body = cardEl.innerText;
-  if (hint && hint.innerText) body = body.replace(hint.innerText, "");
-  body = body.replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 600);
-  const text = "「このカードは変」から（" + deckAll().name + "・カード " + c.id + "）\n" + body + "\n\nどこが変か：";
-  try { sessionStorage.setItem("youbou-prefill", JSON.stringify({ kind: "fix", page: BAD_PAGE, text })); } catch (e) {}
-  location.href = "../";
 };
 document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
 document.getElementById("mDue").onclick = () => setMode("due");

@@ -27,7 +27,7 @@ import {
   type MDoc,
   type Req,
 } from './logic';
-import { del, patch, putCard, requestFix, watchDoc } from './store';
+import { del, patch, putCard, watchDoc } from './store';
 
 /**
  * まちがいカード（#/machigai。docs/MACHIGAI.md）
@@ -106,7 +106,6 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
   const today = useMemo(() => todayCards(doc.cards, doc.lim, now), [doc, now]);
   const due = today.list;
   const [open, setOpen] = useState(false);
-  const [fix, setFix] = useState(false);
   const cur = due[0];
   useEffect(() => setOpen(false), [cur?.[0]]);
   // 10分後・1分後に出すカードのために、ときどき数え直す
@@ -162,7 +161,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
     </div>
   );
   keyRef.current = (e) => {
-    if (!cur || fix || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select')) return;
     if (e.key === 'w' || e.key === 'W' || e.key === ' ') {
@@ -264,94 +263,16 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
         <p className="tap-hint">{open ? '自分の答えと比べて、下で評価' : '頭の中で答えてから、タップして答えを表示'}</p>
       </div>
       {open && (
-        <>
-          <div className="grades">
-            {GRADES.map((g) => (
-              <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
-                <b>{g.label}</b>
-                <span>{preview(g.rating)}</span>
-                <kbd className="kb">{g.letter}</kbd>
-              </button>
-            ))}
-          </div>
-          <p className="mc-badrow">
-            <button type="button" className="mc-bad" onClick={() => setFix(true)}>
-              このカードは変
+        <div className="grades">
+          {GRADES.map((g) => (
+            <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
+              <b>{g.label}</b>
+              <span>{preview(g.rating)}</span>
+              <kbd className="kb">{g.letter}</kbd>
             </button>
-          </p>
-        </>
-      )}
-      {fix && <FixDialog uid={uid} id={id} c={c} onClose={() => setFix(false)} />}
-    </div>
-  );
-}
-
-const WHY = ['答えが1つに決まらない', '表と裏が噛み合わない', '元の問題・解説と食い違う', '長すぎる・2つ以上のことを聞いている', '問題を見ないと答えられない'];
-
-/** 「変」：理由を選んで、直した下書きを頼む */
-function FixDialog({ uid, id, c, onClose }: { uid: string; id: string; c: Card; onClose: () => void }) {
-  const [why, setWhy] = useState<string[]>([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  // Esc で閉じる（ほかのページの窓と同じ）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isComposing) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  const send = async () => {
-    const w = [...why, text.trim()].filter(Boolean).join('／');
-    if (!w) return setMsg('どこが変かを選ぶか、書いてください');
-    setBusy(true);
-    try {
-      await requestFix(uid, id, c, w);
-      onClose();
-    } catch (e) {
-      setMsg(
-        (e as { code?: string }).code === 'permission-denied'
-          ? '送れませんでした（受け付けの準備がまだです。docs/MACHIGAI.md）'
-          : '送れませんでした。電波のよい所でもう一度押してください',
-      );
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="mc-modal" role="dialog" aria-modal="true" aria-label="このカードは変" onClick={onClose}>
-      <div className="panel stack" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>このカードは変</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          翌朝までに直した下書きを作ります（それまでこのカードは出しません）。
-        </p>
-        <div className="mc-why">
-          {WHY.map((w) => (
-            <label key={w}>
-              <input
-                type="checkbox"
-                checked={why.includes(w)}
-                onChange={(e) => setWhy(e.target.checked ? [...why, w] : why.filter((x) => x !== w))}
-              />
-              {w}
-            </label>
           ))}
         </div>
-        <textarea rows={3} maxLength={200} placeholder="ほかに気づいたこと（なくてもよい）" value={text} onChange={(e) => setText(e.target.value)} />
-        <p className="small" style={{ margin: 0 }}>
-          送るのはカードの表・裏と理由だけです（名前は送りません）。
-        </p>
-        {msg && <p className="small mc-err">{msg}</p>}
-        <div className="row">
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            やめる
-          </button>
-          <button type="button" className="btn primary" disabled={busy} onClick={send}>
-            直してもらう
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

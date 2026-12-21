@@ -37,31 +37,3 @@ export function makeYoubou(f: { kind: string; page: string; text: string }, page
   if (!pages.includes(f.page) || f.page.length > PAGE_MAX) throw new Error('「どのページ」を選び直してください。');
   return { kind: f.kind as YoubouKind, page: f.page, text, st: 'new' };
 }
-
-/**
- * 暗記カードのページの「このカードは変」から、勉強ホームの「要望を送る」を書きかけで開く（2026-12-17 見た目の統一。まちがいカードと同じ言葉）。
- * カードのページが sessionStorage の PREFILL_KEY に { kind, page, text } を入れて勉強ホームへ移り、勉強ホームが読んだらすぐ消す。
- * 送るのは本人が「送る」を押したときだけ（ここでは送らない）。
- */
-export const PREFILL_KEY = 'youbou-prefill';
-export type YoubouPrefill = { kind: YoubouKind; page: string; text: string };
-
-/** 書きかけの中身を読む。種類が分からなければ「動かない・おかしい」、選べないページなら「全体・決めない」にして文の頭にページ名を書く */
-export function readPrefill(raw: string | null, pages: readonly string[]): YoubouPrefill | null {
-  if (!raw) return null;
-  let o: unknown;
-  try {
-    o = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!o || typeof o !== 'object') return null;
-  const r = o as Record<string, unknown>;
-  const page0 = typeof r.page === 'string' ? r.page : '';
-  const text0 = typeof r.text === 'string' ? r.text : '';
-  const kind = (typeof r.kind === 'string' && KIND_IDS.includes(r.kind) ? r.kind : 'fix') as YoubouKind;
-  const known = pages.includes(page0) && page0.length <= PAGE_MAX;
-  const text = (known || !page0 ? text0 : `（${page0}）\n` + text0).slice(0, YOUBOU_MAX);
-  if (!text.trim()) return null;
-  return { kind, page: known ? page0 : PAGE_ANY, text };
-}

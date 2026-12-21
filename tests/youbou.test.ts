@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error tools は JavaScript（型なし）
 import { formatYoubou, fromRest, jst, KINDS, logIds, pendingYoubou } from '../tools/youbou-lib.mjs';
 import { youbouPages } from '../src/pages/Portal';
-import { makeYoubou, PAGE_ANY, PAGE_MAX, readPrefill, YOUBOU_COL, YOUBOU_KINDS, YOUBOU_MAX } from '../src/lib/youbou';
+import { makeYoubou, PAGE_ANY, PAGE_MAX, YOUBOU_COL, YOUBOU_KINDS, YOUBOU_MAX } from '../src/lib/youbou';
 
 // サイトへの要望（docs/YOUBOU.md）
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -107,43 +107,5 @@ describe('毎朝の確認（tools/youbou-lib.mjs）', () => {
     expect(md).toContain('## 確認の記録');
     const ids = logIds(md);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-});
-
-describe('要望を送る：暗記カードの「このカードは変」から来た書きかけ（2026-12-17）', () => {
-  const j = (o: unknown) => JSON.stringify(o);
-  it('選べるページなら、そのページと中身をそのまま入れる', () => {
-    expect(readPrefill(j({ kind: 'fix', page: '英語 復習カード', text: 'カード：a1' }), PAGES)).toEqual({ kind: 'fix', page: '英語 復習カード', text: 'カード：a1' });
-  });
-  it('選べないページは「全体・決めない」にして、文の頭にページ名を書く', () => {
-    expect(readPrefill(j({ kind: 'fix', page: '共通テスト 一問一答カード', text: 'x' }), youbouPages(false).map((p) => p.value))).toEqual({
-      kind: 'fix',
-      page: PAGE_ANY,
-      text: '（共通テスト 一問一答カード）\nx',
-    });
-  });
-  it('種類が分からなければ「動かない・おかしい」。長すぎる中身は上限で切る', () => {
-    const p = readPrefill(j({ kind: '??', page: '英語 復習カード', text: 'あ'.repeat(YOUBOU_MAX + 50) }), PAGES);
-    expect(p?.kind).toBe('fix');
-    expect(p?.text.length).toBe(YOUBOU_MAX);
-  });
-  it('空・壊れた中身は開かない', () => {
-    expect(readPrefill(null, PAGES)).toBeNull();
-    expect(readPrefill('{', PAGES)).toBeNull();
-    expect(readPrefill(j({ page: '英語 復習カード', text: '  ' }), PAGES)).toBeNull();
-    expect(readPrefill(j([1, 2]), PAGES)).toBeNull();
-  });
-  it('どの暗記カードのページも、書きかけを入れて勉強ホームへ移る（ページ名は入口の名前と同じ）', () => {
-    for (const [dir, title] of [
-      ['wabun', '英語 復習カード'],
-      ['kobun330', '古文・漢文 復習カード'],
-      ['chiri', '地理 一問一答カード'],
-      ['ichimon', '共通テスト 一問一答カード'],
-    ]) {
-      const html = read(dir + '/index.html');
-      expect(html, dir).toContain('sessionStorage.setItem("youbou-prefill"');
-      expect(html, dir).toContain('const BAD_PAGE = "' + title + '"');
-      expect(PAGES, dir).toContain(title);
-    }
   });
 });

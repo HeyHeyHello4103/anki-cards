@@ -65,52 +65,6 @@
   font-size: 12px;
   color: var(--text-3);
 }
-/* 「このカードは変」：暗記カードの4ページと同じ小さな丸いボタン（.expbtn と同じ形） */
-.mc-badrow {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0;
-}
-.mc-bad {
-  min-height: 30px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text-3);
-  background: none;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.mc-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.4);
-}
-.mc-modal > .panel {
-  width: min(480px, 100%);
-  max-height: 90vh;
-  overflow: auto;
-}
-.mc-why {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-}
-.mc-why label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.mc-err {
-  color: var(--error-ink);
-  margin: 0;
-}
 .mc textarea {
   width: 100%;
   box-sizing: border-box;
