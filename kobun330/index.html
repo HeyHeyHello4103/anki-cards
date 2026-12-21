@@ -1182,7 +1182,7 @@ function kbyCards(y){
   [...gs.values()].forEach((by, g) => by.forEach((c, k) => out.push({ forms: c.forms, rd: by.size > 1 ? kbyHira(k) : "", items: c.items, g })));
   return out;
 }
-/* デッキを作る。句形（本の番号順）・重要語（用字編）・語句・例文（句形と重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
+/* デッキを作る。句形（例文つき。本の番号順）・重要語（用字編）・語句・例文（重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
 function buildKanbun(KB){
   if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
   const pad = n => String(n).replace(/^(\d+)/, m => m.padStart(3, "0"));
@@ -1190,11 +1190,16 @@ function buildKanbun(KB){
   const K = [], E = [], Y = [];
   /* 句形の区分は4つにまとめる（本の章名はカードの見出しに出す。本人の希望・2026-12-13「句形もおおすぎ」） */
   const KGRP = s => /否定/.test(s) ? "否定" : /疑問|反語|詠嘆/.test(s) ? "疑問・反語・詠嘆" : /願望|受身|使役|仮定/.test(s) ? "願望・受身・使役・仮定" : "限定・比較・選択・抑揚";
+  /* 句形のデッキは例文のカードにする（本人の希望・2026-12-21「例文は重要語のやつだけにして句法はいまのやつ消して例文を入れ込む」）。
+     例文を見て書き下し文と訳を答え、答えの面で句形（読み・意味・ポイント）を確かめる。カードIDは前に例文のデッキにあったときと同じ（kb-e001-1）なので記録はそのまま続く。
+     例文のない句形（14。うち参考11）だけ、今までの句形だけのカード（kb-013 など。読みと意味の○×）を残す。
+     例文のデッキは重要語の例文だけ。句形だけのカード（例文のある句形の kb-001 など）の記録は消さずに残す（デッキに出さないだけ） */
   KB.k.forEach(k => {
     const card = Object.assign({ id: "kb-" + pad(k.n), kind: "k", sec: KGRP(k.sec), sub: k.sec, n: k.n, p: k.p, y: k.y, k: k.k, m: k.m, q: k.q || "", memo: k.memo, ex: k.x || [],
       ss: ["読み　" + k.y, "意味　" + k.m] }, base);
-    K.push(card);
-    (k.x || []).forEach((x, j) => E.push(Object.assign({ id: "kb-e" + pad(k.n) + "-" + (j + 1), kind: "e", sec: KGRP(k.sec), sub: k.sec, n: k.n, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
+    const xs = k.x || [];
+    if (!xs.length) K.push(card);
+    xs.forEach((x, j) => K.push(Object.assign({ id: "kb-e" + pad(k.n) + "-" + (j + 1), kind: "e", sec: KGRP(k.sec), sub: k.sec, n: k.n, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
   /* 重要語：区分は大きく3つ（本の章名はカードの見出しに出す。本人の希望・2026-12-13「分類が多すぎます」） */
   const YGRP = s => /基本重要語|再読文字/.test(s) ? "基本・再読" : /置き字|疑問形|受身形|仮定形/.test(s) ? "句形に使う語" : "品詞別の語";
@@ -1221,10 +1226,10 @@ function buildKanbun(KB){
   /* 答えごとの○×の見出し（重要語は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
   const name = "精選漢文";
-  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K, how: "句形と読み・意味の一覧です。" });
+  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K, how: "句形の例文（書き下し文・訳）と、句形の読み・意味の一覧です。例文のない句形は句形だけで出します。" });
   DECKS.push({ key: "kby", name, label: "重要語", kind: "kanbun", parent: "kb", cards: Y, how: "重要語（用字編）の読みと意味の一覧です。" });
   DECKS.push({ key: "kbg", name, label: "語句", kind: "kanbun", parent: "kb", cards: G, how: "語句（複合語・同訓異字・漢文常識語など）の一覧です。" });
-  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E, how: "例文と書き下し文・訳の一覧です。" });
+  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E, how: "重要語の例文と、色のついた字の読み・意味の一覧です。" });
   DECKS.push({ key: "kbfu", name, label: "基礎", kind: "kanbun", parent: "kb", cards: F, how: "基礎（漢字）の一覧です。" });
 }
 /* カードの表と答え（render から呼ぶ。msCard は render で用意したもの） */
@@ -1238,10 +1243,12 @@ function kanbunCard(c){
     if (c.memo) ans.push(row("ポイント", esc(c.memo)));
     if (c.ex && c.ex.length) ans.push(row("例文", c.ex.map(x => kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
   } else if (c.kind === "e") {
-    head = '例文　' + c.sub + '　' + nlab(c.n);
+    /* 句形のカード（例文つき。2026-12-21）：例文を見て書き下し文と訳、答えの面で句形の読み・意味とポイント（前の句形だけのカードの中身） */
+    head = '句形　' + c.sub + '　' + nlab(c.n);
     front = '<div class="kvwrap">' + KBN.vert(c.e, 12) + '</div><p class="fcask">書き下し文と訳は？</p>';
     ans.push(row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)));
-    ans.push(row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(c.ref.p) + '</span><br>' + esc(c.ref.y) + '　／　' + esc(c.ref.m)));
+    ans.push(row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(c.ref.p) + '</span><br>' + esc(c.ref.y) + '　／　' + esc(c.ref.m) + (c.ref.q ? '　' + esc(c.ref.q) : '')));
+    if (c.ref.memo) ans.push(row("ポイント", esc(c.ref.memo)));
     ans.push(row("出典", esc(c.s), "freq"));
   } else if (c.kind === "y") {
     head = '重要語　' + c.sub + '　No.' + c.n + '「' + c.ch + '」';
@@ -1273,7 +1280,8 @@ function kanbunCard(c){
   return { head, front, ans };
 }
 /* 一覧：区分ごとに並べる */
-const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", c.ex && c.ex.d || "", kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" ")].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
+const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", c.ex && c.ex.d || "", kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
+  c.kind === "e" ? [kbplain(c.ref.p), c.ref.y, c.ref.k, c.ref.m].join(" ") : ""].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
 function drawKanbunList(){
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim();
@@ -1297,7 +1305,7 @@ function drawKanbunList(){
           '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + '</div></div>';
       } else if (c.kind === "e") {
         h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + '　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la"><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p></div></div>';
+          '<div class="la"><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p><p><span class="lk">句形</span>' + esc(c.ref.y) + '　' + esc(c.ref.m) + '</p></div></div>';
       } else if (c.kind === "k") {
         h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.p) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + (c.q ? '　' + esc(c.q) : '') + '　' + statusOf(c, now) + '</p></div>' +
           '<div class="la"><p class="lm"><span class="lk">読み</span>' + esc(c.y) + '</p><p><span class="lk">意味</span>' + esc(c.m) + '</p></div></div>';
