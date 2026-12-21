@@ -25,8 +25,10 @@ import {
   ruiByYear,
   ruiDue,
   ruiGroups,
+  ruiHomes,
   ruiState,
   summary,
+  unsavedRuiFrom,
   tableIds,
   univList,
   validScore,
@@ -219,6 +221,59 @@ describe('過去問セット：類題と新しく増えた問題', () => {
   it('どの大問の候補にもない類題（前に「セットに追加」で足した問題）は「そのほか」に', () => {
     const s = set({ ids: ['t19-1', 'w10-1'] });
     expect(ruiGroups(s, data, byId, '2026-12-17').map((g) => [g.from, g.list.map((x) => x.it.id)])).toEqual([[null, ['w10-1']]]);
+  });
+  describe('解いた類題は、解いたときの大問の下から動かない（2026-12-21）', () => {
+    // 本人の画面で起きたこと：2016 第3問（11点・×あり）の類題として東工大を解いたら、記録のあと表の上の 2024 第3問（まだ）の下へ動き、
+    // 2016 第3問の下には新しい候補が3題出た。ここでは 2020 第1問（まだ）と 2019 第3問（弱い）の近い問題に、同じ類題 w10-2 が入っている
+    const sim: SetsData = {
+      ...data,
+      sim: {
+        't20-1': [['w10-2', 0.3]],
+        't19-3': [
+          ['k14-2', 0.6],
+          ['w10-2', 0.5],
+          ['h10-1', 0.4],
+          ['w10-1', 0.2],
+        ],
+      },
+    };
+    const weak = { p: 11, d: '2026-12-15', t: null, m: '', q: { 'I(4)': 'x' as const, 'II(2)': 'o' as const } };
+    const solved = { p: 16.5, d: '2026-12-21', t: null, m: '' };
+    const groupsOf = (s: KSet) => ruiGroups(s, sim, byId, '2026-12-21').map((g) => [g.from?.id ?? null, g.list.map((x) => x.it.id)]);
+    it('覚えていない前の記録は、解いた日に弱かった大問の下に戻す（残りの候補で3題）', () => {
+      const s = set({ rec: { 't19-3': [weak], 'w10-2': [solved] } });
+      expect(groupsOf(s)).toEqual([['t19-3', ['k14-2', 'w10-2', 'h10-1']]]);
+      expect(unsavedRuiFrom(s, sim, byId)).toEqual({ 'w10-2': 't19-3' });
+    });
+    it('覚えた大問（ruiFrom）があればそこ。元の大問が満点になっても動かない', () => {
+      const s = set({ rec: { 't19-3': [weak, { p: 20, d: '2026-12-22', t: null, m: '' }], 'w10-2': [solved] }, ruiFrom: { 'w10-2': 't19-3' } });
+      expect(groupsOf(s)).toEqual([['t19-3', ['w10-2']]]);
+      expect(unsavedRuiFrom(s, sim, byId)).toEqual({});
+      // 覚えた大問のほうを使う（近い問題の並びや弱さで推した大問より先）
+      const s2 = set({ rec: { 't19-3': [weak], 'w10-2': [solved] }, ruiFrom: { 'w10-2': 't20-1' } });
+      expect(groupsOf(s2)).toEqual([
+        ['t20-1', ['w10-2']],
+        ['t19-3', ['k14-2', 'h10-1', 'w10-1']],
+      ]);
+    });
+    it('覚えた大問が表にない（外した・消えた）ときは推す。保存し直しはしない', () => {
+      const s = set({ rec: { 't19-3': [weak], 'w10-2': [solved] }, ruiFrom: { 'w10-2': 'gone' } });
+      expect(ruiHomes(s, sim, byId).get('w10-2')).toBe('t19-3');
+      expect(unsavedRuiFrom(s, sim, byId)).toEqual({});
+    });
+    it('推す順：解いた日に弱かった → いま弱い → 記録のある → まだ（同じなら表の上）', () => {
+      // 類題を解いた日（12-01）より前の記録がどちらにもない：いま弱い 2019 第3問を、満点の 2020 第1問より先に
+      const s = set({
+        rec: { 't20-1': [{ p: 20, d: '2026-12-10', t: null, m: '' }], 't19-3': [{ p: 8, d: '2026-12-10', t: null, m: '' }], 'w10-2': [{ ...solved, d: '2026-12-01' }] },
+      });
+      expect(ruiHomes(s, sim, byId).get('w10-2')).toBe('t19-3');
+      // どちらも弱くない：記録のある大問を、まだの大問より先に
+      const s2 = set({ rec: { 't19-3': [{ p: 20, d: '2026-12-10', t: null, m: '' }], 'w10-2': [solved] } });
+      expect(ruiHomes(s2, sim, byId).get('w10-2')).toBe('t19-3');
+      // 同じ段なら表の上（新しい年度）
+      const s3 = set({ rec: { 't20-1': [{ p: 20, d: '2026-12-10', t: null, m: '' }], 't19-3': [{ p: 20, d: '2026-12-10', t: null, m: '' }], 'w10-2': [solved] } });
+      expect(ruiHomes(s3, sim, byId).get('w10-2')).toBe('t20-1');
+    });
   });
   it('同じ条件で羅針盤に増えた問題（入れないことにしたものは除く）', () => {
     const s = set({ ids: ['t19-1', 't19-2'], skip: ['t19-3'] });

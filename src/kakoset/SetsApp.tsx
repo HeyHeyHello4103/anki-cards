@@ -35,6 +35,7 @@ import {
   ruiByYear,
   ruiDue,
   ruiGroups,
+  unsavedRuiFrom,
   summary,
   tableIds,
   today,
@@ -59,6 +60,7 @@ import {
   importSubject,
   renameSet,
   saveAttempts,
+  saveRuiFrom,
   setRedo,
   skipNew,
   watchSet,
@@ -216,6 +218,21 @@ function useFixNames(uid: string, sets: KSet[] | null | undefined, loaded: Loade
       report(renameSet(uid, s.id, next, s.full));
     }
   }, [uid, sets, loaded]);
+}
+
+/**
+ * どの大問の類題として解いたか覚えていない類題（2026-12-21 より前の記録など）に、推した元の大問（logic.ts の ruiHomes）を1回だけ保存する。
+ * 保存しないと、あとで元の大問の点数が変わったときに類題が別の大問の下へ動いてしまう
+ */
+function useFixRui(uid: string, set: KSet | null | undefined, loaded: Loaded) {
+  const done = useRef(new Set<string>());
+  useEffect(() => {
+    if (!set || done.current.has(set.id)) return;
+    const m = unsavedRuiFrom(set, loaded.data, loaded.byId);
+    if (!Object.keys(m).length) return;
+    done.current.add(set.id);
+    report(saveRuiFrom(uid, set.id, m));
+  }, [uid, set, loaded]);
 }
 
 /* ---------- 記録を取り込む（演習記録のコード。importRecs.ts） ---------- */
@@ -588,6 +605,7 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
   const { set, error } = useSet(uid, setId);
   const [editing, setEditing] = useState(false);
   useFixNames(uid, set ? [set] : null, loaded);
+  useFixRui(uid, set, loaded);
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   if (set === null)
@@ -1165,7 +1183,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: 'start' }));
   };
   const redo = set.redo.includes(pid);
-  // 類題なら、どの大問の類題か（類題の一覧と同じ決め方）
+  // 類題なら、どの大問の類題か（類題の一覧と同じ決め方。記録したあとは、初めて記録したときの大問＝ruiFrom）
   const ruiOf = rui ? ruiGroups(set, loaded.data, loaded.byId, today()).find((g) => g.list.some((x) => x.it.id === pid))?.from : null;
   // 前の問（表の並び：上の行から、左の大問から）
   const order = gridOf(set, loaded.byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x).map((x) => x.id));
@@ -1341,7 +1359,10 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           onCancel={() => setForm(null)}
           onSave={(a, wantRedo) => {
             const next = form.idx == null ? [...list, a] : list.map((x, i) => (i === form.idx ? a : x));
-            report(saveAttempts(uid, setId, pid, next));
+            // 類題は、どの大問の類題として解いたかを覚える（初めての記録のときか、まだ覚えていないとき）。
+            // 覚えないと、記録したあとに表の上の別の大問の下へ動いてしまう（2026-12-21）
+            const from = ruiOf && (list.length === 0 || !set.ruiFrom?.[pid]) ? ruiOf.id : undefined;
+            report(saveAttempts(uid, setId, pid, next, from));
             if (wantRedo !== redo) report(setRedo(uid, setId, pid, wantRedo));
             if (form.idx == null) timer.reset();
             setForm(null);

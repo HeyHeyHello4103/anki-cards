@@ -70,6 +70,11 @@ export type KSet = {
   rec: Record<string, Attempt[]>;
   /** 「もう一度解く」の印 */
   redo: string[];
+  /**
+   * 類題 → どの大問（表の問題の id）の類題として解いたか。初めて記録したときに覚え、類題の一覧と問題の画面の「〜の類題」はこれで決める
+   * （覚えないと、記録したあとに別の大問の下へ動いてしまう。2026-12-21）。前からの記録で覚えていないものは ruiHomes が推す
+   */
+  ruiFrom?: Record<string, string>;
   createdAt: number;
   updatedAt: number;
 };
@@ -299,33 +304,86 @@ export type RuiGroup = { from: Item | null; lost: string[]; list: RuiRow[] };
 
 const FRESH_RANK = (it: Item) => Number(!FIRST.includes(it.u));
 
-/**
- * 類題の一覧。表の並び（新しい年度が上・大問の順）で、元の大問ごとに羅針盤の近い問題（分析つき。sets.json で計算ずみ）を出す。
- * - 表に入る問題（このセットの範囲の過去問）は候補にしない（まだ解いていない年度を先に見てしまわないように）
- * - 出す大問は needsRui。候補のうち、記録がある・前に足した類題は全部、まだの類題は合わせて each 題になるまで（東大・京大 → 近い順）
- * - 出す大問でなくなっても、記録のある類題はその大問の下に残す
- * - 1題の類題は、先に来る大問の下に1回だけ出す。どの大問の候補にもない類題は最後の「そのほか」に
- */
-export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, day: string, each = 3): RuiGroup[] {
+/** 類題として持っている問題：表に入らない問題のうち、記録がある・前に足した（ids）もの */
+function ownRui(set: KSet, byId: Map<string, Item>): Set<string> {
   const own = new Set<string>();
   for (const id of [...set.ids, ...Object.keys(set.rec)]) {
     const it = byId.get(id);
     if (it && !inTable(set, it) && (set.ids.includes(id) || (set.rec[id] ?? []).length > 0)) own.add(id);
   }
-  const used = new Set<string>();
+  return own;
+}
+
+/** day の時点で類題を出す大問だったか（その日までのいちばん新しい記録が6割未満か、×の設問がある） */
+function weakOn(set: KSet, id: string, day: string): boolean {
+  const list = (set.rec[id] ?? []).filter((a) => a.d <= day);
+  const l = list[list.length - 1];
+  return !!l && (l.p < set.full * WEAK_RATIO || Object.values(l.q ?? {}).includes('x'));
+}
+
+/**
+ * 持っている類題 → 元の大問（表の大問の id）。
+ * - 初めて記録したときに覚えた大問（ruiFrom）が表にあれば、それ（あとで点数が変わっても動かない）
+ * - 覚えていない類題（2026-12-21 より前の記録・前に「セットに追加」で足した問題）は、近い問題にその類題を持つ表の大問から推す：
+ *   類題を初めて記録した日に類題を出していた大問（弱かった大問）→ いま類題を出す大問 → 記録か印のある大問 → まだの大問。
+ *   同じなら表の並び（新しい年度が上）で先のもの（まだの大問には類題は出ないので、その下で解いたことはない）
+ * - どの大問の近い問題にもない類題は入れない（一覧の「そのほか」）
+ */
+export function ruiHomes(set: KSet, data: SetsData, byId: Map<string, Item>): Map<string, string> {
+  const cells = gridOf(set, byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x));
+  const inGrid = new Set(cells.map((it) => it.id));
+  const out = new Map<string, string>();
+  for (const id of ownRui(set, byId)) {
+    const saved = set.ruiFrom?.[id];
+    if (saved && inGrid.has(saved)) {
+      out.set(id, saved);
+      continue;
+    }
+    const first = (set.rec[id] ?? []).map((a) => a.d).sort()[0];
+    let best: { from: string; tier: number } | null = null;
+    for (const from of cells) {
+      if (!(data.sim[from.id] ?? []).some(([sid]) => sid === id)) continue;
+      const tier =
+        first && weakOn(set, from.id, first) ? 0 : needsRui(set, from.id) ? 1 : latest(set, from.id) || set.redo.includes(from.id) ? 2 : 3;
+      if (!best || tier < best.tier) best = { from: from.id, tier };
+    }
+    if (best) out.set(id, best.from);
+  }
+  return out;
+}
+
+/** まだ覚えていない類題の元の大問（ruiHomes で推したもの）。セットを開いたときに保存して、あとで記録が変わっても動かないようにする */
+export function unsavedRuiFrom(set: KSet, data: SetsData, byId: Map<string, Item>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, from] of ruiHomes(set, data, byId)) if (!set.ruiFrom || !(id in set.ruiFrom)) out[id] = from;
+  return out;
+}
+
+/**
+ * 類題の一覧。表の並び（新しい年度が上・大問の順）で、元の大問ごとに羅針盤の近い問題（分析つき。sets.json で計算ずみ）を出す。
+ * - 表に入る問題（このセットの範囲の過去問）は候補にしない（まだ解いていない年度を先に見てしまわないように）
+ * - 記録がある・前に足した類題は、元の大問（ruiHomes。初めて記録したときの大問）の下に必ず出す。出す大問でなくなっても残す
+ * - 出す大問（needsRui）には、まだの類題を合わせて each 題になるまで足す（東大・京大 → 近い順）
+ * - 1題の類題は1つの大問の下にだけ出す（まだの類題は先に来る大問の下）。どの大問の候補にもない類題は最後の「そのほか」に
+ */
+export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, day: string, each = 3): RuiGroup[] {
+  const own = ownRui(set, byId);
+  const home = ruiHomes(set, data, byId);
+  const mine = new Map<string, string[]>();
+  for (const [id, from] of home) mine.set(from, [...(mine.get(from) ?? []), id]);
+  const used = new Set<string>(own);
   const row = (it: Item): RuiRow => ({ it, st: ruiState(set, it.id, day) });
   const out: RuiGroup[] = [];
   for (const r of gridOf(set, byId).rows) {
     for (const from of r.cells) {
-      const sim = from && data.sim[from.id];
-      if (!from || !sim) continue;
-      const cands = sim
-        .map(([sid, score]) => ({ it: byId.get(sid), score }))
-        .filter((x): x is { it: Item; score: number } => !!x.it && !inTable(set, x.it) && !used.has(x.it.id));
-      let list = cands.filter((x) => own.has(x.it.id));
+      if (!from) continue;
+      const sim = data.sim[from.id] ?? [];
+      const score = new Map(sim);
+      let list = (mine.get(from.id) ?? []).map((id) => ({ it: byId.get(id) as Item, score: score.get(id) ?? 0 }));
       if (needsRui(set, from.id)) {
-        const fresh = cands
-          .filter((x) => !own.has(x.it.id))
+        const fresh = sim
+          .map(([sid, sc]) => ({ it: byId.get(sid), score: sc }))
+          .filter((x): x is { it: Item; score: number } => !!x.it && !inTable(set, x.it) && !used.has(x.it.id))
           .sort((a, b) => FRESH_RANK(a.it) - FRESH_RANK(b.it) || b.score - a.score)
           .slice(0, Math.max(0, each - list.length));
         list = [...list, ...fresh];
@@ -337,7 +395,7 @@ export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, da
     }
   }
   const rest = [...own]
-    .filter((id) => !used.has(id))
+    .filter((id) => !home.has(id))
     .map((id) => byId.get(id) as Item)
     .sort((a, b) => FRESH_RANK(a) - FRESH_RANK(b) || a.u.localeCompare(b.u, 'ja') || b.y - a.y || a.n - b.n);
   if (rest.length) out.push({ from: null, lost: [], list: rest.map(row) });
