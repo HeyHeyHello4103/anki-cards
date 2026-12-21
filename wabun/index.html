@@ -45,7 +45,7 @@
 :root{
   /* 色・書体・角丸は両サイト共通の値（docs/DESIGN.md）。茶（--mark）はカードの区分名などの小さな目印だけに使う */
   --bg:#f6f5f2; --surface:#fcfcfb; --ink:#1c1b19; --ink2:#52514e; --ink3:#75746f;
-  --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b; --surface2:#f0efec;
+  --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b; --hard:#a8620a; --surface2:#f0efec;
   --mark:#8a4b2a; --mark-bg:#f6efe9;
   --radius:10px;
   --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
@@ -61,14 +61,14 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --surface2:#232321;
+    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
     --mark:#d79a72; --mark-bg:#2a2320;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-  --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --surface2:#232321;
+  --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
   --mark:#d79a72; --mark-bg:#2a2320;
   color-scheme:dark;
 }
@@ -167,6 +167,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .grade button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:10px 6px; font-size:15px; font-weight:600}
 .grade small{font-size:12px; font-weight:400; color:var(--ink3)}
 .grade .g0{border-color:var(--bad); color:var(--bad)}
+.grade .g1{border-color:var(--hard); color:var(--hard)}   /* あやしい：黄（本人の希望・2026-12-21。意味ごとの△と同じ色） */
 .grade .g2{border-color:var(--good); color:var(--good)}
 /* キーボード操作の目印（マウスのあるパソコンでだけ表示） */
 .kb{display:none}
@@ -236,8 +237,8 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .sn[data-st="ok"] .mk{color:var(--good)}
 .sn[data-st="x"]{border-color:var(--bad); background:color-mix(in srgb, var(--bad) 9%, var(--surface))}
 .sn[data-st="x"] .mk{color:var(--bad)}
-.sn[data-st="h"]{border-color:var(--ink3); background:var(--surface2)}   /* △（あやしい）：評価のボタンの「あやしい」と同じく色を付けない */
-.sn[data-st="h"] .mk{color:var(--ink)}
+.sn[data-st="h"]{border-color:var(--hard); background:color-mix(in srgb, var(--hard) 9%, var(--surface))}   /* △（あやしい）：黄色（docs/DESIGN.md の「注意・あやしい」。本人の希望・2026-12-21） */
+.sn[data-st="h"] .mk{color:var(--hard)}
 .sn.off{border-style:dashed; color:var(--ink3)}
 .sn.off .mk{color:var(--ink3)}
 .sn .sd{flex:none; font-size:12px; color:var(--ink3)}
