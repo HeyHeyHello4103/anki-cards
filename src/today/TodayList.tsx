@@ -115,6 +115,8 @@ type Row = {
   /** 外す（自動の暗記カードは今日だけ外す）。共通テストのまとめの行は共通テスト過去問演習で外すので出さない */
   remove?: () => void;
   removeLabel: string;
+  /** sub を画面に出さない（要約には書く） */
+  quiet?: boolean;
   /** 朝に決めた目安の分と順番（logic の RowMeta） */
   mins?: number;
   p?: number;
@@ -320,7 +322,6 @@ export function TodayList({ uid }: { uid: string }) {
   const [loaded, setLoaded] = useState<Record<string, true>>({});
   const mark = (k: string) => setLoaded((o) => (o[k] ? o : { ...o, [k]: true }));
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [copied, setCopied] = useState(false);
   const [kyotsu, setKyotsu] = useState<KyotsuSum | null>(null);
   /** 朝の案の行ごとの ○（やる）・×（やらない）。全部選ぶと決められる */
   const [pick, setPick] = useState<Record<string, boolean>>({});
@@ -486,23 +487,10 @@ export function TodayList({ uid }: { uid: string }) {
   const offerHidden = offerAll.length - offerItems.length;
   // 過去問セットの年度に合わせるため、セットの中身を読むまで追加を待つ
   const offerReady = !hasSets || !!byId;
-  const makeCode = () => {
-    saveOfferCode(uid, newOfferCode()).then(
-      () => setError(''),
-      (e) => setError(errText(e)),
-    );
-  };
   const toggleAuto = (on: boolean) => {
     (code ? saveOfferAuto(uid, on) : on ? saveOfferCode(uid, newOfferCode(), true) : saveOfferAuto(uid, false)).then(
       () => setError(''),
       (e) => setError(errText(e)),
-    );
-  };
-  const address = code ? `${uid}/${code}` : '';
-  const copyAddress = () => {
-    navigator.clipboard?.writeText(address).then(
-      () => setCopied(true),
-      () => setCopied(false),
     );
   };
   const unhide = (key: string) => save({ ...list, hide: list.hide.filter((h) => h !== key) });
@@ -637,7 +625,7 @@ export function TodayList({ uid }: { uid: string }) {
     rows.push({
       key: c.key,
       label: c.label,
-      sub: c.done ? '今日の復習は終わりました' : c.left === null ? '今日はまだ開いていません（開くと残りが出ます）' : `残り ${c.left}枚`,
+      sub: c.done ? '今日の復習は終わりました' : c.left === null ? '今日はまだ開いていません' : `残り ${c.left}枚`,
       done: c.done,
       href: c.href,
       remove: () => hide(c.key),
@@ -650,6 +638,8 @@ export function TodayList({ uid }: { uid: string }) {
       key: e.id,
       label: e.t,
       sub: e.a ? '丸を押すと済みになります' : '自分で書いた項目',
+      // 「自分で書いた項目」は毎朝の Claude に渡す要約にだけ書き、画面には出さない（2026-12-21 説明文の点検）
+      quiet: !e.a,
       done: e.done,
       href: appHref(e.a),
       toggle: () => save({ ...list, items: list.items.map((x) => (x.id === e.id && x.k === 'free' ? { ...x, done: !x.done } : x)) }),
@@ -865,7 +855,7 @@ export function TodayList({ uid }: { uid: string }) {
                 )}
                 {r.label}
               </span>
-              <span className="today-sub">{r.sub}</span>
+              {!r.quiet && <span className="today-sub">{r.sub}</span>}
             </span>
             {r.ky && !r.done ? (
               <KyTime key={`${r.key}:${r.ky.mins ?? ''}`} label={r.label} mins={r.ky.mins} onSet={r.ky.set} />
@@ -1011,7 +1001,6 @@ export function TodayList({ uid }: { uid: string }) {
           <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="今日やることに追加" onClick={(e) => e.stopPropagation()}>
             <div className="today-sheet-head">
               <b className="portal-sheet-title">今日やることに追加</b>
-              <span className="today-hint">暗記カードは、この1週間に解いたものが自動で並びます。</span>
             </div>
             <div className="today-seg today-tabs" role="tablist" aria-label="追加する種類">
               {(
@@ -1042,7 +1031,7 @@ export function TodayList({ uid }: { uid: string }) {
                         ))}
                       </div>
                     )}
-                    <span className="today-hint">共通テスト過去問演習を一度開くと、科目と年度から選べるようになります。</span>
+                    <span className="today-hint">共通テスト過去問演習を一度開くと選べます。</span>
                   </>
                 ) : (
                   <>
@@ -1127,7 +1116,7 @@ export function TodayList({ uid }: { uid: string }) {
             {addTab === 'niji' && (
               <div className="today-part">
                 {!hasSets ? (
-                  <span className="today-hint">過去問セットを作ると、科目と年度が出ます。</span>
+                  <span className="today-hint">過去問セットを作ると選べます。</span>
                 ) : !byId ? (
                   <span className="today-hint">読み込み中…</span>
                 ) : (
@@ -1221,7 +1210,7 @@ export function TodayList({ uid }: { uid: string }) {
                           </div>
                         </div>
                       ))}
-                      <span className="today-hint">暗記カードのページを一度開くと、そのページの教材が全部並びます。</span>
+                      <span className="today-hint">暗記カードのページを開くと、その教材も並びます。</span>
                     </div>
                   );
                 })()}
@@ -1248,7 +1237,6 @@ export function TodayList({ uid }: { uid: string }) {
                       追加
                     </button>
                   </div>
-                  <span className="today-hint">科目を選ぶと、名前の頭に付きます。丸を押すと済みになります。</span>
                 </form>
               </>
             )}
@@ -1263,7 +1251,6 @@ export function TodayList({ uid }: { uid: string }) {
           <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="AI案の要望" onClick={(e) => e.stopPropagation()}>
             <div className="today-sheet-head">
               <b className="portal-sheet-title">AI案の要望</b>
-              <span className="today-hint">毎朝のAI案は、ここに書いたことに合わせて作られます。</span>
             </div>
             <form
               className="today-part"
@@ -1471,7 +1458,7 @@ export function TodayList({ uid }: { uid: string }) {
                     今日の案をもう一度出す
                   </button>
                 </div>
-                <span className="today-hint">今日はもう決めてあります。押すと今日届いている案がリストの上に出て、○×で選び直せます。入れてある項目は消えません。</span>
+                <span className="today-hint">今日はもう決めてあります。押すと選び直せます。</span>
               </div>
             )}
             <div className="today-part">
@@ -1485,28 +1472,9 @@ export function TodayList({ uid }: { uid: string }) {
                 />
                 <span>{auto ? 'オン' : 'オフ'}</span>
               </label>
-              <span className="today-hint">
-                初めはオンです。前の日に勉強ホームか共通テスト過去問演習を使った日は、毎朝5時すぎ（抜けた日は6時すぎ）に、勉強ホームの管理者が使う Claude（Anthropic）に、この人の記録の要約（今日やること・候補・使ったことのある教材・過去問と共通テストの進み具合・要望・前の日までの記録・平日と休日）を送って案を作り、リストの上に届けます。名前とメールアドレスは送りません。オフにすると次の朝から送りません。
-              </span>
+              <span className="today-hint">前の日に使った日は、毎朝5時すぎに届きます。名前とメールは送りません。</span>
             </div>
-            <div className="today-part">
-              <span className="today-part-title">AI案の宛先</span>
-              <span className="today-hint">毎朝の Claude にこの宛先を伝えると、その日の案がリストの上に届きます。</span>
-              {code === undefined ? (
-                <span className="today-hint">読み込み中…</span>
-              ) : code ? (
-                <div className="today-free">
-                  <input type="text" readOnly value={address} aria-label="AI案の宛先" onFocus={(e) => e.currentTarget.select()} />
-                  <button type="button" className="btn" onClick={copyAddress}>
-                    {copied ? 'コピーしました' : 'コピー'}
-                  </button>
-                </div>
-              ) : (
-                <button type="button" className="btn today-make" onClick={makeCode}>
-                  宛先を作る
-                </button>
-              )}
-            </div>
+            {/* 「AI案の宛先」の欄は外した（宛先は自動で作られ、伝えなくても毎朝届くため。2026-12-21 説明文の点検） */}
             <button type="button" className="btn block" onClick={() => setWish(false)}>
               閉じる
             </button>

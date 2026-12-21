@@ -100,7 +100,6 @@ export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: 
         onSubmit={send}
       >
         <b className="portal-sheet-title">要望を送る</b>
-        <span className="small muted">ほしい機能や、使いにくい所・おかしな所を教えてください。</span>
         <label className="field">
           種類
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -131,9 +130,7 @@ export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: 
             placeholder="例：過去問セットの一覧に、最後に解いた日も出してほしいです。"
           />
         </label>
-        <span className="small muted">
-          名前やメールは送られません。届いた要望は、管理者が1件ずつ確かめてから対応します。送った文は管理者とAIが読む置き場に入るので、個人のことは書かないでください。
-        </span>
+        <span className="small muted">名前やメールは送られません。個人のことは書かないでください。</span>
         {msg && (
           <div className={'notice ' + msg.tone} role="status">
             {msg.text}

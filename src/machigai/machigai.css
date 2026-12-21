@@ -34,10 +34,6 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.mc-card .tap-hint {
-  margin-bottom: 0;
-  padding-top: 8px;
-}
 /* 答えの見出し（和文英訳・地理・古文のカードと同じ形） */
 .mc-lab2 {
   margin: 0 0 -8px;

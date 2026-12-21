@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useRoute } from '../lib/router';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
-import { SaveNote } from '../components/SaveNote';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
@@ -149,7 +148,6 @@ export default function SetsApp({ uid }: { uid: string }) {
   return (
     <div className="app ks">
       {body}
-      <SaveNote />
     </div>
   );
 }
@@ -177,7 +175,7 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       {!sets ? (
         <Spinner />
       ) : sets.length === 0 ? (
-        <p className="muted">まだセットがありません。「作成」から、大学・科目・年度を選んで作ってください。</p>
+        <p className="muted">まだセットがありません。「作成」から作れます。</p>
       ) : (
         // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）
         <div className="ks-sets">
@@ -284,8 +282,7 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
       </a>
       <h1 className="ks-h1">記録を取り込む</h1>
       <p className="small muted ks-note">
-        claude.ai の「東大過去問 演習記録」の「サイトへ移す」で出したコードか、チャットで採点したあとに渡されたコードを貼りつけてください。
-        東大の数学・物理・化学の記録が、セット「東大 数学」「東大 物理」「東大 化学」に入ります（同じ名前のセットがあればそこに追加し、同じ記録は二重に入りません）。
+        claude.ai の「東大過去問 演習記録」で出したコードを貼りつけてください。
       </p>
       <label className="field">
         <span>コード</span>
@@ -1295,7 +1292,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
               >
                 白紙から解き直す
               </button>
-              <span className="muted">今の書き込みを{list.length}回目のものとしてしまい、白紙にします（上の「書き込み」から見られます）。</span>
+              <span className="muted">今の書き込みは「書き込み」から見られます。</span>
             </p>
           )}
         </section>
@@ -1326,7 +1323,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : !panes ? (
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
-          <p className="muted ks-locked">解答と分析は、「採点する」を押して点数を付けるときに開きます。</p>
+          <p className="muted ks-locked">解答と分析は「採点する」から開きます。</p>
         ) : panes[tab].length ? (
           tab === 'q' ? (
             <InkArea ink={ink}>

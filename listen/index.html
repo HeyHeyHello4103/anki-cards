@@ -226,6 +226,7 @@ body.wl .player,body.wl main,body.wl .mini{display:none}
 /* 保存の一言は中身と同じ幅の中に（左端をそろえる） */
 .sync{box-sizing:content-box;margin:0 auto;max-width:760px;padding:0 16px 24px;font-size:12px;color:var(--mute);text-align:center}
 .sync:empty{display:none}
+.sync:empty{display:none}
 body.wl .sync{padding-top:24px;font-size:15px;text-align:left}
 /* キムタツ2冊は管理者だけ（管理者でないときは bridge.ts が body に nokt を付ける。docs/LISTEN.md） */
 body.nokt .kt,body.nokt #view{display:none}
@@ -362,7 +363,8 @@ body:has(.pick[open]){overflow:hidden}
 </dialog>
 <main class="band">
 <div class="wrap">
-<details class="about"><summary>このページについて</summary><p class="note">音源は、東大過去問が鉄緑会英語科（高3）の教材音声（ファイル情報より。2022年以降の分は情報なし）<span class="kt">、キムタツが『新 キムタツの東大英語リスニング』、キムタツSuperが『新 キムタツの東大英語リスニング Super』（どちらもアルク）の付属音声</span>です。<span class="kt">キムタツの2冊は、どのトラックも放送が1回だけ入っています。</span>1つのページに収めるため、音声はモノラル 56kbps に変換しています。「2回」にすると本番と同じように、5秒あけてもう一度流します。再生位置・「聴いた」チェック・設問への書き込み・マークシートの答えは、アカウントに保存されます（どの端末からでも続きができます）。<span class="kt">キムタツSuperの Trial Test 1・2 は、プレーヤーの下の解答欄で答えを選んで採点できます（設問は本で見てください。正解は採点するまで出ません）。</span>東大過去問の2007〜2025年度は、プレーヤーの下に第3問の設問と選択肢が出ます（問題冊子の文字起こしから。正解は入っていません）。「書き込む」を押すと、設問の上に手書きで書き込めます。設問の下のマークシートで答えを記入できます。2011〜2020年度と2022〜2025年度は「採点する」で答え合わせができます（正解は予備校などの公表値）。東大のマスの「解答 ○」はこのページで採点できる回（2007・2010年度の正解は、放送文からClaudeが作ったもの）、「スクリプト ○」はプロジェクトの過去問データに放送文がある回（2007・2010・2011・2013年度）で、採点したあとに「スクリプトを見る」で読めます。キー操作：<kbd>Space</kbd> 再生／停止、<kbd>←</kbd> <kbd>→</kbd> 5秒移動。</p></details>
+<!-- 使い方（「2回」・書き込む・マークシート・キー操作）と作りの話は外し、出典と採点できる回だけにした（2026-12-21 説明文の点検） -->
+<details class="about"><summary>このページについて</summary><p class="note">音源は、東大過去問が鉄緑会英語科（高3）の教材音声（ファイル情報より。2022年以降の分は情報なし）<span class="kt">、キムタツが『新 キムタツの東大英語リスニング』、キムタツSuperが『新 キムタツの東大英語リスニング Super』（どちらもアルク）の付属音声</span>です。<span class="kt">キムタツSuperの Trial Test 1・2 も採点できます。</span>東大過去問で採点できるのは2007・2010・2011〜2020・2022〜2025年度です（正解は予備校などの公表値。2007・2010年度は放送文から Claude が作ったもの）。放送文は2007・2010・2011・2013年度にあり、採点したあとに読めます。</p></details>
 </div>
 </main>
 <div class="mini" id="mini" role="region" aria-label="再生ボタン（下）" hidden><div class="mbar" id="mBar" role="slider" aria-label="再生位置" tabindex="-1"><i id="mFill"></i></div><div class="row"><button class="skip num" id="mBack" type="button" aria-label="10秒戻る">−10</button><button class="ic play" id="mPlay" type="button" aria-label="再生"><svg id="mIcPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg id="mIcPause" viewBox="0 0 24 24" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button><button class="skip num" id="mFwd" type="button" aria-label="10秒進む">+10</button><span class="mt num" id="mTime">0:00 / 0:00</span><button class="mmark" id="mMark" type="button" aria-controls="dock" aria-expanded="false" hidden>マーク</button></div></div>
