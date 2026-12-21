@@ -21,10 +21,10 @@ describe('Backspace・Enter のキー操作（3つのページで同じ）', () 
     expect(s.indexOf('if (e.key === "Backspace" || e.key === "Delete")')).toBeGreaterThan(guard);
   });
 
-  it.each(PAGES)('%s：Enter で1つ進む（入力欄・一覧・リンク・記録の書き出しの欄では効かない）', (p) => {
+  it.each(PAGES)('%s：Enter で1つ進む（入力欄・一覧・リンク・記録の書き出し・取り込みの欄では効かない）', (p) => {
     const s = read(p);
     expect(s).toContain(
-      '  if (e.key === "Enter") {\n    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox"))) return;\n    e.preventDefault();\n    if (!e.repeat) goNext();',
+      '  if (e.key === "Enter") {\n    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox, #recInBox"))) return;\n    e.preventDefault();\n    if (!e.repeat) goNext();',
     );
     const guard = s.indexOf(INPUT_GUARD);
     expect(s.indexOf('if (e.key === "Enter") {')).toBeGreaterThan(guard);

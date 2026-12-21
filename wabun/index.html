@@ -336,11 +336,16 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button id="next">次へ<kbd class="kb">D</kbd></button>
   </div>
   <p class="note" id="sync">読み込んでいます…</p>
-  <p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button></p>
+  <p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button> <button type="button" class="expbtn" id="recIn">記録を取り込む</button></p>
   <div class="exp" id="expBox" hidden>
     <span>今までの記録の控えです。コピーするかファイルで保存して、どこかに残しておけます。</span>
     <textarea id="expTx" readonly aria-label="書き出した記録"></textarea>
     <span><button id="expCopy" type="button">コピー</button> <button id="expSave" type="button">ファイルで保存</button> <span id="expMsg" role="status"></span></span>
+  </div>
+  <div class="exp" id="recInBox" hidden>
+    <span>「記録を書き出す」でコピーした文字を下に貼り付けるか、保存したファイルを選んでください。カードごとに新しいほうの記録を残すので、今の記録は消えません。</span>
+    <textarea id="recInTx" aria-label="書き出した記録を貼り付ける" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{&quot;app&quot;:&quot;wabun-cards&quot;, …}"></textarea>
+    <span><button id="recInGo" type="button">取り込む</button> <button id="recInPick" type="button">ファイルを選ぶ</button> <input type="file" id="recInFile" accept=".json,.txt,application/json,text/plain" hidden aria-label="書き出した記録のファイルを選ぶ"> <span id="recInMsg" role="status"></span></span>
   </div>
 </div>
 
@@ -1542,9 +1547,9 @@ document.addEventListener("keydown", e => {
     return;
   }
   /* Enter：1つ進む（goNext）。ボタンを押したあと（フォーカスが残っている）でも、そのボタンをもう一度押さずにこちらを使う。
-     一覧・カードがないとき・リンクと記録の書き出しの欄では、ふだんの Enter のまま */
+     一覧・カードがないとき・リンクと記録の書き出し・取り込みの欄では、ふだんの Enter のまま */
   if (e.key === "Enter") {
-    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox"))) return;
+    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox, #recInBox"))) return;
     e.preventDefault();
     if (!e.repeat) goNext();
     return;
@@ -1715,6 +1720,77 @@ document.getElementById("expSave").onclick = () => {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
+/* 記録の取り込み（書き出した控えから戻す。2026-12-21、利用者の要望「記録を書き出すはできるけど取り込みができない」）：
+   和文英訳・地理・古文・漢文・一問一答で同じ形（docs/DESIGN.md）。「記録を書き出す」で出た文字を貼り付けるか、保存したファイルを選ぶ。
+   カードごとに last（最後に評価した時刻）が新しいほうを残すので、何度取り込んでも、今の記録（ほかの端末で進めた分も）は消えない */
+const REC_PAGES = {"wabun-cards": "和文英訳・英熟語・英単語", "kobun330-cards": "古文・漢文", "chiri-cards": "地理", "ichimon-cards": "一問一答"};
+function readRecs(text, app){
+  let o = null;
+  try { o = JSON.parse(String(text || "").replace(/^\uFEFF/, "").trim()); } catch(e) {}
+  if (!o || typeof o !== "object" || Array.isArray(o)) return {err: "format"};
+  if (o.app !== app) return Object.prototype.hasOwnProperty.call(REC_PAGES, o.app) ? {err: "page", page: REC_PAGES[o.app]} : {err: "format"};
+  if (!o.cards || typeof o.cards !== "object" || Array.isArray(o.cards)) return {err: "format"};
+  const cards = {};
+  let total = 0;
+  for (const k of Object.keys(o.cards)) {
+    const r = o.cards[k];
+    if (k === "__proto__" || !r || typeof r !== "object" || Array.isArray(r)) continue;
+    if (typeof r.due !== "number" || !isFinite(r.due) || (r.last !== undefined && typeof r.last !== "number")) continue;
+    cards[k] = r; total++;
+  }
+  return {cards, total};
+}
+function mergeRecs(cards){
+  let n = 0;
+  for (const k in cards) { const r = cards[k]; if (!SRS[k] || (r.last || 0) > (SRS[k].last || 0)) { SRS[k] = r; n++; } }
+  return n;
+}
+function setupRecIn(app, fix){
+  const box = document.getElementById("recInBox"), tx = document.getElementById("recInTx"), file = document.getElementById("recInFile"), msg = document.getElementById("recInMsg");
+  let busy = false;
+  const run = async text => {
+    if (busy) return;
+    if (!String(text || "").trim()) { msg.textContent = "書き出した記録の文字を貼り付けるか、「ファイルを選ぶ」で保存したファイルを選んでください"; return; }
+    const got = readRecs(text, app);
+    if (got.err) {
+      msg.textContent = got.err === "page" ? "これは" + got.page + "の記録です。" + got.page + "のページで取り込んでください"
+        : "書き出した記録ではありません。「記録を書き出す」で出た文字を、最初から最後まですべてコピーできているか確かめてください";
+      return;
+    }
+    if (!got.total) { msg.textContent = "この控えには、まだ記録が1件も入っていません"; return; }
+    busy = true; msg.textContent = "取り込んでいます…";
+    try {
+      const n = mergeRecs(got.cards);
+      if (n) { fix(); lsSet(LSKEY, SRS); todaySoon(); }
+      let saved = true;
+      if (shardRefs) {
+        for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await new Promise(r => setTimeout(r, 300)); }
+        saved = !dirtyShards().size;
+      }
+      tx.value = "";
+      msg.textContent = got.total + "件の記録を読み、" + (n ? n + "件を取り込みました" : "今の記録のほうが新しいので、変えたところはありません")
+        + (!n ? "" : !shardRefs ? "。アカウントには、つながったときに保存します" : saved ? "" : "。アカウントへの保存に失敗したので、次に開いたときにもう一度保存します");
+      if (n) { if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks(); }
+    } catch(e) {
+      msg.textContent = "取り込めませんでした。ページを開き直して、もう一度取り込んでください";
+    } finally { busy = false; }
+  };
+  document.getElementById("recIn").onclick = () => {
+    if (!box.hidden) { box.hidden = true; return; }
+    msg.textContent = ""; box.hidden = false;
+    if (box.scrollIntoView) box.scrollIntoView({block: "nearest"});
+  };
+  document.getElementById("recInGo").onclick = () => run(tx.value);
+  document.getElementById("recInPick").onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    let text = "";
+    try { text = await f.text(); } catch(e) { msg.textContent = "ファイルを読めませんでした。もう一度選んでください"; return; }
+    finally { file.value = ""; }
+    await run(text);
+  };
+}
+setupRecIn("wabun-cards", () => fixJukuKnown() | applyTangoSolid() | applySpreadFix() | applyLevelFix());   // 取り込んだあとは、アカウントから取り込んだとき（mergeRemote）と同じ処理をする
 
 /* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
 (async () => {
