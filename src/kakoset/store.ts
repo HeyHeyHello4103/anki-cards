@@ -26,6 +26,12 @@ const ref = (uid: string, id: string) => doc(db, 'users', uid, COL, id);
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+/** 文字 → 文字の表（類題 → 元の大問の ruiFrom）。文字でない値は落とす */
+function strMap(v: unknown): Record<string, string> {
+  if (!v || typeof v !== 'object') return {};
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string'));
+}
+
 /** 保存した形を読む（足りないところは空にする） */
 export function readSet(id: string, d: DocumentData): KSet {
   const c = (d.cond ?? {}) as Partial<Cond>;
@@ -38,6 +44,7 @@ export function readSet(id: string, d: DocumentData): KSet {
     skip: arr<string>(d.skip),
     rec: d.rec && typeof d.rec === 'object' ? (d.rec as Record<string, Attempt[]>) : {},
     redo: arr<string>(d.redo),
+    ruiFrom: strMap(d.ruiFrom),
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
   };
@@ -61,7 +68,7 @@ export function watchSet(uid: string, id: string, cb: (set: KSet | null) => void
  */
 export function createSet(
   uid: string,
-  s: Omit<KSet, 'id' | 'createdAt' | 'updatedAt' | 'rec' | 'redo'>,
+  s: Omit<KSet, 'id' | 'createdAt' | 'updatedAt' | 'rec' | 'redo' | 'ruiFrom'>,
 ): { id: string; done: Promise<void> } {
   const now = Date.now();
   const r = doc(col(uid));
@@ -73,9 +80,24 @@ export function renameSet(uid: string, id: string, name: string, full: number) {
   return updateDoc(ref(uid, id), { name, full, updatedAt: Date.now() });
 }
 
-/** 1題の記録をまるごと置きかえる（足す・直す・消すのどれも） */
-export function saveAttempts(uid: string, id: string, pid: string, list: Attempt[]) {
-  return updateDoc(ref(uid, id), new FieldPath('rec', pid), list, 'updatedAt', Date.now());
+/**
+ * 1題の記録をまるごと置きかえる（足す・直す・消すのどれも）。from を渡したら、その問題をどの大問の類題として解いたか（ruiFrom）も
+ * 同じ書き込みで覚える（logic.ts の ruiHomes）
+ */
+export function saveAttempts(uid: string, id: string, pid: string, list: Attempt[], from?: string) {
+  const more: unknown[] = from ? [new FieldPath('ruiFrom', pid), from] : [];
+  return updateDoc(ref(uid, id), new FieldPath('rec', pid), list, 'updatedAt', Date.now(), ...more);
+}
+
+/**
+ * 前からの記録で、どの大問の類題か覚えていない類題に、推した大問（logic.ts の unsavedRuiFrom）を書く。
+ * 中身は変わらない書き足しなので updatedAt は変えない（一覧の並びが、開いただけで変わらないように）
+ */
+export function saveRuiFrom(uid: string, id: string, m: Record<string, string>) {
+  const pairs = Object.entries(m);
+  if (!pairs.length) return Promise.resolve();
+  const [[k, v], ...rest] = pairs;
+  return updateDoc(ref(uid, id), new FieldPath('ruiFrom', k), v, ...rest.flatMap(([k2, v2]) => [new FieldPath('ruiFrom', k2), v2]));
 }
 
 export function setRedo(uid: string, id: string, pid: string, on: boolean) {
