@@ -4,7 +4,6 @@ import './machigai.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
-import { SaveNote } from '../components/SaveNote';
 import { NOLIM, newOf, openLimits, revTotal } from '../lib/cardLimits';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
@@ -83,7 +82,6 @@ export default function MachigaiApp({ uid }: { uid: string }) {
           <StudyView uid={uid} doc={doc} exam={exam} nWait={wait.length} nDraft={nDraft} />
         )}
       </div>
-      <SaveNote />
     </div>
   );
 }
@@ -203,26 +201,25 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
           <p style={{ margin: 0 }}>{total ? (today.held ? '今日の復習は上限に届きました。' : '今出すカードはありません。') : 'まだカードがありません。'}</p>
           {today.held > 0 && (
             <p className="small" style={{ margin: 0 }}>
-              残りの復習{today.held}枚は明日以降に回します。「上限設定」で復習/日の数字を増やすか空欄にすると、今日のうちに進められます。
+              残りの復習{today.held}枚は明日以降に回します（「上限設定」で変えられます）。
             </p>
           )}
           {today.newLeft > 0 && (
             <p className="small" style={{ margin: 0 }}>
-              未学習があと{today.newLeft}枚あります。「上限設定」で新規/日の数字を増やすか空欄にすると、今日のうちに進められます。
+              未学習があと{today.newLeft}枚あります（「上限設定」で増やせます）。
             </p>
           )}
           {nDraft > 0 ? (
             <p className="small" style={{ margin: 0 }}>
               確かめていない下書きが{nDraft}件あります。<a href="#/machigai/drafts">下書きを見る</a>
             </p>
-          ) : nWait > 0 ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              下書きを作っているものが{nWait}件あります（毎朝できます）。
-            </p>
           ) : (
-            <p className="small muted" style={{ margin: 0 }}>
-              共通テスト過去問演習で答え合わせをしたあと、判断の根拠に×を付けると「カードにする」が出ます。押すと、翌朝までに下書きができます。
-            </p>
+            // 「カードにする」の案内は出さない（共通テスト過去問演習のボタンを止めているため。kyotsu-kakomon の src/mcard.js の MC_ON。2026-12-21 説明文の点検）
+            nWait > 0 && (
+              <p className="small muted" style={{ margin: 0 }}>
+                下書きを作っているものが{nWait}件あります（毎朝できます）。
+              </p>
+            )
           )}
         </div>
       </div>
@@ -260,7 +257,6 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
             <SrcLine src={c.src} />
           </>
         )}
-        <p className="tap-hint">{open ? '自分の答えと比べて、下で評価' : '頭の中で答えてから、タップして答えを表示'}</p>
       </div>
       {open && (
         <div className="grades">
@@ -284,9 +280,7 @@ function DraftsView({ uid, doc, dr, drErr }: { uid: string; doc: MDoc; dr: Draft
   if (!dr) return <div className="spinner" aria-label="読み込み中" />;
   if (!wait.length)
     return (
-      <p className="muted">
-        確かめる下書きはありません。共通テスト過去問演習で、×を付けた判断の根拠の「カードにする」を押すと、翌朝までにここに下書きが届きます。
-      </p>
+      <p className="muted">確かめる下書きはありません。</p>
     );
   const ready = wait.filter(([id]) => dr.drafts[id]);
   const pend = wait.filter(([id]) => !dr.drafts[id]);

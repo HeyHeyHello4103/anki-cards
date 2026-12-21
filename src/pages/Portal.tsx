@@ -481,7 +481,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             </section>
           );
         })}
-        <p className="small muted portal-hint">入口を長押しすると、並べ替え・名前の変更・非表示ができます（自分の画面だけ）</p>
+        <p className="small muted portal-hint">長押しで並べ替え・名前の変更・非表示</p>
         {hiddenPages.length > 0 && (
           <button type="button" className="portal-hidden-link small" onClick={() => setShowHidden(true)}>
             非表示の一覧（{hiddenPages.length}）
@@ -566,7 +566,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
         <div className="portal-sheet-bg" onClick={() => setShowHidden(false)}>
           <div className="portal-sheet" role="dialog" aria-modal="true" aria-label="非表示の一覧" onClick={(e) => e.stopPropagation()}>
             <b className="portal-sheet-title">非表示の一覧</b>
-            <span className="small muted">戻すと、元の場所に出ます。記録は消えていません。</span>
+            <span className="small muted">戻すと元の場所に出ます。</span>
             <ul className="portal-hidden-list">
               {hiddenPages.map((p) => (
                 <li key={p.href}>
@@ -603,7 +603,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           >
             <b className="portal-sheet-title">名前を変える</b>
             <input type="text" name="name" defaultValue={nameOf(layout, renamePage)} maxLength={NAME_MAX} autoFocus aria-label="入口の名前" />
-            <span className="small muted">空にすると元の名前（{renamePage.title}）に戻ります。自分の画面だけに効きます。</span>
+            <span className="small muted">空にすると「{renamePage.title}」に戻ります。</span>
             <div className="portal-sheet-row">
               <button type="button" className="btn" onClick={() => setRenaming(null)}>
                 やめる

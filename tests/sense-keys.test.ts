@@ -35,13 +35,16 @@ describe('Backspace・Enter・S のキー操作（4つのページで同じ）',
     expect(s).not.toContain('if (e.key !== " " && e.key !== "Enter") return;');
   });
 
-  it.each(PAGES)('%s：案内はおもなキーだけ（4ページ同じ文。2026-12-21 点検で短くした）', (p) => {
+  it.each(PAGES)('%s：案内は答えが2つ以上のカードの答えの面だけ（4ページ同じ文。2026-12-21 点検で短くした）', (p) => {
     const s = read(p);
     expect(s).toContain('"上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"');
     expect(s).toContain('"タップで✓→×→△と変わります。つけたら下で記録"');
     expect(s).not.toContain('SかBackspaceで1つ戻る');
-    expect(s).toContain('クリックかW・Enterキーで答えを表示');
-    expect(s).toContain('ボタンかA・S・Dキーで評価（Enterでも「できた」');
+    // ふつうのカードの「答えを表示」「評価」の案内は出さない（一度使えばわかる。評価ボタンにキーも書いてある）
+    expect(s).not.toContain('Enterキーで答えを表示');
+    expect(s).not.toContain('タップして答えを表示');
+    expect(s).not.toContain('ボタンかA・S・Dキーで評価');
+    expect(s).toContain('.fchint:empty{display:none}');
     expect(s).toContain('<kbd class="kb">D・Enter</kbd>');
     expect(s).toContain('<kbd class="kb">D・→・Enter</kbd>');
     expect(s).not.toContain('クリックかWキーで');

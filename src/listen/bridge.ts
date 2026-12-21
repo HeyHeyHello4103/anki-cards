@@ -242,7 +242,7 @@ function watch(uid: string, meta: Meta, first: string[]) {
     const cur = toDocs(lsGet);
     try {
       await Promise.all(names.map((n) => setDoc(doc(db, 'users', uid, 'listen', n), { v: cur[n] ?? '', at: meta.at[n] || Date.now() })));
-      say('記録はアカウントに保存され、どの端末からでも続きができます');
+      say(''); // うまく送れたときは何も出さない（2026-12-21 説明文の点検。listen/index.html の .sync:empty）
     } catch {
       for (const n of names) dirty.add(n);
       say('記録をアカウントに送れませんでした。この端末には残っています（つながったら送ります）');
@@ -322,7 +322,7 @@ async function run(uid: string, b: Bundle, key: CryptoKey) {
         ? '見るだけで開いています。ここで操作しても保存されません'
         : '見る人の記録を読めませんでした。電波のよい所で開き直してください'
       : ok
-        ? '記録はアカウントに保存され、どの端末からでも続きができます'
+        ? ''
         : '電波がないため、記録はこの端末に保存しています（つながったら送ります）',
   );
   document.body.classList.remove('wl');

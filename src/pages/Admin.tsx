@@ -367,7 +367,7 @@ function Members() {
       <form className="panel stack" onSubmit={add}>
         <h2 style={{ margin: 0 }}>利用者を追加</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          登録したメールアドレスでログインした人だけが使えます。Googleでログインする人はそのGoogleアカウントのアドレスを登録してください。
+          このメールアドレス（Googleならそのアドレス）でログインすると使えます。
         </p>
         <label className="field">
           メールアドレス
@@ -466,7 +466,7 @@ function Invites() {
     <section className="panel stack">
       <h2 style={{ margin: 0 }}>招待コード</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        このコードを伝えると、ログインした人が自分で利用者として登録できます（管理者にはなれません）。使わなくなったら削除してください。共通テスト過去問演習で作ったコードも同じもので、ここに並びます。
+        このコードで自分で登録できます（管理者にはなれません）。
       </p>
       {codes && codes.length > 0 && (
         <div className="table-wrap">
@@ -534,7 +534,7 @@ function ClaudeUsage() {
               {st.at ? ` ・ ${new Date(st.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
             </div>
           )}
-          <div className="muted small">数えているのはこの仕組みが使った分だけです。上限は GitHub の Variables の CLAUDE_TOKEN_LIMIT で決めます。</div>
+          <div className="muted small">上限は GitHub の Variables（CLAUDE_TOKEN_LIMIT）で変えます。</div>
         </>
       )}
     </section>
@@ -709,9 +709,18 @@ function Progress() {
             </div>
           ))
         )}
+        {/* 説明は短く、欄の意味はたたむ（2026-12-21 説明文の点検） */}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          名前を押すと、今日やることの済み・未、前の日のリスト、共通テスト過去問演習と過去問セットの記録が見られます（読むだけ）。「画面を見る」を押すと、このタブでその人の勉強ホームをその人と同じように開けます。そこから和文英訳・地理・古文・共通テスト過去問演習などに進めば、その人の記録（カードの定着など）がそのまま見られます。見ているあいだは何も保存されず、その人の記録や画面には何も起きません。上の帯の「やめる」でここに戻ります。「ホームを開いた」は、その日に勉強ホームをはじめて開いた時刻です（2026年12月12日から記録）。「共通テスト過去問演習」は、最後に開いたか解いた時刻です。「今日やること（決めたもの）」は本人がリストに入れた数で、毎朝の Claude の案は本人が「決める」を押すまで入らないので、「今日のClaudeの案」として別に数えています。1日の区切りは朝4時です。
+          「画面を見る」でその人の画面を見られます（保存されません）。1日の区切りは朝4時。
         </p>
+        <details className="small muted">
+          <summary>欄の意味</summary>
+          <ul style={{ margin: '6px 0 0', paddingLeft: '1.2em' }}>
+            <li>ホームを開いた：その日はじめて勉強ホームを開いた時刻（2026年12月12日から）</li>
+            <li>共通テスト過去問演習：最後に開いたか解いた時刻</li>
+            <li>今日やること（決めたもの）：本人がリストに入れた数（毎朝の案は「決める」まで入らない）</li>
+          </ul>
+        </details>
         {rows && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
             どちらの記録もない利用者：{notYet.map((e) => members[e]?.name || e).join('、')}

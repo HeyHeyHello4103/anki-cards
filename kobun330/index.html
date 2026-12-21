@@ -161,6 +161,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .fctx.exam{font-family:var(--serif); font-size:15px; line-height:1.7; color:var(--ink2)}
 .fctx.freq{font-size:13px; color:var(--ink2)}
 .fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
+.fchint:empty{display:none}
 
 .grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
 .grade .gf{grid-column:1 / -1; padding:8px 6px}   /* 定着済みにする（F）：3つの評価の下に横長で（和文英訳と同じ） */
@@ -203,6 +204,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 #list.hideans .lrow.open .la{visibility:visible}
 .lnone{color:var(--ink3); font-size:13px}
 .note{font-size:12px; color:var(--ink3); text-align:center; margin:16px 0 0}
+#sync:empty{display:none}
 .exp{display:grid; gap:6px; margin:10px 0 0; font-size:13px; color:var(--ink2)}
 .exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
 .note button, .expbtn{min-height:30px; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:0 12px}
@@ -364,12 +366,12 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
   <p class="note" id="sync">読み込んでいます…</p>
   <p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button> <button type="button" class="expbtn" id="recIn">記録を取り込む</button></p>
   <div class="exp" id="expBox" hidden>
-    <span>今までの記録の控えです。コピーするかファイルで保存して、どこかに残しておけます。</span>
+    <span>記録の控えです。コピーかファイルで残せます。</span>
     <textarea id="expTx" readonly aria-label="書き出した記録"></textarea>
     <span><button id="expCopy" type="button">コピー</button> <button id="expSave" type="button">ファイルで保存</button> <span id="expMsg" role="status"></span></span>
   </div>
   <div class="exp" id="recInBox" hidden>
-    <span>「記録を書き出す」でコピーした文字を下に貼り付けるか、保存したファイルを選んでください。カードごとに新しいほうの記録を残すので、今の記録は消えません。</span>
+    <span>書き出した文字を貼るか、ファイルを選んでください。今の記録は消えません。</span>
     <textarea id="recInTx" aria-label="書き出した記録を貼り付ける" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{&quot;app&quot;:&quot;kobun330-cards&quot;, …}"></textarea>
     <span><button id="recInGo" type="button">取り込む</button> <button id="recInPick" type="button">ファイルを選ぶ</button> <input type="file" id="recInFile" accept=".json,.txt,application/json,text/plain" hidden aria-label="書き出した記録のファイルを選ぶ"> <span id="recInMsg" role="status"></span></span>
   </div>
@@ -552,13 +554,15 @@ const IMP_DESC = {
   B: "東大・京大で1〜2年度出た／入試で頻出",
   C: "知っていると長文・英作文で差がつく"
 };
-const IMP_HOW = "重要度（A〜C）は、東大・京大の過去問（2007〜2026年度）で出た年度数と入試での頻度で決めています。";
+const IMP_HOW = "重要度（A〜C）は東大・京大の過去問（2007〜2026年度）での出方で決めています。";
 const SEC_ORDER = {
   v: ["句動詞", "動詞＋前置詞", "動詞 A 前置詞 B", "動詞＋名詞", "be＋形容詞＋前置詞", "群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
   p: ["群前置詞", "論理・つなぎ", "時・頻度", "程度・状態・その他"],
   s: ["否定・限定", "比較", "強調・倒置・譲歩", "条件・仮定・接続", "不定詞・動名詞・助動詞"]
 };
 let listHide = false, listQ = "";
+/* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
+const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
 const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
 const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
 const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
@@ -690,7 +694,7 @@ function dirtyShards(){
 }
 function showSync(ok){
   document.getElementById("sync").textContent = ok
-    ? "記録はアカウントに保存され、どの端末からでも続きができます"
+    ? ""   /* うまく保存できたときは何も出さない（2026-12-21 説明文の点検。CSS の #sync:empty） */
     : "アカウントへの保存に失敗しました。次に評価したときに、もう一度保存します";
 }
 function mergeRemote(snap, isShard){
@@ -1240,11 +1244,11 @@ function buildKanbun(KB){
   /* 答えごとの○×の見出し（重要語は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
   const name = "精選漢文";
-  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K, how: "句形の例文（書き下し文・訳）と、句形の読み・意味の一覧です。例文のない句形は句形だけで出します。" });
-  DECKS.push({ key: "kby", name, label: "重要語", kind: "kanbun", parent: "kb", cards: Y, how: "重要語（用字編）の読みと意味の一覧です。" });
-  DECKS.push({ key: "kbg", name, label: "語句", kind: "kanbun", parent: "kb", cards: G, how: "語句（複合語・同訓異字・漢文常識語など）の一覧です。" });
-  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E, how: "重要語の例文と、色のついた字の読み・意味の一覧です。" });
-  DECKS.push({ key: "kbfu", name, label: "基礎", kind: "kanbun", parent: "kb", cards: F, how: "基礎（漢字）の一覧です。" });
+  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K });
+  DECKS.push({ key: "kby", name, label: "重要語", kind: "kanbun", parent: "kb", cards: Y });
+  DECKS.push({ key: "kbg", name, label: "語句", kind: "kanbun", parent: "kb", cards: G });
+  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E });
+  DECKS.push({ key: "kbfu", name, label: "基礎", kind: "kanbun", parent: "kb", cards: F });
 }
 /* カードの表と答え（render から呼ぶ。msCard は render で用意したもの） */
 function kanbunCard(c){
@@ -1300,7 +1304,7 @@ function drawKanbunList(){
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim();
   const cs = deck().cards.filter(c => !q || kbSearch(c).includes(q));
-  let h = '<div class="lhead"><p class="lhow">' + esc(deckAll().how || "") + '「答えを隠す」を押すと答えが隠れ、行を押すとその行だけ表示されます。</p>' +
+  let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
     '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   [...new Set(cs.map(c => c.sec))].forEach(s => {
@@ -1579,7 +1583,7 @@ function drawTangoList(){
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + (c.n || "") + " " + plain(c.e || "") + " " + (c.j || "")).toLowerCase().includes(q));
-  let h = '<div class="lhead"><p class="lhow">' + (deckAll().how ? esc(deckAll().how) : deckAll().parent ? '例文と訳の一覧です。「答えを隠す」を押すと意味と訳が隠れ、行を押すとその行だけ表示されます。' : '単語と意味の一覧です。「答えを隠す」を押すと意味が隠れ、行を押すとその行だけ表示されます。') + '</p>' +
+  let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
     '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   [...new Set(cs.map(c => c.sec))].forEach(s => {
@@ -1608,7 +1612,7 @@ function drawList(){
   const box = document.getElementById("list"), now = Date.now();
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + plain(c.e) + " " + plain(c.j)).toLowerCase().includes(q));
-  let h = '<div class="lhead"><p class="lhow">熟語と意味の一覧です。' + esc(IMP_HOW) + '「答えを隠す」を押すと意味が隠れ、行を押すとその行だけ表示されます。</p>' +
+  let h = '<div class="lhead"><p class="lhow">' + esc(IMP_HOW) + lTap() + '</p>' +
     '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   ["A", "B", "C"].forEach(k => {
@@ -1638,16 +1642,17 @@ function drawList(){
 
 const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
 const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
+/* カードの面の下の案内は、答えが2つ以上のカードの答えの面（✓→×→△のつけ方）だけ出す。ほかは一度使えばわかるので出さない（2026-12-21 説明文の点検。CSS の .fchint:empty） */
 const HINT = KB ? {
-  wabun: ["頭の中で英訳してから、クリックかW・Enterキーで模範解答を表示", "自分の英訳と比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
-  juku: ["頭の中で答えてから、クリックかW・Enterキーで答えを表示", "自分の答えと比べて、ボタンかA・S・Dキーで評価（Enterでも「できた」。もう覚えたならFで定着済みに）"],
-  tsense: ["頭の中で全部の意味を答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"],
-  ksense: ["頭の中で全部答えてから、クリックかW・Enterキーで答えを表示", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"]
+  wabun: ["", ""],
+  juku: ["", ""],
+  tsense: ["", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"],
+  ksense: ["", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"]
 } : {
-  wabun: ["頭の中で英訳してから、タップして模範解答を表示", "自分の英訳と比べて、下で評価"],
-  juku: ["頭の中で答えてから、タップして答えを表示", "自分の答えと比べて、下で評価"],
-  tsense: ["頭の中で全部の意味を答えてから、タップして答えを表示", "タップで✓→×→△と変わります。つけたら下で記録"],
-  ksense: ["頭の中で全部答えてから、タップして答えを表示", "タップで✓→×→△と変わります。つけたら下で記録"]
+  wabun: ["", ""],
+  juku: ["", ""],
+  tsense: ["", "タップで✓→×→△と変わります。つけたら下で記録"],
+  ksense: ["", "タップで✓→×→△と変わります。つけたら下で記録"]
 };
 let flipped = false, curKind = "wabun";
 function curCard(){
@@ -1684,9 +1689,9 @@ function render(){
     const w = next ? new Date(next) : null;
     const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
     cardEl.innerHTML = '<div class="empty">' + (held ? '今日の復習は上限に届きました。' : 'このデッキの今日の復習は終わりました。') +
-      (held ? '<br>残りの復習' + held + '枚は明日以降に回します。「上限設定」で復習/日の数字を増やすか空欄にすると、今日のうちに進められます。' : '') +
+      (held ? '<br>残りの復習' + held + '枚は明日以降に回します（「上限設定」で変えられます）。' : '') +
       (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
-      (left ? '<br>未学習があと' + left + '枚あります。「上限設定」で新規/日の数字を増やすか空欄にすると、今日のうちに進められます。' : '') + '</div>';
+      (left ? '<br>未学習があと' + left + '枚あります（「上限設定」で増やせます）。' : '') + '</div>';
     document.getElementById("count").textContent = ""; return;
   }
   const st = SRS[sk(c)];
@@ -1900,8 +1905,7 @@ buildQueue(); render();
     /* 付録（和歌の修辞・古文常識）：本の付録から大事なものを選んだカード（furoku.json。本人の希望・2026-12-06）。区分は本の付録の章立てどおり */
     try {
       const fu = window.K330.furoku;
-      if (fu && fu.length) DECKS.push({ key: "k330fu", name: "古文単語330", kind: "tango", label: "付録", parent: "k330", cards: fu,
-        how: "付録（和歌の修辞・古文常識）の一覧です。「答えを隠す」を押すと答えが隠れ、行を押すとその行だけ表示されます。" });
+      if (fu && fu.length) DECKS.push({ key: "k330fu", name: "古文単語330", kind: "tango", label: "付録", parent: "k330", cards: fu });
     } catch(e) {}
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }

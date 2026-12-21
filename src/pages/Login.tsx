@@ -93,7 +93,7 @@ export function Login() {
       <div>
         <h1>勉強ホーム</h1>
         <p className="muted small" style={{ margin: 0 }}>
-          ログインすると、どの端末からでも続きから学習できます
+          登録した人だけが使えます。
         </p>
       </div>
       <button className="btn block big" onClick={google} disabled={busy}>
