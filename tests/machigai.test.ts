@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error tools は JavaScript（型なし）
 import { fromRest, lintCard, lintDraft, mergeDrafts, pending } from '../tools/machigai-lib.mjs';
-import { allPicked, dueCards, hasOpenReq, readDoc, waiting, type MDoc } from '../src/machigai/logic';
+import { allPicked, dueCards, hasOpenReq, readDoc, todayCards, waiting, type MDoc } from '../src/machigai/logic';
 
 describe('カードの機械で分かる誤り（docs/MACHIGAI.md）', () => {
   const ok = (q: string, a: string) => expect(lintCard({ q, a })).toEqual([]);
@@ -79,6 +79,38 @@ describe('まちがいカードの記録', () => {
     const dft = { at: '2026-12-09', cards: [{ q: 'a?', a: 'b' }, { q: 'c?', a: 'd' }] };
     expect(allPicked({ ...src, kind: 'new', at: 1, st: 'wait', pick: { '0': 'add' } }, dft)).toBe(false);
     expect(allPicked({ ...src, kind: 'new', at: 1, st: 'wait', pick: { '0': 'add', '1': 'no' } }, dft)).toBe(true);
+  });
+});
+
+describe('まちがいカードの上限設定（暗記カードのページと同じ決め方。src/lib/cardLimits.ts）', () => {
+  const src = { qid: 'q', g: 0, ref: 'r', t: 't' };
+  const NOW = new Date(2026, 11, 21, 20, 0).getTime();
+  const DAY0 = new Date(2026, 11, 21, 4, 0).getTime();   // 学習日の区切り（午前4時）
+  const D = 86_400_000;
+  const st = (due: number, fr: number, lr: number, l = 0) => ({ due, st: 2, sd: 3, e: 2.5, r: 2, l, lr, fr });
+  const cards = () => ({
+    n1: { q: 'a?', a: 'b', src, at: DAY0 - D + 3 },   // きのう追加した（追加した順は n2・n3・n1）
+    n2: { q: 'a?', a: 'b', src, at: DAY0 - D + 1 },
+    n3: { q: 'a?', a: 'b', src, at: DAY0 - D + 2 },
+    t1: { q: 'a?', a: 'b', src, at: 0, s: st(NOW + D, DAY0 + 3600_000, DAY0 + 3600_000) },   // 今日はじめて解いた
+    r1: { q: 'a?', a: 'b', src, at: 0, s: st(DAY0 - 2 * D, DAY0 - 9 * D, DAY0 - 5 * D) },
+    r2: { q: 'a?', a: 'b', src, at: 0, s: st(DAY0 - 3 * D, DAY0 - 9 * D, DAY0 - 6 * D, 1) },   // 忘れたことがある
+    d1: { q: 'a?', a: 'b', src, at: 0, s: st(NOW + D, DAY0 - 9 * D, DAY0 + 7200_000) },   // 今日復習した
+  });
+  it('初めは新規 10 枚・復習は上限なし。新規は追加した順', () => {
+    const t = todayCards(cards(), undefined, NOW);
+    // 並びは期限（新規は追加した時刻）の早い順
+    expect(t.list.map(([id]) => id)).toEqual(['r2', 'r1', 'n2', 'n3', 'n1']);
+    expect([t.newDone, t.revDone, t.held, t.newLeft]).toEqual([1, 1, 0, 0]);
+  });
+  it('新規/日は今日はじめて解いた分を引き、復習/日は今日復習した分を引く。間違えたことのあるカードを先に', () => {
+    const t = todayCards(cards(), { n: 2, r: { '*': 2 } }, NOW);
+    expect(t.list.map(([id]) => id)).toEqual(['r2', 'n2']);
+    expect([t.held, t.newLeft]).toEqual([1, 2]);
+  });
+  it('読み込むときに上限設定も読む', () => {
+    expect(readDoc({ cards: {}, reqs: {}, lim: { n: 5, r: { '*': 3 } } }).lim).toEqual({ n: 5, r: { '*': 3 } });
+    expect(readDoc({ cards: {}, reqs: {} }).lim).toBeUndefined();
   });
 });
 

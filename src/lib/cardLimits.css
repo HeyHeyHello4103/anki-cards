@@ -1,0 +1,52 @@
+/* 暗記カードの「上限設定」（src/lib/cardLimits.ts。docs/DESIGN.md「1日の上限」）。
+   色は暗記カードのページの名前（--line など）、なければ勉強ホームの名前（--border など。まちがいカード） */
+.limbtn{display:inline-flex; align-items:center; gap:6px}
+.limbtn svg{flex:none; width:16px; height:16px}
+.limnow{font-size:12px; color:var(--ink3, var(--text-3)); font-variant-numeric:tabular-nums}
+.limnow b{color:var(--ink2, var(--text-2)); font-weight:600}
+
+/* 窓：後ろを 40% 暗くし、角丸 14。ボタンは「やめる｜保存」 */
+dialog.lim{border:0; border-radius:14px; padding:0; width:min(440px, calc(100vw - 24px)); max-height:calc(100dvh - 48px);
+  background:var(--surface); color:var(--ink, var(--text)); box-shadow:0 18px 48px -12px rgba(0,0,0,.35); font-size:15px; line-height:1.7}
+dialog.lim[open]{display:flex; flex-direction:column}
+dialog.lim:focus{outline:none}
+dialog.lim::backdrop{background:rgba(0,0,0,.4)}
+body:has(dialog.lim[open]){overflow:hidden}
+.lim form{display:flex; flex-direction:column; min-height:0; margin:0; padding:16px 14px 14px}
+.lim h2{display:flex; align-items:baseline; gap:8px; margin:0 0 6px; font-size:17px; font-weight:700; line-height:1.4}
+.lim h2 small{font-size:12px; font-weight:400; color:var(--ink3, var(--text-3))}
+.limbody{overflow:auto; min-height:0; border-top:1px solid var(--line, var(--border))}
+.limrow{display:flex; align-items:center; gap:12px; padding:6px 4px; border-bottom:1px solid var(--line, var(--border))}
+.limrow label{flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere}
+.limrow.limtop{border-bottom:0}
+.limrow.limtop b{font-weight:700}
+.limhint{margin-left:10px; font-size:12px; color:var(--ink3, var(--text-3))}
+.limrow:last-child{border-bottom:0}
+/* 入力欄は右端にそろえ、数字も右寄せ（本人の希望・2026-12-21「数字の入力のやつを右に詰めといて」）。16px（スマホで拡大されないように） */
+.limrow input{flex:none; box-sizing:border-box; width:5em; min-height:36px; padding:0 8px; font:inherit; font-size:16px; text-align:right;
+  border:1px solid var(--line, var(--border)); border-radius:10px; background:var(--surface); color:var(--ink2, var(--text-2)); font-variant-numeric:tabular-nums}
+.limrow input::placeholder{color:var(--ink3, var(--text-3)); font-size:12px}
+.limrow input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.limsub{margin:0; padding:14px 4px 4px; font-size:12px; color:var(--ink3, var(--text-3)); border-bottom:1px solid var(--line, var(--border))}
+.limnote{margin:8px 0 0; font-size:12px; line-height:1.6; color:var(--ink3, var(--text-3))}
+.limbtns{display:flex; justify-content:flex-end; gap:8px; margin-top:12px}
+.limbtns button{min-height:44px; padding:0 18px; font:inherit; font-size:15px; font-weight:600; line-height:1.4; border-radius:10px; cursor:pointer;
+  border:1px solid var(--line, var(--border)); background:var(--surface); color:var(--ink2, var(--text-2))}
+.limbtns .limok{background:var(--accent); border-color:var(--accent); color:#fff}
+.limbtns button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* 区分・定着度を選ぶ1行（choiceButton）：チップと同じ丸い形に ▾。長い名前は1行で … にする */
+.pickbtn{display:inline-flex; align-items:center; gap:4px; max-width:100%}
+.pickbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pickbtn svg{flex:none; width:12px; height:12px; margin-right:-2px}
+/* 選ぶ窓（openChoice）：1行に1つ（上限設定の表と同じ線）、枚数は右端にそろえて右寄せ、今のものに ✓ */
+.pickrow{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0; padding:6px 4px; text-align:left;
+  font:inherit; font-size:14px; line-height:1.5; color:var(--ink, var(--text)); background:none; border:0; border-bottom:1px solid var(--line, var(--border)); border-radius:0; cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow:hover{background:var(--surface2, rgba(0,0,0,.03)); border-color:var(--line, var(--border))}
+.pickrow:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+.picklb{flex:1; min-width:0; overflow-wrap:anywhere}
+.pickn{flex:none; font-size:12px; color:var(--ink3, var(--text-3)); font-variant-numeric:tabular-nums}
+.pickck{flex:none; display:inline-flex; width:16px; height:16px; color:var(--accent)}
+.pickck svg{width:16px; height:16px}
+.pickrow[aria-current="true"]{color:var(--accent); font-weight:600}

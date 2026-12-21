@@ -6,7 +6,7 @@ import { loadSetsData } from '../kakoset/data';
 import type { Item, KSet } from '../kakoset/logic';
 import { watchSets } from '../kakoset/store';
 import { watchDoc } from '../machigai/store';
-import type { MDoc } from '../machigai/logic';
+import { todayCards, type MDoc } from '../machigai/logic';
 import {
   byPriority,
   cardRows,
@@ -533,7 +533,7 @@ export function TodayList({ uid }: { uid: string }) {
   const machigaiUse = (() => {
     const ms = mdoc ? Object.values(mdoc.cards).filter((c) => !c.bad) : [];
     const last = Math.max(0, ...ms.map((c) => c.s?.lr ?? 0));
-    return last > 0 ? { last, left: ms.filter((c) => !c.s || c.s.due <= now).length } : null;
+    return last > 0 ? { last, left: mdoc ? todayCards(mdoc.cards, mdoc.lim, now).list.length : 0 } : null;
   })();
   // 「Claudeの案に入れてよいもの」に並べるもの（まだ使っていない教材も。2026-12-16）。並べるものがそろうまでは選べない（初めて選ぶとき、そろっていないものを外さないため）
   const pickReady =
@@ -581,7 +581,7 @@ export function TodayList({ uid }: { uid: string }) {
   const cards: CardRow[] = [
     ...cardRows(reports, now, dayStart, list.hide, list.show),
     ...(() => {
-      const r = mdoc ? machigaiRow(mdoc.cards, now, list.hide, list.show) : null;
+      const r = mdoc ? machigaiRow(mdoc.cards, now, list.hide, list.show, mdoc.lim) : null;
       return r ? [r] : [];
     })(),
   ];
@@ -681,7 +681,7 @@ export function TodayList({ uid }: { uid: string }) {
   const allCards = [
     ...cardRows(reports, now, dayStart, [], [...usedDeckKeys(reports), ...CARD_SOURCES.flatMap(({ src }) => Object.keys(reports[src]?.decks ?? {}).map((dk) => `${src}:${dk}`))]),
     ...(() => {
-      const r = mdoc ? machigaiRow(mdoc.cards, now, [], machigaiUse ? ['machigai'] : []) : null;
+      const r = mdoc ? machigaiRow(mdoc.cards, now, [], machigaiUse ? ['machigai'] : [], mdoc.lim) : null;
       return r ? [r] : [];
     })(),
   ];

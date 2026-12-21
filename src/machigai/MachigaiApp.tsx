@@ -1,9 +1,11 @@
 import 'katex/dist/katex.min.css';
+import '../lib/cardLimits.css';
 import './machigai.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
 import { SaveNote } from '../components/SaveNote';
+import { NOLIM, newOf, openLimits, revTotal } from '../lib/cardLimits';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { Rich } from '../components/Rich';
@@ -16,6 +18,7 @@ import {
   EMPTY,
   newId,
   nextState,
+  todayCards,
   waiting,
   type Card,
   type Draft,
@@ -24,7 +27,7 @@ import {
   type MDoc,
   type Req,
 } from './logic';
-import { del, patch, putCard, requestFix, watchDoc } from './store';
+import { del, patch, putCard, watchDoc } from './store';
 
 /**
  * まちがいカード（#/machigai。docs/MACHIGAI.md）
@@ -100,9 +103,9 @@ function SrcLine({ src }: { src: { ref: string; h?: string } }) {
 /* ---------- 今日の復習 ---------- */
 function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; exam: string | null; nWait: number; nDraft: number }) {
   const [now, setNow] = useState(() => Date.now());
-  const due = useMemo(() => dueCards(doc, now), [doc, now]);
+  const today = useMemo(() => todayCards(doc.cards, doc.lim, now), [doc, now]);
+  const due = today.list;
   const [open, setOpen] = useState(false);
-  const [fix, setFix] = useState(false);
   const cur = due[0];
   useEffect(() => setOpen(false), [cur?.[0]]);
   // 10分後・1分後に出すカードのために、ときどき数え直す
@@ -120,8 +123,45 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
   }, []);
 
   const total = Object.keys(doc.cards).length;
+  // 上限設定（暗記カードのページと同じ窓と言葉。src/lib/cardLimits.ts）：新規/日と復習/日（区分はないので1つ）。保存は users/{uid}/mcard/main の lim
+  const limBar = (
+    <div className="row mc-limbar">
+      <button
+        type="button"
+        className="btn small limbtn"
+        aria-haspopup="dialog"
+        onClick={() =>
+          openLimits({
+            title: 'まちがいカード',
+            secs: [],
+            value: doc.lim ?? {},
+            account: true,
+            newHint: '追加した順に出す',
+            onSave: (v) => {
+              report(patch(uid, { lim: { n: v.n, r: v.r && Object.keys(v.r).length ? v.r : del() } }));
+            },
+          })
+        }
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M2 4h7M12 4h2M2 12h2M7 12h7" />
+          <circle cx="10.5" cy="4" r="1.6" />
+          <circle cx="5.5" cy="12" r="1.6" />
+        </svg>
+        上限設定
+      </button>
+      <span className="limnow">
+        今日 新規 <b>{today.newDone}</b>
+        {newOf(doc.lim) < NOLIM && ' / ' + newOf(doc.lim)}・復習 <b>{today.revDone}</b>
+        {revTotal(doc.lim, []) < NOLIM && ' / ' + revTotal(doc.lim, [])}
+      </span>
+      <span className="spacer" />
+      {/* 残りの枚数は右に（和文英訳・地理・古文のカードの「残り○枚」と同じ位置。2026-12-17 見た目の統一） */}
+      {cur && <span className="small muted mc-count">残り{due.length}枚</span>}
+    </div>
+  );
   keyRef.current = (e) => {
-    if (!cur || fix || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select')) return;
     if (e.key === 'w' || e.key === 'W' || e.key === ' ') {
@@ -157,21 +197,34 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
   };
   if (!cur)
     return (
-      <div className="panel stack">
-        <p style={{ margin: 0 }}>{total ? '今出すカードはありません。' : 'まだカードがありません。'}</p>
-        {nDraft > 0 ? (
-          <p className="small" style={{ margin: 0 }}>
-            確かめていない下書きが{nDraft}件あります。<a href="#/machigai/drafts">下書きを見る</a>
-          </p>
-        ) : nWait > 0 ? (
-          <p className="small muted" style={{ margin: 0 }}>
-            下書きを作っているものが{nWait}件あります（毎朝できます）。
-          </p>
-        ) : (
-          <p className="small muted" style={{ margin: 0 }}>
-            共通テスト過去問演習で答え合わせをしたあと、判断の根拠に×を付けると「カードにする」が出ます。押すと、翌朝までに下書きができます。
-          </p>
-        )}
+      <div className="stack">
+        {limBar}
+        <div className="panel stack">
+          <p style={{ margin: 0 }}>{total ? (today.held ? '今日の復習は上限に届きました。' : '今出すカードはありません。') : 'まだカードがありません。'}</p>
+          {today.held > 0 && (
+            <p className="small" style={{ margin: 0 }}>
+              残りの復習{today.held}枚は明日以降に回します。「上限設定」で復習/日の数字を増やすか空欄にすると、今日のうちに進められます。
+            </p>
+          )}
+          {today.newLeft > 0 && (
+            <p className="small" style={{ margin: 0 }}>
+              未学習があと{today.newLeft}枚あります。「上限設定」で新規/日の数字を増やすか空欄にすると、今日のうちに進められます。
+            </p>
+          )}
+          {nDraft > 0 ? (
+            <p className="small" style={{ margin: 0 }}>
+              確かめていない下書きが{nDraft}件あります。<a href="#/machigai/drafts">下書きを見る</a>
+            </p>
+          ) : nWait > 0 ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              下書きを作っているものが{nWait}件あります（毎朝できます）。
+            </p>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              共通テスト過去問演習で答え合わせをしたあと、判断の根拠に×を付けると「カードにする」が出ます。押すと、翌朝までに下書きができます。
+            </p>
+          )}
+        </div>
       </div>
     );
 
@@ -185,8 +238,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
 
   return (
     <div className="stack">
-      {/* 残りの枚数は右に（和文英訳・地理・古文のカードの「残り○枚」と同じ位置。2026-12-17 見た目の統一） */}
-      <p className="small muted mc-count">残り{due.length}枚</p>
+      {limBar}
       {/* カードを押して答えを出す・隠す（和文英訳・地理・古文のカードと同じ。キーは W） */}
       <div
         className="panel mc-card"
@@ -211,84 +263,16 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
         <p className="tap-hint">{open ? '自分の答えと比べて、下で評価' : '頭の中で答えてから、タップして答えを表示'}</p>
       </div>
       {open && (
-        <>
-          <div className="grades">
-            {GRADES.map((g) => (
-              <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
-                <b>{g.label}</b>
-                <span>{preview(g.rating)}</span>
-                <kbd className="kb">{g.letter}</kbd>
-              </button>
-            ))}
-          </div>
-          <button type="button" className="btn small mc-bad" onClick={() => setFix(true)}>
-            このカードは変
-          </button>
-        </>
-      )}
-      {fix && <FixDialog uid={uid} id={id} c={c} onClose={() => setFix(false)} />}
-    </div>
-  );
-}
-
-const WHY = ['答えが1つに決まらない', '表と裏が噛み合わない', '元の問題・解説と食い違う', '長すぎる・2つ以上のことを聞いている', '問題を見ないと答えられない'];
-
-/** 「変」：理由を選んで、直した下書きを頼む */
-function FixDialog({ uid, id, c, onClose }: { uid: string; id: string; c: Card; onClose: () => void }) {
-  const [why, setWhy] = useState<string[]>([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  const send = async () => {
-    const w = [...why, text.trim()].filter(Boolean).join('／');
-    if (!w) return setMsg('どこが変かを選ぶか、書いてください');
-    setBusy(true);
-    try {
-      await requestFix(uid, id, c, w);
-      onClose();
-    } catch (e) {
-      setMsg(
-        (e as { code?: string }).code === 'permission-denied'
-          ? '送れませんでした（受け付けの準備がまだです。docs/MACHIGAI.md）'
-          : '送れませんでした。電波のよい所でもう一度押してください',
-      );
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="mc-modal" role="dialog" aria-modal="true" aria-label="このカードは変" onClick={onClose}>
-      <div className="panel stack" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>このカードは変</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          直した下書きを翌朝までに作ります。それまでこのカードは出しません。理由は、次からカードを作るときの決まりにも足します。
-        </p>
-        <div className="mc-why">
-          {WHY.map((w) => (
-            <label key={w}>
-              <input
-                type="checkbox"
-                checked={why.includes(w)}
-                onChange={(e) => setWhy(e.target.checked ? [...why, w] : why.filter((x) => x !== w))}
-              />
-              {w}
-            </label>
+        <div className="grades">
+          {GRADES.map((g) => (
+            <button key={g.rating} type="button" className={'grade ' + g.tone} onClick={() => grade(g.rating)}>
+              <b>{g.label}</b>
+              <span>{preview(g.rating)}</span>
+              <kbd className="kb">{g.letter}</kbd>
+            </button>
           ))}
         </div>
-        <textarea rows={3} maxLength={200} placeholder="ほかに気づいたこと（なくてもよい）" value={text} onChange={(e) => setText(e.target.value)} />
-        <p className="small" style={{ margin: 0 }}>
-          送った内容（カードの表・裏と理由）は、AI が読む置き場に入ります。名前などは送られません。
-        </p>
-        {msg && <p className="small mc-err">{msg}</p>}
-        <div className="row">
-          <span className="spacer" />
-          <button type="button" className="btn" onClick={onClose}>
-            やめる
-          </button>
-          <button type="button" className="btn primary" disabled={busy} onClick={send}>
-            直してもらう
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -513,7 +497,7 @@ function ListView({ uid, doc }: { uid: string; doc: MDoc }) {
             <div className="row small">
               <SrcLine src={c.src} />
               <span className="spacer" />
-              <span className="muted">{c.bad ? '直してもらっています' : c.s ? '次 ' + formatDue(c.s.due, now) : 'まだ'}</span>
+              <span className="muted">{c.bad ? '直してもらっています' : c.s ? '次 ' + formatDue(c.s.due, now) : '未学習'}</span>
             </div>
             <div className="row">
               <span className="spacer" />

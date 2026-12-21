@@ -1,3 +1,5 @@
+import { ALL, newOf, pickReviews, readDeck, type LimDeck } from '../lib/cardLimits';
+import { studyDayStart } from '../lib/dates';
 import { makeScheduler, previewNext, type Grade } from '../lib/scheduler';
 import type { SavedState } from '../lib/types';
 
@@ -50,6 +52,8 @@ export interface Card {
 export interface MDoc {
   reqs: Record<string, Req>;
   cards: Record<string, Card>;
+  /** 上限設定（新規/日・復習/日。src/lib/cardLimits.ts。区分はないので復習/日は ALL の1つ） */
+  lim?: LimDeck;
 }
 
 export interface DraftCard {
@@ -91,11 +95,35 @@ export function readyCount(d: MDoc, dr: Drafts | null): number {
   return waiting(d).filter(([id]) => dr.drafts[id]).length;
 }
 
-/** 今出すカード（期限が来たもの。初めてのカードも含む）。期限の早い順 */
+/** カードのうち、今日出すかを決めるのに使うところ（勉強ホームの「今日やること」も同じ数え方。src/today/logic.ts の machigaiRow） */
+type LimCard = { bad?: unknown; at?: number; s?: { due: number; lr: number | null; fr?: number; l?: number } };
+
+/**
+ * 今日出すカード（期限が来た復習と、新規）。期限の早い順（新規は追加した時刻）。
+ * 上限設定（暗記カードのページと同じ決め方。src/lib/cardLimits.ts）：新規/日（初期 10。追加した順）と復習/日（空欄＝上限なし）。
+ * 数えるのは今日（午前4時から。間隔の計算と同じ区切り）にはじめて解いた枚数と、今日より前に解き始めたカードを今日解いた枚数。
+ * 「変」の印のものは出さない。held は復習/日で翌日以降に回した枚数、newLeft は新規/日で明日以降に回した未学習の枚数
+ */
+export function todayCards<C extends LimCard>(cards: Record<string, C>, lim: LimDeck | undefined, now: number) {
+  const today = studyDayStart(now);
+  const live = Object.entries(cards).filter(([, c]) => !c.bad);
+  const rec = ([, c]: [string, C]) => (c.s ? { last: c.s.lr ?? 0, first: c.s.fr ?? 0, lapses: c.s.l ?? 0 } : undefined);
+  const due = live.filter(([, c]) => c.s && c.s.due <= now);
+  const pk = pickReviews({ due, all: live, rec, dueAt: ([, c]) => c.s?.due ?? 0, sec: () => ALL, r: lim?.r, today });
+  const newDone = live.filter(([, c]) => c.s && (c.s.fr ?? 0) >= today).length;
+  const revDone = live.filter(([, c]) => c.s && (c.s.lr ?? 0) >= today && (c.s.fr ?? 0) < today).length;
+  const unseen = live.filter(([, c]) => !c.s).sort((a, b) => (a[1].at ?? 0) - (b[1].at ?? 0));
+  const fresh = unseen.slice(0, Math.max(0, newOf(lim) - newDone));
+  const list = due
+    .filter((e) => pk.keep.has(e))
+    .concat(fresh)
+    .sort((a, b) => (a[1].s?.due ?? a[1].at ?? 0) - (b[1].s?.due ?? b[1].at ?? 0));
+  return { list, held: pk.held, newLeft: unseen.length - fresh.length, newDone, revDone };
+}
+
+/** 今出すカード（todayCards の list） */
 export function dueCards(d: MDoc, now: number): [string, Card][] {
-  return Object.entries(d.cards)
-    .filter(([, c]) => !c.bad && (!c.s || c.s.due <= now))
-    .sort((a, b) => (a[1].s?.due ?? a[1].at) - (b[1].s?.due ?? b[1].at));
+  return todayCards(d.cards, d.lim, now).list;
 }
 
 export function nextState(c: Card, g: Grade, now: number, examDate: string | null): SavedState {
@@ -119,8 +147,10 @@ export function newId(): string {
 /** 保存した形を読む（足りないところは空に） */
 export function readDoc(x: unknown): MDoc {
   const o = (x && typeof x === 'object' ? x : {}) as Partial<MDoc>;
+  const lim = readDeck(o.lim);
   return {
     reqs: o.reqs && typeof o.reqs === 'object' ? o.reqs : {},
     cards: o.cards && typeof o.cards === 'object' ? o.cards : {},
+    ...(lim ? { lim } : {}),
   };
 }

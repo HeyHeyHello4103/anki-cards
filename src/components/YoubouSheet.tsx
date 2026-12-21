@@ -2,7 +2,7 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errText } from '../lib/errText';
 import { db } from '../lib/firebase';
-import { makeYoubou, PAGE_ANY, YOUBOU_COL, YOUBOU_KINDS, YOUBOU_MAX, type YoubouPrefill } from '../lib/youbou';
+import { makeYoubou, PAGE_ANY, YOUBOU_COL, YOUBOU_KINDS, YOUBOU_MAX } from '../lib/youbou';
 
 /** 電波が弱くて届いたか分からないまま待つ時間。過ぎたら「電波が戻ると届きます」と出す（端末に控えがあり、あとで自動で送られる） */
 const SLOW_MS = 8000;
@@ -13,19 +13,8 @@ type Msg = { tone: 'ok' | 'error' | 'info'; text: string } | null;
  * 要望を送る窓（docs/YOUBOU.md）。勉強ホームのいちばん下の「要望を送る」で開く。
  * 閉じても書きかけは消えない（開いているあいだだけ出し、中身はこの部品が持ち続ける）。
  * pages：「どのページ」の選び肢（value は保存する元の名前、label は画面に出す名前）
- * initial：暗記カードの「このカードは変」から来たときの書きかけ（種類・ページ・中身。src/lib/youbou.ts の readPrefill）
  */
-export function YoubouSheet({
-  open,
-  onClose,
-  pages,
-  initial = null,
-}: {
-  open: boolean;
-  onClose: () => void;
-  pages: { value: string; label: string }[];
-  initial?: YoubouPrefill | null;
-}) {
+export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: () => void; pages: { value: string; label: string }[] }) {
   const [kind, setKind] = useState<string>(YOUBOU_KINDS[0][0]);
   const [page, setPage] = useState(PAGE_ANY);
   const [text, setText] = useState('');
@@ -41,23 +30,6 @@ export function YoubouSheet({
 
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-
-  // 「このカードは変」から来たときは、その書きかけを入れて開き、文のいちばん後ろ（「どこが変か：」の後ろ）から書けるようにする
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!open || !initial) return;
-    setKind(initial.kind);
-    setPage(initial.page);
-    setText(initial.text);
-    const t = window.setTimeout(() => {
-      const el = textRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-      el.scrollTop = el.scrollHeight;
-    }, 0);
-    return () => clearTimeout(t);
-  }, [open, initial]);
 
   // 開くたびに前のお知らせを消す。Esc で閉じる
   useEffect(() => {
@@ -152,7 +124,6 @@ export function YoubouSheet({
         <label className="field">
           中身
           <textarea
-            ref={textRef}
             rows={5}
             maxLength={YOUBOU_MAX}
             value={text}

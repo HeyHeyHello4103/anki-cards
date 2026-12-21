@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteField, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { readDoc, type Card, type MDoc, type Req } from './logic';
 
@@ -32,24 +32,4 @@ export function putCard(uid: string, id: string, c: Card) {
 
 export function putReq(uid: string, id: string, r: Partial<Req>) {
   return patch(uid, { reqs: { [id]: r } });
-}
-
-/** 「変」：直した下書きを頼む。card_req に入れてから、本人の記録にも依頼として入れる */
-export async function requestFix(uid: string, cardId: string, c: Card, why: string): Promise<string> {
-  const r = await addDoc(collection(db, REQ_COL), {
-    kind: 'bad',
-    qid: c.src.qid.slice(0, 40),
-    g: c.src.g,
-    ref: c.src.ref.slice(0, 120),
-    note: why.slice(0, 300),
-    q: c.q.slice(0, 400),
-    a: c.a.slice(0, 400),
-    at: serverTimestamp(),
-  });
-  const now = Date.now();
-  await patch(uid, {
-    reqs: { [r.id]: { kind: 'bad', qid: c.src.qid, g: c.src.g, ref: c.src.ref, t: c.src.t, at: now, st: 'wait', card: cardId, why } },
-    cards: { [cardId]: { bad: { why, at: now, req: r.id } } },
-  });
-  return r.id;
 }

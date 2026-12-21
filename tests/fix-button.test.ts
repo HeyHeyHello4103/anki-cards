@@ -16,7 +16,8 @@ describe('F（定着済みにする）を全カードのページに', () => {
     expect(s).toContain('if (k === "f") { fixCard(); return; }');
     expect(s).toContain('if (msCard) { if (!msCard.done) submitSenses(true); return; }');
     expect(s).toMatch(/function submitSenses\(fix\)\{/);
-    expect(s).toContain('(fix === true && !x) ? fixRec(c, ms.recs[i], now)');
+    // F で定着済みにするのは✓の意味だけ（×・△はそれぞれの間隔）
+    expect(s).toContain('(fix === true && !x && m !== "h") ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : (m === "h" ? 1 : 2), now)');
   });
 
   const fixFns = (p: string, env: Record<string, unknown>) => {
@@ -59,24 +60,29 @@ describe('F（定着済みにする）を全カードのページに', () => {
 });
 
 describe('答えが2つ以上のカード', () => {
-  it.each(PAGES)('%s：タップは評価前→✓→×の順', (p) => {
-    const src = /function toggleSense\(i\)\{[\s\S]*?\n\}/.exec(read(p))![0];
-    const ms = { done: false, open: [true, true], x: new Set<number>(), ok: new Set<number>() };
-    const toggle = new Function('msCard', 'paintSense', 'setCur', src + '\nreturn toggleSense;')(ms, () => {}, () => {}) as (i: number) => void;
+  it.each(PAGES)('%s：タップは評価前→✓→×→△→✓の順（△は2026-12-21 から）', (p) => {
+    const page = read(p);
+    const src = /function toggleSense\(i\)\{[\s\S]*?\n\}/.exec(page)![0];
+    const helpers = /const markOf = [^\n]*\nfunction setMark\([^\n]*\n/.exec(page)![0];
+    const ms = { done: false, open: [true, true], x: new Set<number>(), h: new Set<number>(), ok: new Set<number>() };
+    const toggle = new Function('msCard', 'paintSense', 'setCur', helpers + src + '\nreturn toggleSense;')(ms, () => {}, () => {}) as (i: number) => void;
+    const mark = () => (ms.ok.has(0) ? 'ok' : '') + (ms.x.has(0) ? 'x' : '') + (ms.h.has(0) ? 'h' : '');
     toggle(0);
-    expect(ms.ok.has(0)).toBe(true);
-    expect(ms.x.has(0)).toBe(false);
+    expect(mark()).toBe('ok');
     toggle(0);
-    expect(ms.x.has(0)).toBe(true);
-    expect(ms.ok.has(0)).toBe(false);
+    expect(mark()).toBe('x');
     toggle(0);
-    expect(ms.ok.has(0)).toBe(true);
+    expect(mark()).toBe('h');
+    toggle(0);
+    expect(mark()).toBe('ok');
+    expect(ms.ok.has(1) || ms.x.has(1) || ms.h.has(1)).toBe(false);
   });
 
   it.each(PAGES)('%s：意味（答え）ごとに次の復習を出し、○×を変えると書きかえる', (p) => {
     const s = read(p);
     expect(s).toContain('<span class="sd nx">\' + ms.nx[i][0] + \'</span>');
-    expect(s).toContain('nx.textContent = msCard.nx[i][st === "x" ? 1 : 0]');
-    expect(s).toMatch(/const nx = recs\.map\(\(r, i\) => open\[i\] \? \[fmtIv\(gradeRec\([^)]*2, now\)\.iv\), fmtIv\(gradeRec\([^)]*0, now\)\.iv\)\] : null\);/);
+    expect(s).toContain('nx.textContent = msCard.nx[i][st === "x" ? 1 : (st === "h" ? 2 : 0)]');
+    // ✓・×・△（△は答えが1つのカードの「あやしい」＝評価1 と同じ間隔）
+    expect(s).toMatch(/const nx = recs\.map\(\(r, i\) => open\[i\] \? \[fmtIv\(gradeRec\([^)]*2, now\)\.iv\), fmtIv\(gradeRec\([^)]*0, now\)\.iv\), fmtIv\(gradeRec\([^)]*1, now\)\.iv\)\] : null\);/);
   });
 });
