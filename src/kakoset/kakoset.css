@@ -116,12 +116,120 @@
   color: inherit;
   text-decoration: none;
 }
+.ks-set-a {
+  gap: 14px;
+}
 .ks-set b {
   font-size: 17px;
 }
 .ks-set-meta {
   font-size: 13px;
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* 上の段：科目の丸｜名前と解いた数｜平均 */
+.ks-set-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ks-set-tt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* 科目の丸：まわりの青い輪が解いた割合 */
+.ks-ring {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+.ks-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ks-ring circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+.ks-ring .tr {
+  stroke: var(--border);
+}
+.ks-ring .pr {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.ks-ring > span {
+  position: relative;
+  line-height: 1;
+}
+/* 平均：表のマスと同じ色の札 */
+.ks-set-avg {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.ks-set-avg small {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1;
+}
+.ks-set-avg .ks-sc {
+  min-width: 64px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+/* 小さな表（表を横に倒したもの。列が年度・行が大問） */
+.ks-heat {
+  --hm-h: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ks-hm {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.ks-hm i {
+  border-radius: 2px;
+}
+/* まだ：線だけの灰色（いちばん薄い緑〔5割台〕と見分けるため塗らない） */
+.ks-hm i.no {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* 年度が多い（大学をまぜたセットなど）ときは、すき間を細くする */
+.ks-hm.dense {
+  column-gap: 1px;
+}
+.ks-hm-y {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 /* セットの削除（セットの画面のいちばん下だけ。線で区切って、ほかの操作から離す） */
@@ -975,52 +1083,66 @@ a.ks-rg-h:hover .ks-name {
 }
 /* 得点の色：5 割以上は緑の濃淡（10 割｜9 割台｜8 割台｜7 割台｜6 割台｜5 割台）。5 割未満は「要復習」のピンク 1 色 */
 .kg-cell.g5,
-.kg-legend i.g5 {
+.kg-legend i.g5,
+.ks-sc.g5 {
   background: #407c6f;
 }
-.kg-cell.g5 {
+.kg-cell.g5,
+.ks-sc.g5 {
   color: #ffffff;
 }
 .kg-cell.g4,
-.kg-legend i.g4 {
+.kg-legend i.g4,
+.ks-sc.g4 {
   background: #7ca59c;
 }
-.kg-cell.g4 {
+.kg-cell.g4,
+.ks-sc.g4 {
   color: #1f2a3a;
 }
 .kg-cell.g3,
-.kg-legend i.g3 {
+.kg-legend i.g3,
+.ks-sc.g3 {
   background: #9dbcb5;
 }
-.kg-cell.g3 {
+.kg-cell.g3,
+.ks-sc.g3 {
   color: #1f2a3a;
 }
 .kg-cell.g2,
-.kg-legend i.g2 {
+.kg-legend i.g2,
+.ks-sc.g2 {
   background: #bbd1cc;
 }
-.kg-cell.g2 {
+.kg-cell.g2,
+.ks-sc.g2 {
   color: #2b6e5f;
 }
 .kg-cell.g1,
-.kg-legend i.g1 {
+.kg-legend i.g1,
+.ks-sc.g1 {
   background: #d5e2df;
 }
-.kg-cell.g1 {
+.kg-cell.g1,
+.ks-sc.g1 {
   color: #2b6e5f;
 }
 .kg-cell.g0,
-.kg-legend i.g0 {
+.kg-legend i.g0,
+.ks-sc.g0 {
   background: #eaf0ef;
 }
-.kg-cell.g0 {
+.kg-cell.g0,
+.ks-sc.g0 {
   color: #2b6e5f;
 }
 .kg-cell.pk,
-.kg-legend i.pk {
+.kg-legend i.pk,
+.ks-sc.pk {
   background: #fbdde9;
 }
-.kg-cell.pk {
+.kg-cell.pk,
+.ks-sc.pk {
   color: #b0215e;
 }
 .kg-cell[class*=' g'] .s,
@@ -1030,11 +1152,13 @@ a.ks-rg-h:hover .ks-name {
 /* 自分で付けた「要復習」の印（黄色）。点数の色より優先する */
 .kg-cell.yel,
 .kg-dash.yel,
-.kg-legend i.yel {
+.kg-legend i.yel,
+.ks-sc.yel {
   background: #ffe58a !important;
 }
 .kg-cell.yel,
-.kg-dash.yel {
+.kg-dash.yel,
+.ks-sc.yel {
   color: #5c4300 !important;
 }
 .kg-cell.yel .n,
@@ -1045,60 +1169,76 @@ a.ks-rg-h:hover .ks-name {
    :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
 :where(:root[data-theme='dark']) .kg-cell.yel,
 :where(:root[data-theme='dark']) .kg-dash.yel,
-:where(:root[data-theme='dark']) .kg-legend i.yel {
+:where(:root[data-theme='dark']) .kg-legend i.yel,
+:where(:root[data-theme='dark']) .ks-sc.yel {
   background: #6b5714 !important;
 }
 :where(:root[data-theme='dark']) .kg-cell.yel,
-:where(:root[data-theme='dark']) .kg-dash.yel {
+:where(:root[data-theme='dark']) .kg-dash.yel,
+:where(:root[data-theme='dark']) .ks-sc.yel {
   color: #ffe58a !important;
 }
 :where(:root[data-theme='dark']) .kg-cell.g5,
-:where(:root[data-theme='dark']) .kg-legend i.g5 {
+:where(:root[data-theme='dark']) .kg-legend i.g5,
+:where(:root[data-theme='dark']) .ks-sc.g5 {
   background: #5fab9a;
 }
-:where(:root[data-theme='dark']) .kg-cell.g5 {
+:where(:root[data-theme='dark']) .kg-cell.g5,
+:where(:root[data-theme='dark']) .ks-sc.g5 {
   color: #181e26;
 }
 :where(:root[data-theme='dark']) .kg-cell.g4,
-:where(:root[data-theme='dark']) .kg-legend i.g4 {
+:where(:root[data-theme='dark']) .kg-legend i.g4,
+:where(:root[data-theme='dark']) .ks-sc.g4 {
   background: #4c857a;
 }
-:where(:root[data-theme='dark']) .kg-cell.g4 {
+:where(:root[data-theme='dark']) .kg-cell.g4,
+:where(:root[data-theme='dark']) .ks-sc.g4 {
   color: #181e26;
 }
 :where(:root[data-theme='dark']) .kg-cell.g3,
-:where(:root[data-theme='dark']) .kg-legend i.g3 {
+:where(:root[data-theme='dark']) .kg-legend i.g3,
+:where(:root[data-theme='dark']) .ks-sc.g3 {
   background: #3f6a65;
 }
-:where(:root[data-theme='dark']) .kg-cell.g3 {
+:where(:root[data-theme='dark']) .kg-cell.g3,
+:where(:root[data-theme='dark']) .ks-sc.g3 {
   color: #e3e8ee;
 }
 :where(:root[data-theme='dark']) .kg-cell.g2,
-:where(:root[data-theme='dark']) .kg-legend i.g2 {
+:where(:root[data-theme='dark']) .kg-legend i.g2,
+:where(:root[data-theme='dark']) .ks-sc.g2 {
   background: #335352;
 }
-:where(:root[data-theme='dark']) .kg-cell.g2 {
+:where(:root[data-theme='dark']) .kg-cell.g2,
+:where(:root[data-theme='dark']) .ks-sc.g2 {
   color: #6cc4ae;
 }
 :where(:root[data-theme='dark']) .kg-cell.g1,
-:where(:root[data-theme='dark']) .kg-legend i.g1 {
+:where(:root[data-theme='dark']) .kg-legend i.g1,
+:where(:root[data-theme='dark']) .ks-sc.g1 {
   background: #293f41;
 }
-:where(:root[data-theme='dark']) .kg-cell.g1 {
+:where(:root[data-theme='dark']) .kg-cell.g1,
+:where(:root[data-theme='dark']) .ks-sc.g1 {
   color: #6cc4ae;
 }
 :where(:root[data-theme='dark']) .kg-cell.g0,
-:where(:root[data-theme='dark']) .kg-legend i.g0 {
+:where(:root[data-theme='dark']) .kg-legend i.g0,
+:where(:root[data-theme='dark']) .ks-sc.g0 {
   background: #202f34;
 }
-:where(:root[data-theme='dark']) .kg-cell.g0 {
+:where(:root[data-theme='dark']) .kg-cell.g0,
+:where(:root[data-theme='dark']) .ks-sc.g0 {
   color: #6cc4ae;
 }
 :where(:root[data-theme='dark']) .kg-cell.pk,
-:where(:root[data-theme='dark']) .kg-legend i.pk {
+:where(:root[data-theme='dark']) .kg-legend i.pk,
+:where(:root[data-theme='dark']) .ks-sc.pk {
   background: #4e2438;
 }
-:where(:root[data-theme='dark']) .kg-cell.pk {
+:where(:root[data-theme='dark']) .kg-cell.pk,
+:where(:root[data-theme='dark']) .ks-sc.pk {
   color: #ff8fbd;
 }
 .kg-grid .tot .tn {

@@ -35,7 +35,6 @@ import {
   ruiGroups,
   unsavedRuiFrom,
   summary,
-  tableIds,
   today,
   univList,
   questionsFor,
@@ -45,6 +44,7 @@ import {
   yearBounds,
   type Attempt,
   type Cond,
+  type GridRow,
   type Item,
   type KSet,
   type Mark,
@@ -184,10 +184,22 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
             return (
               <div key={s.id} className="ks-set">
                 <a className="ks-set-a" href={`#/sets/${encodeURIComponent(s.id)}`}>
-                  <b>{s.name}</b>
-                  <span className="ks-set-meta">
-                    {tableIds(s, loaded.byId).length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
+                  <span className="ks-set-top">
+                    <SetRing label={subjectMark(s, loaded.byId)} r={sm.total ? sm.solved / sm.total : 0} />
+                    <span className="ks-set-tt">
+                      <b>{s.name}</b>
+                      <span className="ks-set-meta">
+                        {sm.solved} / {sm.total}題
+                      </span>
+                    </span>
+                    {sm.ratio != null && (
+                      <span className="ks-set-avg">
+                        <small>平均</small>
+                        <span className={'ks-sc ' + shade(sm.ratio)}>{Math.round(sm.ratio * 100)}%</span>
+                      </span>
+                    )}
                   </span>
+                  <SetHeat set={s} byId={loaded.byId} />
                   {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
                 </a>
               </div>
@@ -196,6 +208,56 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** 一覧の丸の中の1文字：科目の頭の字（物理 → 物・化学 → 化・数学 → 数・英語 → 英） */
+function subjectMark(set: KSet, byId: Map<string, Item>): string {
+  const s = set.cond.s || set.ids.map((id) => byId.get(id)?.s).find((x) => !!x) || '';
+  return s ? s[0] : '過';
+}
+
+/** 一覧の科目の丸：まわりの青い輪が解いた割合（表の大問のうち解いた数） */
+function SetRing({ label, r }: { label: string; r: number }) {
+  const C = 2 * Math.PI * 20;
+  return (
+    <span className="ks-ring" aria-hidden="true">
+      <svg viewBox="0 0 46 46">
+        <circle className="tr" cx="23" cy="23" r="20" />
+        {r > 0 && <circle className="pr" cx="23" cy="23" r="20" strokeDasharray={`${(C * Math.min(1, r)).toFixed(2)} ${C.toFixed(2)}`} />}
+      </svg>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * 一覧の小さな表：セットの演習記録の表を横に倒したもの（列が年度で左がいちばん新しい・行が大問）。
+ * マスの色は表と同じ（緑の濃淡・ピンク・「もう一度解く」の黄）、まだは灰色。数字は出さない
+ */
+function SetHeat({ set, byId }: { set: KSet; byId: Map<string, Item> }) {
+  const grid = gridOf(set, byId);
+  if (!grid.rows.length || !grid.cols.length) return null;
+  // 両端の年度（大学をまぜたセットは「東大 2026」…「京大 1990」）
+  const multi = new Set(grid.rows.map((r) => r.u)).size > 1;
+  const end = (r: GridRow) => (multi ? r.key : String(r.y));
+  return (
+    <span className="ks-heat" aria-hidden="true">
+      <span className={'ks-hm' + (grid.rows.length > 40 ? ' dense' : '')} style={{ gridTemplateRows: `repeat(${grid.cols.length}, var(--hm-h))` }}>
+        {grid.rows.flatMap((r) =>
+          r.cells.map((it, j) => {
+            if (!it) return <i key={r.key + j} className="gap" />;
+            const l = latest(set, it.id);
+            const cls = set.redo.includes(it.id) ? 'yel' : l ? shade(l.p / set.full) : 'no';
+            return <i key={r.key + j} className={'ks-sc ' + cls} />;
+          }),
+        )}
+      </span>
+      <span className="ks-hm-y">
+        <span>{end(grid.rows[0])}</span>
+        <span>{end(grid.rows[grid.rows.length - 1])}</span>
+      </span>
+    </span>
   );
 }
 
