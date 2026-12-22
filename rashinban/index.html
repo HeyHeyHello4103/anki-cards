@@ -175,7 +175,7 @@ header.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em;line-
 .sec.brief{border-left:4px solid var(--lamp)}
 
 .secs{display:grid;gap:12px}
-.sec{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 20px 18px;scroll-margin-top:12px}
+.sec{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 20px 18px;scroll-margin-top:12px}
 .sec-h{margin:0 0 8px;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.2em;color:var(--muted)}
 .sec-b{font-family:var(--font-paper);font-size:17px;line-height:1.9;overflow-wrap:anywhere}
 .sec-b p{margin:0}
@@ -189,6 +189,8 @@ header.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em;line-
 .sec.note .sec-b{font-family:var(--font-ui);font-size:16px;line-height:1.8}
 .fig{display:block;margin:14px auto 0;background:#FFFFFF;border:1px solid var(--line);border-radius:7px;width:min(100%,480px);height:auto}
 mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
+mjx-container.long{display:inline-block;overflow-x:auto;overflow-y:hidden;max-width:100%}
+mjx-container.long>svg{display:block}
 .loading{color:var(--muted);font-size:15px;margin:0}
 
 footer{color:var(--muted);font-size:13px;padding:28px 0 40px;line-height:1.7}
@@ -423,10 +425,19 @@ footer p{margin:0}
   function lsGet() { try { return localStorage.getItem(LS_KEY); } catch (e) { return null; } }
   function lsSet(v) { try { localStorage.setItem(LS_KEY, v); } catch (e) {} }
 
+  // 長い数式（構造式・反応式）は、画面の幅を広げずにその場で横にスクロールできるようにする。
+  // 位置がずれないよう、SVG の上下の位置（vertical-align）を外側の要素に移す
+  function fitMath(node) {
+    node.querySelectorAll('mjx-container:not([display="true"]) > svg').forEach(function (g) {
+      if (!(parseFloat(g.getAttribute('width')) > 28)) return;
+      g.parentNode.classList.add('long');
+      g.parentNode.style.verticalAlign = g.style.verticalAlign;
+    });
+  }
   function typeset(node) {
     if (!node || !window.__mjReady || !window.MathJax || !MathJax.startup) return;
     MathJax.startup.promise = MathJax.startup.promise.then(function () {
-      if (node.isConnected) return MathJax.typesetPromise([node]);
+      if (node.isConnected) return MathJax.typesetPromise([node]).then(function () { fitMath(node); });
     }).catch(function () {});
   }
   document.addEventListener('mj-ready', function () { typeset(el.app); });
