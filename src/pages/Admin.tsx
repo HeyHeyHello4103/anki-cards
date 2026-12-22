@@ -1,32 +1,27 @@
-import { collection, collectionGroup, deleteDoc, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { decodeText, downloadCsv, parseDelimited } from '../lib/csv';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
-import { addDays, dayKey } from '../lib/dates';
+import { dayKey } from '../lib/dates';
 import { db } from '../lib/firebase';
-import {
-  exportRows,
-  planImport,
-  readRows,
-  TEMPLATE_ROWS,
-  validateRows,
-  type Field,
-  type ImportRow,
-  type Issue,
-} from '../lib/importer';
-import { commitPlan } from '../lib/commit';
-import { useData } from '../lib/store';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
-import { AdminEdit } from './AdminEdit';
 import { OldCardsPanel } from './AdminOld';
 import { UserDetail } from './AdminUser';
 import { newInviteCode } from '../lib/invite';
 import { startSpectate } from '../lib/spectate';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
-export function Admin({ tab }: { tab: string }) {
-  const d = useData();
-  if (!d.isAdmin) return <div className="notice error">管理者だけが使える画面です。</div>;
+/** 旧暗記カードの取り込み・編集（カードのデータと KaTeX を読む重い部分）は、開いたときに読み込む */
+const OldCardsEditor = lazy(() => import('./AdminOldEdit'));
+
+/** 管理を開いている人（App.tsx の Ready から。見るだけモードでは member が利用者になる） */
+export type AdminMe = { uid: string; email: string; name: string; member: MemberDoc };
+
+/**
+ * 管理の画面（src/pages/AdminApp.tsx から）。暗記カード本体のデータ（src/lib/store.tsx の DataProvider）は読まない（2026-12-22）。
+ * 前は DataProvider の中にあり、旧暗記カードを全部読み終わるまでどのタブも出なかった
+ */
+export function Admin({ tab, me }: { tab: string; me: AdminMe }) {
+  if (me.member.role !== 'admin') return <div className="notice error">管理者だけが使える画面です。</div>;
   // 旧暗記カード本体（メニューから外したもの）の取り込み・編集・片付けは「旧暗記カード」にまとめる（2026-12-12）。
   // 前の #/admin（カード）・#/admin/edit は利用者・旧暗記カードに読み替える
   const cur = tab === 'progress' ? 'progress' : tab === 'old' || tab === 'edit' ? 'old' : 'members';
@@ -44,278 +39,38 @@ export function Admin({ tab }: { tab: string }) {
           </a>
         ))}
       </nav>
-      {cur === 'members' ? <Members /> : cur === 'progress' ? (
+      {cur === 'members' ? <Members me={me} /> : cur === 'progress' ? (
         <>
           <ClaudeUsage />
-          <Progress />
+          <Progress me={me} />
         </>
       ) : (
-        <OldCards />
+        <OldCardsPanel uid={me.uid} editor={<OldEditor me={me} />} />
       )}
     </div>
   );
 }
 
-/** 旧暗記カード：片付け（バックアップ・消す・戻す）と、カードが残っているあいだは前の取り込み・編集 */
-function OldCards() {
-  const d = useData();
-  const has = (d.catalog?.total ?? 0) > 0 || d.cards.length > 0;
+/** 旧暗記カードの取り込み・編集（旧カードが残っているときだけ出る）。開いたときにはじめてカードのデータを読み、そのあとは閉じても残す */
+function OldEditor({ me }: { me: AdminMe }) {
+  const [opened, setOpened] = useState(false);
   return (
-    <div className="stack">
-      <OldCardsPanel />
-      {has && (
-        <details className="panel">
-          <summary>
-            <b>旧暗記カードの取り込み・編集</b>
-          </summary>
-          <div className="stack" style={{ marginTop: 12 }}>
-            <Cards />
-            <AdminEdit />
-          </div>
-        </details>
+    <details className="panel" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
+      <summary>
+        <b>旧暗記カードの取り込み・編集</b>
+      </summary>
+      {opened && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          <Suspense fallback={<p className="muted">読み込み中…</p>}>
+            <OldCardsEditor {...me} />
+          </Suspense>
+        </div>
       )}
-    </div>
+    </details>
   );
 }
 
-const FIELD_LABEL: Record<Field, string> = {
-  id: 'ID',
-  subject: '科目',
-  unit: 'セット',
-  section: '区分',
-  front: '表',
-  back: '裏',
-  note: '解説',
-  tags: 'タグ',
-};
-
-function Cards() {
-  const d = useData();
-  const [fileName, setFileName] = useState('');
-  const [table, setTable] = useState<string[][] | null>(null);
-  const [defaults, setDefaults] = useState({ subject: '', unit: '' });
-  const [deleteMissing, setDeleteMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-
-  const existing = useMemo(() => {
-    const m = new Map<string, { card: (typeof d.cards)[number]; subjectName: string }>();
-    for (const c of d.cards) m.set(c.id, { card: c, subjectName: d.subjectName(c.s) });
-    return m;
-  }, [d]);
-
-  const parsed = useMemo(() => (table ? readRows(table, defaults) : null), [table, defaults]);
-  const issues: Issue[] = useMemo(
-    () => (parsed && parsed.missingColumns.length === 0 ? validateRows(parsed.rows, existing) : []),
-    [parsed, existing],
-  );
-  const errors = issues.filter((i) => i.level === 'error');
-  const warns = issues.filter((i) => i.level === 'warn');
-  const plan = useMemo(
-    () =>
-      parsed && parsed.missingColumns.length === 0 && errors.length === 0
-        ? planImport(parsed.rows, d.catalog, d.chunks, { deleteMissing })
-        : null,
-    [parsed, errors.length, d.catalog, d.chunks, deleteMissing],
-  );
-
-  const onFile = async (file: File | undefined) => {
-    setResult(null);
-    if (!file) return;
-    setFileName(file.name);
-    setTable(parseDelimited(decodeText(await file.arrayBuffer())));
-  };
-
-  const doImport = async () => {
-    if (!plan) return;
-    if (plan.deleted > 0 && !confirm(`${plan.deleted}枚のカードを削除します。よろしいですか？`)) return;
-    setBusy(true);
-    try {
-      await commitPlan(plan);
-      setResult({
-        kind: 'ok',
-        text: `取り込みました（追加 ${plan.added}枚・更新 ${plan.updated}枚・変更なし ${plan.unchanged}枚${plan.deleted ? `・削除 ${plan.deleted}枚` : ''}）`,
-      });
-      setTable(null);
-      setFileName('');
-    } catch (e) {
-      setResult({ kind: 'error', text: `取り込みに失敗しました：${(e as Error).message}` });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const needDefaults = parsed && (parsed.columns.subject === undefined || parsed.columns.unit === undefined);
-
-  return (
-    <div className="stack">
-      <section className="panel">
-        <h2>登録済みのカード</h2>
-        {d.catalog && d.catalog.subjects.length > 0 ? (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>科目</th>
-                  <th className="num">セット数</th>
-                  <th className="num">カード数</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.catalog.subjects.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.name}</td>
-                    <td className="num">{s.units.length}</td>
-                    <td className="num">{s.count}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td>
-                    <b>合計</b>
-                  </td>
-                  <td />
-                  <td className="num">
-                    <b>{d.catalog.total}</b>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted" style={{ margin: 0 }}>
-            まだありません。下からCSVファイルを取り込んでください。
-          </p>
-        )}
-        <div className="row" style={{ marginTop: 12 }}>
-          <button
-            className="btn small"
-            disabled={d.cards.length === 0}
-            onClick={() => downloadCsv(`cards-${dayKey(Date.now())}.csv`, exportRows(d.catalog, d.cards))}
-          >
-            登録済みカードをCSVで書き出す
-          </button>
-          <button className="btn small" onClick={() => downloadCsv('cards-template.csv', TEMPLATE_ROWS)}>
-            記入用のひな形をダウンロード
-          </button>
-        </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>
-          カードを直すときは、書き出したCSVを編集して取り込み直してください。ID列が同じカードは上書きされ、学習記録も引き継がれます。
-        </p>
-      </section>
-
-      <section className="panel stack">
-        <h2 style={{ margin: 0 }}>CSVを取り込む</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          1行目に見出し（ID・科目・セット・区分・表・裏・解説・タグ）を入れてください。表と裏は必須です。区分を入れると、セットを開いたときにその区分で絞り込めます。数式は <code>$x^2$</code>、化学式は{' '}
-          <code>{'\\ce{H2O}'}</code> のように書けます。Excelで保存したCSV（Shift_JIS・UTF-8のどちらも可）やタブ区切りのファイルも読めます。
-        </p>
-        <div>
-          <label className="btn file-pick">
-            CSVファイルを選ぶ
-            <input
-              type="file"
-              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
-              onChange={(e) => {
-                void onFile(e.target.files?.[0]);
-                // 同じファイルを直して選び直したときも読み込めるようにする
-                e.target.value = '';
-              }}
-            />
-          </label>
-        </div>
-
-        {parsed && (
-          <>
-            <div className="small">
-              <b>{fileName}</b>：{parsed.rows.length}行を読み込みました。
-              認識した列：
-              {(Object.keys(parsed.columns) as Field[]).map((f) => FIELD_LABEL[f]).join('・') || 'なし'}
-            </div>
-            {needDefaults && (
-              <div className="row">
-                {parsed.columns.subject === undefined && (
-                  <label className="field" style={{ flex: 1, minWidth: 140 }}>
-                    科目名（科目の列がないため）
-                    <input type="text" value={defaults.subject} onChange={(e) => setDefaults({ ...defaults, subject: e.target.value })} />
-                  </label>
-                )}
-                {parsed.columns.unit === undefined && (
-                  <label className="field" style={{ flex: 1, minWidth: 140 }}>
-                    セット名（セットの列がないため。空欄なら「全般」）
-                    <input type="text" value={defaults.unit} onChange={(e) => setDefaults({ ...defaults, unit: e.target.value })} />
-                  </label>
-                )}
-              </div>
-            )}
-            {parsed.missingColumns.length > 0 && (
-              <div className="notice error">
-                {parsed.missingColumns.map((f) => FIELD_LABEL[f]).join('・')}
-                {parsed.missingColumns.includes('subject') && parsed.missingColumns.length === 1
-                  ? 'の名前を入力してください。'
-                  : 'の列が見つかりません。1行目の見出しを確認してください。'}
-              </div>
-            )}
-            {parsed.missingColumns.length === 0 && (
-              <>
-                <IssueList issues={issues} rows={parsed.rows} />
-                {errors.length === 0 && plan && (
-                  <div className="notice info">
-                    取り込むと：追加 <b>{plan.added}</b>枚・更新 <b>{plan.updated}</b>枚・変更なし {plan.unchanged}枚
-                    {deleteMissing && (
-                      <>
-                        ・削除 <b>{plan.deleted}</b>枚
-                      </>
-                    )}
-                    {warns.length > 0 && '（要確認の項目はそのまま取り込めますが、内容を確認してください）'}
-                  </div>
-                )}
-                <label className="check">
-                  <input type="checkbox" checked={deleteMissing} onChange={(e) => setDeleteMissing(e.target.checked)} />
-                  <span>このファイルにない登録済みカードを削除する（書き出したCSVを編集して取り込み直すとき用）</span>
-                </label>
-                <div>
-                  <button className="btn primary" disabled={busy || !plan || errors.length > 0} onClick={doImport}>
-                    {busy ? '取り込み中…' : '取り込む'}
-                  </button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-        {result && <div className={`notice ${result.kind}`}>{result.text}</div>}
-      </section>
-    </div>
-  );
-}
-
-function IssueList({ issues, rows }: { issues: Issue[]; rows: ImportRow[] }) {
-  if (rows.length === 0) return <div className="notice error">データの行がありません。</div>;
-  if (issues.length === 0) return <div className="notice ok">点検の結果、問題は見つかりませんでした。</div>;
-  const errors = issues.filter((i) => i.level === 'error').length;
-  const kinds = new Map<string, number>();
-  for (const i of issues) kinds.set(i.kind, (kinds.get(i.kind) ?? 0) + 1);
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      <div className={`notice ${errors ? 'error' : 'warn'}`}>
-        {errors > 0 ? `修正が必要な項目が${errors}件あります。直してから取り込んでください。` : '確認したほうがよい項目があります。'}
-        （{[...kinds].map(([k, n]) => `${k} ${n}件`).join('・')}）
-      </div>
-      <ul className="issue-list">
-        {issues.slice(0, 300).map((i, idx) => (
-          <li key={idx}>
-            <span className={`tag ${i.level}`}>{i.level === 'error' ? '要修正' : '要確認'}</span>
-            {i.lines.length > 0 && <span className="muted">{i.lines.slice(0, 8).join('・')}行目：</span>}
-            {i.message}
-          </li>
-        ))}
-        {issues.length > 300 && <li className="muted">ほか{issues.length - 300}件</li>}
-      </ul>
-    </div>
-  );
-}
-
-function Members() {
-  const d = useData();
+function Members({ me }: { me: AdminMe }) {
   const [members, setMembers] = useState<Record<string, MemberDoc> | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -413,7 +168,7 @@ function Members() {
                   <td style={{ wordBreak: 'break-all' }}>{key}</td>
                   <td>{m.role === 'admin' ? '管理者' : '利用者'}</td>
                   <td className="num">
-                    {key === d.email ? (
+                    {key === me.email ? (
                       <span className="small muted">あなた</span>
                     ) : (
                       <button className="btn small danger" onClick={() => remove(key)}>
@@ -542,106 +297,98 @@ function ClaudeUsage() {
 }
 
 /** 利用者ごとの今の使い方（2026-12-12 に作り直し。前は旧暗記カードの回答だけを数えていた）。
- *  どれも users/{uid}/** の読み取り（管理者は読める）：home/seen（ホームを開いた時刻）・today/{学習日}（今日やること）・
- *  kakomon_home/sum（共通テスト過去問演習の最後の記録）・home/offer（毎朝の案を受け取るか）。
- *  共通テスト過去問演習だけを使い users/{uid} の文書がない人もいるので、kakomon_home はコレクショングループでも読む
- *  （firestore.rules の /{path=**}/kakomon_home。管理者だけ）。名前がわからない人は「名前のわからない利用者」と出す */
-type ProgressRow = Activity & {
-  uid: string;
-  email: string;
-  label: string;
-  todayItems: number;
-  /** 毎朝の Claude が今日の分として届けた案の数（users/{uid}/inbox/{合言葉}。本人が「決める」まではリストに入らないので別に数える） */
-  offerItems: number;
-  listDays: number;
-  offer: boolean | null;
-};
+ *  一覧に出すのは「ホームを開いた時刻」（users/{uid}/home/seen）と「共通テスト過去問演習の最後の時刻」（kakomon_home/sum）だけ。
+ *  共通テスト過去問演習の時刻は、kakomon_home をコレクショングループでまとめて1回で読む（firestore.rules の /{path=**}/kakomon_home。管理者だけ）。
+ *  これで users/{uid} の文書がない（共通テスト過去問演習だけを使った）人も出る。名前がわからない人は「名前のわからない利用者」と出す。
+ *  ホームを開いた時刻は1人1回ずつ読み、読めた人から出す（2026-12-22。前は1人4〜5回読み、全員そろうまで何も出さなかった）。
+ *  今日やることの数・毎朝の案などの細かい数は、名前を押したときに読む（src/pages/AdminUser.tsx） */
+type Base = { uid: string; email: string; label: string; kyotsuAt: number };
+type ProgressRow = Base & Activity & { homeReady: boolean };
 
-async function readProgress(uid: string, today: string): Promise<Omit<ProgressRow, 'uid' | 'email' | 'label'>> {
-  const from = addDays(today, -6);
-  const [seen, offer, ky, days] = await Promise.all([
-    getDoc(doc(db, 'users', uid, 'home', 'seen')).catch(() => null),
-    getDoc(doc(db, 'users', uid, 'home', 'offer')).catch(() => null),
-    getDoc(doc(db, 'users', uid, 'kakomon_home', 'sum')).catch(() => null),
-    getDocs(query(collection(db, 'users', uid, 'today'), where(documentId(), '>=', from), where(documentId(), '<=', today))).catch(() => null),
-  ]);
-  const at = seen?.data()?.at;
-  const kat = ky?.data()?.at;
-  const code = offer?.exists() ? offer.data().code : undefined;
-  let offerItems = 0;
-  if (typeof code === 'string' && code) {
-    const box = await getDoc(doc(db, 'users', uid, 'inbox', code)).catch(() => null);
-    const b = box?.exists() ? box.data() : null;
-    if (b && b.day === today && Array.isArray(b.items)) offerItems = b.items.length;
-  }
-  let todayItems = 0;
-  let listDays = 0;
-  days?.forEach((x) => {
-    const items = x.data().items;
-    const n = Array.isArray(items) ? items.length : 0;
-    if (n > 0) listDays++;
-    if (x.id === today) todayItems = n;
-  });
-  return {
-    homeAt: typeof at === 'number' ? at : 0,
-    kyotsuAt: typeof kat === 'number' ? kat : 0,
-    todayItems,
-    offerItems,
-    listDays,
-    offer: offer?.exists() ? offer.data().auto !== false : null,
-  };
-}
-
-/** 共通テスト過去問演習の記録がある人の uid（users/{uid} の文書がない人も含む）。ルールが古くて読めなければ空 */
-async function kyotsuUids(): Promise<string[]> {
+/** 共通テスト過去問演習の記録がある人（users/{uid} の文書がない人も含む）と、その最後の時刻。ルールが古くて読めなければ空 */
+async function kyotsuTimes(): Promise<Map<string, number>> {
   try {
     const q = await getDocs(collectionGroup(db, 'kakomon_home'));
-    const out = new Set<string>();
+    const out = new Map<string, number>();
     q.forEach((x) => {
       const user = x.ref.parent.parent;
-      if (x.id === 'sum' && user && user.parent.id === 'users') out.add(user.id);
+      if (x.id !== 'sum' || !user || user.parent.id !== 'users') return;
+      const at = x.data().at;
+      out.set(user.id, typeof at === 'number' ? at : 0);
     });
-    return [...out];
+    return out;
   } catch {
-    return [];
+    return new Map();
   }
 }
 
-function Progress() {
-  const d = useData();
-  const [rows, setRows] = useState<ProgressRow[] | null>(null);
+/** その日はじめて勉強ホームを開いた時刻（users/{uid}/home/seen の at）。読めなければ 0 */
+async function readHomeAt(uid: string): Promise<number> {
+  const s = await getDoc(doc(db, 'users', uid, 'home', 'seen')).catch(() => null);
+  const at = s?.data()?.at;
+  return typeof at === 'number' ? at : 0;
+}
+
+function Progress({ me }: { me: AdminMe }) {
+  const [base, setBase] = useState<Base[] | null>(null);
+  /** 読めた人のホームを開いた時刻（更新しても、読み直すまでは前の値を出す） */
+  const [homeAt, setHomeAt] = useState<Record<string, number>>({});
+  /** いまの読み込みで、まだホームを開いた時刻が届いていない人数 */
+  const [pending, setPending] = useState(0);
   const [members, setMembers] = useState<Record<string, MemberDoc>>({});
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** 読み込みの回の番号。「更新」で前の回の結果が後から届いても使わない（画面を離れたときも進める） */
+  const runRef = useRef(0);
 
   const load = async () => {
+    const run = ++runRef.current;
     setError(null);
     try {
-      const today = dayKey(Date.now());
-      const [u, m, ky] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'members')), kyotsuUids()]);
+      const [u, m, ky] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'members')), kyotsuTimes()]);
+      if (run !== runRef.current) return;
       const mm: Record<string, MemberDoc> = {};
       m.forEach((x) => (mm[x.id] = x.data() as MemberDoc));
       const known = new Map(u.docs.map((x) => [x.id, x.data() as UserDoc]));
-      const uids = [...new Set([...known.keys(), ...ky])];
-      const list = await Promise.all(
-        uids.map(async (uid) => {
-          const data = known.get(uid) ?? ({} as UserDoc);
-          const email = (data.email ?? '').toLowerCase();
-          const label = mm[email]?.name || data.name || email || `名前のわからない利用者（${uid.slice(0, 6)}）`;
-          return { uid, email, label, ...(await readProgress(uid, today)) };
-        }),
-      );
+      const uids = [...new Set([...known.keys(), ...ky.keys()])];
+      const list: Base[] = uids.map((uid) => {
+        const data = known.get(uid) ?? ({} as UserDoc);
+        const email = (data.email ?? '').toLowerCase();
+        const label = mm[email]?.name || data.name || email || `名前のわからない利用者（${uid.slice(0, 6)}）`;
+        return { uid, email, label, kyotsuAt: ky.get(uid) ?? 0 };
+      });
       setMembers(mm);
-      setRows(list.sort((a, b) => lastAt(b) - lastAt(a) || a.label.localeCompare(b.label, 'ja')));
+      setBase(list);
+      setPending(list.length);
+      for (const r of list) {
+        void readHomeAt(r.uid).then((at) => {
+          if (run !== runRef.current) return;
+          setHomeAt((h) => ({ ...h, [r.uid]: at }));
+          setPending((n) => n - 1);
+        });
+      }
     } catch (e) {
-      setError((e as Error).message);
+      if (run === runRef.current) setError((e as Error).message);
     }
   };
   useEffect(() => {
     void load();
+    return () => {
+      runRef.current++;
+    };
   }, []);
 
+  const rows: ProgressRow[] | null = useMemo(
+    () =>
+      base
+        ? base
+            .map((b) => ({ ...b, homeAt: homeAt[b.uid] ?? 0, homeReady: b.uid in homeAt }))
+            .sort((a, b) => lastAt(b) - lastAt(a) || a.label.localeCompare(b.label, 'ja'))
+        : null,
+    [base, homeAt],
+  );
   const now = Date.now();
+  const loading = !rows || pending > 0;
   const active = (rows ?? []).filter((r) => lastAt(r) > 0);
   const notYet = Object.keys(members).filter((e) => !active.some((r) => r.email === e));
   const c = todayCounts(active, now);
@@ -659,13 +406,21 @@ function Progress() {
         {error && <div className="notice error">{error}</div>}
         {rows && (
           <div className="notice">
-            今日使った人 <b>{c.any}</b>人（ホーム {c.home}人・共通テスト過去問演習 {c.kyotsu}人、うち共通テスト過去問演習だけ {c.kyotsuOnly}人）
+            {loading ? (
+              <>
+                読み込み中…（{rows.length - pending}/{rows.length}人）
+              </>
+            ) : (
+              <>
+                今日使った人 <b>{c.any}</b>人（ホーム {c.home}人・共通テスト過去問演習 {c.kyotsu}人、うち共通テスト過去問演習だけ {c.kyotsuOnly}人）
+              </>
+            )}
           </div>
         )}
         {!rows ? (
           <p className="muted">読み込み中…</p>
         ) : active.length === 0 ? (
-          <p className="muted">まだだれも開いていません。</p>
+          <p className="muted">{loading ? '読み込み中…' : 'まだだれも開いていません。'}</p>
         ) : (
           active.map((r) => (
             <div className="user-card" key={r.uid}>
@@ -675,11 +430,11 @@ function Progress() {
                 </button>
                 {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
                 <span className="spacer" />
-                {r.uid !== d.uid && (
+                {r.uid !== me.uid && (
                   <button
                     className="btn small"
                     title="この人の画面を、その人と同じように開いて見ます（見るだけ。何も保存されません）"
-                    onClick={() => startSpectate({ uid: r.uid, name: r.label, email: r.email }, d.uid)}
+                    onClick={() => startSpectate({ uid: r.uid, name: r.label, email: r.email }, me.uid)}
                   >
                     画面を見る
                   </button>
@@ -687,22 +442,10 @@ function Progress() {
               </div>
               <div className="user-stats">
                 <span>
-                  ホームを開いた <b>{whenLabel(r.homeAt, now)}</b>
+                  ホームを開いた <b>{r.homeReady ? whenLabel(r.homeAt, now) : '…'}</b>
                 </span>
                 <span>
                   共通テスト過去問演習 <b>{whenLabel(r.kyotsuAt, now)}</b>
-                </span>
-                <span>
-                  今日やること（決めたもの） <b>{r.todayItems}</b>件
-                </span>
-                <span>
-                  今日のClaudeの案 <b>{r.offerItems}</b>件
-                </span>
-                <span>
-                  直近7日でリストを作った日 <b>{r.listDays}</b>日
-                </span>
-                <span>
-                  毎朝の案 <b>{r.offer === false ? '受け取らない' : '受け取る'}</b>
                 </span>
               </div>
               {open === r.uid && <UserDetail uid={r.uid} today={dayKey(now)} />}
@@ -711,7 +454,7 @@ function Progress() {
         )}
         {/* 説明は短く、欄の意味はたたむ（2026-12-21 説明文の点検） */}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          「画面を見る」でその人の画面を見られます（保存されません）。1日の区切りは朝4時。
+          名前を押すと、今日やることや毎朝の案の数も出ます。「画面を見る」でその人の画面を見られます（保存されません）。1日の区切りは朝4時。
         </p>
         <details className="small muted">
           <summary>欄の意味</summary>
@@ -721,7 +464,7 @@ function Progress() {
             <li>今日やること（決めたもの）：本人がリストに入れた数（毎朝の案は「決める」まで入らない）</li>
           </ul>
         </details>
-        {rows && notYet.length > 0 && (
+        {rows && !loading && notYet.length > 0 && (
           <p className="small muted" style={{ marginBottom: 0 }}>
             どちらの記録もない利用者：{notYet.map((e) => members[e]?.name || e).join('、')}
           </p>

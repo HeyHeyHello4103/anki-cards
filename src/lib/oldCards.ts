@@ -3,6 +3,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getCountFromServer,
   getDocFromServer,
   getDocsFromServer,
   setDoc,
@@ -13,11 +14,13 @@ import {
   BACKUP_COL,
   backupDocs,
   isEmptySnapshot,
+  makeLight,
   makeMeta,
   oldUserFields,
   sameSnapshot,
   splitBackup,
   type Data,
+  type OldLight,
   type OldMeta,
   type OldSnapshot,
 } from './oldCardsPlan';
@@ -46,6 +49,22 @@ export async function readCurrent(uid: string): Promise<OldSnapshot> {
     states: Object.fromEntries(states.docs.map((d) => [d.id, d.data() as Data])),
     user: oldUserFields(user.data() as Data | undefined),
   };
+}
+
+/** 開いたときの見出しだけ（src/lib/oldCardsPlan.ts の makeLight）。読むのは1件ずつの文書3つと、cards/* の数だけ（中身は読まない） */
+export async function readLight(uid: string): Promise<OldLight> {
+  const [cat, chunks, user, meta] = await Promise.all([
+    getDocFromServer(doc(db, 'catalog', 'main')),
+    getCountFromServer(collection(db, 'cards')),
+    getDocFromServer(doc(db, 'users', uid)),
+    getDocFromServer(backupRef(uid, 'meta')),
+  ]);
+  return makeLight(
+    cat.exists() ? (cat.data() as Data) : null,
+    chunks.data().count,
+    user.data() as Data | undefined,
+    meta.exists() ? (meta.data() as Data) : null,
+  );
 }
 
 /** バックアップ（なければ meta が null） */

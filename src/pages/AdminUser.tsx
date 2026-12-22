@@ -4,12 +4,32 @@ import { addDays } from '../lib/dates';
 import { db } from '../lib/firebase';
 import { readDay, readKyotsuSum } from '../today/logic';
 import { readSet } from '../kakoset/store';
-import { dayDetail, dayLabel, kakoDetail, kyotsuDetail, type DayDetail, type KakoDetail, type KyDetail } from '../lib/userDetail';
+import {
+  dayDetail,
+  dayLabel,
+  kakoDetail,
+  kyotsuDetail,
+  listStats,
+  offerCount,
+  type DayDetail,
+  type KakoDetail,
+  type KyDetail,
+} from '../lib/userDetail';
 import { whenLabel } from '../lib/activity';
 
 const DAYS = 14;
 
-type Loaded = { days: DayDetail[]; ky: KyDetail; kyAt: number; kako: KakoDetail[] };
+type Loaded = {
+  days: DayDetail[];
+  ky: KyDetail;
+  kyAt: number;
+  kako: KakoDetail[];
+  /** 今日やること（決めたもの）の数・直近7日でリストを作った日・今日の Claude の案の数・毎朝の案を受け取るか（null は未設定） */
+  todayItems: number;
+  listDays: number;
+  offerItems: number;
+  offer: boolean | null;
+};
 
 /** 利用者1人の詳しい中身（管理 → 学習状況で名前を押すと開く）。どれも users/{uid}/** の読み取りだけ（src/lib/userDetail.ts） */
 export function UserDetail({ uid, today }: { uid: string; today: string }) {
@@ -20,21 +40,41 @@ export function UserDetail({ uid, today }: { uid: string; today: string }) {
     let alive = true;
     (async () => {
       const from = addDays(today, -(DAYS - 1));
-      const [days, sum, sets] = await Promise.all([
+      // 毎朝の案：users/{uid}/home/offer（受け取るか・合言葉）と、その合言葉の場所に毎朝の Claude が書く今日の案（users/{uid}/inbox/{合言葉}）
+      const offerP = (async () => {
+        const o = await getDoc(doc(db, 'users', uid, 'home', 'offer')).catch(() => null);
+        const code = o?.exists() ? o.data().code : undefined;
+        const box = typeof code === 'string' && code ? await getDoc(doc(db, 'users', uid, 'inbox', code)).catch(() => null) : null;
+        return {
+          offer: o?.exists() ? o.data().auto !== false : null,
+          offerItems: offerCount(box?.exists() ? box.data() : null, today),
+        };
+      })();
+      const [days, sum, sets, offer] = await Promise.all([
         getDocs(query(collection(db, 'users', uid, 'today'), where(documentId(), '>=', from), where(documentId(), '<=', today))).catch(() => null),
         getDoc(doc(db, 'users', uid, 'kakomon_home', 'sum')).catch(() => null),
         getDocs(collection(db, 'users', uid, 'kakoset')).catch(() => null),
+        offerP,
       ]);
       const list: DayDetail[] = [];
+      const raw: [string, { items?: unknown }][] = [];
       days?.forEach((x) => {
+        raw.push([x.id, x.data()]);
         const d = dayDetail(x.id, readDay(x.data()));
         if (d.total > 0) list.push(d);
       });
       list.sort((a, b) => b.day.localeCompare(a.day));
-      const raw = sum?.exists() ? sum.data() : null;
-      const at = raw?.at;
+      const kraw = sum?.exists() ? sum.data() : null;
+      const at = kraw?.at;
       const kset = sets ? sets.docs.map((x) => readSet(x.id, x.data())) : [];
-      return { days: list, ky: kyotsuDetail(readKyotsuSum(raw), today), kyAt: typeof at === 'number' ? at : 0, kako: kakoDetail(kset) };
+      return {
+        days: list,
+        ky: kyotsuDetail(readKyotsuSum(kraw), today),
+        kyAt: typeof at === 'number' ? at : 0,
+        kako: kakoDetail(kset),
+        ...listStats(raw, today),
+        ...offer,
+      };
     })().then(
       (d) => alive && setData(d),
       (e: Error) => alive && setError(e.message),
@@ -53,6 +93,20 @@ export function UserDetail({ uid, today }: { uid: string; today: string }) {
 
   return (
     <div className="user-detail">
+      <div className="user-stats">
+        <span>
+          今日やること（決めたもの） <b>{data.todayItems}</b>件
+        </span>
+        <span>
+          今日のClaudeの案 <b>{data.offerItems}</b>件
+        </span>
+        <span>
+          直近7日でリストを作った日 <b>{data.listDays}</b>日
+        </span>
+        <span>
+          毎朝の案 <b>{data.offer === false ? '受け取らない' : '受け取る'}</b>
+        </span>
+      </div>
       <h3>今日やること</h3>
       {todayList ? <DayRows d={todayList} now={now} /> : <p className="small muted">今日のリストはまだありません。</p>}
 
