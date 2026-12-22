@@ -182,7 +182,8 @@ export const isBooklet = (p: Pane) => /^ページ画像/.test(p.label) && p.bloc
  * 解くときは元の冊子を先に出す（本人の希望・2026-12-22「問題解くときは普通に文字起こししてないやつの方がいい」）
  */
 export function splitBooklet(q: Pane[]): Record<QView, Pane[]> | null {
-  const booklet = q.filter(isBooklet);
+  // 冊子はページを先に、出典の文はその下に
+  const booklet = q.filter(isBooklet).map((p) => ({ ...p, blocks: [...p.blocks.filter((b) => 'fig' in b), ...p.blocks.filter((b) => 'html' in b)] }));
   const text = q.filter((p) => !isBooklet(p));
   return booklet.length && text.some((p) => /^問題/.test(p.label)) ? { booklet, text } : null;
 }

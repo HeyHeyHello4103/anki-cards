@@ -19,7 +19,7 @@ describe('本文の下線部・斜体（英語の過去問の文字版）', () =
 });
 
 describe('元の問題冊子と文字版（解くときは冊子を先に出す）', () => {
-  const page = { label: 'ページ画像（問題冊子）', text: '', images: ['data/img/a-p1.webp', 'data/img/a-p2.webp'] };
+  const page = { label: 'ページ画像（問題冊子）', text: '出典：東京大学', images: ['data/img/a-p1.webp', 'data/img/a-p2.webp'] };
   const text = { label: '問題', text: '次の文章を読み、問ア〜カに答えよ。' };
   const fig = { label: '図（問題冊子の図）', text: '図の説明', images: ['data/img/a-1.png'] };
   const an = { label: '分析（Claude）', text: '分析' };
@@ -29,6 +29,7 @@ describe('元の問題冊子と文字版（解くときは冊子を先に出す�
     const r = splitBooklet(q([text, fig, an, page]));
     expect(r?.booklet.map((p) => p.label)).toEqual(['ページ画像（問題冊子）']);
     expect(r?.text.map((p) => p.label)).toEqual(['問題', '図（問題冊子の図）']);
+    expect(r?.booklet[0].blocks.map((b) => 'fig' in b)).toEqual([true, false]); // ページが先、出典は下
     expect(figItems(r?.booklet ?? []).map((f) => f.path)).toEqual(['data/img/a-p1.webp', 'data/img/a-p2.webp']);
     expect(figItems(r?.text ?? []).map((f) => f.path)).toEqual(['data/img/a-1.png']);
   });

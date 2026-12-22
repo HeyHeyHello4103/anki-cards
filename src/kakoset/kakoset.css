@@ -787,8 +787,24 @@ a.ks-rg-h:hover .ks-name {
   border: none;
   padding: 0;
 }
+/* 見出しは読み上げだけに残す（display:none にすると、書き込みを結びつける位置が正しく取れない） */
+.ks-pages .ks-sec {
+  position: relative;
+}
 .ks-pages .ks-sec-h {
-  display: none;
+  position: absolute;
+  top: 0;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ks-pages .ks-sec-b {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-3);
 }
 .ks-pages .ks-figbox,
 .ks-pages .ks-fig-wait {

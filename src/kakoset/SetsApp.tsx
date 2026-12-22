@@ -117,7 +117,7 @@ const Spinner = () => <div className="spinner" aria-label="読み込み中" />;
 const itemName = (it: Item) => `${it.u} ${it.y} ${it.lab}`;
 const ratioClass = (p: number, full: number) => (p >= full * 0.8 ? 'hi' : p >= full * WEAK_RATIO ? 'mid' : 'lo');
 
-export default function SetsApp({ uid }: { uid: string }) {
+export default function SetsApp({ uid, isAdmin = false }: { uid: string; isAdmin?: boolean }) {
   const route = useRoute();
   const { loaded, error } = useSetsData(uid);
   const [, sub, third, pid] = route;
@@ -141,7 +141,7 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
   else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
-  else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
+  else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} canBooklet={isAdmin} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} tab={third === 'rui' ? 'rui' : 'kako'} />;
   return (
@@ -1205,7 +1205,7 @@ const TABS: { k: Tab; label: string }[] = [
   { k: 'an', label: '分析' },
 ];
 
-function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; pid: string; loaded: Loaded }) {
+function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; setId: string; pid: string; loaded: Loaded; canBooklet: boolean }) {
   const { set, error } = useSet(uid, setId);
   const it = loaded.byId.get(pid);
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -1241,11 +1241,12 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
 
   const panes = useMemo(() => (entry ? panesOf(entry) : null), [entry]);
   const two = useMemo(() => (panes ? splitBooklet(panes.q) : null), [panes]);
-  const booklet = !!two && qview === 'booklet';
-  const qpanes = two ? two[qview] : (panes?.q ?? []);
+  // 冊子のページを出すのは管理者だけ（元の冊子の転載にあたるため。docs/KAKOSET.md）。ほかの人には今までどおり文字版だけ
+  const booklet = !!two && canBooklet && qview === 'booklet';
+  const qpanes = two ? two[booklet ? 'booklet' : 'text'] : (panes?.q ?? []);
   // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）。冊子と文字版は別々に覚える
   const ink = useInk(uid, setId, booklet ? bookletPid(pid) : pid);
-  const other = useOtherInk(uid, setId, two ? (booklet ? pid : bookletPid(pid)) : null);
+  const other = useOtherInk(uid, setId, two && canBooklet ? (booklet ? pid : bookletPid(pid)) : null);
   const showQview = (v: QView) => {
     setOldInk(null);
     setQview(v);
@@ -1457,7 +1458,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
         ) : panes[tab].length ? (
           tab === 'q' ? (
             <>
-              {two && (
+              {two && canBooklet && (
                 <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
                   {QVIEWS.map((v) => (
                     <button key={v.k} type="button" aria-pressed={qview === v.k} onClick={() => showQview(v.k)}>
