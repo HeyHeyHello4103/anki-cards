@@ -731,6 +731,39 @@ a.ks-rg-h:hover .ks-name {
   border-radius: 10px;
   background: var(--surface-2);
 }
+/* 元の問題冊子のページ（「冊子｜文字」の冊子）：枠と余白をなくして、ページを欄の幅いっぱいに出す */
+.ks-qv {
+  margin-bottom: 12px;
+}
+.ks-qv-ink {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.ks-pages .ks-sec {
+  background: none;
+  border: none;
+  padding: 0;
+}
+.ks-pages .ks-sec-h {
+  display: none;
+}
+.ks-pages .ks-figbox,
+.ks-pages .ks-fig-wait {
+  width: 100%;
+  margin-top: 10px;
+}
+.ks-pages .ks-figbox:first-of-type {
+  margin-top: 0;
+}
+.ks-pages .ks-fig-wait {
+  height: auto;
+  aspect-ratio: 5 / 7;
+}
 .ks-pn {
   padding-top: 4px;
 }

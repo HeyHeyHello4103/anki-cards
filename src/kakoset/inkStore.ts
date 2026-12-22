@@ -14,6 +14,11 @@ const ref = (uid: string, id: string) => doc(db, 'users', uid, COL, id);
 
 /** 書き込みのドキュメントの id（/ は使えないので _ にする） */
 export const inkId = (setId: string, pid: string) => `${setId}~${pid}`.replace(/\//g, '_');
+/**
+ * 冊子（ページ画像）の上の書き込みのドキュメントの、問題の側の id。文字版とは段落の並びが違うので別に覚える。
+ * 冊子と文字版の両方がある問題だけで使う（文字版と、冊子しかない問題は今までどおり …~{問題の id}）。回数は数字なので …~{回数} とは重ならない
+ */
+export const bookletPid = (pid: string) => `${pid}~p`;
 export const archId = (id: string, n: number) => `${id}~${n}`;
 
 export type InkDoc = { s: Stroke[]; arch: number[]; upd: number };

@@ -7,10 +7,11 @@ import { HomeLink } from '../components/HomeLink';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
-import { panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
+import { panesOf, splitBooklet, type Entry, type Fig, type Pane, type QView, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
-import { InkArea, InkTools, useInk } from './Ink';
+import { InkArea, InkTools, useInk, useOtherInk } from './Ink';
+import { bookletPid } from './inkStore';
 import { figItems, useFigWin } from './FigWin';
 import { openZoomFrom } from '../lib/zoom';
 import {
@@ -1126,6 +1127,11 @@ function PaneView({ uid, p }: { uid: string; p: Pane }) {
   );
 }
 
+const QVIEWS: { k: QView; label: string }[] = [
+  { k: 'booklet', label: '冊子' },
+  { k: 'text', label: '文字' },
+];
+
 const TABS: { k: Tab; label: string }[] = [
   { k: 'q', label: '問題' },
   { k: 'sol', label: '解答' },
@@ -1138,18 +1144,22 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   const [entry, setEntry] = useState<Entry | null>(null);
   const [entryErr, setEntryErr] = useState('');
   const [tab, setTab] = useState<Tab>('q');
+  // 元の問題冊子と文字版の両方がある問題は、冊子を先に出す（src/kakoset/format.ts の splitBooklet）。問題を開くたびに冊子から
+  const [qview, setQview] = useState<QView>('booklet');
+  // もう一方の見せ方の、前の回の書き込みを開くとき：切り替えてから出す
+  const [oldInk, setOldInk] = useState<{ v: QView; n: number } | null>(null);
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
   const timer = useTimer(`ks-timer:${setId}:${pid}`);
   const tabsRef = useRef<HTMLDivElement>(null);
   // 原子量（化学）・数表（数学）：タイマーの帯の下に出して、画面についてくる（src/kakoset/RefPanel.tsx）
   const ref = useRefPanel(it ?? { id: pid, s: '' });
-  // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）
-  const ink = useInk(uid, setId, pid);
 
   useEffect(() => {
     setEntry(null);
     setEntryErr('');
     setTab('q');
+    setQview('booklet');
+    setOldInk(null);
     setForm(null);
     if (!it) return;
     let alive = true;
@@ -1163,14 +1173,32 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   }, [uid, pid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const panes = useMemo(() => (entry ? panesOf(entry) : null), [entry]);
+  const two = useMemo(() => (panes ? splitBooklet(panes.q) : null), [panes]);
+  const booklet = !!two && qview === 'booklet';
+  const qpanes = two ? two[qview] : (panes?.q ?? []);
+  // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）。冊子と文字版は別々に覚える
+  const ink = useInk(uid, setId, booklet ? bookletPid(pid) : pid);
+  const other = useOtherInk(uid, setId, two ? (booklet ? pid : bookletPid(pid)) : null);
+  const showQview = (v: QView) => {
+    setOldInk(null);
+    setQview(v);
+  };
+  const { view: viewInk } = ink;
+  useEffect(() => {
+    if (!oldInk || oldInk.v !== qview) return;
+    viewInk(oldInk.n);
+    setOldInk(null);
+  }, [oldInk, qview]); // eslint-disable-line react-hooks/exhaustive-deps
   // 問題の図を動かせる小窓に出す（src/kakoset/FigWin.tsx）
-  const figs = useMemo(() => (panes ? figItems(panes.q) : []), [panes]);
-  const fig = useFigWin(uid, pid, figs, (i) => {
+  // 冊子があれば、小窓に出すのは切り出した図だけ（ページ全体は出さない）
+  const figs = useMemo(() => (panes ? figItems(two ? two.text : panes.q) : []), [panes, two]);
+  const goFig = (i: number) => {
     setTab('q');
     requestAnimationFrame(() =>
       document.querySelectorAll('.ks-inkwrap .ks-fig, .ks-inkwrap .ks-fig-wait, .ks-inkwrap .ks-fig-err')[i]?.scrollIntoView({ block: 'center' }),
     );
-  });
+  };
+  const fig = useFigWin(uid, pid, figs, booklet ? null : goFig);
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   // 類題（表に入らない問題）は「類題」の一覧へ戻る
@@ -1272,6 +1300,21 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                 )}
                 {a.m && <span className="ks-rec-m">{a.m}</span>}
                 <span className="spacer" />
+                {!ink.arch.includes(i + 1) && other.arch.includes(i + 1) && (
+                  <button
+                    type="button"
+                    className="link-btn small"
+                    title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
+                    onClick={() => {
+                      const v: QView = booklet ? 'text' : 'booklet';
+                      setTab('q');
+                      setQview(v);
+                      setOldInk({ v, n: i + 1 });
+                    }}
+                  >
+                    書き込み
+                  </button>
+                )}
                 {ink.arch.includes(i + 1) && (
                   <button
                     type="button"
@@ -1297,13 +1340,15 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
             <input type="checkbox" checked={redo} onChange={(e) => report(setRedo(uid, setId, pid, e.target.checked))} />
             <span>もう一度解く</span>
           </label>
-          {ink.hasInk && ink.viewN == null && !ink.arch.includes(list.length) && (
+          {((ink.hasInk && !ink.arch.includes(list.length)) || (other.hasInk && !other.arch.includes(list.length))) && ink.viewN == null && (
             <p className="row small ks-fresh">
               <button
                 type="button"
                 className="btn small"
                 onClick={() => {
-                  ink.archive(list.length);
+                  // 冊子と文字版の書き込みを、どちらも同じ回としてしまう
+                  if (ink.hasInk && !ink.arch.includes(list.length)) ink.archive(list.length);
+                  if (!other.arch.includes(list.length)) other.archive(list.length);
                   timer.reset();
                   setTab('q');
                 }}
@@ -1344,13 +1389,25 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           <p className="muted ks-locked">解答と分析は「採点する」から開きます。</p>
         ) : panes[tab].length ? (
           tab === 'q' ? (
-            <InkArea ink={ink}>
-              <div className="ks-secs">
-                {panes.q.map((p, i) => (
-                  <PaneView key={i} uid={uid} p={p} />
-                ))}
-              </div>
-            </InkArea>
+            <>
+              {two && (
+                <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
+                  {QVIEWS.map((v) => (
+                    <button key={v.k} type="button" aria-pressed={qview === v.k} onClick={() => showQview(v.k)}>
+                      {v.label}
+                      {qview !== v.k && other.hasInk && <i className="ks-qv-ink" role="img" aria-label="書き込みあり" title="書き込みあり" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <InkArea key={booklet ? 'b' : 't'} ink={ink}>
+                <div className={'ks-secs' + (booklet ? ' ks-pages' : '')}>
+                  {qpanes.map((p, i) => (
+                    <PaneView key={i} uid={uid} p={p} />
+                  ))}
+                </div>
+              </InkArea>
+            </>
           ) : (
             <div className="ks-secs">
               {panes[tab].map((p, i) => (
