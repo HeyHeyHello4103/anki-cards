@@ -36,7 +36,6 @@ import {
   ruiGroups,
   unsavedRuiFrom,
   summary,
-  tableIds,
   today,
   univList,
   questionsFor,
@@ -177,26 +176,94 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       ) : sets.length === 0 ? (
         <p className="muted">まだセットがありません。「作成」から作れます。</p>
       ) : (
-        // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）
+        // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）。
+        // 1つのセットを、ホームの入口と同じタイル（科目の絵・2列）にする（本人の希望・2026-12-22「あじけない」→ 4案から「ホームと同じタイル」）
         <div className="ks-sets">
           {sets.map((s) => {
             const sm = summary(s, loaded.byId);
             const fresh = newMatches(s, loaded.data.items).length;
             return (
-              <div key={s.id} className="ks-set">
-                <a className="ks-set-a" href={`#/sets/${encodeURIComponent(s.id)}`}>
-                  <b>{s.name}</b>
-                  <span className="ks-set-meta">
-                    {tableIds(s, loaded.byId).length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
+              <a key={s.id} className="ks-set" href={`#/sets/${encodeURIComponent(s.id)}`}>
+                <span className="portal-icon exam">
+                  <SubjectIcon s={setSubject(s, loaded.byId)} />
+                </span>
+                <b>{s.name}</b>
+                <span className="ks-set-meta">
+                  <span>
+                    {sm.solved} / {sm.total}題
                   </span>
-                  {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
-                </a>
-              </div>
+                  {sm.ratio != null && <span>平均 {Math.round(sm.ratio * 100)}%</span>}
+                </span>
+                {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
+                <span className="ks-set-bar" role="img" aria-label={`解いた ${sm.solved} / ${sm.total}題`}>
+                  <i style={{ width: `${sm.total ? (sm.solved / sm.total) * 100 : 0}%` }} />
+                </span>
+              </a>
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+/** セットの科目（作ったときの条件。なければ入っている問題から） */
+function setSubject(set: KSet, byId: Map<string, Item>): string {
+  return set.cond.s || set.ids.map((id) => byId.get(id)?.s).find((x) => !!x) || '';
+}
+
+/** 一覧のタイルの科目の絵（ホームの入口の絵と同じ線の太さ・大きさ）。絵のない科目はホームの「過去問」の絵 */
+function SubjectIcon({ s }: { s: string }) {
+  const c = {
+    width: 24,
+    height: 24,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (s === '物理')
+    // 原子
+    return (
+      <svg {...c}>
+        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)" />
+      </svg>
+    );
+  if (s === '化学')
+    // 三角フラスコ
+    return (
+      <svg {...c}>
+        <path d="M9.5 3h5" />
+        <path d="M10.5 3v6.2L5 18.6A1.6 1.6 0 0 0 6.4 21h11.2a1.6 1.6 0 0 0 1.4-2.4L13.5 9.2V3" />
+        <path d="M7.6 15h8.8" />
+      </svg>
+    );
+  if (s === '数学')
+    // Σ
+    return (
+      <svg {...c}>
+        <path d="M17.5 6.5V4.5h-11l6 7.5-6 7.5h11v-2" />
+      </svg>
+    );
+  if (s === '英語')
+    // 開いた本
+    return (
+      <svg {...c}>
+        <path d="M12 7.5v13" />
+        <path d="M3 5.5a1 1 0 0 1 1-1h4.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 3.5-3.5H20a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1h-5a3 3 0 0 0-3 2.5A3 3 0 0 0 9 18H4a1 1 0 0 1-1-1z" />
+      </svg>
+    );
+  return (
+    <svg {...c}>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M9 11h7M9 15h7M9 7h3" />
+    </svg>
   );
 }
 

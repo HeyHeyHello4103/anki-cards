@@ -90,38 +90,76 @@
   font-size: 12px;
 }
 
-/* セットの一覧 */
+/* セットの一覧：ホームの入口（.portal-tile）と同じタイルを2列に並べる（本人の希望・2026-12-22。絵の枠は styles.css の .portal-icon をそのまま使う）。
+   タイルのどこを押してもセットが開く（一覧には削除を置かない） */
 .ks-sets {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .ks-set {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 170px;
+  padding: 22px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
 }
 .ks-set:hover {
   border-color: var(--accent);
 }
-/* 枠の中のどこを押してもセットが開く（一覧には削除を置かないので、枠いっぱいがリンク） */
-.ks-set-a {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 18px;
-  color: inherit;
-  text-decoration: none;
+.ks-set:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .ks-set b {
+  margin-top: 4px;
   font-size: 17px;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 .ks-set-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
   font-size: 13px;
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* 解いた割合の線（青）。タイルのいちばん下にそろえる */
+.ks-set-bar {
+  margin-top: auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ks-set-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+/* スマホも2列のまま、タイルを小さくして「解いた数」と「平均」を2行に */
+@media (max-width: 520px) {
+  .ks-sets {
+    gap: 10px;
+  }
+  .ks-set {
+    min-height: 0;
+    gap: 8px;
+    padding: 16px;
+  }
+  .ks-set-meta {
+    flex-direction: column;
+  }
+  .ks-set-bar {
+    margin-top: 6px;
+  }
 }
 
 /* セットの削除（セットの画面のいちばん下だけ。線で区切って、ほかの操作から離す） */
