@@ -890,6 +890,7 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                       ▽
                     </span>
                     <span className="ks-ry-y">{y.label}</span>
+                    <RuiDots groups={y.groups} />
                     <span className="spacer" />
                     {y.due > 0 && (
                       <span className="ks-n" aria-label={`解き直しの日が来た類題 ${y.due}題`}>
@@ -942,6 +943,29 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 閉じた年度の見出しに出す、類題1題に1つの丸（本人の希望・2026-12-22「どのくらい復習終わってるかここからでもわかるように」）。
+ * 済＝緑の丸・解いて次の日を待つ＝半分だけ緑・解き直しの日が来た＝橙・まだ＝灰色の輪。元の大問ごとに少しあける。
+ * 文字は出さない（2026-12-18「文字を極限まで減らして」で「n題・解いた n」を消したため）。読み上げだけ数を伝える
+ */
+function RuiDots({ groups }: { groups: RuiGroup[] }) {
+  const kinds = groups.map((g) => g.list.map(({ st }) => st.k));
+  const all = kinds.flat();
+  const cnt = (k: string) => all.filter((x) => x === k).length;
+  const label = [`済 ${cnt('done')}`, `解き直し ${cnt('due')}`, `解いた ${cnt('later')}`, `まだ ${cnt('todo')}`].join('・');
+  return (
+    <span className="ks-dots" role="img" aria-label={`類題 ${all.length}題（${label}）`} title={label}>
+      {kinds.map((ks, i) => (
+        <span key={i} className="ks-dg">
+          {ks.map((k, j) => (
+            <i key={j} className={'ks-dot ' + k} />
+          ))}
+        </span>
+      ))}
+    </span>
   );
 }
 

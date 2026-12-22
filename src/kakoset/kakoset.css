@@ -251,6 +251,41 @@
 .ks-ryh .ks-n {
   margin-left: 0;
 }
+/* 年度の見出しの丸（類題1題に1つ。済＝緑・解いて次を待つ＝半分緑・解き直しの日が来た＝橙・まだ＝灰色の輪。元の大問ごとに少しあける） */
+.ks-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ks-dg {
+  display: inline-flex;
+  gap: 4px;
+}
+.ks-dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+}
+.ks-dot.done {
+  border-color: var(--good);
+  background: var(--good);
+}
+.ks-dot.later {
+  border-color: var(--good);
+  background: linear-gradient(90deg, var(--good) 50%, transparent 50%);
+}
+.ks-dot.due {
+  border-color: var(--hard);
+  background: var(--hard);
+}
+.ks-dot.todo {
+  border-color: var(--text-3);
+  opacity: 0.55;
+}
 .ks-ryb {
   gap: 0;
   padding: 0 14px 6px;
