@@ -85,7 +85,8 @@ async function zoomItems(uid: string, items: FigItem[], sel: number) {
 }
 
 /** ボタン（タイマーの帯の中）と小窓 */
-export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: (i: number) => void): { button: ReactNode; win: ReactNode } {
+/** onGo が null なら「元の場所へ」を出さない（冊子を出しているとき。図は冊子のページの中にあるので） */
+export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: ((i: number) => void) | null): { button: ReactNode; win: ReactNode } {
   const [on, setOnS] = useState(() => lsGet(LS.on, (v): v is boolean => typeof v === 'boolean', false));
   const [sel, setSel] = useState(0);
   useEffect(() => setSel(0), [pid]);
@@ -109,7 +110,7 @@ export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: (i: 
       </button>
     ),
     win: on ? (
-      <FigWin uid={uid} items={items} sel={cur} onSel={setSel} onClose={() => setOn(false)} onGo={() => onGo(cur)} />
+      <FigWin uid={uid} items={items} sel={cur} onSel={setSel} onClose={() => setOn(false)} onGo={onGo && (() => onGo(cur))} />
     ) : null,
   };
 }
@@ -127,7 +128,7 @@ function FigWin({
   sel: number;
   onSel: (i: number) => void;
   onClose: () => void;
-  onGo: () => void;
+  onGo: (() => void) | null;
 }) {
   const win = useRef<HTMLDivElement>(null);
   const geo = useRef<Geo | null>(lsGet<Geo | null>(LS.geo, (v): v is Geo | null => v === null || isGeo(v), null));
@@ -259,9 +260,11 @@ function FigWin({
         <button type="button" className="ks-fw-b" onClick={() => void zoomItems(uid, items, sel)} title="図を画面いっぱいに出して拡大する">
           拡大
         </button>
-        <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
-          元の場所へ
-        </button>
+        {onGo && (
+          <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
+            元の場所へ
+          </button>
+        )}
         <button type="button" className="ks-fw-b ks-fw-x" onClick={onClose} aria-label="小窓を閉じる" title="小窓を閉じる">
           ×
         </button>

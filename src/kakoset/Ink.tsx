@@ -525,6 +525,38 @@ export function useInk(uid: string, setId: string, pid: string) {
   };
 }
 
+/**
+ * もう一方の見せ方（冊子を出しているときの文字版、文字版を出しているときの冊子）の書き込み。
+ * あるかどうかの印、前の回の書き込みの入口、「白紙から解き直す」でいっしょにしまうのに使う。pid が null なら何もしない
+ */
+export function useOtherInk(uid: string, setId: string, pid: string | null) {
+  const id = pid ? inkId(setId, pid) : null;
+  const [st, setSt] = useState<{ id: string | null; s: Stroke[]; arch: number[] }>({ id: null, s: [], arch: [] });
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    loadInk(uid, id).then(
+      (d) => alive && setSt({ id, s: d.s, arch: d.arch }),
+      () => {
+        // 読めなければ印を出さないだけ（切り替えて開けば、そちらで知らせる）
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, id]);
+  const cur = id && st.id === id ? st : null;
+  return {
+    hasInk: !!cur?.s.length,
+    arch: cur?.arch ?? [],
+    archive: (n: number) => {
+      if (!id || !cur?.s.length) return;
+      setSt({ id, s: [], arch: [...new Set([...cur.arch, n])].sort((a, b) => a - b) });
+      archiveInk(uid, id, n, cur.s).catch((e: unknown) => console.error(e));
+    },
+  };
+}
+
 /** 問題文の欄。この上に書き込みを重ねる */
 export function InkArea({ ink, children }: { ink: InkCtl; children: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);

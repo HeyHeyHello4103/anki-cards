@@ -75,6 +75,8 @@ export function fmt(s: unknown): string {
 export type Section = { label?: string; text?: string; figure?: string; images?: string[]; alt?: string };
 export type Entry = { id: string; title?: string; source?: string; sections?: Section[] };
 export type Tab = 'q' | 'sol' | 'an';
+/** 問題の見せ方：booklet＝元の問題冊子のページ画像、text＝文字に起こしたもの */
+export type QView = 'booklet' | 'text';
 /** 図：svg は data: の URL（羅針盤の figure）、images は data/img/… の図 */
 export type Fig = { svg: string | null; images: string[]; alt: string };
 export type Block = { html: string } | { fig: Fig };
@@ -170,6 +172,20 @@ function placeFigure(problem: { raw: string; html: string }[], blocks: Block[], 
   });
   for (const f of inserts.get(problem.length) ?? []) out.push({ fig: f });
   return out;
+}
+
+/** 元の問題冊子のページ画像の区切り（阪大・名大・東北大の物理と同じ名前「ページ画像（問題冊子）」） */
+export const isBooklet = (p: Pane) => /^ページ画像/.test(p.label) && p.blocks.some((b) => 'fig' in b);
+
+/**
+ * 問題タブを、問題冊子のページ画像と文字版に分ける。両方ある問題だけ（どちらかしかなければ null で、今までどおり全部出す）。
+ * 解くときは元の冊子を先に出す（本人の希望・2026-12-22「問題解くときは普通に文字起こししてないやつの方がいい」）
+ */
+export function splitBooklet(q: Pane[]): Record<QView, Pane[]> | null {
+  // 冊子はページを先に、出典の文はその下に
+  const booklet = q.filter(isBooklet).map((p) => ({ ...p, blocks: [...p.blocks.filter((b) => 'fig' in b), ...p.blocks.filter((b) => 'html' in b)] }));
+  const text = q.filter((p) => !isBooklet(p));
+  return booklet.length && text.some((p) => /^問題/.test(p.label)) ? { booklet, text } : null;
 }
 
 /** 問題・解答・分析のタブに分ける（羅針盤の renderDetail と同じ分け方）。問題冊子の図は問題文の中へ */
