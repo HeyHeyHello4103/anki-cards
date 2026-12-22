@@ -32,7 +32,6 @@ import {
   subjectsFor,
   inTable,
   ruiByYear,
-  ruiDue,
   ruiGroups,
   unsavedRuiFrom,
   summary,
@@ -621,7 +620,6 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
   // 「過去問｜類題」の切り替えは、類題を出せる科目（東大・京大の物理・化学）のセットか、類題の記録・足した類題があるセットだけ
   const canRui = groups.length > 0 || set.ids.some((id) => !!data.sim[id]);
   const view = canRui ? tab : 'kako';
-  const due = ruiDue(groups);
   const missing = set.ids.filter((id) => !byId.has(id)).length;
   const base = `#/sets/${encodeURIComponent(set.id)}`;
 
@@ -647,7 +645,7 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
             過去問
           </button>
           <button type="button" aria-pressed={view === 'rui'} onClick={() => go(base.slice(1) + '/rui')}>
-            類題{due > 0 && <span className="ks-n" aria-label={`解き直しの日が来た類題 ${due}題`}>{due}</span>}
+            類題
           </button>
         </nav>
       )}
@@ -890,12 +888,7 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                       ▽
                     </span>
                     <span className="ks-ry-y">{y.label}</span>
-                    <span className="spacer" />
-                    {y.due > 0 && (
-                      <span className="ks-n" aria-label={`解き直しの日が来た類題 ${y.due}題`}>
-                        {y.due}
-                      </span>
-                    )}
+                    <RuiDots set={set} groups={y.groups} />
                   </button>
                   {isOpen && (
                     <div id={bodyId} className="stack ks-ryb">
@@ -918,14 +911,13 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                                   <a className="ks-rr" href={link(it.id)}>
                                     <span className="ks-name">{itemName(it)}</span>
                                     <span className="spacer" />
-                                    {st.k === 'todo' ? null : (
-                                      <>
-                                        <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full)}>{fmtScore(st.last.p)}</span>
-                                        <span className={'ks-rs ' + st.k}>
-                                          {st.k === 'done' ? '済' : st.k === 'due' ? (st.part === '全体' ? '解き直し' : '×を解き直し') : mdOf(st.next)}
-                                        </span>
-                                      </>
+                                    {/* 右は点数の札だけ（要復習＝「もう一度解く」の印は表と同じ黄色）。解き直しの日の管理はしない（本人の希望・2026-12-22） */}
+                                    {st.k !== 'todo' && (
+                                      <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full) + (set.redo.includes(it.id) ? ' yel' : '')}>
+                                        {fmtScore(st.last.p)}
+                                      </span>
                                     )}
+                                    {st.k === 'todo' && set.redo.includes(it.id) && <span className="kg-cell ks-rp yel">印</span>}
                                   </a>
                                 </li>
                               ))}
@@ -945,11 +937,37 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   );
 }
 
-/** YYYY-MM-DD → 「12/24」 */
-const mdOf = (d: string) => {
-  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d);
-  return m ? `${+m[1]}/${+m[2]}` : d;
-};
+/**
+ * 閉じた年度の見出しに出す、類題1題に1つの丸（本人の希望・2026-12-22「どのくらい復習終わってるかここからでもわかるように」）。
+ * 解いた＝緑の輪の中を得点率の分だけ緑で塗る（円グラフ。満点で全部）・要復習（「もう一度解く」の印。表と同じ黄色）・まだ＝灰色の輪
+ * （2026-12-22「解き直しの管理はしなくていい、要復習のやつだけ色付きで」「得点率別で緑の面積で出すやつは良かったから残して」）。
+ * 元の大問ごとに少しあけ、開いたときの類題の行と同じ順に並べる。文字は出さない（2026-12-18「文字を極限まで減らして」）。読み上げだけ数を伝える
+ */
+function RuiDots({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
+  const dots = groups.map((g) =>
+    g.list.map(({ it, st }) =>
+      set.redo.includes(it.id) ? { k: 'redo', r: 0 } : st.k === 'todo' ? { k: 'todo', r: 0 } : { k: 'done', r: Math.min(1, Math.max(0, st.last.p / set.full)) },
+    ),
+  );
+  const all = dots.flat();
+  const cnt = (k: string) => all.filter((x) => x.k === k).length;
+  const label = [`解いた ${cnt('done') + cnt('redo')}（うち要復習 ${cnt('redo')}）`, `まだ ${cnt('todo')}`].join('・');
+  return (
+    <span className="ks-dots" role="img" aria-label={`類題 ${all.length}題（${label}）`} title={label}>
+      {dots.map((ds, i) => (
+        <span key={i} className="ks-dg">
+          {ds.map((d, j) => (
+            <i
+              key={j}
+              className={'ks-dot ' + d.k}
+              style={d.k === 'done' ? { background: `conic-gradient(var(--good) ${Math.round(d.r * 100)}%, transparent 0)` } : undefined}
+            />
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () => void }) {
   const [name, setName] = useState(set.name);

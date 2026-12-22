@@ -265,8 +265,11 @@ export function lostQs(set: KSet, id: string): string[] {
   return q ? Object.keys(q).filter((k) => q[k] === 'x') : [];
 }
 
-/** 類題を出す大問：点数が6割に届かない・「もう一度解く」の印がある・いちばん新しい記録に×の設問がある */
+/** 点を落とした大問：点数が6割に届かない・「もう一度解く」の印がある・いちばん新しい記録に×の設問がある（類題の候補はこの大問から先に選ぶ） */
 export const needsRui = (set: KSet, id: string): boolean => isWeak(set, id) || lostQs(set, id).length > 0;
+
+/** 類題を出す大問：解いた大問すべて（点数に関係なく。本人の希望・2026-12-22「大問1、2、3全てに」「満点でも出るように」）と、「もう一度解く」の印の大問 */
+export const showsRui = (set: KSet, id: string): boolean => !!latest(set, id) || set.redo.includes(id);
 
 /** YYYY-MM-DD に n 日足す（読めない日付は null） */
 export function addDays(day: string, n: number): string | null {
@@ -363,8 +366,10 @@ export function unsavedRuiFrom(set: KSet, data: SetsData, byId: Map<string, Item
  * 類題の一覧。表の並び（新しい年度が上・大問の順）で、元の大問ごとに羅針盤の近い問題（分析つき。sets.json で計算ずみ）を出す。
  * - 表に入る問題（このセットの範囲の過去問）は候補にしない（まだ解いていない年度を先に見てしまわないように）
  * - 記録がある・前に足した類題は、元の大問（ruiHomes。初めて記録したときの大問）の下に必ず出す。出す大問でなくなっても残す
- * - 出す大問（needsRui）には、まだの類題を合わせて each 題になるまで足す（東大・京大 → 近い順）
- * - 1題の類題は1つの大問の下にだけ出す（まだの類題は先に来る大問の下）。どの大問の候補にもない類題は最後の「そのほか」に
+ * - 出す大問（showsRui：解いた大問すべて。満点でも）には、まだの類題を合わせて each 題になるまで足す（東大・京大 → 近い順）
+ * - 1題の類題は1つの大問の下にだけ出す。まだの類題は、点を落とした大問（needsRui）に先に回し、その中では先に来る大問の下
+ *   （2026-12-22 に満点の大問にも出すようにしたとき、点を落とした大問の類題が今までと変わらないようにした）
+ * - どの大問の候補にもない類題は最後の「そのほか」に
  */
 export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, day: string, each = 3): RuiGroup[] {
   const own = ownRui(set, byId);
@@ -373,26 +378,31 @@ export function ruiGroups(set: KSet, data: SetsData, byId: Map<string, Item>, da
   for (const [id, from] of home) mine.set(from, [...(mine.get(from) ?? []), id]);
   const used = new Set<string>(own);
   const row = (it: Item): RuiRow => ({ it, st: ruiState(set, it.id, day) });
-  const out: RuiGroup[] = [];
-  for (const r of gridOf(set, byId).rows) {
-    for (const from of r.cells) {
-      if (!from) continue;
-      const sim = data.sim[from.id] ?? [];
-      const score = new Map(sim);
-      let list = (mine.get(from.id) ?? []).map((id) => ({ it: byId.get(id) as Item, score: score.get(id) ?? 0 }));
-      if (needsRui(set, from.id)) {
-        const fresh = sim
-          .map(([sid, sc]) => ({ it: byId.get(sid), score: sc }))
-          .filter((x): x is { it: Item; score: number } => !!x.it && !inTable(set, x.it) && !used.has(x.it.id))
-          .sort((a, b) => FRESH_RANK(a.it) - FRESH_RANK(b.it) || b.score - a.score)
-          .slice(0, Math.max(0, each - list.length));
-        list = [...list, ...fresh];
-      }
-      if (!list.length) continue;
-      list.sort((a, b) => b.score - a.score);
-      for (const x of list) used.add(x.it.id);
-      out.push({ from, lost: lostQs(set, from.id), list: list.map((x) => row(x.it)) });
+  const cells = gridOf(set, byId).rows.flatMap((r) => r.cells.filter((x): x is Item => !!x));
+  const lists = new Map<string, { it: Item; score: number }[]>();
+  const pick = (from: Item) => {
+    const sim = data.sim[from.id] ?? [];
+    const score = new Map(sim);
+    let list = (mine.get(from.id) ?? []).map((id) => ({ it: byId.get(id) as Item, score: score.get(id) ?? 0 }));
+    if (showsRui(set, from.id)) {
+      const fresh = sim
+        .map(([sid, sc]) => ({ it: byId.get(sid), score: sc }))
+        .filter((x): x is { it: Item; score: number } => !!x.it && !inTable(set, x.it) && !used.has(x.it.id))
+        .sort((a, b) => FRESH_RANK(a.it) - FRESH_RANK(b.it) || b.score - a.score)
+        .slice(0, Math.max(0, each - list.length));
+      list = [...list, ...fresh];
     }
+    for (const x of list) used.add(x.it.id);
+    lists.set(from.id, list);
+  };
+  for (const from of cells) if (needsRui(set, from.id)) pick(from);
+  for (const from of cells) if (!needsRui(set, from.id)) pick(from);
+  const out: RuiGroup[] = [];
+  for (const from of cells) {
+    const list = lists.get(from.id) ?? [];
+    if (!list.length) continue;
+    list.sort((a, b) => b.score - a.score);
+    out.push({ from, lost: lostQs(set, from.id), list: list.map((x) => row(x.it)) });
   }
   const rest = [...own]
     .filter((id) => !home.has(id))

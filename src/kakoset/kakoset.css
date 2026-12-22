@@ -172,21 +172,9 @@
   border-top: 1px solid var(--border);
 }
 
-/* 「過去問｜類題」の切り替え（.segmented。横いっぱい）と、類題の横の数（解き直しの日が来た類題。まちがいカードの数と同じ形） */
+/* 「過去問｜類題」の切り替え（.segmented。横いっぱい） */
 .ks-view button {
   font-size: 14px;
-}
-.ks-n {
-  display: inline-block;
-  min-width: 18px;
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 11px;
-  line-height: 18px;
-  font-weight: 600;
 }
 
 /* 類題を年度ごとにまとめた枠（最初は閉じて年度だけ。押すと開く。本人の希望・2026-12-18） */
@@ -248,8 +236,35 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ks-ryh .ks-n {
-  margin-left: 0;
+/* 年度の見出しの丸（類題1題に1つ。解いた＝緑の輪の中を得点率の分だけ緑で塗る〔塗りは SetsApp.tsx の RuiDots〕・要復習＝黄色（表の「もう一度解く」の印と同じ）・まだ＝灰色の輪。元の大問ごとに少しあける） */
+.ks-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ks-dg {
+  display: inline-flex;
+  gap: 4px;
+}
+.ks-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+}
+.ks-dot.done {
+  border-color: var(--good);
+}
+.ks-dot.redo {
+  border-color: #c99a00;
+  background: #ffe58a;
+}
+.ks-dot.todo {
+  border-color: var(--text-3);
+  opacity: 0.55;
 }
 .ks-ryb {
   gap: 0;
@@ -335,21 +350,6 @@ a.ks-rg-h:hover .ks-name {
 }
 .kg-cell.ks-rp:hover {
   box-shadow: none;
-}
-/* 状態の欄は幅を決めて右にそろえ、点数の札が縦にそろうようにする */
-.ks-rs {
-  width: 9em;
-  font-size: 13px;
-  color: var(--text-3);
-  text-align: right;
-  white-space: nowrap;
-}
-.ks-rs.due {
-  color: var(--hard);
-  font-weight: 600;
-}
-.ks-rs.later {
-  color: var(--text-2);
 }
 
 /* 問題を解く */
