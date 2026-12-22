@@ -939,20 +939,29 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
 
 /**
  * 閉じた年度の見出しに出す、類題1題に1つの丸（本人の希望・2026-12-22「どのくらい復習終わってるかここからでもわかるように」）。
- * 解いた＝灰色の丸・要復習（「もう一度解く」の印。表と同じ黄色）・まだ＝灰色の輪。色を付けるのは要復習だけ（2026-12-22「解き直しの管理はしなくていい、要復習のやつだけ色付きで」）。
+ * 解いた＝緑の輪の中を得点率の分だけ緑で塗る（円グラフ。満点で全部）・要復習（「もう一度解く」の印。表と同じ黄色）・まだ＝灰色の輪
+ * （2026-12-22「解き直しの管理はしなくていい、要復習のやつだけ色付きで」「得点率別で緑の面積で出すやつは良かったから残して」）。
  * 元の大問ごとに少しあけ、開いたときの類題の行と同じ順に並べる。文字は出さない（2026-12-18「文字を極限まで減らして」）。読み上げだけ数を伝える
  */
 function RuiDots({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
-  const kinds = groups.map((g) => g.list.map(({ it, st }) => (set.redo.includes(it.id) ? 'redo' : st.k === 'todo' ? 'todo' : 'done')));
-  const all = kinds.flat();
-  const cnt = (k: string) => all.filter((x) => x === k).length;
-  const label = [`解いた ${cnt('done')}`, `要復習 ${cnt('redo')}`, `まだ ${cnt('todo')}`].join('・');
+  const dots = groups.map((g) =>
+    g.list.map(({ it, st }) =>
+      set.redo.includes(it.id) ? { k: 'redo', r: 0 } : st.k === 'todo' ? { k: 'todo', r: 0 } : { k: 'done', r: Math.min(1, Math.max(0, st.last.p / set.full)) },
+    ),
+  );
+  const all = dots.flat();
+  const cnt = (k: string) => all.filter((x) => x.k === k).length;
+  const label = [`解いた ${cnt('done') + cnt('redo')}（うち要復習 ${cnt('redo')}）`, `まだ ${cnt('todo')}`].join('・');
   return (
     <span className="ks-dots" role="img" aria-label={`類題 ${all.length}題（${label}）`} title={label}>
-      {kinds.map((ks, i) => (
+      {dots.map((ds, i) => (
         <span key={i} className="ks-dg">
-          {ks.map((k, j) => (
-            <i key={j} className={'ks-dot ' + k} />
+          {ds.map((d, j) => (
+            <i
+              key={j}
+              className={'ks-dot ' + d.k}
+              style={d.k === 'done' ? { background: `conic-gradient(var(--good) ${Math.round(d.r * 100)}%, transparent 0)` } : undefined}
+            />
           ))}
         </span>
       ))}

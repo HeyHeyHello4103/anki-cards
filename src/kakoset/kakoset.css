@@ -236,7 +236,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-/* 年度の見出しの丸（類題1題に1つ。解いた＝灰色の丸・要復習＝黄色（表の「もう一度解く」の印と同じ）・まだ＝灰色の輪。元の大問ごとに少しあける） */
+/* 年度の見出しの丸（類題1題に1つ。解いた＝緑の輪の中を得点率の分だけ緑で塗る〔塗りは SetsApp.tsx の RuiDots〕・要復習＝黄色（表の「もう一度解く」の印と同じ）・まだ＝灰色の輪。元の大問ごとに少しあける） */
 .ks-dots {
   display: inline-flex;
   flex-wrap: wrap;
@@ -250,14 +250,13 @@
 }
 .ks-dot {
   box-sizing: border-box;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   border: 1.5px solid var(--border);
 }
 .ks-dot.done {
-  border-color: var(--text-3);
-  background: var(--text-3);
+  border-color: var(--good);
 }
 .ks-dot.redo {
   border-color: #c99a00;
