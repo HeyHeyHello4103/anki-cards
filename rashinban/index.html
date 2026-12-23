@@ -516,8 +516,8 @@ footer p{margin:0}
       if (!map[k]) { map[k] = []; order.push(k); }
       map[k].push(it);
     });
-    // 大学の並び（全科目共通）：東大 → 京大 → 東工大 → 阪大 → 名大 → 東北大。それ以外は後ろに、多い順
-    var UNIV_ORDER = ['東大', '京大', '東工大', '阪大', '名大', '東北大'];
+    // 大学の並び（全科目共通）：東大 → 京大 → 東工大 → 阪大 → 名大 → 東北大 → 北大 → 九大。それ以外は後ろに、多い順
+    var UNIV_ORDER = ['東大', '京大', '東工大', '阪大', '名大', '東北大', '北大', '九大'];
     function univRank(k) {
       for (var i = 0; i < UNIV_ORDER.length; i++) { if (k.indexOf(UNIV_ORDER[i]) === 0) return i; }
       return UNIV_ORDER.length;
