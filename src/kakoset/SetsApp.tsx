@@ -15,6 +15,7 @@ import { bookletPid } from './inkStore';
 import { figItems, useFigWin } from './FigWin';
 import { openZoomFrom } from '../lib/zoom';
 import {
+  daiLabel,
   daiList,
   defaultFull,
   fmtScore,
@@ -577,7 +578,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                   values={dais}
                   selected={(n) => !off.includes(n)}
                   onToggle={(n) => setOff(off.includes(n) ? off.filter((x) => x !== n) : [...off, n])}
-                  label={(n) => String(n)}
+                  label={(n) => daiLabel(items, us, s, n)}
                 />
               </div>
             )}
