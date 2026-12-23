@@ -7,11 +7,11 @@ import { HomeLink } from '../components/HomeLink';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
-import { panesOf, splitBooklet, type Entry, type Fig, type Pane, type QView, type Tab } from './format';
+import { isBooklet, isPageOnly, panesOf, splitBooklet, type Entry, type Fig, type Pane, type QView, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
 import { InkArea, InkTools, useInk, useOtherInk } from './Ink';
-import { bookletPid } from './inkStore';
+import { bookletPid, keepsOldWidth } from './inkStore';
 import { figItems, useFigWin } from './FigWin';
 import { openZoomFrom } from '../lib/zoom';
 import {
@@ -1215,7 +1215,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
   const [entryErr, setEntryErr] = useState('');
   const [tab, setTab] = useState<Tab>('q');
   // 元の問題冊子と文字版の両方がある問題は、冊子を先に出す（src/kakoset/format.ts の splitBooklet）。問題を開くたびに冊子から
+  // 冊子しかない問題では、booklet＝欄の幅いっぱい・text＝前の狭い幅（切り替えのボタンは出さない）
   const [qview, setQview] = useState<QView>('booklet');
+  // 冊子しかない問題：狭い幅のときの書き込みがあって、狭い幅のまま出すか（null は確かめている間）
+  const [oldW, setOldW] = useState<boolean | null>(null);
   // もう一方の見せ方の、前の回の書き込みを開くとき：切り替えてから出す
   const [oldInk, setOldInk] = useState<{ v: QView; n: number } | null>(null);
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
@@ -1229,6 +1232,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     setEntryErr('');
     setTab('q');
     setQview('booklet');
+    setOldW(null);
     setOldInk(null);
     setForm(null);
     if (!it) return;
@@ -1245,11 +1249,27 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
   const panes = useMemo(() => (entry ? panesOf(entry) : null), [entry]);
   const two = useMemo(() => (panes ? splitBooklet(panes.q) : null), [panes]);
   // 冊子のページを出すのは管理者だけ（元の冊子の転載にあたるため。docs/KAKOSET.md）。ほかの人には今までどおり文字版だけ
-  const booklet = !!two && canBooklet && qview === 'booklet';
+  // 冊子しかない問題（阪大・名大・東北大の物理）は、だれにでも今までどおり冊子を出す。幅はほかの大学の冊子とそろえる（本人の指摘・2026-12-23）
+  const only = useMemo(() => !two && !!panes && isPageOnly(panes.q), [panes, two]);
+  const booklet = (only || (!!two && canBooklet)) && qview === 'booklet';
   const qpanes = two ? two[booklet ? 'booklet' : 'text'] : (panes?.q ?? []);
   // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）。冊子と文字版は別々に覚える
   const ink = useInk(uid, setId, booklet ? bookletPid(pid) : pid);
-  const other = useOtherInk(uid, setId, two && canBooklet ? (booklet ? pid : bookletPid(pid)) : null);
+  const other = useOtherInk(uid, setId, only || (two && canBooklet) ? (booklet ? pid : bookletPid(pid)) : null);
+  // 狭い幅のときの書き込みがある問題は、線がずれないように狭い幅のまま出す（「白紙から解き直す」でしまったら広い幅へ）
+  useEffect(() => {
+    if (!only) return;
+    let alive = true;
+    setOldW(null);
+    keepsOldWidth(uid, setId, pid).then((keep) => {
+      if (!alive) return;
+      setOldW(keep);
+      setQview(keep ? 'text' : 'booklet');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [only, uid, setId, pid]);
   const showQview = (v: QView) => {
     setOldInk(null);
     setQview(v);
@@ -1260,6 +1280,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     viewInk(oldInk.n);
     setOldInk(null);
   }, [oldInk, qview]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 冊子しかない問題：狭い幅でしまった前の回の書き込みを見終わったら、広い幅に戻す
+  useEffect(() => {
+    if (only && oldW === false && qview === 'text' && !oldInk && ink.viewN == null) setQview('booklet');
+  }, [only, oldW, qview, oldInk, ink.viewN]);
   // 問題の図を動かせる小窓に出す（src/kakoset/FigWin.tsx）
   // 冊子があれば、小窓に出すのは切り出した図だけ（ページ全体は出さない）
   const figs = useMemo(() => (panes ? figItems(two ? two.text : panes.q) : []), [panes, two]);
@@ -1341,7 +1365,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           )}
         </div>
         {ref.panel}
-        {tab === 'q' && panes && panes.q.length > 0 && <InkTools ink={ink} />}
+        {tab === 'q' && panes && panes.q.length > 0 && !(only && oldW == null) && <InkTools ink={ink} />}
       </div>
       {fig.win}
 
@@ -1420,6 +1444,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                   // 冊子と文字版の書き込みを、どちらも同じ回としてしまう
                   if (ink.hasInk && !ink.arch.includes(list.length)) ink.archive(list.length);
                   if (!other.arch.includes(list.length)) other.archive(list.length);
+                  if (only) setOldW(false);
                   timer.reset();
                   setTab('q');
                 }}
@@ -1458,6 +1483,8 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
           <p className="muted ks-locked">解答と分析は「採点する」から開きます。</p>
+        ) : tab === 'q' && only && oldW == null ? (
+          <Spinner />
         ) : panes[tab].length ? (
           tab === 'q' ? (
             <>
@@ -1472,10 +1499,16 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 </div>
               )}
               <InkArea key={booklet ? 'b' : 't'} ink={ink}>
-                <div className={'ks-secs' + (booklet ? ' ks-pages' : '')}>
-                  {qpanes.map((p, i) => (
-                    <PaneView key={i} uid={uid} p={p} />
-                  ))}
+                <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>
+                  {qpanes.map((p, i) =>
+                    booklet && only && isBooklet(p) ? (
+                      <div key={i} className="ks-pages ks-only">
+                        <PaneView uid={uid} p={p} />
+                      </div>
+                    ) : (
+                      <PaneView key={i} uid={uid} p={p} />
+                    ),
+                  )}
                 </div>
               </InkArea>
             </>

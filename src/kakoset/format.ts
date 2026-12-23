@@ -188,6 +188,9 @@ export function splitBooklet(q: Pane[]): Record<QView, Pane[]> | null {
   return booklet.length && text.some((p) => /^問題/.test(p.label)) ? { booklet, text } : null;
 }
 
+/** 問題がページ画像だけで、文字版のない問題（阪大・名大・東北大の物理） */
+export const isPageOnly = (q: Pane[]) => q.some(isBooklet) && !q.some((p) => /^問題/.test(p.label));
+
 /** 問題・解答・分析のタブに分ける（羅針盤の renderDetail と同じ分け方）。問題冊子の図は問題文の中へ */
 export function panesOf(e: Entry): Record<Tab, Pane[]> {
   const panes: Record<Tab, Pane[]> = { q: [], sol: [], an: [] };
