@@ -808,6 +808,13 @@ a.ks-rg-h:hover .ks-name {
   line-height: 1.6;
   color: var(--text-3);
 }
+/* 冊子しかない問題（阪大・名大・東北大の物理）の文は、文字版で読み直せないので小さくしない */
+.ks-only .ks-sec-b {
+  margin-top: 0;
+  font-size: 17px;
+  line-height: 1.9;
+  color: inherit;
+}
 .ks-pages .ks-figbox,
 .ks-pages .ks-fig-wait {
   width: 100%;
