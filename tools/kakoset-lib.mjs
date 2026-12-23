@@ -35,8 +35,15 @@ const TITLE_RE = /^(\S+)\s+(\d{4})\s+(?:(理系[甲乙])[\s　]+)?(\S+?)[\s　]+
 const BOOKLET_SHIFT = { 理系乙: 0, 理系甲: 6 };
 
 /**
+ * 最後の大問が「(A)・(B) のどちらか一方を選ぶ」形の年度（名大数学 2007〜2009 の第4問。2007 は (a)・(b)）。
+ * 番号が重ならないように、(A) はそのまま、(B) は次の番号（5番）にする。画面に出すのは lab（「第4問(B)」）。
+ */
+const CHOICE_B = /^第\d+問[(（][bB][)）]$/;
+
+/**
  * 羅針盤の1件（index.json の items の1つ）から、セットを作るのに使う形を出す。
- * 題名は「大学 年度 大問　内容」（例：京大 2007 問題Ⅰ　アルミニウムの製錬と…）。冊子が2つある年度は「京大 2008 理系甲 第1問　…」。読めなければ Error を投げる。
+ * 題名は「大学 年度 大問　内容」（例：京大 2007 問題Ⅰ　アルミニウムの製錬と…）。冊子が2つある年度は「京大 2008 理系甲 第1問　…」、
+ * 選択問題は「名大 2008 第4問(B)　…」。読めなければ Error を投げる。
  */
 export function parseEntry(it) {
   const id = String(it.id || '');
@@ -52,7 +59,7 @@ export function parseEntry(it) {
   const d = daiNumber(m[4]);
   if (!d) throw new Error(`大問の番号が読めません: ${id}（${m[4]}）`);
   const book = m[3];
-  return { id, u, s, y, n: d + (book ? BOOKLET_SHIFT[book] : 0), lab: book ? `${book} ${m[4]}` : m[4], t: m[5].trim() };
+  return { id, u, s, y, n: d + (book ? BOOKLET_SHIFT[book] : 0) + (CHOICE_B.test(m[4]) ? 1 : 0), lab: book ? `${book} ${m[4]}` : m[4], t: m[5].trim() };
 }
 
 /* ---------- 設問（設問別の ○×。本人の希望・2026-12-06） ---------- */

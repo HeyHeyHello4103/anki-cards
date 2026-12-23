@@ -92,10 +92,12 @@ describe('過去問セット：選ぶ', () => {
     expect(yearBounds(items, ['阪大'], '物理')).toBeNull();
     expect(daiList(items, ['東大'], '物理')).toEqual([1, 2, 3]);
   });
-  it('大問を選ぶボタンの文字：番号だけ。理系甲（7番から）は「甲1」', () => {
+  it('大問を選ぶボタンの文字：番号だけ。理系甲（7番から）は「甲1」、選択問題のもう一方は「4B」', () => {
     const ko = { ...items[0], id: 'kyotomath-2008a-1', u: '京大', s: '数学', y: 2008, n: 7, lab: '理系甲 第1問' };
     expect(daiLabel([...items, ko], ['京大'], '数学', 7)).toBe('甲1');
     expect(daiLabel([...items, ko], ['東大'], '物理', 1)).toBe('1');
+    const b = { ...items[0], id: 'nagoyamath-2008-5', u: '名大', s: '数学', y: 2008, n: 5, lab: '第4問(B)' };
+    expect(daiLabel([...items, b], ['名大'], '数学', 5)).toBe('4B');
   });
   it('条件に合う問題（大学の並び → 新しい年度 → 大問の順）', () => {
     const c = { u: ['京大', '東大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2], kw: '' };
