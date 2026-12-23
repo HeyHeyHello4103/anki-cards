@@ -1215,10 +1215,12 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
   const [entryErr, setEntryErr] = useState('');
   const [tab, setTab] = useState<Tab>('q');
   // 元の問題冊子と文字版の両方がある問題は、冊子を先に出す（src/kakoset/format.ts の splitBooklet）。問題を開くたびに冊子から
-  // 冊子しかない問題では、booklet＝欄の幅いっぱい・text＝前の狭い幅（切り替えのボタンは出さない）
+  // 冊子しかない問題では、booklet＝欄の幅いっぱい・text＝前の狭い幅（どちらも冊子。切り替えのボタンの「文字」は noText）
   const [qview, setQview] = useState<QView>('booklet');
   // 冊子しかない問題：狭い幅のときの書き込みがあって、狭い幅のまま出すか（null は確かめている間）
   const [oldW, setOldW] = useState<boolean | null>(null);
+  // 冊子しかない問題で、切り替えの「文字」を選んでいるか（文字版がないことだけを出す。本人の希望・2026-12-23）
+  const [noText, setNoText] = useState(false);
   // もう一方の見せ方の、前の回の書き込みを開くとき：切り替えてから出す
   const [oldInk, setOldInk] = useState<{ v: QView; n: number } | null>(null);
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
@@ -1233,6 +1235,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     setTab('q');
     setQview('booklet');
     setOldW(null);
+    setNoText(false);
     setOldInk(null);
     setForm(null);
     if (!it) return;
@@ -1271,9 +1274,12 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     };
   }, [only, uid, setId, pid]);
   const showQview = (v: QView) => {
+    if (only) return setNoText(v === 'text');
     setOldInk(null);
     setQview(v);
   };
+  /** 切り替えのボタンで、いま選ばれているほう */
+  const shown: QView = only ? (noText ? 'text' : 'booklet') : qview;
   const { view: viewInk } = ink;
   useEffect(() => {
     if (!oldInk || oldInk.v !== qview) return;
@@ -1285,15 +1291,16 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     if (only && oldW === false && qview === 'text' && !oldInk && ink.viewN == null) setQview('booklet');
   }, [only, oldW, qview, oldInk, ink.viewN]);
   // 問題の図を動かせる小窓に出す（src/kakoset/FigWin.tsx）
-  // 冊子があれば、小窓に出すのは切り出した図だけ（ページ全体は出さない）
+  // 冊子と文字版の両方があれば、小窓に出すのは切り出した図だけ（ページ全体は出さない）
   const figs = useMemo(() => (panes ? figItems(two ? two.text : panes.q) : []), [panes, two]);
   const goFig = (i: number) => {
     setTab('q');
+    setNoText(false);
     requestAnimationFrame(() =>
       document.querySelectorAll('.ks-inkwrap .ks-fig, .ks-inkwrap .ks-fig-wait, .ks-inkwrap .ks-fig-err')[i]?.scrollIntoView({ block: 'center' }),
     );
   };
-  const fig = useFigWin(uid, pid, figs, booklet ? null : goFig);
+  const fig = useFigWin(uid, pid, figs, booklet && !only ? null : goFig);
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   // 類題（表に入らない問題）は「類題」の一覧へ戻る
@@ -1365,7 +1372,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           )}
         </div>
         {ref.panel}
-        {tab === 'q' && panes && panes.q.length > 0 && !(only && oldW == null) && <InkTools ink={ink} />}
+        {tab === 'q' && panes && panes.q.length > 0 && !(only && (oldW == null || noText)) && <InkTools ink={ink} />}
       </div>
       {fig.win}
 
@@ -1403,6 +1410,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                     onClick={() => {
                       const v: QView = booklet ? 'text' : 'booklet';
                       setTab('q');
+                      setNoText(false);
                       setQview(v);
                       setOldInk({ v, n: i + 1 });
                     }}
@@ -1418,7 +1426,8 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                     title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
                     onClick={() => {
                       setTab('q');
-                      ink.view(ink.viewN === i + 1 ? null : i + 1);
+                      setNoText(false);
+                      ink.view(ink.viewN === i + 1 && !noText ? null : i + 1);
                     }}
                   >
                     書き込み
@@ -1447,6 +1456,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                   if (only) setOldW(false);
                   timer.reset();
                   setTab('q');
+                  setNoText(false);
                 }}
               >
                 白紙から解き直す
@@ -1488,29 +1498,33 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
         ) : panes[tab].length ? (
           tab === 'q' ? (
             <>
-              {two && canBooklet && (
+              {(two || only) && canBooklet && (
                 <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
                   {QVIEWS.map((v) => (
-                    <button key={v.k} type="button" aria-pressed={qview === v.k} onClick={() => showQview(v.k)}>
+                    <button key={v.k} type="button" aria-pressed={shown === v.k} onClick={() => showQview(v.k)}>
                       {v.label}
-                      {qview !== v.k && other.hasInk && <i className="ks-qv-ink" role="img" aria-label="書き込みあり" title="書き込みあり" />}
+                      {shown !== v.k && (only ? v.k === 'booklet' && ink.hasInk : other.hasInk) && <i className="ks-qv-ink" role="img" aria-label="書き込みあり" title="書き込みあり" />}
                     </button>
                   ))}
                 </div>
               )}
-              <InkArea key={booklet ? 'b' : 't'} ink={ink}>
-                <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>
-                  {qpanes.map((p, i) =>
-                    booklet && only && isBooklet(p) ? (
-                      <div key={i} className="ks-pages ks-only">
-                        <PaneView uid={uid} p={p} />
-                      </div>
-                    ) : (
-                      <PaneView key={i} uid={uid} p={p} />
-                    ),
-                  )}
-                </div>
-              </InkArea>
+              {only && noText ? (
+                <p className="muted">文字起こしデータないです</p>
+              ) : (
+                <InkArea key={booklet ? 'b' : 't'} ink={ink}>
+                  <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>
+                    {qpanes.map((p, i) =>
+                      booklet && only && isBooklet(p) ? (
+                        <div key={i} className="ks-pages ks-only">
+                          <PaneView uid={uid} p={p} />
+                        </div>
+                      ) : (
+                        <PaneView key={i} uid={uid} p={p} />
+                      ),
+                    )}
+                  </div>
+                </InkArea>
+              )}
             </>
           ) : (
             <div className="ks-secs">
