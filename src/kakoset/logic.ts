@@ -119,6 +119,13 @@ export function daiList(items: Item[], us: string[], s: string): number[] {
   return [...new Set(items.filter((it) => us.includes(it.u) && it.s === s).map((it) => it.n))].sort((a, b) => a - b);
 }
 
+/** 大問を選ぶボタンの文字：ふつうは番号だけ。京大数学 2007〜2010 の理系甲（番号は7から。tools/kakoset-lib.mjs）は「甲1」 */
+export function daiLabel(items: Item[], us: string[], s: string, n: number): string {
+  const it = items.find((x) => us.includes(x.u) && x.s === s && x.n === n);
+  const m = it?.lab.match(/^理系甲 \D*(\d+)/);
+  return m ? `甲${m[1]}` : String(n);
+}
+
 /** キーワード：空白で区切った語がどれも、内容・キーワード・大学・年度・大問のどこかにあるか（大文字・小文字は区別しない） */
 export function matchKw(it: Item, kw: string): boolean {
   const words = kw.trim().toLowerCase().split(/\s+/).filter(Boolean);

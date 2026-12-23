@@ -36,6 +36,12 @@ describe('過去問セット：羅針盤の題名を読む', () => {
       expect(e.t.length).toBeGreaterThan(0);
     }
   });
+  it('冊子が2つある年度（京大数学 2007〜2010）は、理系乙が1〜6番・理系甲が7〜12番で、同じ年度の中で重ならない', () => {
+    const base = { content: '京大過去問', subject: '数学' };
+    expect(parseEntry({ ...base, id: 'kyotomath-2008b-1', title: '京大 2008 理系乙 第1問　接線' })).toMatchObject({ y: 2008, n: 1, lab: '理系乙 第1問', t: '接線' });
+    expect(parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 第6問　球面' })).toMatchObject({ y: 2008, n: 12, lab: '理系甲 第6問', t: '球面' });
+    expect(() => parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 球面' })).toThrow();
+  });
   it('形が違えば止める（新しい大学を足したときに気づけるように）', () => {
     const base = { id: 'x-2020-1', content: '某大過去問', subject: '化学' };
     expect(() => parseEntry({ ...base, title: '某大 第1問　年度なし' })).toThrow();
