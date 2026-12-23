@@ -119,11 +119,13 @@ export function daiList(items: Item[], us: string[], s: string): number[] {
   return [...new Set(items.filter((it) => us.includes(it.u) && it.s === s).map((it) => it.n))].sort((a, b) => a - b);
 }
 
-/** 大問を選ぶボタンの文字：ふつうは番号だけ。京大数学 2007〜2010 の理系甲（番号は7から。tools/kakoset-lib.mjs）は「甲1」 */
+/** 大問を選ぶボタンの文字：ふつうは番号だけ。京大数学 2007〜2010 の理系甲（番号は7から。tools/kakoset-lib.mjs）は「甲1」、選択問題のもう一方（名大数学 2007〜2009 の第4問(B)。番号は5）は「4B」 */
 export function daiLabel(items: Item[], us: string[], s: string, n: number): string {
   const it = items.find((x) => us.includes(x.u) && x.s === s && x.n === n);
   const m = it?.lab.match(/^理系甲 \D*(\d+)/);
-  return m ? `甲${m[1]}` : String(n);
+  if (m) return `甲${m[1]}`;
+  const b = it?.lab.match(/^第(\d+)問[(（][bB][)）]$/);
+  return b ? `${b[1]}B` : String(n);
 }
 
 /** キーワード：空白で区切った語がどれも、内容・キーワード・大学・年度・大問のどこかにあるか（大文字・小文字は区別しない） */

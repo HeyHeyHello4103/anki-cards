@@ -42,6 +42,12 @@ describe('過去問セット：羅針盤の題名を読む', () => {
     expect(parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 第6問　球面' })).toMatchObject({ y: 2008, n: 12, lab: '理系甲 第6問', t: '球面' });
     expect(() => parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 球面' })).toThrow();
   });
+  it('最後の大問が選択問題の年度（名大数学 2007〜2009）は、(A) が4番・(B) が5番で、同じ年度の中で重ならない', () => {
+    const base = { content: '名大過去問', subject: '数学' };
+    expect(parseEntry({ ...base, id: 'nagoyamath-2008-4', title: '名大 2008 第4問(A)　格子点の個数' })).toMatchObject({ y: 2008, n: 4, lab: '第4問(A)', t: '格子点の個数' });
+    expect(parseEntry({ ...base, id: 'nagoyamath-2008-5', title: '名大 2008 第4問(B)　期待値' })).toMatchObject({ y: 2008, n: 5, lab: '第4問(B)', t: '期待値' });
+    expect(parseEntry({ ...base, id: 'nagoyamath-2007-5', title: '名大 2007 第4問(b)　確率' })).toMatchObject({ y: 2007, n: 5, lab: '第4問(b)' });
+  });
   it('形が違えば止める（新しい大学を足したときに気づけるように）', () => {
     const base = { id: 'x-2020-1', content: '某大過去問', subject: '化学' };
     expect(() => parseEntry({ ...base, title: '某大 第1問　年度なし' })).toThrow();
