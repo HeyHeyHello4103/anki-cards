@@ -20,6 +20,7 @@ import {
   defaultFull,
   fmtScore,
   fmtTime,
+  colLabelOf,
   gridOf,
   latest,
   matches,
@@ -790,7 +791,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const oneUniv = new Set(grid.rows.map((r) => r.u)).size <= 1;
   const rows = grid.rows;
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
-  const colLabel = (i: number) => grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? `第${grid.cols[i]}問`;
+  const colLabel = (i: number) => colLabelOf(grid, i);
   return (
     <>
       {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}

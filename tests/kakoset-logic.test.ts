@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   colAverages,
+  colLabelOf,
   daiLabel,
   daiList,
   defaultFull,
@@ -98,6 +99,14 @@ describe('過去問セット：選ぶ', () => {
     expect(daiLabel([...items, ko], ['東大'], '物理', 1)).toBe('1');
     const b = { ...items[0], id: 'nagoyamath-2008-5', u: '名大', s: '数学', y: 2008, n: 5, lab: '第4問(B)' };
     expect(daiLabel([...items, b], ['名大'], '数学', 5)).toBe('4B');
+    const k = { ...items[0], id: 'kyudaichem-2007-8', u: '九大', s: '化学', y: 2007, n: 8, lab: '〔7B〕' };
+    expect(daiLabel([...items, k], ['九大'], '化学', 8)).toBe('7B');
+  });
+  it('表の列の見出し：番号が列と同じ書き方を先に、なければ新しい年度の書き方（選択問題の〔5B〕と前の年度の〔6〕が同じ列になる九大化学）', () => {
+    const k = (y: number, n: number, lab: string) => ({ ...items[0], id: `k${y}-${n}`, u: '九大', s: '化学', y, n, lab });
+    const g = (its: Item[]) => ({ cols: [6], rows: its.map((it) => ({ key: String(it.y), u: it.u, y: it.y, cells: [it] })) });
+    expect(colLabelOf(g([k(2014, 6, '〔5B〕'), k(2013, 6, '〔6〕')]), 0)).toBe('〔6〕');
+    expect(colLabelOf(g([k(2014, 6, '〔5B〕')]), 0)).toBe('〔5B〕');
   });
   it('条件に合う問題（大学の並び → 新しい年度 → 大問の順）', () => {
     const c = { u: ['京大', '東大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2], kw: '' };
