@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './kakoset.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { go, useRoute } from '../lib/router';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
@@ -42,6 +42,7 @@ import {
   univList,
   questionsFor,
   scoreFromMarks,
+  nextUnmarked,
   validScore,
   WEAK_RATIO,
   yearBounds,
@@ -1568,11 +1569,13 @@ function ScoreForm({
   const nO = qs.filter((q) => marks[q] === 'o').length;
   const nX = qs.filter((q) => marks[q] === 'x').length;
   const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), set.full) || redo);
+  const formRef = useRef<HTMLFormElement>(null);
   const pn = Number(p);
   const ok = p.trim() !== '' && validScore(pn, set.full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
   const mn = min.trim() === '' ? null : Number(min);
   return (
     <form
+      ref={formRef}
       className="panel stack ks-score kf"
       onSubmit={(e) => {
         e.preventDefault();
@@ -1582,10 +1585,11 @@ function ScoreForm({
         onSave(a, r);
       }}
     >
+      <MarkDock qs={qs} marks={marks} onMark={mark} formRef={formRef} />
       <h2 className="ks-h2">{initial ? '記録を直す' : '点数を記録する'}</h2>
       <div className="ks-marks" role="group" aria-label="設問ごとの○×">
         <div className="row small muted">
-          <span>設問ごとの○×（上の解答と見くらべて）</span>
+          <span>設問ごとの○×</span>
           <span className="spacer" />
           <span>
             ○{nO} ・ ×{nX} ・ まだ{qs.length - nO - nX}
@@ -1666,6 +1670,87 @@ function ScoreForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * 採点の帯：解答を読みながら設問ごとの ○× を付ける（本人の希望・2026-12-23「回答を見ながらマルバツつけれるようにしたい」）。
+ * 点数を付ける画面は長い解答の下にあるので、そこが見えていないあいだだけ、画面のいちばん下に止めて出す（問題・解答・分析のどのタブでも）。
+ * ○か×を押すと、まだ付けていない次の設問へ進む。上の設問の名前を押せばその設問に戻れ、同じ印をもう一度押すと消える。
+ */
+function MarkDock({
+  qs,
+  marks,
+  onMark,
+  formRef,
+}: {
+  qs: string[];
+  marks: Record<string, Mark>;
+  onMark: (q: string, v: Mark) => void;
+  formRef: RefObject<HTMLFormElement | null>;
+}) {
+  const [cur, setCur] = useState(() => qs.find((q) => !marks[q]) ?? qs[0]);
+  const [hidden, setHidden] = useState(true);
+  const strip = useRef<HTMLDivElement>(null);
+  // 点数を付ける画面が帯の上まで来たら隠す（同じ ○× の一覧がそこにある）
+  useEffect(() => {
+    const f = formRef.current;
+    if (!f) return;
+    const io = new IntersectionObserver(([e]) => setHidden(e.isIntersecting), { rootMargin: '0px 0px -150px 0px' });
+    io.observe(f);
+    return () => io.disconnect();
+  }, [formRef]);
+  // いまの設問を、横に並んだ名前の真ん中へ（scrollIntoView はページも動かすことがあるので使わない）
+  useEffect(() => {
+    const s = strip.current;
+    const b = s?.querySelector<HTMLElement>('[aria-current]');
+    if (s && b) s.scrollLeft = b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2;
+  }, [cur, hidden]);
+  if (hidden) return null;
+  const press = (v: Mark) => {
+    const off = marks[cur] === v;
+    onMark(cur, v);
+    if (!off) setCur(nextUnmarked(qs, { ...marks, [cur]: v }, cur) ?? cur);
+  };
+  const left = qs.some((q) => !marks[q]);
+  return (
+    <div className="ks-dock" role="group" aria-label="解答を見ながら○×を付ける">
+      <div className="ks-dock-in">
+        <div className="ks-dock-qs" ref={strip}>
+          {qs.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className={'ks-dq ' + (marks[q] ?? '')}
+              aria-current={q === cur ? 'true' : undefined}
+              aria-label={q + (marks[q] ? (marks[q] === 'o' ? ' ○' : ' ×') : ' まだ')}
+              onClick={() => setCur(q)}
+            >
+              {q}
+              {marks[q] && <b>{marks[q] === 'o' ? '○' : '×'}</b>}
+            </button>
+          ))}
+        </div>
+        <div className="ks-dock-b">
+          <span className="ks-dock-q" aria-live="polite">
+            {cur}
+          </span>
+          <button type="button" className="ks-ox o" aria-pressed={marks[cur] === 'o'} aria-label={`${cur} ○`} onClick={() => press('o')}>
+            ○
+          </button>
+          <button type="button" className="ks-ox x" aria-pressed={marks[cur] === 'x'} aria-label={`${cur} ×`} onClick={() => press('x')}>
+            ×
+          </button>
+          <button
+            type="button"
+            className={'btn' + (left ? '' : ' primary')}
+            onClick={() => formRef.current?.querySelector('.ks-p')?.scrollIntoView({ block: 'center' })}
+          >
+            点数へ
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

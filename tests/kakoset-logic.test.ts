@@ -20,6 +20,7 @@ import {
   statsOf,
   questionsFor,
   scoreFromMarks,
+  nextUnmarked,
   rowTotal,
   firstRec,
   subjectsFor,
@@ -370,6 +371,14 @@ describe('過去問セット：設問ごとの ○×', () => {
     expect(scoreFromMarks({ a: 'o', b: 'x', c: 'o' }, 20)).toBe(13.5);
     expect(scoreFromMarks({ a: 'o' }, 20)).toBe(20);
     expect(scoreFromMarks({ a: 'x', b: 'x' }, 50)).toBe(0);
+  });
+  it('採点の帯は、○× を付けるとまだ付けていない次の設問へ進む（終わりまで行ったら初めに戻る。全部付けたら null）', () => {
+    const qs = ['I(1)', 'I(2)', 'II'];
+    expect(nextUnmarked(qs, { 'I(1)': 'o' }, 'I(1)')).toBe('I(2)');
+    expect(nextUnmarked(qs, { 'I(1)': 'o', 'I(2)': 'x' }, 'I(1)')).toBe('II');
+    expect(nextUnmarked(qs, { II: 'x', 'I(1)': 'o' }, 'II')).toBe('I(2)');
+    expect(nextUnmarked(qs, { 'I(1)': 'o', 'I(2)': 'x', II: 'o' }, 'II')).toBeNull();
+    expect(nextUnmarked(['全体'], { 全体: 'o' }, '全体')).toBeNull();
   });
 });
 

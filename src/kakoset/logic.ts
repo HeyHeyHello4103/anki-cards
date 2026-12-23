@@ -56,6 +56,12 @@ export function scoreFromMarks(marks: Record<string, Mark>, full: number): numbe
   return Math.round(((full * o) / v.length) * 2) / 2;
 }
 
+/** 採点の帯（SetsApp.tsx の MarkDock）で、○× を付けたあとに進む設問：cur の次から順に見て、まだ付けていないもの。なければ null */
+export function nextUnmarked(qs: string[], marks: Record<string, Mark>, cur: string): string | null {
+  const at = qs.indexOf(cur);
+  return [...qs.slice(at + 1), ...qs.slice(0, at + 1)].find((q) => !marks[q]) ?? null;
+}
+
 export type KSet = {
   id: string;
   name: string;
