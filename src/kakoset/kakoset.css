@@ -1384,6 +1384,10 @@ a.ks-rg-h:hover .ks-name {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* ペン（Apple Pencil など）を使う端末の「書く」：指はスクロールと2本指の拡大。ペンの線は Ink.tsx がスクロールを止めて書く */
+.ks-inkwrap.write.fscroll {
+  touch-action: manipulation;
+}
 .ks-inkbar {
   margin-top: 8px;
   padding-top: 8px;
