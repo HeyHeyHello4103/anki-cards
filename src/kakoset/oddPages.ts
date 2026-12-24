@@ -41,3 +41,18 @@ export function oddPages(pages: Checked[]): Odd[][] {
     return out;
   });
 }
+
+/** 組（key）ごとに1つずつ、順番に取り出した並び。組の中では、近いもの（同じ問題のページなど）が続かないように、8つおきに出す */
+export function takeTurns<T>(list: T[], key: (x: T) => string): T[] {
+  const groups = new Map<string, T[]>();
+  for (const x of list) {
+    const g = groups.get(key(x));
+    if (g) g.push(x);
+    else groups.set(key(x), [x]);
+  }
+  const spread = (g: T[]) => Array.from({ length: 8 }, (_, k) => g.filter((_, i) => i % 8 === k)).flat();
+  return [...groups.values()]
+    .flatMap((g) => spread(g).map((x, turn) => ({ x, turn })))
+    .sort((a, b) => a.turn - b.turn)
+    .map((a) => a.x);
+}
