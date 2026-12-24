@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './kakoset.css';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { go, useRoute } from '../lib/router';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
@@ -75,10 +75,13 @@ import {
  *   #/sets            … セットの一覧
  *   #/sets/new        … セットを作る
  *   #/sets/import     … 演習記録（claude.ai）のコードから記録を取り込む
+ *   #/sets/check      … 問題用紙の点検（管理者だけ。入口は置かない）
  *   #/sets/{id}       … 演習記録の表（「過去問｜類題」の切り替えの「過去問」）
  *   #/sets/{id}/rui   … 類題（元の大問ごとの一覧。表には入れない。本人の希望・2026-12-17）
  *   #/sets/{id}/p/{問題の id} … 問題を解く
  */
+
+const PageCheck = lazy(() => import('./PageCheck'));
 
 type Loaded = { data: SetsData; byId: Map<string, Item> };
 
@@ -146,6 +149,12 @@ export default function SetsApp({ uid, isAdmin = false }: { uid: string; isAdmin
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
   else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
+  else if (sub === 'check' && isAdmin)
+    body = (
+      <Suspense fallback={<Spinner />}>
+        <PageCheck uid={uid} items={loaded.data.items} />
+      </Suspense>
+    );
   else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} canBooklet={isAdmin} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} tab={third === 'rui' ? 'rui' : 'kako'} />;
@@ -1134,18 +1143,11 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
 }
 
 /**
- * 冊子のページの出し方。スキャンの傾きと左右の余白を直して出す（src/kakoset/pageFit.ts。本人の指摘・2026-12-24）。
- * same：冊子しかない問題（阪大・名大・東北大の物理）。どのページも同じ解像度の画像なので、同じ縮尺で出す。
- * each：文字版もある問題の冊子。画像の解像度がページで違うかもしれないので、ページごとに幅を決める
- */
-type PageMode = 'same' | 'each';
-
-/**
- * 冊子のページ。どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ
- * （読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）。
+ * 冊子のページ。スキャンの傾きと左右の余白を直し、1つの問題の中では字の大きさをそろえて出す（src/kakoset/pageFit.ts。本人の指摘・2026-12-24）。
+ * どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ（読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）。
  * ink は読み込んだ書き込み。前に右の余白に書いた計算などが紙の外に出ないように、それも入る大きさにする
  */
-function Pages({ uid, paths, alt, mode, ink }: { uid: string; paths: string[]; alt: string; mode: PageMode; ink: Stroke[] }) {
+function Pages({ uid, paths, alt, ink }: { uid: string; paths: string[]; alt: string; ink: Stroke[] }) {
   const [pages, setPages] = useState<({ src: string; size: PageSize | null } | null)[] | null>(null);
   const [fits, setFits] = useState<(PageFit | null)[]>([]);
   const els = useRef<(HTMLElement | null)[]>([]);
@@ -1168,8 +1170,8 @@ function Pages({ uid, paths, alt, mode, ink }: { uid: string; paths: string[]; a
     if (!pages) return;
     const on = els.current.slice(0, pages.length);
     const marks = on.every((e) => !!e) ? inkOn(ink, on as HTMLElement[]) : [];
-    setFits(fitPages(pages.map((p) => p && p.size), mode === 'same', marks));
-  }, [pages, ink, mode]);
+    setFits(fitPages(pages.map((p) => p && p.size), marks));
+  }, [pages, ink]);
   return (
     <>
       {paths.map((path, i) => {
@@ -1240,17 +1242,17 @@ function ZoomFig({ src, alt, lazy, size, fit, at }: { src: string; alt: string; 
 }
 
 const NO_INK: Stroke[] = [];
-function FigView({ uid, fig, pages, ink }: { uid: string; fig: Fig; pages?: PageMode; ink?: Stroke[] }) {
+function FigView({ uid, fig, pages, ink }: { uid: string; fig: Fig; pages?: boolean; ink?: Stroke[] }) {
   return (
     <>
       {fig.svg && <ZoomFig src={fig.svg} alt={fig.alt} />}
-      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} mode={pages} ink={ink ?? NO_INK} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
+      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} ink={ink ?? NO_INK} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
     </>
   );
 }
 
 /** 区切り1つ（pages は、冊子のページのとき。ink はその上の書き込み）。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
-function PaneView({ uid, p, pages, ink }: { uid: string; p: Pane; pages?: PageMode; ink?: Stroke[] }) {
+function PaneView({ uid, p, pages, ink }: { uid: string; p: Pane; pages?: boolean; ink?: Stroke[] }) {
   const groups: ({ html: string } | { fig: Fig })[] = [];
   for (const b of p.blocks) {
     const last = groups[groups.length - 1];
@@ -1586,10 +1588,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                     {qpanes.map((p, i) =>
                       booklet && only && isBooklet(p) ? (
                         <div key={i} className="ks-pages ks-only">
-                          <PaneView uid={uid} p={p} pages="same" ink={ink.base} />
+                          <PaneView uid={uid} p={p} pages ink={ink.base} />
                         </div>
                       ) : (
-                        <PaneView key={i} uid={uid} p={p} pages={isBooklet(p) ? (only ? 'same' : 'each') : undefined} ink={ink.base} />
+                        <PaneView key={i} uid={uid} p={p} pages={isBooklet(p)} ink={ink.base} />
                       ),
                     )}
                   </div>

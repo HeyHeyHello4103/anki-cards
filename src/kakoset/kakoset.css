@@ -1539,6 +1539,7 @@ a.ks-rg-h:hover .ks-name {
 .ks-fw-body {
   padding: 6px;
   background: #fff;
+  overflow: hidden;
 }
 .ks-fw-img {
   display: block;
