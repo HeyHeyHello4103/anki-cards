@@ -7,6 +7,9 @@
  * そこで1本の線を、書き始めた所のすぐ上にある段落（見出し・段落・図。anchors）に結びつけ、
  * その段落の上端からの位置で覚える（a：段落の番号、t：書いたときのその段落の上端。段落が見つからないときは t を使う）。
  * 画面の幅が大きく変わると文字の折り返しが変わるので、段落の中ではずれることがある。
+ *
+ * 冊子のページを縮尺をそろえて出しているとき（src/kakoset/pageFit.ts）は、ページを欄の幅いっぱいに引き伸ばしたときの座標に直して覚える（fits）。
+ * 縮尺をそろえる前（2026-12-23 まで）の書き込みはこの座標なので、そのまま同じ字や図の上に出る。
  */
 
 export const PW = 2000;
@@ -23,6 +26,12 @@ export const ERASE_R = 26;
 
 /** 1本の線。p は [x, y, x, y, …]（y は段落 a の上端から） */
 export type Stroke = { c: Pen; w: number; a: number; t: number; p: number[] };
+
+/** 縮尺をそろえたページ：覚えている座標 x・y（ページの上端から）を、画面では x * k + dx・y * k に出す */
+export type Fit = { k: number; dx: number };
+
+/** ページの画像の枠（left・width は欄の座標）と、枠の幅を 1 としたときの画像の幅 k・左端 m から */
+export const fitOf = (left: number, width: number, k: number, m: number): Fit => ({ k, dx: left + m * width - left * k });
 
 const isPen = (c: unknown): c is Pen => c === 'k' || c === 'r' || c === 'b' || c === 'y';
 
@@ -62,21 +71,31 @@ export function offsetOf(s: Pick<Stroke, 'a' | 't'>, tops: number[]): number {
   return s.a >= 0 && s.a < tops.length ? tops[s.a] : s.t;
 }
 
+const fitAt = (a: number, fits: (Fit | null)[]): Fit => fits[a] ?? { k: 1, dx: 0 };
+
+/** 線の点を、いま画面に出す座標にする（y は段落の上端から。縮尺をそろえたページの上の線だけ変わる） */
+export function placed(s: Pick<Stroke, 'a' | 'p'>, fits: (Fit | null)[]): number[] {
+  if (!fits[s.a]) return s.p;
+  const f = fitAt(s.a, fits);
+  return s.p.map((v, i) => (i % 2 ? v * f.k : v * f.k + f.dx));
+}
+
 /** 欄の上端からの座標で書いた線を、段落に結びつけた形にする */
-export function anchorStroke(c: Pen, w: number, abs: number[], tops: number[]): Stroke {
+export function anchorStroke(c: Pen, w: number, abs: number[], tops: number[], fits: (Fit | null)[] = []): Stroke {
   const a = pickAnchor(tops, abs[1]);
   const t = a >= 0 ? tops[a] : 0;
+  const f = fitAt(a, fits);
   const r = (x: number) => Math.round(x);
-  return { c, w, a, t: r(t), p: abs.map((v, i) => (i % 2 ? r(v - t) : r(v))) };
+  return { c, w, a, t: r(t), p: abs.map((v, i) => (i % 2 ? r((v - t) / f.k) : r((v - f.dx) / f.k))) };
 }
 
 /** 消しゴムが線に触れたか（pt は欄の上端からの座標）。点と点の間の線分も見る（速く書いた線は点がまばらなので） */
-export function touches(s: Stroke, tops: number[], pt: [number, number], r = ERASE_R): boolean {
+export function touches(s: Stroke, tops: number[], pt: [number, number], r = ERASE_R, fits: (Fit | null)[] = []): boolean {
   const dy = offsetOf(s, tops);
   const r2 = r * r;
   const px = pt[0];
   const py = pt[1] - dy;
-  const p = s.p;
+  const p = placed(s, fits);
   const near = (x: number, y: number) => (x - px) * (x - px) + (y - py) * (y - py) < r2;
   if (near(p[0], p[1])) return true;
   for (let i = 2; i < p.length; i += 2) {

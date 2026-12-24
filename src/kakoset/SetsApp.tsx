@@ -12,6 +12,7 @@ import { parseImport, planImport, type ImportPlan, type ImportRec } from './impo
 import { useRefPanel } from './RefPanel';
 import { InkArea, InkTools, useInk, useOtherInk } from './Ink';
 import { bookletPid, keepsOldWidth } from './inkStore';
+import { fitPages, measurePage, type PageFit, type PageSize } from './pageFit';
 import { figItems, useFigWin } from './FigWin';
 import { openZoomFrom } from '../lib/zoom';
 import {
@@ -1131,6 +1132,48 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
   return src ? <ZoomFig src={src} alt={alt} lazy /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
 }
 
+/**
+ * 冊子しかない問題のページ。1つの問題の中では同じ縮尺で出す（src/kakoset/pageFit.ts）。
+ * どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ（読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）
+ */
+function Pages({ uid, paths, alt }: { uid: string; paths: string[]; alt: string }) {
+  const [pages, setPages] = useState<({ src: string; size: PageSize | null; fit: PageFit | null } | null)[] | null>(null);
+  const key = paths.join('\n');
+  useEffect(() => {
+    let alive = true;
+    setPages(null);
+    Promise.all(
+      paths.map((path) =>
+        imageUrl(uid, path)
+          .then(async (src) => ({ src, size: await measurePage(src).catch(() => null) }))
+          .catch(() => null),
+      ),
+    ).then((got) => {
+      if (!alive) return;
+      const fits = fitPages(got.map((p) => p && p.size));
+      setPages(got.map((p, i) => p && { ...p, fit: fits[i] }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [uid, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {paths.map((path, i) => {
+        if (!pages) return <div key={path} className="ks-fig-wait" aria-label="図を読み込み中" />;
+        const p = pages[i];
+        if (!p)
+          return (
+            <p key={path} className="small muted ks-fig-err">
+              （{alt}を読み込めませんでした）
+            </p>
+          );
+        return <ZoomFig key={path} src={p.src} alt={alt} size={p.size ?? undefined} fit={p.fit} />;
+      })}
+    </>
+  );
+}
+
 /** 拡大の対象にする図（src/lib/zoom.ts。押した図から、画面に出ている図を順に見られる） */
 const ZOOM_SEL = 'img.ks-fig';
 
@@ -1138,14 +1181,19 @@ const ZOOM_SEL = 'img.ks-fig';
  * 図1枚。右上の虫めがねか、図そのものを押すと拡大して見られる（本人の希望・2026-12-12）。
  * 書き込みの「書く」のときと、ペンでさわったときは、図を押しても開かない（線を書くため）。虫めがねはいつでも開く。
  */
-function ZoomFig({ src, alt, lazy }: { src: string; alt: string; lazy?: boolean }) {
+function ZoomFig({ src, alt, lazy, size, fit }: { src: string; alt: string; lazy?: boolean; size?: PageSize; fit?: PageFit | null }) {
   const img = useRef<HTMLImageElement>(null);
   const kind = useRef('');
   const open = () => img.current && openZoomFrom(img.current, ZOOM_SEL);
   return (
-    <div className="ks-figbox">
+    <div className={'ks-figbox' + (fit ? ' fit' : '')}>
       <img
         ref={img}
+        width={size?.w}
+        height={size?.h}
+        data-k={fit?.k}
+        data-m={fit?.m}
+        style={fit ? { width: `${fit.k * 100}%`, marginLeft: `${fit.m * 100}%` } : undefined}
         className="ks-fig zm-able"
         src={src}
         alt={alt}
@@ -1168,19 +1216,17 @@ function ZoomFig({ src, alt, lazy }: { src: string; alt: string; lazy?: boolean 
   );
 }
 
-function FigView({ uid, fig }: { uid: string; fig: Fig }) {
+function FigView({ uid, fig, pages }: { uid: string; fig: Fig; pages?: boolean }) {
   return (
     <>
       {fig.svg && <ZoomFig src={fig.svg} alt={fig.alt} />}
-      {fig.images.map((path) => (
-        <Figure key={path} uid={uid} path={path} alt={fig.alt} />
-      ))}
+      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
     </>
   );
 }
 
-/** 区切り1つ。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
-function PaneView({ uid, p }: { uid: string; p: Pane }) {
+/** 区切り1つ（pages は、冊子しかない問題のページ）。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
+function PaneView({ uid, p, pages }: { uid: string; p: Pane; pages?: boolean }) {
   const groups: ({ html: string } | { fig: Fig })[] = [];
   for (const b of p.blocks) {
     const last = groups[groups.length - 1];
@@ -1191,7 +1237,7 @@ function PaneView({ uid, p }: { uid: string; p: Pane }) {
     <section className={'ks-sec' + (p.cls ? ' ' + p.cls : '')}>
       <h3 className="ks-sec-h">{p.label}</h3>
       {groups.map((g, i) =>
-        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} />,
+        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} pages={pages} />,
       )}
     </section>
   );
@@ -1516,10 +1562,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                     {qpanes.map((p, i) =>
                       booklet && only && isBooklet(p) ? (
                         <div key={i} className="ks-pages ks-only">
-                          <PaneView uid={uid} p={p} />
+                          <PaneView uid={uid} p={p} pages />
                         </div>
                       ) : (
-                        <PaneView key={i} uid={uid} p={p} />
+                        <PaneView key={i} uid={uid} p={p} pages={only && isBooklet(p)} />
                       ),
                     )}
                   </div>

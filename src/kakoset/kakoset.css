@@ -736,6 +736,18 @@ a.ks-rg-h:hover .ks-name {
   width: 100%;
   height: auto;
 }
+/* 冊子しかない問題のページ：どのページも同じ幅の白い紙にして、画像はその中に同じ縮尺で置く（幅と左端は src/kakoset/pageFit.ts） */
+.ks-figbox.fit {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.ks-figbox.fit .ks-fig {
+  max-width: none;
+  border: none;
+  border-radius: 0;
+}
 .ks-inkwrap.write .ks-fig {
   cursor: inherit;
 }

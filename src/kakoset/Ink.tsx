@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   anchorStroke,
+  fitOf,
   INK_MAX,
   inkSize,
   offsetOf,
@@ -8,8 +9,10 @@ import {
   PEN_NAME,
   PEN_WIDTH,
   PENS,
+  placed,
   PW,
   touches,
+  type Fit,
   type Pen,
   type Stroke,
   type Tool,
@@ -78,7 +81,7 @@ function drawOne(ctx: CanvasRenderingContext2D, c: Pen, w: number, p: number[], 
   ctx.restore();
 }
 
-type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
+type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; fits: (Fit | null)[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
 
 export type InkCtl = ReturnType<typeof useInk>;
 
@@ -110,12 +113,20 @@ export function useInk(uid: string, setId: string, pid: string) {
   st.current.tool = tool;
 
   /* ---------- 描く ---------- */
-  const tops = useCallback((): number[] => {
+  /** 段落の上端（tops）と、縮尺をそろえて出しているページの縮め方（fits。ほかの段落は null） */
+  const places = useCallback((): { tops: number[]; fits: (Fit | null)[] } => {
     const w = st.current.wrap;
-    if (!w) return [];
+    if (!w) return { tops: [], fits: [] };
     const r = w.getBoundingClientRect();
     const u = PW / (r.width || 1);
-    return [...w.querySelectorAll<HTMLElement>(ANCHORS)].map((el) => (el.getBoundingClientRect().top - r.top) * u);
+    const els = [...w.querySelectorAll<HTMLElement>(ANCHORS)];
+    return {
+      tops: els.map((el) => (el.getBoundingClientRect().top - r.top) * u),
+      fits: els.map((el) => {
+        const box = el.dataset.k ? el.parentElement?.getBoundingClientRect() : null;
+        return box ? fitOf((box.left - r.left) * u, box.width * u, Number(el.dataset.k), Number(el.dataset.m)) : null;
+      }),
+    };
   }, []);
 
   const sizeCanvas = useCallback(() => {
@@ -141,7 +152,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const s = canvas.width / PW;
-    const ts = tops();
+    const { tops: ts, fits } = places();
     const ink = getComputedStyle(wrap).getPropertyValue('--text').trim() || PEN_COLOR.k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -149,10 +160,10 @@ export function useInk(uid: string, setId: string, pid: string) {
     const list = view ?? strokes;
     // 蛍光ペンを先に（ほかの線の下に）
     const cw = wrap.clientWidth;
-    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, x.p, offsetOf(x, ts), ink);
-    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), x.p, offsetOf(x, ts), ink);
+    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, placed(x, fits), offsetOf(x, ts), ink);
+    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), placed(x, fits), offsetOf(x, ts), ink);
     if (live && !live.erase) live.base = null;
-  }, [sizeCanvas, tops]);
+  }, [sizeCanvas, places]);
 
   const drawLive = useCallback(() => {
     const { canvas, live, wrap } = st.current;
@@ -316,7 +327,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       const eraseAt = (p: [number, number]) => {
         const L = S.live;
         if (!L) return;
-        const kept = S.strokes.filter((x) => !touches(x, L.tops, p));
+        const kept = S.strokes.filter((x) => !touches(x, L.tops, p, undefined, L.fits));
         if (kept.length !== S.strokes.length) {
           S.strokes = kept;
           redraw();
@@ -347,7 +358,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         if (pen) S.penDown = true;
         const p = pt(e);
         const erase = S.tool === 'e';
-        S.live = { id: e.pointerId, erase, before: S.strokes, tops: tops(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
+        S.live = { id: e.pointerId, erase, before: S.strokes, ...places(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
         if (erase) eraseAt(p);
         else drawLive();
       };
@@ -379,7 +390,7 @@ export function useInk(uid: string, setId: string, pid: string) {
           return;
         }
         const before = S.strokes;
-        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops)];
+        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops, L.fits)];
         changed(before);
         redraw();
       };
@@ -443,7 +454,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         }
       };
     },
-    [changed, drawLive, redraw, tops],
+    [changed, drawLive, redraw, places],
   );
 
   /* ---------- 前の回の書き込み ---------- */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorStroke, cleanArch, cleanStrokes, offsetOf, pickAnchor, touches } from '../src/kakoset/ink';
+import { anchorStroke, cleanArch, cleanStrokes, fitOf, offsetOf, pickAnchor, placed, touches } from '../src/kakoset/ink';
 import { figItems } from '../src/kakoset/FigWin';
 import { inkId } from '../src/kakoset/inkStore';
 
@@ -82,5 +82,30 @@ describe('消しゴム：点の間の線分', () => {
     expect(touches(s, [0], [500, 110])).toBe(true);
     expect(touches(s, [0], [500, 140])).toBe(false);
     expect(touches(s, [0], [1100, 100])).toBe(false);
+  });
+});
+
+describe('書き込み：縮尺をそろえた冊子のページの上', () => {
+  // 欄いっぱいの枠に、幅 0.4・左端 0.3 で置いた図だけのページ（2つ目の段落）
+  const tops = [0, 500, 900];
+  const fits = [null, fitOf(0, 2000, 0.4, 0.3), null];
+  it('引き伸ばしていたときの線が、同じ図の上に出る', () => {
+    // 前は図の真ん中が (1000, 300)。いまは真ん中のまま、上から 300 × 0.4
+    const old = { c: 'k' as const, w: 6, a: 1, t: 500, p: [1000, 300, 0, 0, 2000, 600] };
+    expect(placed(old, fits)).toEqual([1000, 120, 600, 0, 1400, 240]);
+    expect(placed({ a: 0, p: [10, 20] }, fits)).toEqual([10, 20]);
+    expect(placed(old, [])).toEqual(old.p);
+  });
+  it('書いた線は、書いたところにそのまま出る（消しゴムも同じ）', () => {
+    const s = anchorStroke('r', 6, [700, 560, 1000, 620], tops, fits);
+    expect(s.a).toBe(1);
+    const p = placed(s, fits).map((v, i) => (i % 2 ? v + offsetOf(s, tops) : v));
+    p.forEach((v, i) => expect(Math.abs(v - [700, 560, 1000, 620][i])).toBeLessThan(1));
+    expect(touches(s, tops, [850, 590], undefined, fits)).toBe(true);
+    expect(touches(s, tops, [850, 690], undefined, fits)).toBe(false);
+  });
+  it('枠が欄より狭いとき（前の狭い幅）も、枠の中で縮む', () => {
+    const f = fitOf(400, 1200, 0.5, 0.25);
+    expect(placed({ a: 0, p: [400, 0, 1600, 100, 1000, 40] }, [f])).toEqual([700, 0, 1300, 50, 1000, 20]);
   });
 });
