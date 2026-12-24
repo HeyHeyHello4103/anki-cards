@@ -3,6 +3,7 @@ import {
   anchorStroke,
   canDraw,
   fingerScrolls,
+  fitOf,
   INK_MAX,
   inkSize,
   offsetOf,
@@ -10,13 +11,16 @@ import {
   PEN_NAME,
   PEN_WIDTH,
   PENS,
+  placed,
   PW,
   touches,
+  type Fit,
   type Mode,
   type Pen,
   type Stroke,
   type Tool,
 } from './ink';
+import type { PageFit, PageInk } from './pageFit';
 import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
 import { errText } from '../lib/errText';
 
@@ -84,9 +88,27 @@ function drawOne(ctx: CanvasRenderingContext2D, c: Pen, w: number, p: number[], 
   ctx.restore();
 }
 
-type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
+type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; fits: (Fit | null)[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
 
 export type InkCtl = ReturnType<typeof useInk>;
+
+/**
+ * els（冊子のページの画像か、その読み込み中の枠。同じ InkArea の中）の上の書き込みの点を、ページごとに。
+ * 画像の幅を 1 とした、画像の左上からの位置（src/kakoset/pageFit.ts の fitPages に渡す）
+ */
+export function inkOn(strokes: Stroke[], els: Element[]): PageInk[] {
+  const wrap = els[0]?.closest('.ks-inkwrap');
+  if (!wrap || !strokes.length) return els.map(() => []);
+  const r = wrap.getBoundingClientRect();
+  const all = [...wrap.querySelectorAll(ANCHORS)];
+  return els.map((el) => {
+    const a = all.indexOf(el);
+    const b = (el.closest('.ks-figbox') ?? el).getBoundingClientRect();
+    const left = ((b.left - r.left) / (r.width || 1)) * PW;
+    const width = (b.width / (r.width || 1)) * PW || PW;
+    return strokes.filter((s) => s.a === a).flatMap((s) => s.p.map((v, i) => (i % 2 ? v : v - left) / width));
+  });
+}
 
 export function useInk(uid: string, setId: string, pid: string) {
   const id = inkId(setId, pid);
@@ -97,6 +119,8 @@ export function useInk(uid: string, setId: string, pid: string) {
   const [status, setStatus] = useState('');
   const [arch, setArch] = useState<number[]>([]);
   const [viewN, setViewN] = useState<number | null>(null);
+  /** 読み込んだときの書き込み（書いている途中では変わらない）。紙の大きさを決めるのに使う（inkOn） */
+  const [base, setBase] = useState<Stroke[]>([]);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const st = useRef({
     id,
@@ -122,12 +146,21 @@ export function useInk(uid: string, setId: string, pid: string) {
   st.current.finger = finger;
 
   /* ---------- 描く ---------- */
-  const tops = useCallback((): number[] => {
+  /** 段落の上端（tops）と、縮尺と傾きを直して出しているページの直し方（fits。ほかの段落は null）。直したページの上端は、画像ではなく紙の上端 */
+  const places = useCallback((): { tops: number[]; fits: (Fit | null)[] } => {
     const w = st.current.wrap;
-    if (!w) return [];
+    if (!w) return { tops: [], fits: [] };
     const r = w.getBoundingClientRect();
     const u = PW / (r.width || 1);
-    return [...w.querySelectorAll<HTMLElement>(ANCHORS)].map((el) => (el.getBoundingClientRect().top - r.top) * u);
+    const tops: number[] = [];
+    const fits: (Fit | null)[] = [];
+    for (const el of w.querySelectorAll<HTMLElement>(ANCHORS)) {
+      const f = el.dataset.fit ? (JSON.parse(el.dataset.fit) as PageFit) : null;
+      const b = (f ? (el.parentElement ?? el) : el).getBoundingClientRect();
+      tops.push((b.top - r.top) * u);
+      fits.push(f ? fitOf((b.left - r.left) * u, b.width * u, f, u) : null);
+    }
+    return { tops, fits };
   }, []);
 
   const sizeCanvas = useCallback(() => {
@@ -153,7 +186,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const s = canvas.width / PW;
-    const ts = tops();
+    const { tops: ts, fits } = places();
     const ink = getComputedStyle(wrap).getPropertyValue('--text').trim() || PEN_COLOR.k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -161,10 +194,16 @@ export function useInk(uid: string, setId: string, pid: string) {
     const list = view ?? strokes;
     // 蛍光ペンを先に（ほかの線の下に）
     const cw = wrap.clientWidth;
-    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, x.p, offsetOf(x, ts), ink);
-    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), x.p, offsetOf(x, ts), ink);
+    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, placed(x, fits), offsetOf(x, ts), ink);
+    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), placed(x, fits), offsetOf(x, ts), ink);
     if (live && !live.erase) live.base = null;
-  }, [sizeCanvas, tops]);
+  }, [sizeCanvas, places]);
+
+  // 読み込んだ書き込みに合わせてページの大きさが変わったら（inkOn）、その位置で描き直す
+  useEffect(() => {
+    const t = requestAnimationFrame(redraw);
+    return () => cancelAnimationFrame(t);
+  }, [base, redraw]);
 
   const drawLive = useCallback(() => {
     const { canvas, live, wrap } = st.current;
@@ -269,6 +308,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.live = null;
     setViewN(null);
     setArch([]);
+    setBase([]);
     setStatus('');
     bump();
     redraw();
@@ -277,6 +317,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       (d) => {
         if (!alive || st.current.dirty || st.current.undo.length) return; // 読み込む前に書き始めていたら、そちらを残す
         st.current.strokes = d.s;
+        setBase(d.s);
         setArch(d.arch);
         bump();
         redraw();
@@ -328,7 +369,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       const eraseAt = (p: [number, number]) => {
         const L = S.live;
         if (!L) return;
-        const kept = S.strokes.filter((x) => !touches(x, L.tops, p));
+        const kept = S.strokes.filter((x) => !touches(x, L.tops, p, undefined, L.fits));
         if (kept.length !== S.strokes.length) {
           S.strokes = kept;
           redraw();
@@ -360,7 +401,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         if (pen) S.penDown = true;
         const p = pt(e);
         const erase = S.tool === 'e';
-        S.live = { id: e.pointerId, erase, before: S.strokes, tops: tops(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
+        S.live = { id: e.pointerId, erase, before: S.strokes, ...places(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
         if (erase) eraseAt(p);
         else drawLive();
       };
@@ -400,7 +441,7 @@ export function useInk(uid: string, setId: string, pid: string) {
           return;
         }
         const before = S.strokes;
-        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops)];
+        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops, L.fits)];
         changed(before);
         redraw();
       };
@@ -470,7 +511,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         }
       };
     },
-    [changed, drawLive, redraw, tops],
+    [changed, drawLive, redraw, places],
   );
 
   /* ---------- 前の回の書き込み ---------- */
@@ -501,6 +542,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (n == null) {
       S.view = null;
       setViewN(null);
+      setBase(S.strokes);
       redraw();
       return;
     }
@@ -512,6 +554,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       (s) => {
         if (st.current.tok !== tok) return;
         st.current.view = s;
+        setBase(s);
         redraw();
       },
       (e: Error) => st.current.tok === tok && setStatus('前の書き込みを読み込めませんでした：' + errText(e)),
@@ -543,6 +586,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     finger,
     fingerScroll: fingerScrolls(mode, pencil, finger),
     status,
+    base,
     arch,
     viewN,
     hasInk: st.current.strokes.length > 0,

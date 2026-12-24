@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorStroke, canDraw, cleanArch, cleanStrokes, fingerScrolls, offsetOf, pickAnchor, touches } from '../src/kakoset/ink';
+import { anchorStroke, canDraw, cleanArch, cleanStrokes, fingerScrolls, fitOf, offsetOf, pickAnchor, placed, touches } from '../src/kakoset/ink';
 import { figItems } from '../src/kakoset/FigWin';
 import { inkId } from '../src/kakoset/inkStore';
 
@@ -106,5 +106,46 @@ describe('消しゴム：点の間の線分', () => {
     expect(touches(s, [0], [500, 110])).toBe(true);
     expect(touches(s, [0], [500, 140])).toBe(false);
     expect(touches(s, [0], [1100, 100])).toBe(false);
+  });
+});
+
+describe('書き込み：縮尺と傾きを直した冊子のページの上', () => {
+  // 欄いっぱいの紙に、幅 0.4・左端 0.3 で置いた図だけのページ（2つ目の段落。画像の高さは幅の 0.3）
+  const tops = [0, 500, 900];
+  const page = { k: 0.4, x: 0.3, y: 0, h: 0.12, rot: 0, r: 0.3 };
+  const fits = [null, fitOf(0, 2000, page), null];
+  const near = (a: number[], b: number[], d = 1e-6) => {
+    expect(a.length).toBe(b.length);
+    a.forEach((v, i) => expect(Math.abs(v - b[i])).toBeLessThan(d));
+  };
+  it('引き伸ばしていたときの線が、同じ図の上に出る', () => {
+    // 前は図の真ん中が (1000, 300)。いまは真ん中のまま、上から 300 × 0.4
+    const old = { c: 'k' as const, w: 6, a: 1, t: 500, p: [1000, 300, 0, 0, 2000, 600] };
+    near(placed(old, fits), [1000, 120, 600, 0, 1400, 240]);
+    expect(placed({ a: 0, p: [10, 20] }, fits)).toEqual([10, 20]);
+    expect(placed(old, [])).toEqual(old.p);
+  });
+  it('傾きを戻したページでは、画像の真ん中を中心に線も回る', () => {
+    const turned = fitOf(0, 2000, { ...page, rot: 90 });
+    // 画像の真ん中は動かず、右の端は真下に来る
+    near(placed({ a: 0, p: [1000, 300, 2000, 300] }, [turned]), [1000, 120, 1000, 520]);
+  });
+  it('前のページの画像のまわりの枠線（太さ 5）の分も合わせる', () => {
+    const f = fitOf(0, 2000, { k: 1, x: 0, y: 0, h: 0.3, rot: 0, r: 0.3 }, 5);
+    near(placed({ a: 0, p: [5, 5, 1995, 5 + 1990 * 0.3] }, [f]), [0, 0, 2000, 600]);
+  });
+  it('書いた線は、書いたところにそのまま出る（消しゴムも同じ）', () => {
+    for (const rot of [0, 0.8, -1.5]) {
+      const fs = [null, fitOf(0, 2000, { ...page, y: 0.01, rot }, 5), null];
+      const s = anchorStroke('r', 6, [700, 560, 1000, 620], tops, fs);
+      expect(s.a).toBe(1);
+      near(placed(s, fs).map((v, i) => (i % 2 ? v + offsetOf(s, tops) : v)), [700, 560, 1000, 620], 1);
+      expect(touches(s, tops, [850, 590], undefined, fs)).toBe(true);
+      expect(touches(s, tops, [850, 690], undefined, fs)).toBe(false);
+    }
+  });
+  it('紙が欄より狭いとき（前の狭い幅）も、紙の中で縮む', () => {
+    const f = fitOf(400, 1200, { k: 0.5, x: 0.25, y: 0, h: 0.5, rot: 0, r: 1 });
+    near(placed({ a: 0, p: [400, 0, 1600, 100, 1000, 40] }, [f]), [700, 0, 1300, 50, 1000, 20]);
   });
 });
