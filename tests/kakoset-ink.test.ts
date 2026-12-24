@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorStroke, cleanArch, cleanStrokes, fitOf, offsetOf, pickAnchor, placed, touches } from '../src/kakoset/ink';
+import { anchorStroke, canDraw, cleanArch, cleanStrokes, fingerScrolls, fitOf, offsetOf, pickAnchor, placed, touches } from '../src/kakoset/ink';
 import { figItems } from '../src/kakoset/FigWin';
 import { inkId } from '../src/kakoset/inkStore';
 
@@ -28,6 +28,30 @@ describe('書き込み：段落に結びつける', () => {
     expect(touches(s, tops, [12, 452])).toBe(true);
     expect(touches(s, tops, [12, 752])).toBe(false);
     expect(touches(s, [0, 100, 700], [12, 752])).toBe(true);
+  });
+});
+
+describe('書き込み：ペン・指・マウスで書けるか', () => {
+  it('「読む」はペンだけ', () => {
+    for (const pen of [false, true]) {
+      expect(canDraw('pen', 'read', pen, false)).toBe(true);
+      expect(canDraw('touch', 'read', pen, true)).toBe(false);
+      expect(canDraw('mouse', 'read', pen, true)).toBe(false);
+    }
+  });
+  it('「書く」は、ペンを使ったことのない端末では指でも書ける', () => {
+    expect(fingerScrolls('write', false, false)).toBe(false);
+    for (const k of ['pen', 'touch', 'mouse']) expect(canDraw(k, 'write', false, false)).toBe(true);
+  });
+  it('ペンを使った端末の「書く」は、指はスクロール（ペンとマウスは書ける）', () => {
+    expect(fingerScrolls('write', true, false)).toBe(true);
+    expect(canDraw('touch', 'write', true, false)).toBe(false);
+    expect(canDraw('pen', 'write', true, false)).toBe(true);
+    expect(canDraw('mouse', 'write', true, false)).toBe(true);
+  });
+  it('「指でも書く」を押すと指でも書ける', () => {
+    expect(fingerScrolls('write', true, true)).toBe(false);
+    expect(canDraw('touch', 'write', true, true)).toBe(true);
   });
 });
 
