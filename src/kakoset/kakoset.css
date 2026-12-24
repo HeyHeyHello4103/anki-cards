@@ -736,14 +736,22 @@ a.ks-rg-h:hover .ks-name {
   width: 100%;
   height: auto;
 }
-/* 冊子しかない問題のページ：どのページも同じ幅の白い紙にして、画像はその中に同じ縮尺で置く（幅と左端は src/kakoset/pageFit.ts） */
+/* 冊子のページ：どのページも同じ幅の白い紙にして、画像はその中に、縮尺と傾きを直して置く（大きさ・位置・角度は src/kakoset/pageFit.ts） */
 .ks-figbox.fit {
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--border);
   border-radius: 10px;
 }
+.ks-figbox.fit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .ks-figbox.fit .ks-fig {
+  position: absolute;
   max-width: none;
   border: none;
   border-radius: 0;

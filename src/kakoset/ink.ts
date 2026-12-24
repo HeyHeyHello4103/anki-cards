@@ -8,9 +8,10 @@
  * その段落の上端からの位置で覚える（a：段落の番号、t：書いたときのその段落の上端。段落が見つからないときは t を使う）。
  * 画面の幅が大きく変わると文字の折り返しが変わるので、段落の中ではずれることがある。
  *
- * 冊子のページを縮尺をそろえて出しているとき（src/kakoset/pageFit.ts）は、ページを欄の幅いっぱいに引き伸ばしたときの座標に直して覚える（fits）。
- * 縮尺をそろえる前（2026-12-23 まで）の書き込みはこの座標なので、そのまま同じ字や図の上に出る。
+ * 冊子のページを縮尺と傾きを直して出しているとき（src/kakoset/pageFit.ts）は、直す前のページを欄の幅いっぱいに出したときの座標にして覚える（fits）。
+ * 直すようになる前の書き込みはこの座標なので、そのまま同じ字や図の上に出る。
  */
+import type { PageFit } from './pageFit';
 
 export const PW = 2000;
 export type Pen = 'k' | 'r' | 'b' | 'y';
@@ -39,11 +40,29 @@ export const ERASE_R = 26;
 /** 1本の線。p は [x, y, x, y, …]（y は段落 a の上端から） */
 export type Stroke = { c: Pen; w: number; a: number; t: number; p: number[] };
 
-/** 縮尺をそろえたページ：覚えている座標 x・y（ページの上端から）を、画面では x * k + dx・y * k に出す */
-export type Fit = { k: number; dx: number };
+/**
+ * 縮尺と傾きを直したページ：覚えている座標 x・y（y はページの上端から）を、画面では
+ * a * x - b * y + dx・b * x + a * y + dy に出す（a = 倍率 × cos、b = 倍率 × sin）
+ */
+export type Fit = { a: number; b: number; dx: number; dy: number };
 
-/** ページの画像の枠（left・width は欄の座標）と、枠の幅を 1 としたときの画像の幅 k・左端 m から */
-export const fitOf = (left: number, width: number, k: number, m: number): Fit => ({ k, dx: left + m * width - left * k });
+/**
+ * 紙の左端 left・幅 width（欄の座標）と、紙の上での画像の置き方 f から。
+ * edge は、直すようになる前にページの画像のまわりに付いていた枠線の太さ（欄の座標）
+ */
+export function fitOf(left: number, width: number, f: PageFit, edge = 0): Fit {
+  const w0 = width - edge * 2;
+  const s = (f.k * width) / w0;
+  const t = (f.rot * Math.PI) / 180;
+  const a = s * Math.cos(t);
+  const b = s * Math.sin(t);
+  // 画像の真ん中は、前の出し方で (x0, y0)、今の出し方で (x1, y1)
+  const x0 = left + width / 2;
+  const y0 = edge + (w0 * f.r) / 2;
+  const x1 = left + (f.x + f.k / 2) * width;
+  const y1 = (f.y + (f.k * f.r) / 2) * width;
+  return { a, b, dx: x1 - a * x0 + b * y0, dy: y1 - b * x0 - a * y0 };
+}
 
 const isPen = (c: unknown): c is Pen => c === 'k' || c === 'r' || c === 'b' || c === 'y';
 
@@ -83,22 +102,31 @@ export function offsetOf(s: Pick<Stroke, 'a' | 't'>, tops: number[]): number {
   return s.a >= 0 && s.a < tops.length ? tops[s.a] : s.t;
 }
 
-const fitAt = (a: number, fits: (Fit | null)[]): Fit => fits[a] ?? { k: 1, dx: 0 };
-
-/** 線の点を、いま画面に出す座標にする（y は段落の上端から。縮尺をそろえたページの上の線だけ変わる） */
+/** 線の点を、いま画面に出す座標にする（y は段落の上端から。縮尺と傾きを直したページの上の線だけ変わる） */
 export function placed(s: Pick<Stroke, 'a' | 'p'>, fits: (Fit | null)[]): number[] {
-  if (!fits[s.a]) return s.p;
-  const f = fitAt(s.a, fits);
-  return s.p.map((v, i) => (i % 2 ? v * f.k : v * f.k + f.dx));
+  const f = fits[s.a];
+  if (!f) return s.p;
+  const p = s.p;
+  return p.map((v, i) => (i % 2 ? f.b * p[i - 1] + f.a * v + f.dy : f.a * v - f.b * p[i + 1] + f.dx));
+}
+
+/** placed の逆：画面に出ている座標から、覚える座標にする */
+function unplaced(p: number[], f: Fit | null | undefined): number[] {
+  if (!f) return p;
+  const d = f.a * f.a + f.b * f.b;
+  return p.map((v, i) => {
+    const x = (i % 2 ? p[i - 1] : v) - f.dx;
+    const y = (i % 2 ? v : p[i + 1]) - f.dy;
+    return (i % 2 ? f.a * y - f.b * x : f.a * x + f.b * y) / d;
+  });
 }
 
 /** 欄の上端からの座標で書いた線を、段落に結びつけた形にする */
 export function anchorStroke(c: Pen, w: number, abs: number[], tops: number[], fits: (Fit | null)[] = []): Stroke {
   const a = pickAnchor(tops, abs[1]);
   const t = a >= 0 ? tops[a] : 0;
-  const f = fitAt(a, fits);
-  const r = (x: number) => Math.round(x);
-  return { c, w, a, t: r(t), p: abs.map((v, i) => (i % 2 ? r((v - t) / f.k) : r((v - f.dx) / f.k))) };
+  const p = abs.map((v, i) => (i % 2 ? v - t : v));
+  return { c, w, a, t: Math.round(t), p: unplaced(p, fits[a]).map((v) => Math.round(v)) };
 }
 
 /** 消しゴムが線に触れたか（pt は欄の上端からの座標）。点と点の間の線分も見る（速く書いた線は点がまばらなので） */

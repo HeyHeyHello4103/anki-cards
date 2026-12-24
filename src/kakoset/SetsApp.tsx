@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './kakoset.css';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { go, useRoute } from '../lib/router';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
@@ -10,7 +10,8 @@ import { imageUrl, loadEntry, loadSetsData } from './data';
 import { isBooklet, isPageOnly, panesOf, splitBooklet, type Entry, type Fig, type Pane, type QView, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
-import { InkArea, InkTools, useInk, useOtherInk } from './Ink';
+import { InkArea, inkOn, InkTools, useInk, useOtherInk } from './Ink';
+import type { Stroke } from './ink';
 import { bookletPid, keepsOldWidth } from './inkStore';
 import { fitPages, measurePage, type PageFit, type PageSize } from './pageFit';
 import { figItems, useFigWin } from './FigWin';
@@ -1133,11 +1134,21 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
 }
 
 /**
- * 冊子しかない問題のページ。1つの問題の中では同じ縮尺で出す（src/kakoset/pageFit.ts）。
- * どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ（読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）
+ * 冊子のページの出し方。スキャンの傾きと左右の余白を直して出す（src/kakoset/pageFit.ts。本人の指摘・2026-12-24）。
+ * same：冊子しかない問題（阪大・名大・東北大の物理）。どのページも同じ解像度の画像なので、同じ縮尺で出す。
+ * each：文字版もある問題の冊子。画像の解像度がページで違うかもしれないので、ページごとに幅を決める
  */
-function Pages({ uid, paths, alt }: { uid: string; paths: string[]; alt: string }) {
-  const [pages, setPages] = useState<({ src: string; size: PageSize | null; fit: PageFit | null } | null)[] | null>(null);
+type PageMode = 'same' | 'each';
+
+/**
+ * 冊子のページ。どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ
+ * （読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）。
+ * ink は読み込んだ書き込み。前に右の余白に書いた計算などが紙の外に出ないように、それも入る大きさにする
+ */
+function Pages({ uid, paths, alt, mode, ink }: { uid: string; paths: string[]; alt: string; mode: PageMode; ink: Stroke[] }) {
+  const [pages, setPages] = useState<({ src: string; size: PageSize | null } | null)[] | null>(null);
+  const [fits, setFits] = useState<(PageFit | null)[]>([]);
+  const els = useRef<(HTMLElement | null)[]>([]);
   const key = paths.join('\n');
   useEffect(() => {
     let alive = true;
@@ -1148,27 +1159,32 @@ function Pages({ uid, paths, alt }: { uid: string; paths: string[]; alt: string 
           .then(async (src) => ({ src, size: await measurePage(src).catch(() => null) }))
           .catch(() => null),
       ),
-    ).then((got) => {
-      if (!alive) return;
-      const fits = fitPages(got.map((p) => p && p.size));
-      setPages(got.map((p, i) => p && { ...p, fit: fits[i] }));
-    });
+    ).then((got) => alive && setPages(got));
     return () => {
       alive = false;
     };
   }, [uid, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!pages) return;
+    const on = els.current.slice(0, pages.length);
+    const marks = on.every((e) => !!e) ? inkOn(ink, on as HTMLElement[]) : [];
+    setFits(fitPages(pages.map((p) => p && p.size), mode === 'same', marks));
+  }, [pages, ink, mode]);
   return (
     <>
       {paths.map((path, i) => {
-        if (!pages) return <div key={path} className="ks-fig-wait" aria-label="図を読み込み中" />;
+        const at = (el: HTMLElement | null) => {
+          els.current[i] = el;
+        };
+        if (!pages) return <div key={path} ref={at} className="ks-fig-wait" aria-label="図を読み込み中" />;
         const p = pages[i];
         if (!p)
           return (
-            <p key={path} className="small muted ks-fig-err">
+            <p key={path} ref={at} className="small muted ks-fig-err">
               （{alt}を読み込めませんでした）
             </p>
           );
-        return <ZoomFig key={path} src={p.src} alt={alt} size={p.size ?? undefined} fit={p.fit} />;
+        return <ZoomFig key={path} at={at} src={p.src} alt={alt} size={p.size ?? undefined} fit={fits[i]} />;
       })}
     </>
   );
@@ -1181,19 +1197,26 @@ const ZOOM_SEL = 'img.ks-fig';
  * 図1枚。右上の虫めがねか、図そのものを押すと拡大して見られる（本人の希望・2026-12-12）。
  * 書き込みの「書く」のときと、ペンでさわったときは、図を押しても開かない（線を書くため）。虫めがねはいつでも開く。
  */
-function ZoomFig({ src, alt, lazy, size, fit }: { src: string; alt: string; lazy?: boolean; size?: PageSize; fit?: PageFit | null }) {
+function ZoomFig({ src, alt, lazy, size, fit, at }: { src: string; alt: string; lazy?: boolean; size?: PageSize; fit?: PageFit | null; at?: (el: HTMLElement | null) => void }) {
   const img = useRef<HTMLImageElement>(null);
   const kind = useRef('');
   const open = () => img.current && openZoomFrom(img.current, ZOOM_SEL);
   return (
-    <div className={'ks-figbox' + (fit ? ' fit' : '')}>
+    <div className={'ks-figbox' + (fit ? ' fit' : '')} style={fit ? { aspectRatio: `1 / ${fit.h}` } : undefined}>
       <img
-        ref={img}
+        ref={(el) => {
+          img.current = el;
+          at?.(el);
+        }}
         width={size?.w}
         height={size?.h}
-        data-k={fit?.k}
-        data-m={fit?.m}
-        style={fit ? { width: `${fit.k * 100}%`, marginLeft: `${fit.m * 100}%` } : undefined}
+        data-fit={fit ? JSON.stringify(fit) : undefined}
+        data-rot={fit?.rot || undefined}
+        style={
+          fit
+            ? { width: `${fit.k * 100}%`, left: `${fit.x * 100}%`, top: `${(fit.y / fit.h) * 100}%`, transform: fit.rot ? `rotate(${fit.rot}deg)` : undefined }
+            : undefined
+        }
         className="ks-fig zm-able"
         src={src}
         alt={alt}
@@ -1216,17 +1239,18 @@ function ZoomFig({ src, alt, lazy, size, fit }: { src: string; alt: string; lazy
   );
 }
 
-function FigView({ uid, fig, pages }: { uid: string; fig: Fig; pages?: boolean }) {
+const NO_INK: Stroke[] = [];
+function FigView({ uid, fig, pages, ink }: { uid: string; fig: Fig; pages?: PageMode; ink?: Stroke[] }) {
   return (
     <>
       {fig.svg && <ZoomFig src={fig.svg} alt={fig.alt} />}
-      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
+      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} mode={pages} ink={ink ?? NO_INK} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
     </>
   );
 }
 
-/** 区切り1つ（pages は、冊子しかない問題のページ）。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
-function PaneView({ uid, p, pages }: { uid: string; p: Pane; pages?: boolean }) {
+/** 区切り1つ（pages は、冊子のページのとき。ink はその上の書き込み）。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
+function PaneView({ uid, p, pages, ink }: { uid: string; p: Pane; pages?: PageMode; ink?: Stroke[] }) {
   const groups: ({ html: string } | { fig: Fig })[] = [];
   for (const b of p.blocks) {
     const last = groups[groups.length - 1];
@@ -1237,7 +1261,7 @@ function PaneView({ uid, p, pages }: { uid: string; p: Pane; pages?: boolean }) 
     <section className={'ks-sec' + (p.cls ? ' ' + p.cls : '')}>
       <h3 className="ks-sec-h">{p.label}</h3>
       {groups.map((g, i) =>
-        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} pages={pages} />,
+        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} pages={pages} ink={ink} />,
       )}
     </section>
   );
@@ -1562,10 +1586,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                     {qpanes.map((p, i) =>
                       booklet && only && isBooklet(p) ? (
                         <div key={i} className="ks-pages ks-only">
-                          <PaneView uid={uid} p={p} pages />
+                          <PaneView uid={uid} p={p} pages="same" ink={ink.base} />
                         </div>
                       ) : (
-                        <PaneView key={i} uid={uid} p={p} pages={only && isBooklet(p)} />
+                        <PaneView key={i} uid={uid} p={p} pages={isBooklet(p) ? (only ? 'same' : 'each') : undefined} ink={ink.base} />
                       ),
                     )}
                   </div>
