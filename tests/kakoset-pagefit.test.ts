@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blobsOf, checkPage, contentOf, emOf, fitPages, pickBoxes, readPage, skewOf, toBits, turn, type Bits, type PageSize } from '../src/kakoset/pageFit';
-import { oddPages } from '../src/kakoset/oddPages';
+import { oddPages, takeTurns } from '../src/kakoset/oddPages';
 
 type Rect = [x: number, y: number, w: number, h: number];
 
@@ -181,5 +181,11 @@ describe('問題用紙の点検', () => {
     const p = check(TEXT);
     const other = { ...p, size: { ...p.size, em: 30 } };
     expect(oddPages([p, p, other])).toEqual([[], [], ['em']]);
+  });
+  it('保存する縮小画像は、組ごとに順番に、全部を1回ずつ選ぶ', () => {
+    const list = [...Array.from({ length: 20 }, (_, i) => 'a' + i), 'b0', 'b1', 'c0'];
+    const got = takeTurns(list, (x) => x[0]);
+    expect(got.slice(0, 5)).toEqual(['a0', 'b0', 'c0', 'a8', 'b1']);
+    expect([...got].sort()).toEqual([...list].sort());
   });
 });

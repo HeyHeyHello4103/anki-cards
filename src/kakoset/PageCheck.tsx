@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPlain, loadEntry } from './data';
 import { isBooklet, panesOf } from './format';
 import type { Item } from './logic';
-import { ODD, oddPages, type Checked, type Odd } from './oddPages';
+import { ODD, oddPages, takeTurns, type Checked, type Odd } from './oddPages';
 import { checkPage, fitPages, loadImg, pixelsOf, type PageFit } from './pageFit';
 import { errText } from '../lib/errText';
 
@@ -20,10 +20,14 @@ const LS = 'ks:pagecheck';
 const VER = 1;
 /** 同時に開く問題の数 */
 const LANES = 3;
-/** 保存するファイルに入れる縮小画像の幅と、いちばん多い枚数。おかしくないページも、見比べるために少し入れる */
-const SHOT_W = 420;
-const SHOT_MAX = 500;
-const SAMPLE = 60;
+/**
+ * 保存するファイルに入れる縮小画像の幅と、その合計の大きさ（文字数）。チャットに付けられるのは 30MB までなので、全体で 10MB くらいにおさめる
+ * （本人の指摘・2026-12-24「30mb超えてるから送れんのだけど」）。入りきらないページも、測った数は全部入る
+ */
+const SHOT_W = 300;
+const SHOT_ALL = 8e6;
+/** おかしくないページも、見比べるために、この枚数に1枚入れる */
+const SAMPLE = 200;
 
 /** 問題の id → そのページ（冊子のない問題は空） */
 type Results = Record<string, Checked[]>;
@@ -73,7 +77,7 @@ function shot(img: HTMLImageElement, f: PageFit): string {
   ctx.translate(f.x * SHOT_W + w / 2, f.y * SHOT_W + (w * f.r) / 2);
   ctx.rotate((f.rot * Math.PI) / 180);
   ctx.drawImage(img, -w / 2, (-w * f.r) / 2, w, w * f.r);
-  return c.toDataURL('image/jpeg', 0.5);
+  return c.toDataURL('image/jpeg', 0.4);
 }
 
 type OddPage = { it: Item; i: number; odd: Odd[] };
@@ -141,27 +145,23 @@ export default function PageCheck({ uid, items }: { uid: string; items: Item[] }
   /** 結果を1つのファイルに保存する */
   const [saving, setSaving] = useState('');
   const exportAll = async () => {
-    const want = new Map<string, Set<number>>();
-    const add = (id: string, i: number) => want.set(id, (want.get(id) ?? new Set()).add(i));
-    odd.slice(0, SHOT_MAX).forEach((o) => add(o.it.id, o.i));
-    let k = 0;
-    for (const it of list) (res.current[it.id] ?? []).forEach((_, i) => k++ % SAMPLE === 0 && add(it.id, i));
+    const plain = list.flatMap((it) => (res.current[it.id] ?? []).map((_, i) => ({ it, i }))).filter((_, k) => k % SAMPLE === 0);
+    // わけ・大学・科目がかたよらないように、順番に1枚ずつ入れる
+    const want = [...plain, ...takeTurns(odd, (o) => [o.odd[0], o.it.u, o.it.s].join())];
     const shots: Record<string, string> = {};
-    let at = 0;
-    for (const it of list) {
-      const s = want.get(it.id);
-      if (!s) continue;
-      setSaving(`${++at} / ${want.size}題`);
-      const fits = fitPages((res.current[it.id] ?? []).map((p) => p && p.size));
+    let size = 0;
+    for (const { it, i } of want) {
+      if (size > SHOT_ALL) break;
+      const name = `${it.id}#${i + 1}`;
+      const f = fitPages((res.current[it.id] ?? []).map((p) => p && p.size))[i];
+      if (!f || shots[name]) continue;
+      setSaving(`${Math.floor((size / SHOT_ALL) * 100)}%`);
       try {
-        const paths = await pagesOf(uid, it);
-        for (const i of s) {
-          const f = fits[i];
-          if (f) shots[`${it.id}#${i + 1}`] = await withImg(uid, paths[i], (img) => shot(img, f));
-        }
+        shots[name] = await withImg(uid, (await pagesOf(uid, it))[i], (img) => shot(img, f));
       } catch (e) {
-        shots[it.id] = errText(e);
+        shots[name] = errText(e);
       }
+      size += shots[name].length;
     }
     const body = JSON.stringify({ v: VER, ua: navigator.userAgent, results: res.current, odd: odd.map((o) => [`${o.it.id}#${o.i + 1}`, ...o.odd]), shots });
     const a = document.createElement('a');
@@ -204,6 +204,7 @@ export default function PageCheck({ uid, items }: { uid: string; items: Item[] }
           </button>
         )}
       </div>
+      {!on && done > 0 && <p className="small muted">保存するファイルは10MBくらいです。点検の結果はこの端末に残っているので、何度でも保存し直せます。</p>}
       {note && <div className="notice error">{note}</div>}
       {kinds.map(({ k, pages }) => (
         <details key={k}>
