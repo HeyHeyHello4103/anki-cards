@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayDetail, dayLabel, kakoDetail, kyotsuDetail } from '../src/lib/userDetail';
+import { dayDetail, dayLabel, kakoDetail, kyotsuDetail, listStats, offerCount } from '../src/lib/userDetail';
 import { EMPTY_DAY, type KyotsuSum } from '../src/today/logic';
 import type { KSet } from '../src/kakoset/logic';
 
@@ -43,5 +43,25 @@ describe('管理の利用者の詳しい中身', () => {
   });
   it('日付の見出し', () => {
     expect(dayLabel('2026-12-12')).toBe('12/12（土）');
+  });
+});
+
+describe('管理の利用者の詳しい中身：数', () => {
+  it('今日やることの数と、直近7日（今日を含む）でリストを作った日', () => {
+    const days: [string, { items?: unknown }][] = [
+      ['2026-12-09', { items: [1, 2] }], // 8日前なので数えない
+      ['2026-12-10', { items: [1] }],
+      ['2026-12-12', { items: [] }], // 空の日は作った日に入れない
+      ['2026-12-14', { items: 'x' }], // 形がおかしければ 0
+      ['2026-12-16', { items: [1, 2, 3] }],
+    ];
+    expect(listStats(days, '2026-12-16')).toEqual({ todayItems: 3, listDays: 2 });
+    expect(listStats([], '2026-12-16')).toEqual({ todayItems: 0, listDays: 0 });
+  });
+  it('毎朝の Claude の案は今日の日付のものだけ数える', () => {
+    expect(offerCount({ day: '2026-12-16', items: ['a', 'b'] }, '2026-12-16')).toBe(2);
+    expect(offerCount({ day: '2026-12-15', items: ['a', 'b'] }, '2026-12-16')).toBe(0);
+    expect(offerCount({ day: '2026-12-16', items: 'a' }, '2026-12-16')).toBe(0);
+    expect(offerCount(null, '2026-12-16')).toBe(0);
   });
 });

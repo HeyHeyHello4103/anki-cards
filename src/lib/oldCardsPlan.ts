@@ -135,3 +135,36 @@ export function sameSnapshot(a: OldSnapshot, b: OldSnapshot): boolean {
 export function backupFile(meta: OldMeta, s: OldSnapshot): string {
   return JSON.stringify({ kind: 'anki-cards-oldcards-backup', v: 1, meta, data: s });
 }
+
+/**
+ * 管理の「旧暗記カード」を開いたときに出す分だけの見出し（2026-12-22）。中身（cards/* やバックアップ全部）は読まずに分かるものだけ。
+ * 前は開くたびに旧カード全部とバックアップ全部をサーバーから読み直していた。中身はバックアップを取る・消す・戻す・保存するときに読む。
+ * - cardCount … catalog/main の total（カードの枚数）
+ * - chunks … cards/* の文書の数（数えるだけで中身は読まない）
+ * - answers … users/{uid}.sum.total（総回答）
+ * - meta … バックアップの meta（なければ null）
+ */
+export type OldLight = { hasOld: boolean; cardCount: number; chunks: number; answers: number; meta: OldMeta | null };
+
+export function makeLight(catalog: Data | null, chunks: number, user: Data | undefined, meta: Data | null): OldLight {
+  const total = catalog?.total;
+  return {
+    hasOld: !!catalog || chunks > 0,
+    cardCount: typeof total === 'number' ? total : 0,
+    chunks,
+    answers: countAnswers({ ...EMPTY_SNAPSHOT, user: oldUserFields(user) }),
+    meta: meta ? readMeta(meta) : null,
+  };
+}
+
+/**
+ * 1 バックアップの見出し。
+ * - none … まだ取っていない（または消したあと）
+ * - taken … 取ってあり、文書の数と総回答がいまと同じ。中身までいまと同じかは、消すときに読み直して確かめる（deleteOldCards）
+ * - stale … 取ってあるが、文書の数か総回答がいまと違う（取り直しが要る）
+ */
+export function backupStatus(l: OldLight): 'none' | 'taken' | 'stale' {
+  const m = l.meta;
+  if (!m || m.deletedAt) return 'none';
+  return m.cards.length === l.chunks && m.answers === l.answers ? 'taken' : 'stale';
+}

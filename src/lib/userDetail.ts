@@ -1,11 +1,14 @@
 import type { DayList, KyotsuSum } from '../today/logic';
 import type { KSet } from '../kakoset/logic';
+import { addDays } from './dates';
 
 /**
  * 管理 → 学習状況で、利用者の名前を押すと出る詳しい中身（本人の希望・2026-12-12）。読むだけで書かない。
  * - 今日やること：その人の勉強ホームが最後に保存した行の写し（snap：名前・済み・目安）。写しがなければ項目の名前だけ
  * - 共通テスト過去問演習：その人のページが書くまとめ（kakomon_home/sum）の、今日解いた回と、科目ごとの解いた回・途中の回
  * - 過去問セット：セットごとの記録の回数と最後の日
+ * - 数（listStats・offerCount）：今日やることの数・直近7日でリストを作った日・今日の Claude の案の数
+ *   （前は学習状況の一覧で全員分を読んでいた。2026-12-22 から名前を押したときだけ読む）
  */
 
 export type DetailRow = { label: string; done: boolean | null; mins?: number };
@@ -65,4 +68,26 @@ export function dayLabel(day: string): string {
   if (!y || !m || !d) return day;
   const w = '日月火水木金土'[new Date(y, m - 1, d).getDay()];
   return `${m}/${d}（${w}）`;
+}
+
+/**
+ * 今日やること（本人がリストに入れた数。users/{uid}/today/{学習日} の items の数）と、直近7日（今日を含む）でリストを作った日の数。
+ * days は [学習日, 文書の中身]。毎朝の案は本人が「決める」まで items に入らないので、ここには数えない
+ */
+export function listStats(days: [string, { items?: unknown }][], today: string): { todayItems: number; listDays: number } {
+  const from = addDays(today, -6);
+  let todayItems = 0;
+  let listDays = 0;
+  for (const [day, data] of days) {
+    if (day < from || day > today) continue;
+    const n = Array.isArray(data.items) ? data.items.length : 0;
+    if (n > 0) listDays++;
+    if (day === today) todayItems = n;
+  }
+  return { todayItems, listDays };
+}
+
+/** 毎朝の Claude が今日の分として届けた案の数（users/{uid}/inbox/{合言葉}。今日の日付のものだけ） */
+export function offerCount(box: { day?: unknown; items?: unknown } | null | undefined, today: string): number {
+  return box && box.day === today && Array.isArray(box.items) ? box.items.length : 0;
 }

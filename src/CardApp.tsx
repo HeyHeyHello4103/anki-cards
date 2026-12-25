@@ -3,7 +3,7 @@ import { sectionsOf, type Scope } from './lib/session';
 import { DataProvider, useData } from './lib/store';
 import type { MemberDoc } from './lib/types';
 import { useRoute } from './lib/router';
-import { Admin } from './pages/Admin';
+import { Topbar } from './components/Topbar';
 import { Home } from './pages/Home';
 import { SetList } from './pages/SetList';
 import { SetStart } from './pages/SetStart';
@@ -12,8 +12,9 @@ import { Stats } from './pages/Stats';
 import { Study } from './pages/Study';
 
 /*
- * 勉強ホーム（#/）以外の画面：管理と、暗記カード本体（メニューには出していない）。
+ * 暗記カード本体の画面（メニューには出していない）。
  * カードのデータ・KaTeX などが重いので、App.tsx から必要になったときだけ読み込む。
+ * 管理（#/admin）はカードのデータを読まないよう、ここから外した（2026-12-22。src/pages/AdminApp.tsx）。
  */
 
 /**
@@ -62,24 +63,9 @@ function Shell() {
     );
   }
 
-  // 暗記カード本体（セット一覧 #/cards・統計・設定）はメニューに出さない。URL で開けば今までどおり使える
-  const links: [string, string, string][] = [['', 'ホーム', '#/']];
-  if (d.isAdmin) links.push(['admin', '管理', '#/admin']);
-
   return (
     <div className="app">
-      <header className="topbar">
-        <a className="brand" href="#/">
-          勉強ホーム
-        </a>
-        <nav className="nav">
-          {links.map(([key, label, href]) => (
-            <a key={key} href={href} aria-current={page === key ? 'page' : undefined}>
-              {label}
-            </a>
-          ))}
-        </nav>
-      </header>
+      <Topbar page={page} isAdmin={d.isAdmin} />
       <main>
         {page === 'study' && route[1] === 'u' && route[2] && route[3] ? (
           <SetStart key={route[2] + '/' + route[3]} subject={route[2]} unit={route[3]} />
@@ -92,8 +78,6 @@ function Shell() {
         ) : page === 'export' ? (
           // #/export/{セット名}/{区分名} … 学習記録の書き出しを、セットと区分を選んだ状態で開く
           <ProgressExport key={route.join('/')} preset={route[1] ? { set: route[1], section: route[2] } : undefined} />
-        ) : page === 'admin' ? (
-          <Admin tab={route[1] ?? 'cards'} />
         ) : (
           <Home />
         )}
