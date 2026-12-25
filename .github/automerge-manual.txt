@@ -49,6 +49,10 @@ tools/chiri-data.mjs
 src/kobun330/bridge.ts
 tools/kobun330-data.mjs
 
+# 共通テスト 一問一答カードの記録の保存先と鍵
+src/ichimon/bridge.ts
+tools/ichimon-data.mjs
+
 # 受験の羅針盤の鍵と暗号
 src/rashinban/bridge.ts
 src/rashinban/kke1.ts
