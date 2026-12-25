@@ -1,9 +1,9 @@
 /* 暗記カードのページの上のデッキの列（src/lib/deckSlide.ts。本人の希望・2026-12-25「サイズ合わせてスライドにせん？」）。
    どの列のボタンも同じ幅にし、入りきらない列は横にスライドする（勉強ホームの入口の列 .portal.slide と同じ形）。
-   幅はちょうど収まる幅（PC・タブレットは3つ、スマホは2つ。本人が案B「ぴったり3つ」を選んだ）。それより多い列は ‹ › かスライドで送る。
+   幅は次のボタンが少しのぞく幅（PC・タブレットは 3.3 枚分、スマホは 2.2 枚分）。本人が見本から「ホームと揃う」案Aを選んだ（ぴったり3つの案Bではなく）。
    入りきる列は右があくが、幅と左端はどの列もそろう。
    高さはページの中でいちばん高いボタンにそろえる（--deck-h は deckSlide.ts が入れる） */
-#decks{display:grid; gap:12px; margin:20px 0 14px; --deck-w:calc((100% - 16px) / 3)}
+#decks{display:grid; gap:12px; margin:20px 0 14px; --deck-w:calc((100% - 24px) / 3.3)}
 .dglab{margin:0 0 6px; font-size:12px; font-weight:600; color:var(--ink3); letter-spacing:.06em}
 .dsrow{position:relative}
 .decks{display:flex; gap:8px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none;
@@ -25,7 +25,7 @@
 .dsarr button:hover:not(:disabled){border-color:var(--accent); color:var(--accent)}
 .dsarr button:disabled{visibility:hidden}
 @media (max-width:520px){
-  #decks{--deck-w:calc((100% - 8px) / 2)}
+  #decks{--deck-w:calc((100% - 16px) / 2.2)}
   .deck{padding:10px 11px}
   .deck .dn{font-size:13px}
 }
