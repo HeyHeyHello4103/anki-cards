@@ -49,6 +49,37 @@ describe('東大リスニング：設問がない回（2001〜2006年度）', ()
   });
 });
 
+describe('東大リスニング：採点', () => {
+  it('正解を直したら、前に採点した点数も今の正解で数え直す（採点していない回・記述の表記ゆれも）', () => {
+    const line = (s: string) => app.split('\n').find((l) => l.startsWith(s)) ?? '';
+    const src = ['const norm=', 'const isOk=', 'const reMark='].map(line).join('\n');
+    const MS: Record<string, Record<string, unknown>> = {
+      '2015-3B': { 11: 'a', 12: 'a', _g: 1, _s: '1 / 2' },
+      '2012-3A': { '1a': 'Weight ', _g: 1, _s: '1 / 1' },
+      '2021-3A': { 6: 'b' },
+      '2030-3A': { 6: 'b', _g: 1, _s: '1 / 5' },
+    };
+    const QD = {
+      '2015-3B': { ms: [['11', ['a', 'b']], ['12', ['a', 'b']]], key: ['a', 'a'] },
+      '2012-3A': { ms: [['1a', null]], key: ['weight'] },
+      '2021-3A': { ms: [['6', ['a', 'b']]], key: ['b'] },
+    };
+    let saved = 0;
+    const run = new Function('MS', 'QD', 'msSave', 'paintCells', `${src}\nreturn reMark`)(MS, QD, () => saved++, () => {});
+    run();
+    expect(MS['2015-3B']._s).toBe('2 / 2');
+    expect(MS['2012-3A']._s).toBe('1 / 1');
+    expect(MS['2021-3A']).toEqual({ 6: 'b' });
+    expect(MS['2030-3A']._s).toBe('1 / 5');
+    expect(saved).toBe(1);
+    run(); // 変わらなければ保存しない
+    expect(saved).toBe(1);
+  });
+  it('設問を読み込んだら、画面に出す前に数え直す', () => {
+    expect(app).toContain('QD=d;reMark();renderQ()');
+  });
+});
+
 describe('東大リスニング：データの確かめ', () => {
   const q = { lead: '<p>問</p>', body: '<p>本文</p>', ms: [['6', 'a']], key: ['a'], src: '' };
   it('正しい形なら回の数を返す', () => {
