@@ -96,7 +96,7 @@ describe('4つのページが共通の処理を使う', () => {
   it.each(PAGES)('%s：記録を読んだとき（端末・アカウント・取り込み）に、いちばん先に夜0時の復習日を置き直す', (p) => {
     const s = read(p + '/index.html');
     expect(s).toContain('let SRS = lsGet(LSKEY);\nCC.alignDues(SRS);');
-    expect(s).toMatch(/\n {2}for \(const k in remote\) \{ if \(!SRS\[k\][^\n]*\n {2}if \(changed && CC\.alignDues\(SRS\)\) changed = true;/);
+    expect(s).toMatch(/\n {2}for \(const k in remote\) \{ if \(CC\.takeRemote\(SRS\[k\], remote\[k\], UNDONE\[k\]\)\)[^\n]*\n {2}if \(changed && CC\.alignDues\(SRS\)\) changed = true;/);
     expect(s).toMatch(/\nsetupRecIn\("[a-z0-9]+-cards", \(\) => CC\.alignDues\(SRS\) \| /);
   });
 });

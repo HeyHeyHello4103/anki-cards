@@ -239,9 +239,9 @@ export function useInk(uid: string, setId: string, pid: string) {
     }
     S.dirty = false;
     const myId = S.id;
-    setStatus('書き込みを保存しています');
+    // 保存できたことは出さない（失敗などの前の知らせを消すだけ）
     saveInk(uid, myId, S.strokes).then(
-      () => st.current.id === myId && !st.current.dirty && setStatus('書き込みを保存しました'),
+      () => st.current.id === myId && !st.current.dirty && setStatus(''),
       (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + errText(e)),
     );
   }, [uid]);
@@ -253,7 +253,6 @@ export function useInk(uid: string, setId: string, pid: string) {
       if (S.undo.length > 80) S.undo.shift();
       S.redo = [];
       S.dirty = true;
-      setStatus('書き込みの保存待ち');
       if (S.timer) clearTimeout(S.timer);
       S.timer = setTimeout(flush, 900);
       bump();
@@ -279,7 +278,6 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.dirty = true;
     if (S.timer) clearTimeout(S.timer);
     S.timer = setTimeout(flush, 900);
-    setStatus('書き込みの保存待ち');
     bump();
     redraw();
   }, [flush, redraw]);
@@ -291,7 +289,6 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.dirty = true;
     if (S.timer) clearTimeout(S.timer);
     S.timer = setTimeout(flush, 900);
-    setStatus('書き込みの保存待ち');
     bump();
     redraw();
   }, [flush, redraw]);
