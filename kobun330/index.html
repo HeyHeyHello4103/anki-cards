@@ -452,8 +452,8 @@ function fixRec(c, prev, now){
    意味（答え）ごとの記録も同じ。間隔（iv）は動かした日数だけ引く（moveRec）。記録は消さない */
 function applyFixMove(now){
   now = now || Date.now();
-  const nd0 = fixDue("", now); if (new Date(nd0).getMonth() !== 0) return false;
-  const fy = new Date(nd0).getFullYear(), oldFrom = new Date(fy, 1, 1).getTime(), oldTo = new Date(fy, 1, 21).getTime();
+  const nd0 = CC.jstParts(fixDue("", now)); if (nd0.m !== 0) return false;   // 日付は日本時間（src/lib/dates.ts）
+  const fy = nd0.y, oldFrom = CC.jstTime(fy, 1, 1), oldTo = CC.jstTime(fy, 1, 21);
   let changed = false;
   DECKS.forEach(d => d.cards.forEach(c => {
     [sk(c)].concat(sensesOf(c).map((t, i) => senseKey(c, i))).forEach(k => {
@@ -1397,11 +1397,10 @@ function render(){
   if (!c) {
     if (unsent) pushNow();   /* 今日の分を終えたら、枚数に届いていなくてもすぐアカウントへ保存する */
     const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
-    const w = next ? new Date(next) : null;
     const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
     cardEl.innerHTML = '<div class="empty">' + (held ? '今日の復習は上限に届きました。' : 'このデッキの今日の復習は終わりました。') +
       (held ? '<br>残りの復習' + held + '枚は明日以降に回します（「上限設定」で変えられます）。' : '') +
-      (w && !held ? '<br>次の復習は ' + (w.getMonth()+1) + '月' + w.getDate() + '日から。' : '') +
+      (next && !held ? '<br>次の復習は ' + CC.nextJa(next, Date.now()) + 'から。' : '') +
       (left ? '<br>未学習があと' + left + '枚あります（「上限設定」で増やせます）。' : '') + '</div>';
     document.getElementById("count").textContent = ""; return;
   }
