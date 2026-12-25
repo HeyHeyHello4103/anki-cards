@@ -22,7 +22,7 @@
 | ファイル | 中身 |
 |---|---|
 | `ichimon/index.html` | ページ本体（地理 一問一答カードの本体から、地図・人口ピラミッド・国の特徴・重要度・アーティファクト版の記録の取り込みを外したもの） |
-| `src/ichimon/bridge.ts` | カードの読み込み（data.bin を開く）と、記録の保存先を Firestore につなぐ部分（古文・漢文 復習カードと同じ作り） |
+| `src/ichimon/bridge.ts` | カードの読み込み（data.bin を開く）と、記録の保存先を Firestore につなぐ部分（開く流れは古文・漢文 復習カードと共通の `src/lib/kke1CardPage.ts`。ここはこのページの違いだけ） |
 | `public/ichimon/data.bin` | カードの中身（暗号化） |
 | `tools/ichimon-data.mjs` | data.bin の書き出し・作り直し（形の確かめつき） |
 

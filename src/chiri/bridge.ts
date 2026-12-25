@@ -1,9 +1,8 @@
 // 見るだけモード（管理者が利用者の画面を見る。src/lib/spectate.ts）のときは、ほかより先に端末の保存を差し替える
 import { showSpectateBar, spectating, viewUid } from '../lib/spectate';
-import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, initializeFirestore, setDoc, type DocumentData } from 'firebase/firestore';
-import { firebaseConfig } from '../firebaseConfig';
+import { db, docName, lsGet, lsSet, pageDocRef, say, signedIn, type Bridge } from '../lib/bridgeCommon';
+import type { User } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 /**
  * 地理 一問一答カード（chiri/index.html）の読み込みと、記録の保存先（docs/CHIRI.md）。和文英訳（src/wabun/bridge.ts）と同じ作り。
@@ -18,9 +17,6 @@ import { firebaseConfig } from '../firebaseConfig';
  */
 
 type Bundle = { v: number; data: unknown; maps: unknown };
-type Snap = { exists: boolean; data: () => DocumentData | undefined };
-type DocRef = { get: () => Promise<Snap>; set: (data: DocumentData) => Promise<void> };
-type Bridge = { use: (name: string) => Promise<unknown> };
 type Exported = { app?: unknown; key?: unknown; cards?: unknown };
 
 declare global {
@@ -32,36 +28,12 @@ declare global {
 }
 
 const KEY_LS = 'chiri-cards-key';
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 
-/** 端末に残っているログイン状態（勉強ホームと共通）が読み込まれるのを待つ */
-const signedIn = new Promise<User | null>((resolve) => {
-  const off = onAuthStateChanged(auth, (user) => {
-    off();
-    resolve(user);
-  });
-});
 const keyRef = (uid: string) => doc(db, 'users', uid, 'chiri', 'key');
 const sharedKeyRef = doc(db, 'catalog', 'chiri');
 
-function lsGet(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function lsSet(k: string, v: string | null) {
-  try {
-    if (v === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, v);
-  } catch {
-    // 保存できなくても、この回は使える
-  }
-}
+// Firebase の用意・端末の保存・案内（say）・ログインの確認は src/lib/bridgeCommon.ts（6ページで共通）
 
 /** data.bin（先頭12バイトが IV、残りが AES-256-GCM で暗号化した gzip の JSON）を開く。鍵が違えば例外 */
 async function openBundle(buf: ArrayBuffer, k: string): Promise<Bundle> {
@@ -72,36 +44,6 @@ async function openBundle(buf: ArrayBuffer, k: string): Promise<Bundle> {
   return JSON.parse(text) as Bundle;
 }
 
-/** 勉強ホームへのリンクつきの案内を、ページ下の記録の説明の欄に出す */
-function setSync(before: string, link?: string, after = '') {
-  const p = el('sync');
-  p.textContent = before;
-  if (link) {
-    const a = document.createElement('a');
-    a.href = '../';
-    a.textContent = link;
-    p.append(a, after);
-  }
-}
-
-/** ページが使う保存先の名前を、Firestore の users/{uid}/chiri/{名前} に置きかえる（先頭の chiri- は落とす） */
-function chiriDocName(path: string): string {
-  const m = /^data\/users\/[^/]+\/([^/]+)$/.exec(path);
-  if (!m) throw new Error('保存先の形が違います: ' + path);
-  return m[1].replace(/^chiri-/, '');
-}
-
-function docRef(uid: string, path: string): DocRef {
-  const ref = doc(db, 'users', uid, 'chiri', chiriDocName(path));
-  return {
-    get: async () => {
-      const s = await getDoc(ref);
-      return { exists: s.exists(), data: () => s.data() };
-    },
-    set: (data) => setDoc(ref, data),
-  };
-}
-
 const bridge: Bridge = {
   use: async (name) => {
     const user = await signedIn;
@@ -109,7 +51,7 @@ const bridge: Bridge = {
     // 記録を読む人（見るだけモードなら見る人。書き込みは src/lib/firestoreGuard.ts が止める）
     const uid = viewUid(user.uid);
     if (name === 'user') return { id: async () => uid };
-    if (name === 'db') return { doc: (path: string) => docRef(uid, path) };
+    if (name === 'db') return { doc: (path: string) => pageDocRef(uid, 'chiri', docName(path, /^chiri-/)) };
     return null;
   },
 };
@@ -119,12 +61,12 @@ function run(bundle: Bundle) {
   window.CHIRI = { data: bundle.data, maps: bundle.maps };
   window.__chiriReady?.(bridge);
   document.body.classList.remove('wl');
-  setSync(spectating() ? '見るだけで開いています。ここで操作しても保存されません' : '記録はこの端末に保存されています');
+  say(spectating() ? '見るだけで開いています。ここで操作しても保存されません' : '記録はこの端末に保存されています');
   const s = document.createElement('script');
   s.textContent = el('app').textContent ?? '';
   document.body.append(s);
   void signedIn.then((user) => {
-    if (!user) setSync('ログインしていないため、記録はこの端末だけに保存されます。', 'ホームでログイン', 'してから開き直してください。');
+    if (!user) say('ログインしていないため、記録はこの端末だけに保存されます。', 'ホームでログイン', 'してから開き直してください。');
   });
 }
 
@@ -176,7 +118,7 @@ function parseExported(text: string): Exported | null {
 /** 鍵がまだないとき：ログイン・利用登録をしてもらうか、アーティファクト版で書き出した文字を貼り付けてもらう */
 async function askForText(user: User | null, buf: ArrayBuffer) {
   if (!user) {
-    setSync('ログインしていません。', 'ホームでログイン', 'してから開き直してください。');
+    say('ログインしていません。', 'ホームでログイン', 'してから開き直してください。');
     return;
   }
   const member = await getDoc(doc(db, 'members', (user.email ?? '').toLowerCase())).then(
@@ -184,10 +126,10 @@ async function askForText(user: User | null, buf: ArrayBuffer) {
     () => false,
   );
   if (!member) {
-    setSync('利用登録がまだです。', 'ホームで招待コードを入力', 'して登録してから開き直してください。');
+    say('利用登録がまだです。', 'ホームで招待コードを入力', 'して登録してから開き直してください。');
     return;
   }
-  setSync('');
+  say('');
   const lead = el('migLead');
   const leadText = lead.textContent;
   lead.textContent =
@@ -225,7 +167,7 @@ async function main() {
     if (!r.ok) throw new Error(String(r.status));
     buf = await r.arrayBuffer();
   } catch {
-    setSync('カードを読み込めませんでした。電波のよい所で開き直してください');
+    say('カードを読み込めませんでした。電波のよい所で開き直してください');
     return;
   }
   // 1. この端末に保存した鍵

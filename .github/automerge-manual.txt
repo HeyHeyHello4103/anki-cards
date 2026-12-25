@@ -18,6 +18,10 @@ src/firebaseConfig.ts
 src/lib/firebase.ts
 src/lib/auth.ts
 
+# 勉強ホームの外のページを開く部分で共通の処理（Firebase の用意・鍵・記録の保存先。2026-12-25 コードの点検の6でまとめた）
+src/lib/bridgeCommon.ts
+src/lib/kke1CardPage.ts
+
 # 記録の保存・同期・取り込み（保存のキーや形）
 src/lib/store.tsx
 src/lib/sync.ts
