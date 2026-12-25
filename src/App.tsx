@@ -118,6 +118,10 @@ function AuthGate() {
          確認が終わったら結果どおりに出し直す（ログアウトされていればログイン画面） */
       const home = (route[0] ?? '') === '' && !spec ? readHomeLogin() : null;
       if (home) return <Portal uid={home.uid} name={home.name} isAdmin={home.isAdmin} />;
+      /* 管理（#/admin）も、前回ホームで管理者だと確かめていれば確認を待たずに出す（2026-12-25。見るだけモードの「やめる」は開き直して学習状況に戻るため）。
+         ready のときと同じ <Ready> で出すので、確認が終わっても作り直さない（学習状況の読み込みが2回にならない）。読めるものはルールで守られている */
+      const admin = route[0] === 'admin' && !spec ? readHomeLogin() : null;
+      if (admin?.isAdmin) return <Ready uid={admin.uid} name={admin.name} email={admin.email} member={{ role: 'admin', name: admin.name }} />;
       return <div className="spinner" aria-label="読み込み中" />;
     }
     case 'signedOut':
