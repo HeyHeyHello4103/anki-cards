@@ -22,7 +22,6 @@ src/lib/auth.ts
 src/lib/store.tsx
 src/lib/sync.ts
 src/lib/commit.ts
-src/lib/progress.ts
 
 # 勉強ホームの入口の並びと名前の保存先
 src/lib/homeLayout.ts
@@ -35,7 +34,6 @@ src/lib/homeGoals.ts
 src/lib/invite.ts
 src/pages/Admin.tsx
 src/pages/Login.tsx
-src/pages/Settings.tsx
 
 # 和文英訳 復習カードの記録の保存先と鍵
 src/wabun/bridge.ts
