@@ -32,6 +32,11 @@ describe('東大リスニング：ページ', () => {
     expect(page).toContain('id="sync"');
     expect(page).toContain('<a class="home" href="../">');
   });
+  it('年度の一覧と、プレーヤーの「← 一覧」がある（# の名前は要素の id と重ならない）', () => {
+    expect(page).toContain('id="lGrid"');
+    expect(page).toContain('id="toList"');
+    expect(page).not.toMatch(/\bid="list"/);
+  });
 });
 
 describe('東大リスニング：データの確かめ', () => {
