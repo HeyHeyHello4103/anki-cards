@@ -1,4 +1,4 @@
-import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, FieldPath, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { readDoc, type Card, type MDoc } from './logic';
 
@@ -27,4 +27,9 @@ export const del = deleteField;
 
 export function putCard(uid: string, id: string, c: Card) {
   return patch(uid, { cards: { [id]: c } });
+}
+
+/** カードの記録（s）だけを置きかえる（1つ戻る。s がなければ消して未学習に）。入れ子のまま重ねる patch と違い、前の s の項目は残さない */
+export function putState(uid: string, id: string, s: Card['s']) {
+  return updateDoc(ref(uid), new FieldPath('cards', id, 's'), s ?? deleteField());
 }

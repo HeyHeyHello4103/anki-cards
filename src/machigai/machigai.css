@@ -136,3 +136,11 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* 1つ戻る：問題の面と終わった画面だけ、カードの下の真ん中に（暗記カードのページと同じ。2026-12-25） */
+.mc-undo {
+  align-self: center;
+}
+.mc-undo svg {
+  width: 16px;
+  height: 16px;
+}
