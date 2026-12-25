@@ -68,7 +68,7 @@ export function relocateFigures(root: Element) {
 }
 
 const FOLD_CSS = `
-details.rs-figdesc{margin:10px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+details.rs-figdesc{margin:10px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .sec-b>details.rs-figdesc:first-child{margin-top:0}
 details.rs-figdesc+p{margin-top:10px}
 details.rs-figdesc>summary{cursor:pointer;padding:6px 12px;font-family:var(--font-ui);font-size:14px;line-height:1.6;color:var(--muted)}

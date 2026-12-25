@@ -14,9 +14,10 @@
     var t = 'light';
     try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
     var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var m = (t === 'dark' || (t === 'auto' && dark)) ? 'dark' : 'light';   // 「端末に合わせる」（auto）もここで決めて data-theme に書く（勉強ホームと同じ。2026-12-25）
+    r.setAttribute('data-theme', m);
     var ms = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+    for (var i = 0; i < ms.length; i++) ms[i].content = m === 'dark' ? '#121211' : '#F6F5F2';
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
@@ -50,8 +51,8 @@ window.MathJax = {
 <style>
 :root{
   /* layout: 科目タブで切りかえ → その科目を「内容」ごとにまとめた一覧。1件を開くと、送られた順に「問題」「解答」「分析」などの区切りがそのまま並ぶ */
-  --bg:#F1F3F6; --surface:#FFFFFF; --paper:#FCFCFA; --ink:#18202C; --muted:#586273; --line:#DADFE7;
-  --needle:#C8442F; --on-color:#FFFFFF;
+  /* 背景・面・文字・線・茶・青は下の site-colors で決める（両サイト共通の値。docs/DESIGN.md）。前はここにアーティファクト版の値もあり、下で上書きしていた（2026-12-25 に消した） */
+  /* 科目の色（--ma など）とランプは羅針盤だけの色（docs/DESIGN.md の色の表の下） */
   --lamp:#FFD43B; --lamp-ink:#3A2E00; --lamp-glow:rgba(255,196,0,.45);
   --ma:#2D5BA8; --ph:#7B4AA3; --ch:#A9640F; --en:#22805A; --ja:#B03A52; --ge:#1F8794; --bi:#4F7A28; --ot:#687183;
   /* 書体は両サイト共通（docs/DESIGN.md） */
@@ -59,18 +60,7 @@ window.MathJax = {
   --font-paper:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#10141B; --surface:#192029; --paper:#151B23; --ink:#E6EAF0; --muted:#9AA4B4; --line:#2A323E;
-    --needle:#F0765F; --on-color:#10141B;
-    --lamp:#F5CB4A; --lamp-ink:#2A2000; --lamp-glow:rgba(245,203,74,.35);
-    --ma:#86A9EA; --ph:#BA94E2; --ch:#E4A452; --en:#5FC69A; --ja:#EE8FA3; --ge:#6CC9D4; --bi:#9CCB6E; --ot:#A3AAB8;
-    color-scheme:dark;
-  }
-}
 :root[data-theme="dark"]{
-  --bg:#10141B; --surface:#192029; --paper:#151B23; --ink:#E6EAF0; --muted:#9AA4B4; --line:#2A323E;
-  --needle:#F0765F; --on-color:#10141B;
   --lamp:#F5CB4A; --lamp-ink:#2A2000; --lamp-glow:rgba(245,203,74,.35);
   --ma:#86A9EA; --ph:#BA94E2; --ch:#E4A452; --en:#5FC69A; --ja:#EE8FA3; --ge:#6CC9D4; --bi:#9CCB6E; --ot:#A3AAB8;
   color-scheme:dark;
@@ -207,12 +197,6 @@ footer p{margin:0}
 :root{
   --bg:#F6F5F2; --surface:#FCFCFB; --paper:#FCFCFB; --ink:#1C1B19; --muted:#75746F; --line:#E4E3DF;
   --needle:#8A4B2A; --on-color:#FFFFFF; --accent:#2A78D6; --accent-bg:#E6F0FC; --seg:#F0EFEC;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#121211; --surface:#1A1A19; --paper:#1A1A19; --ink:#ECE9E3; --muted:#9A998F; --line:#2F2F2C;
-    --needle:#D79A72; --on-color:#121211; --accent:#3987E5; --accent-bg:#15283F; --seg:#232321;
-  }
 }
 :root[data-theme="dark"]{
   --bg:#121211; --surface:#1A1A19; --paper:#1A1A19; --ink:#ECE9E3; --muted:#9A998F; --line:#2F2F2C;
