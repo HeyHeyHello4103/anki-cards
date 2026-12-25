@@ -357,17 +357,17 @@ let listHide = false, listQ = "";
 /* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
 const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
-const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
 const mdOf = CC.mdOf;   // 復習日（月/日）
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 
 /* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
    アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
 let SRS = lsGet(LSKEY);
 CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
 const NSH = 4;
-const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
-const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
+const canon = CC.canon;
 const synced = Array.from({length: NSH}, () => ({}));
 let shardRefs = null, writing = false, dirty = false;
 function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
@@ -447,8 +447,8 @@ function firstSolid(now){
    翌日・3日後（4日未満）の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる。
    ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
    早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
-const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
-const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const SPREAD_MIN_IV = CC.SPREAD_MIN_IV;   // 間隔4日以上を散らす（src/lib/cardCore.ts）
+const spreadWin = CC.spreadWin;           // 散らす幅：間隔の4割前〜1.5割後ろ
 const spreadIv = (iv, days) => iv >= SOLID_IV ? Math.max(days, SOLID_IV) : days;
 function spreadRec(c, rec, now){
   if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
@@ -493,7 +493,7 @@ function fixRec(c, prev, now){
    置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
 const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
 const idHash = CC.idHash;
-function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+const moveRec = CC.moveRec;   // 復習の日を動かし、間隔も同じ日数だけ変える（src/lib/cardCore.ts）
 function levelRec(st, due){ const r = moveRec(st, due); r.iv = spreadIv(st.iv || 0, r.iv); r.lv = 1; return r; }
 function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
   let changed = false;
@@ -753,7 +753,7 @@ let flipped = false;
    項目ごとの記録のキーは「カードID~s番号」。カード自体の記録は項目ごとの記録のまとめ（復習日は一番早い項目、間隔は一番短い項目）で、
    ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。項目に分ける前に解いたカードは、その記録をすべての項目に引き継ぐ */
 const senseKey = (c, i) => c.id + "~s" + i;
-const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+const pickRec = CC.pickRec;
 let msCard = null;   // 今出している、答えが2つ以上のカード（項目・記録・評価できる項目・×にした項目）
 function senseState(c){
   const ss = c && c.ss; if (!ss || ss.length < 2) return null;

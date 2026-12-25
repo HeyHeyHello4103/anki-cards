@@ -75,3 +75,50 @@ export function alignDues(srs: Record<string, Rec>): boolean {
   }
   return changed;
 }
+
+/* ===== 4ページで同じ文字だった小さな処理（2026-12-25 にここへまとめた。コードの点検の5） =====
+   ページの中では前と同じ名前で使う（例：const fmtIv = CC.fmtIv;）。ほかの同じ写しは tests/card-pages-same.test.ts が同じ文字かを確かめる。 */
+
+/** 次の復習までの表示（0＝10分後、1＝明日、ほかは n日後） */
+export const fmtIv = (iv: number): string => (iv === 0 ? '10分後' : iv === 1 ? '明日' : iv + '日後');
+
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** HTML に入れる文字の置き換え。前は英語・古文漢文のページだけ ' を置き換えていなかった（2026-12-25 から4ページとも置き換える。見た目は同じ） */
+export const esc = (s: unknown): string => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
+
+/**
+ * 日ならし（docs/DESIGN.md）：間隔がこの日数以上の復習だけ、前後に散らす。
+ * 散らす幅は、間隔の4割だけ前・1.5割だけ後ろ（どちらも1日以上）。
+ */
+export const SPREAD_MIN_IV = 4;
+export const SPREAD_EARLY = 0.4;
+export const SPREAD_LATE = 0.15;
+export const spreadWin = (iv: number): [number, number] => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+
+type SrsRec = { ef?: number; iv?: number; reps?: number; due: number; lapses?: number; first?: number; last?: number; [k: string]: unknown };
+
+/** 記録の復習の日を due に動かす（間隔も同じ日数だけのばす・縮める。1日より短くはしない）。ほかの項目はそのまま */
+export function moveRec<T extends SrsRec>(st: T, due: number): T {
+  return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) });
+}
+
+/**
+ * 記録を n 個の文書に分けて保存するときの、記録のキーの行き先（FNV-1a）。
+ * 行き先が変わると記録が読めなくなるので、この計算は変えない（tests/card-core.test.ts で値を固定している）。
+ */
+export function shardOf(k: string, n: number): number {
+  let h = 2166136261;
+  for (let i = 0; i < k.length; i++) {
+    h ^= k.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % n;
+}
+
+/** 記録の中身を、項目の順に関係なく比べられる文字にする（送り直しが要るかの判定に使う） */
+export const canon = (r: Record<string, unknown> | null | undefined): string =>
+  JSON.stringify(Object.keys(r || {}).sort().map((k) => [k, (r as Record<string, unknown>)[k]]));
+
+/** 間隔の計算に使う項目だけを写す（記録の引き継ぎに使う） */
+export const pickRec = (r: SrsRec | null | undefined) =>
+  r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;

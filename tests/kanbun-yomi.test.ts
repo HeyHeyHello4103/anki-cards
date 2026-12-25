@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as CC from '../src/lib/cardCore';
 
 // 精選漢文の重要語を読みごとのカードに分ける（本人の希望・2026-12-18。docs/KOBUN330.md）。
 // 「自ら(みずから) 自ら(おのずから) だったら2枚作ってそれぞれ鉄壁みたいな感じで意味まるばつ」（「自」の4枚の例を見て「いいね」）
@@ -92,7 +93,7 @@ const SPLIT_CODE = [
   pick(/function applyKbySplit\(\)\{[\s\S]*?\n\}/),
 ].join('\n');
 const splitter = (SRS: Record<string, Rec>, cards: SCard[]) =>
-  new Function('SRS', 'deckOf', SPLIT_CODE + '\nreturn applyKbySplit;')(SRS, (k: string) => (k === 'kby' ? { cards } : null)) as () => boolean;
+  new Function('SRS', 'deckOf', 'CC', SPLIT_CODE + '\nreturn applyKbySplit;')(SRS, (k: string) => (k === 'kby' ? { cards } : null), CC) as () => boolean;
 const D = (n: number) => new Date(2026, 11, n, 9).getTime();
 const rec = (o: Rec): Rec => ({ ef: 2.5, iv: 3, reps: 2, lapses: 0, first: D(13), ...o });
 const SELF = [
