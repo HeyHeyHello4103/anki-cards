@@ -101,6 +101,17 @@
 - 記録のキー（カードの記録など）は、カードの id をそのまま使う。新しいデッキで頭の文字を落とすなどの付け替えはしない。
 - 見るだけモード（docs/SPECTATE.md）で端末の保存をそのまま通す名前を足すときは、両サイトの一覧（PASS_EXACT・PASS_PREFIX）を同じに直す。
 
+## 両サイトで写して持っているもの
+
+下は勉強ホームと過去問演習の両方に同じものを置いている。片方を変えたら、もう片方も同じに直す。値は両方の tests/shared-copies.test が同じ値で確かめる（2026-12-25 コードの点検の13。前は過去問演習の側だけ一問一答の鍵 ichimon-key: が抜けていた）。
+
+- 見るだけモードで端末の保存をそのまま通す名前（PASS_EXACT・PASS_PREFIX）：勉強ホーム `src/lib/spectate.ts`、過去問演習 `src/spectate.js`。
+- 表示の明るさの置き場（kk:theme）と上の帯の色（#F6F5F2・#121211）：勉強ホーム `src/lib/theme.ts`・`index.html` と暗記カードなどのページの先頭、過去問演習 `src/theme.js`・`index.html` の先頭。
+- 学習日の区切り（朝4時、DAY_START_HOUR）：勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/today.js`。
+- 暗号の形（KKE1）：勉強ホーム `src/rashinban/kke1.ts`・`tools/kke1.mjs`、過去問演習 `src/crypto.js`・`tools/enc-lib.mjs`。
+- 数表（正規分布・三角比・常用対数・平方根）：勉強ホーム `src/kakoset/suhyo.ts`、過去問演習 `src/suhyo.js`。
+- この文書（docs/DESIGN.md）。
+
 ## 言葉
 
 - 評価ボタンは「できなかった／あやしい／できた」（キー A・S・D、本体とまちがいカードは 1・2・3 も）。色は赤・黄（--hard。2026-12-21 から、前はふつう）・緑の枠と字。めくるのは W・スペース・カードを押す。
