@@ -90,38 +90,76 @@
   font-size: 12px;
 }
 
-/* セットの一覧 */
+/* セットの一覧：ホームの入口（.portal-tile）と同じタイルを2列に並べる（本人の希望・2026-12-22。絵の枠は styles.css の .portal-icon をそのまま使う）。
+   タイルのどこを押してもセットが開く（一覧には削除を置かない） */
 .ks-sets {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .ks-set {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 170px;
+  padding: 22px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
 }
 .ks-set:hover {
   border-color: var(--accent);
 }
-/* 枠の中のどこを押してもセットが開く（一覧には削除を置かないので、枠いっぱいがリンク） */
-.ks-set-a {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 18px;
-  color: inherit;
-  text-decoration: none;
+.ks-set:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .ks-set b {
+  margin-top: 4px;
   font-size: 17px;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 .ks-set-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
   font-size: 13px;
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* 解いた割合の線（青）。タイルのいちばん下にそろえる */
+.ks-set-bar {
+  margin-top: auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ks-set-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+/* スマホも2列のまま、タイルを小さくして「解いた数」と「平均」を2行に */
+@media (max-width: 520px) {
+  .ks-sets {
+    gap: 10px;
+  }
+  .ks-set {
+    min-height: 0;
+    gap: 8px;
+    padding: 16px;
+  }
+  .ks-set-meta {
+    flex-direction: column;
+  }
+  .ks-set-bar {
+    margin-top: 6px;
+  }
 }
 
 /* セットの削除（セットの画面のいちばん下だけ。線で区切って、ほかの操作から離す） */
@@ -590,6 +628,8 @@ a.ks-rg-h:hover .ks-name {
 }
 .ks-tabs {
   gap: 0;
+  /* 「採点する」でここへ動いたとき、上に止まっているタイマーの帯に隠れないように */
+  scroll-margin-top: calc(56px + env(safe-area-inset-top));
 }
 .ks-tab {
   font: inherit;
@@ -696,6 +736,26 @@ a.ks-rg-h:hover .ks-name {
   width: 100%;
   height: auto;
 }
+/* 冊子のページ：どのページも同じ幅の白い紙にして、画像はその中に、縮尺と傾きを直して置く（大きさ・位置・角度は src/kakoset/pageFit.ts） */
+.ks-figbox.fit {
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+}
+.ks-figbox.fit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ks-figbox.fit .ks-fig {
+  position: absolute;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+}
 .ks-inkwrap.write .ks-fig {
   cursor: inherit;
 }
@@ -730,6 +790,62 @@ a.ks-rg-h:hover .ks-name {
   height: 160px;
   border-radius: 10px;
   background: var(--surface-2);
+}
+/* 元の問題冊子のページ（「冊子｜文字」の冊子）：枠と余白をなくして、ページを欄の幅いっぱいに出す */
+.ks-qv {
+  margin-bottom: 12px;
+}
+.ks-qv-ink {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.ks-pages .ks-sec {
+  background: none;
+  border: none;
+  padding: 0;
+}
+/* 見出しは読み上げだけに残す（display:none にすると、書き込みを結びつける位置が正しく取れない） */
+.ks-pages .ks-sec {
+  position: relative;
+}
+.ks-pages .ks-sec-h {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ks-pages .ks-sec-b {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+/* 冊子しかない問題（阪大・名大・東北大の物理）の文は、文字版で読み直せないので小さくしない */
+.ks-only .ks-sec-b {
+  margin-top: 0;
+  font-size: 17px;
+  line-height: 1.9;
+  color: inherit;
+}
+.ks-pages .ks-figbox,
+.ks-pages .ks-fig-wait {
+  width: 100%;
+  margin-top: 10px;
+}
+.ks-pages .ks-figbox:first-of-type {
+  margin-top: 0;
+}
+.ks-pages .ks-fig-wait {
+  height: auto;
+  aspect-ratio: 5 / 7;
 }
 .ks-pn {
   padding-top: 4px;
@@ -792,6 +908,84 @@ a.ks-rg-h:hover .ks-name {
   background: var(--warn-bg);
   border-color: var(--hard);
   color: var(--warn-ink);
+}
+/* 採点の帯（SetsApp.tsx の MarkDock）：解答を読みながら ○× を付けられるよう、画面のいちばん下に止める */
+.ks-dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 15;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.ks-dock-in {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 16px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.ks-dock-qs {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.ks-dock-qs::-webkit-scrollbar {
+  display: none;
+}
+.ks-dq {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ks-dq.o {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+.ks-dq.x {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.ks-dq[aria-current] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ks-dq:focus-visible {
+  outline-offset: -2px;
+}
+.ks-dock-b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ks-dock-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ks-dock .ks-ox {
+  width: 64px;
+  height: 44px;
+  touch-action: manipulation;
 }
 .ks-rec-q {
   display: flex;
@@ -1210,6 +1404,10 @@ a.ks-rg-h:hover .ks-name {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* ペン（Apple Pencil など）を使う端末の「書く」：指はスクロールと2本指の拡大。ペンの線は Ink.tsx がスクロールを止めて書く */
+.ks-inkwrap.write.fscroll {
+  touch-action: manipulation;
+}
 .ks-inkbar {
   margin-top: 8px;
   padding-top: 8px;
@@ -1341,6 +1539,7 @@ a.ks-rg-h:hover .ks-name {
 .ks-fw-body {
   padding: 6px;
   background: #fff;
+  overflow: hidden;
 }
 .ks-fw-img {
   display: block;

@@ -56,6 +56,12 @@ export function scoreFromMarks(marks: Record<string, Mark>, full: number): numbe
   return Math.round(((full * o) / v.length) * 2) / 2;
 }
 
+/** 採点の帯（SetsApp.tsx の MarkDock）で、○× を付けたあとに進む設問：cur の次から順に見て、まだ付けていないもの。なければ null */
+export function nextUnmarked(qs: string[], marks: Record<string, Mark>, cur: string): string | null {
+  const at = qs.indexOf(cur);
+  return [...qs.slice(at + 1), ...qs.slice(0, at + 1)].find((q) => !marks[q]) ?? null;
+}
+
 export type KSet = {
   id: string;
   name: string;
@@ -117,6 +123,15 @@ export function yearBounds(items: Item[], us: string[], s: string): [number, num
 /** 選んだ大学・科目にある大問の番号 */
 export function daiList(items: Item[], us: string[], s: string): number[] {
   return [...new Set(items.filter((it) => us.includes(it.u) && it.s === s).map((it) => it.n))].sort((a, b) => a - b);
+}
+
+/** 大問を選ぶボタンの文字：ふつうは番号だけ。京大数学 2007〜2010 の理系甲（番号は7から。tools/kakoset-lib.mjs）は「甲1」、選択問題のもう一方（名大数学 2007〜2009 の第4問(B)。番号は5。九大化学 2007 の〔7B〕なども同じ）は「4B」 */
+export function daiLabel(items: Item[], us: string[], s: string, n: number): string {
+  const it = items.find((x) => us.includes(x.u) && x.s === s && x.n === n);
+  const m = it?.lab.match(/^理系甲 \D*(\d+)/);
+  if (m) return `甲${m[1]}`;
+  const b = it?.lab.match(/^(?:第(\d+)問[(（][bB][)）]|〔(\d+)[bB]〕)$/);
+  return b ? `${b[1] ?? b[2]}B` : String(n);
 }
 
 /** キーワード：空白で区切った語がどれも、内容・キーワード・大学・年度・大問のどこかにあるか（大文字・小文字は区別しない） */
@@ -215,6 +230,15 @@ export function gridOf(set: KSet, byId: Map<string, Item>): Grid {
 export function firstRec(set: KSet, id: string): Attempt | null {
   const a = set.rec[id];
   return a && a.length ? a[0] : null;
+}
+
+/**
+ * 表の列の見出し：新しい年度の大問の書き方。ただし、番号が列と同じ書き方があればそちらを先に使う
+ * （九大化学の6列は、2014 が選択問題の〔5B〕、2013 までは〔6〕なので「〔6〕」と出す）
+ */
+export function colLabelOf(grid: Grid, i: number): string {
+  const labs = grid.rows.map((r) => r.cells[i]?.lab).filter((l): l is string => !!l);
+  return labs.find((l) => Number(l.match(/\d+/)?.[0]) === grid.cols[i]) ?? labs[0] ?? `第${grid.cols[i]}問`;
 }
 
 /** 行の合計（点数を入れた大問だけ）。入れた大問がなければ null。pick は初回（firstRec）か最新（latest）か */

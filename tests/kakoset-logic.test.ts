@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   colAverages,
+  colLabelOf,
+  daiLabel,
   daiList,
   defaultFull,
   defaultName,
@@ -18,6 +20,7 @@ import {
   statsOf,
   questionsFor,
   scoreFromMarks,
+  nextUnmarked,
   rowTotal,
   firstRec,
   subjectsFor,
@@ -90,6 +93,21 @@ describe('過去問セット：選ぶ', () => {
     expect(yearBounds(items, ['東大', '京大'], '物理')).toEqual([2014, 2020]);
     expect(yearBounds(items, ['阪大'], '物理')).toBeNull();
     expect(daiList(items, ['東大'], '物理')).toEqual([1, 2, 3]);
+  });
+  it('大問を選ぶボタンの文字：番号だけ。理系甲（7番から）は「甲1」、選択問題のもう一方は「4B」', () => {
+    const ko = { ...items[0], id: 'kyotomath-2008a-1', u: '京大', s: '数学', y: 2008, n: 7, lab: '理系甲 第1問' };
+    expect(daiLabel([...items, ko], ['京大'], '数学', 7)).toBe('甲1');
+    expect(daiLabel([...items, ko], ['東大'], '物理', 1)).toBe('1');
+    const b = { ...items[0], id: 'nagoyamath-2008-5', u: '名大', s: '数学', y: 2008, n: 5, lab: '第4問(B)' };
+    expect(daiLabel([...items, b], ['名大'], '数学', 5)).toBe('4B');
+    const k = { ...items[0], id: 'kyudaichem-2007-8', u: '九大', s: '化学', y: 2007, n: 8, lab: '〔7B〕' };
+    expect(daiLabel([...items, k], ['九大'], '化学', 8)).toBe('7B');
+  });
+  it('表の列の見出し：番号が列と同じ書き方を先に、なければ新しい年度の書き方（選択問題の〔5B〕と前の年度の〔6〕が同じ列になる九大化学）', () => {
+    const k = (y: number, n: number, lab: string) => ({ ...items[0], id: `k${y}-${n}`, u: '九大', s: '化学', y, n, lab });
+    const g = (its: Item[]) => ({ cols: [6], rows: its.map((it) => ({ key: String(it.y), u: it.u, y: it.y, cells: [it] })) });
+    expect(colLabelOf(g([k(2014, 6, '〔5B〕'), k(2013, 6, '〔6〕')]), 0)).toBe('〔6〕');
+    expect(colLabelOf(g([k(2014, 6, '〔5B〕')]), 0)).toBe('〔5B〕');
   });
   it('条件に合う問題（大学の並び → 新しい年度 → 大問の順）', () => {
     const c = { u: ['京大', '東大'], s: '物理', y0: 2014, y1: 2020, n: [1, 2], kw: '' };
@@ -353,6 +371,14 @@ describe('過去問セット：設問ごとの ○×', () => {
     expect(scoreFromMarks({ a: 'o', b: 'x', c: 'o' }, 20)).toBe(13.5);
     expect(scoreFromMarks({ a: 'o' }, 20)).toBe(20);
     expect(scoreFromMarks({ a: 'x', b: 'x' }, 50)).toBe(0);
+  });
+  it('採点の帯は、○× を付けるとまだ付けていない次の設問へ進む（終わりまで行ったら初めに戻る。全部付けたら null）', () => {
+    const qs = ['I(1)', 'I(2)', 'II'];
+    expect(nextUnmarked(qs, { 'I(1)': 'o' }, 'I(1)')).toBe('I(2)');
+    expect(nextUnmarked(qs, { 'I(1)': 'o', 'I(2)': 'x' }, 'I(1)')).toBe('II');
+    expect(nextUnmarked(qs, { II: 'x', 'I(1)': 'o' }, 'II')).toBe('I(2)');
+    expect(nextUnmarked(qs, { 'I(1)': 'o', 'I(2)': 'x', II: 'o' }, 'II')).toBeNull();
+    expect(nextUnmarked(['全体'], { 全体: 'o' }, '全体')).toBeNull();
   });
 });
 

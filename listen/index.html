@@ -15,10 +15,11 @@
     var t = 'light';
     try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
     var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var m = (t === 'dark' || (t === 'auto' && dark)) ? 'dark' : 'light';   // 「端末に合わせる」（auto）もここで決めて data-theme に書く（勉強ホームと同じ。2026-12-25）
+    r.setAttribute('data-theme', m);
     // スマホの画面上端の色も背景に合わせる（和文英訳などと同じ）
     var ms = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+    for (var i = 0; i < ms.length; i++) ms[i].content = m === 'dark' ? '#121211' : '#F6F5F2';
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
@@ -37,12 +38,8 @@
    PICTURE: the answer-sheet grid itself, with a slim seek bar in the deck
    COLOUR and TYPE: sky-blue field, ink, one red-pen accent; Zen Kaku Gothic New + Barlow figures
    LAYOUT: sky band holding the player, answer-sheet grid below, short notes at the end */
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0d141b);--ink:light-dark(#121820,#e8eef3);--mute:light-dark(#526070,#9db0bf);
---sky:light-dark(#a8d6f0,#123a52);--card:light-dark(#ffffff,#13212e);--deep:light-dark(#0a4f8a,#7ccaf4);
---on:light-dark(#ffffff,#08131c);--wave:light-dark(#c9dbe9,#2a4256);--red:light-dark(#d23a2a,#ff6e5a);
---line:light-dark(#dbe4ec,#24364a);--soft:light-dark(#f1f6fa,#0f1b26)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 色はページの下の「サイト版で足したもの」で決める（両サイト共通の値。docs/DESIGN.md）。
+   アーティファクト版の色（空色の帯など）は、そこですべて上書きしていたので 2026-12-25 に消した（コードの点検の8。見た目は変わらない） */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
@@ -173,13 +170,10 @@ body.has-mini{padding-bottom:84px}
 /* サイト版で足したもの（docs/LISTEN.md） */
 /* 見た目をサイトのほかのページ（和文英訳・古文単語330・羅針盤）にそろえる（本人の希望・2026-12-09「他のやつみたいな感じで揃えれんの」）。
    色は少しあたたかい白と黒・茶色、文字はサイトと同じ字体（Google Fonts は使わない）、空色の帯・大きな見出し・影はやめる。
-   上の元の指定（アーティファクト版）はそのまま残し、ここで上書きする */
+   色の名前（--bg・--ink・--mute など）はアーティファクト版のまま。値は両サイト共通（docs/DESIGN.md の色の表の「リスニング」の列） */
 :root{--sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;color-scheme:light;
 --bg:#f6f5f2;--ink:#1c1b19;--mute:#75746f;--sky:#f6f5f2;--card:#fcfcfb;--deep:#2a78d6;--on:#ffffff;
 --wave:#e4e3df;--red:#c0392b;--line:#e4e3df;--soft:#e6f0fc;--ink2:#52514e;--seg:#f0efec}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
---bg:#121211;--ink:#ece9e3;--mute:#9a998f;--sky:#121211;--card:#1a1a19;--deep:#3987e5;--on:#ffffff;
---wave:#2f2f2c;--red:#ef6b6b;--line:#2f2f2c;--soft:#15283f;--ink2:#c3c2b7;--seg:#232321}}
 :root[data-theme="dark"]{color-scheme:dark;
 --bg:#121211;--ink:#ece9e3;--mute:#9a998f;--sky:#121211;--card:#1a1a19;--deep:#3987e5;--on:#ffffff;
 --wave:#2f2f2c;--red:#ef6b6b;--line:#2f2f2c;--soft:#15283f;--ink2:#c3c2b7;--seg:#232321}

@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 
 // 見た目の決まり（docs/DESIGN.md）。共通テスト過去問演習（kyotsu-kakomon）の tests/design.test.js も同じ値を確かめる
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const styleOf = (p: string) => (p.endsWith('.html') ? [...read(p).matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n') : read(p));
+// HTML は <style> の中（<style id="site-colors"> のような属性つきも）。CSS・TS（画面の部品の中の CSS）はファイル全体
+const styleOf = (p: string) => (p.endsWith('.html') ? [...read(p).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n') : read(p));
 const FILES = [
   'src/styles.css',
   'src/kakoset/kakoset.css',
   'src/machigai/machigai.css',
   'src/today/today.css',
   'src/lib/zoom.css',
+  'src/lib/cardLimits.css',
+  'src/rashinban/run.ts',
   'wabun/index.html',
   'chiri/index.html',
   'ichimon/index.html',
@@ -48,5 +51,51 @@ describe('見た目の決まり（両サイト共通）', () => {
     const css = read('src/styles.css').toLowerCase();
     expect(css).toContain('--accent: #2a78d6');
     expect(css).toContain('--accent: #3987e5');
+  });
+});
+
+// 色の値（docs/DESIGN.md の色の表）。暗記カードのページ・東大リスニング・受験の羅針盤は名前が違うが、値は同じ（2026-12-25 コードの点検の8）
+const COLORS: Record<string, [string, string]> = {
+  bg: ['#f6f5f2', '#121211'], surface: ['#fcfcfb', '#1a1a19'], surface2: ['#f0efec', '#232321'], line: ['#e4e3df', '#2f2f2c'],
+  ink: ['#1c1b19', '#ece9e3'], ink2: ['#52514e', '#c3c2b7'], ink3: ['#75746f', '#9a998f'], accent: ['#2a78d6', '#3987e5'],
+  accentBg: ['#e6f0fc', '#15283f'], good: ['#2c7a4b', '#6fcf97'], bad: ['#c0392b', '#ef6b6b'], hard: ['#a8620a', '#e3a43a'], mark: ['#8a4b2a', '#d79a72'],
+};
+const CARD_NAMES = { bg: '--bg', surface: '--surface', surface2: '--surface2', line: '--line', ink: '--ink', ink2: '--ink2', ink3: '--ink3', accent: '--accent', accentBg: '--accent-bg', good: '--good', bad: '--bad', hard: '--hard', mark: '--mark' };
+const NAMES: Record<string, Partial<Record<keyof typeof COLORS, string>>> = {
+  'wabun/index.html': CARD_NAMES,
+  'kobun330/index.html': CARD_NAMES,
+  'chiri/index.html': CARD_NAMES,
+  'ichimon/index.html': CARD_NAMES,
+  'listen/index.html': { bg: '--bg', surface: '--card', surface2: '--seg', line: '--line', ink: '--ink', ink2: '--ink2', ink3: '--mute', accent: '--deep', accentBg: '--soft', bad: '--red' },
+  'rashinban/index.html': { bg: '--bg', surface: '--surface', surface2: '--seg', line: '--line', ink: '--ink', ink3: '--muted', accent: '--accent', accentBg: '--accent-bg', mark: '--needle' },
+};
+/** ページの CSS の :root（ライト）と :root[data-theme="dark"]（ダーク）の変数。あとに書いたものが勝つ */
+function rootVars(f: string): [Record<string, string>, Record<string, string>] {
+  const css = styleOf(f).replace(/\/\*[\s\S]*?\*\//g, '');
+  const light: Record<string, string> = {}, dark: Record<string, string> = {};
+  for (const m of css.matchAll(/:root(\[data-theme="?(dark|light)"?\])?\s*\{([^{}]*)\}/g)) {
+    if (m[2] === 'light') continue;
+    const to = m[2] === 'dark' ? dark : light;
+    for (const d of m[3].matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)) to[d[1]] = d[2].trim().toLowerCase();
+  }
+  return [light, dark];
+}
+
+describe('色は両サイト共通の値（docs/DESIGN.md の色の表）', () => {
+  it.each(Object.keys(NAMES))('%s', (f) => {
+    const [light, dark] = rootVars(f);
+    for (const [role, name] of Object.entries(NAMES[f])) {
+      expect(light[name!], f + ' ' + name + '（ライト）').toBe(COLORS[role][0]);
+      expect(dark[name!], f + ' ' + name + '（ダーク）').toBe(COLORS[role][1]);
+    }
+  });
+
+  it('「端末に合わせる」は、どのページもスクリプトで決めて data-theme に書く（暗い色は1か所）', () => {
+    for (const f of Object.keys(NAMES)) {
+      const s = read(f);
+      expect(s, f).toContain("r.setAttribute('data-theme', m);");
+      expect(s, f).not.toContain("removeAttribute('data-theme')");
+      expect(styleOf(f), f).not.toMatch(/prefers-color-scheme/);
+    }
   });
 });

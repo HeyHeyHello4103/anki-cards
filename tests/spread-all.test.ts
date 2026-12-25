@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as CC from '../src/lib/cardCore';
 
 // 復習の日の分散（日ならし）を、古文・漢文と地理のカードにも（本人の希望・2026-12-15「暗記カード全てならす機能つけれん？」）。
 // 英単語（鉄壁）の spreadRec・applyLevelFix と同じ仕組み（tests/spread.test.ts）。docs/KOBUN330.md・docs/CHIRI.md
@@ -11,11 +12,11 @@ const pickFrom = (src: string) => (re: RegExp) => {
 };
 
 const DAY = 86400000;
-const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const { startOfDay } = CC;   // 学習日の始まり（朝4時。2026-12-25 から。src/lib/cardCore.ts）
 const NOW = new Date(2026, 11, 15, 20, 0).getTime();   // 2026-12-15 20:00
 const TODAY = startOfDay(NOW);
 const dayAt = (n: number) => startOfDay(TODAY + n * DAY + DAY / 2);
-const md = (m: number, d: number) => new Date(m >= 12 ? 2026 : 2027, m - 1, d).getTime();
+const md = (m: number, d: number) => new Date(m >= 12 ? 2026 : 2027, m - 1, d, 4).getTime();   // 復習日は朝4時（学習日の始まり）
 const LAST = md(12, 13) + 10 * 3600 * 1000;   // ならし始める前に解いた記録
 
 type Rec = { due: number; iv: number; [k: string]: unknown };
@@ -44,11 +45,11 @@ const K = pickFrom(read('kobun330/index.html'));
 const K_CODE = [
   K(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadKind = [^\n]*\nconst spreadDecks = [^\n]*\nconst spreadIv = [^\n]*/),
   K(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/),
-  K(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nfunction moveRec\([^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/),
+  K(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nconst moveRec = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/),
 ].join('\n');
 function kobun(DECKS: Deck[], SRS: Record<string, Rec>): Fns {
   const env = {
-    DECKS, SRS, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']),
+    CC, DECKS, SRS, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']),
     sk: (c: Card) => c.id, solidIv: () => 7,
     sensesOf: (c: Card) => (c.ss && c.ss.length > 1 ? c.ss : []), senseKey: (c: Card, i: number) => c.id + '~s' + i,
   };
@@ -156,10 +157,10 @@ const C = pickFrom(read('chiri/index.html'));
 const C_CODE = [
   C(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadIv = [^\n]*/),
   C(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/),
-  C(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nfunction moveRec\([^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now\)\{[\s\S]*?\n\}/),
+  C(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nconst moveRec = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now\)\{[\s\S]*?\n\}/),
 ].join('\n');
 function chiri(DECKS: Deck[], SRS: Record<string, Rec>): Fns {
-  const env = { DECKS, SRS, startOfDay, DAY, SOLID_IV: 7, sk: (c: Card) => c.id, senseKey: (c: Card, i: number) => c.id + '~s' + i };
+  const env = { CC, DECKS, SRS, startOfDay, DAY, SOLID_IV: 7, sk: (c: Card) => c.id, senseKey: (c: Card, i: number) => c.id + '~s' + i };
   return new Function(...Object.keys(env), C_CODE + '\nreturn { spreadRec, applyLevelFix, LEVEL_AT };')(...Object.values(env)) as Fns;
 }
 const cDecks = () => [
