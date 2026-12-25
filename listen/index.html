@@ -240,6 +240,10 @@ body.nokt .tag{display:none}
 .mainc .qa + .nq{margin-top:0}
 .nq{margin:0;font-size:14px;color:var(--mute)}
 .mainc .scr{margin-top:16px}
+#ansBtn{margin-top:12px}
+.scr .ansl{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 6px;padding:0;list-style:none}
+.scr .ansl b{margin-right:.35em;color:var(--mute);font-weight:500}
+.scr .asrc{margin:0 0 18px;font-size:13px;color:var(--mute)}
 .dock:not(:has(> .ms:not([hidden]), > .ans:not([hidden]))){display:none}
 .dock .ms,.dock .ans{margin-top:0;border-top:0;padding-top:0}
 .dockx{display:none}
@@ -397,6 +401,7 @@ table.lg{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0
 <div class="mainc" id="mainc">
 <div class="qa" id="qa" hidden><div class="qtool"><h3>設問 <span class="num" id="qTitle"></span></h3><button class="ghost" id="wMode" type="button" aria-pressed="false" hidden>書き込む</button><span class="wtools" id="wTools" hidden><span class="seg" id="wTool" role="group" aria-label="書き方"><button type="button" data-v="pen">ペン</button><button type="button" data-v="erase">消しゴム</button></span><button class="ghost" id="wUndo" type="button">1つ戻す</button><button class="ghost" id="wClear" type="button">全部消す</button></span></div><div class="qwrap" id="qwrap"><div class="qsheet" id="qsheet"><div class="lead" id="qLead"></div><div class="qb" id="qBody"></div><svg class="ink" id="ink" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div></div></div>
 <p class="nq msg" id="noQ" hidden></p>
+<button class="ghost" id="ansBtn" type="button" aria-controls="scr" aria-expanded="false" hidden>解答とスクリプトを見る</button>
 <div class="scr" id="scr" hidden></div>
 </div>
 </div>
@@ -411,7 +416,7 @@ table.lg{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0
 <main class="band">
 <div class="wrap">
 <!-- 使い方（「2回」・書き込む・マークシート・キー操作）と作りの話は外し、出典と採点できる回だけにした（2026-12-21 説明文の点検） -->
-<details class="about"><summary>このページについて</summary><p class="note">音源は、東大過去問が鉄緑会英語科（高3）の教材音声（ファイル情報より。2022年以降の分は情報なし）<span class="kt">、キムタツが『新 キムタツの東大英語リスニング』、キムタツSuperが『新 キムタツの東大英語リスニング Super』（どちらもアルク）の付属音声</span>です。<span class="kt">キムタツSuperの Trial Test 1・2 も採点できます。</span>東大過去問で採点できるのは2007・2010・2011〜2020・2022〜2025年度です（正解は予備校などの公表値。2007・2010年度は放送文から Claude が作ったもの）。放送文は2007・2010・2011・2013年度にあり、採点したあとに読めます。</p></details>
+<details class="about"><summary>このページについて</summary><p class="note">音源は、東大過去問が鉄緑会英語科（高3）の教材音声（ファイル情報より。2022年以降の分は情報なし）<span class="kt">、キムタツが『新 キムタツの東大英語リスニング』、キムタツSuperが『新 キムタツの東大英語リスニング Super』（どちらもアルク）の付属音声</span>です。<span class="kt">キムタツSuperの Trial Test 1・2 も採点できます。</span>東大過去問で採点できるのは2007〜2020・2022〜2025年度です（正解は、2007〜2010年度が『鉄緑会 東大英語問題集』の解答例、ほかは予備校などの公表値）。放送文は2007〜2011・2013年度にあり、採点したあとに読めます。2001〜2006年度は設問がなく、解答（同じ問題集の解答例）と放送文だけ見られます。</p></details>
 </div>
 </main>
 <div class="mini" id="mini" role="region" aria-label="再生ボタン（下）" hidden><div class="mbar" id="mBar" role="slider" aria-label="再生位置" tabindex="-1"><i id="mFill"></i></div><div class="row"><button class="skip num" id="mBack" type="button" aria-label="10秒戻る">−10</button><button class="ic play" id="mPlay" type="button" aria-label="再生"><svg id="mIcPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg id="mIcPause" viewBox="0 0 24 24" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button><button class="skip num" id="mFwd" type="button" aria-label="10秒進む">+10</button><span class="mt num" id="mTime">0:00 / 0:00</span><button class="mmark" id="mMark" type="button" aria-controls="dock" aria-expanded="false" hidden>マーク</button></div></div>
@@ -423,7 +428,7 @@ const T=[["2001","3A",121.47,""],["2001","3B",170.68,""],["2001","3C",76.96,""],
 const SETS={todai:{name:'東大 第3問',row:y=>y,title:t=>`${t.y} 東大 ${t.p}`,artist:'東大リスニング',album:t=>`${t.y}年 第3問`,label:t=>`${t.y}年 ${t.p}`},kb:{name:'キムタツ',row:y=>y==='Ex'?'練習':'Test '+y,title:t=>t.y==='Ex'?`Exercise ${t.p}`:`Trial Test ${t.y} ${t.p}`,artist:'キムタツ',album:t=>'新 キムタツの東大英語リスニング',label:t=>t.y==='Ex'?`Exercise ${t.p}`:`Trial Test ${t.y} ${t.p}`},ks:{name:'キムタツSuper',row:y=>'Test '+y,title:t=>`Trial Test ${t.y} ${t.p}`,artist:'キムタツSuper',album:t=>'新 キムタツの東大英語リスニング Super',label:t=>`Trial Test ${t.y} ${t.p}`}};
 if(!LISTEN.kimutatsu){for(let i=T.length-1;i>=0;i--)if(T[i].set!=='todai')T.splice(i,1);delete SETS.kb;delete SETS.ks;for(const b of [...document.querySelectorAll('#view [data-v="kb"],#view [data-v="ks"],#lview [data-v="kb"],#lview [data-v="ks"]')])b.remove()}
 const KEYS={'ks-1-A':[1,'ababc',28],'ks-1-B':[6,'bedcb',34],'ks-1-C':[11,'cdebb',39],'ks-2-A':[1,'dbedb',50],'ks-2-B':[6,'accde',56],'ks-2-C':[11,'baecc',62]};
-const AV_ANS=new Set(['2007','2010','2011','2012','2013','2014','2015','2016','2017','2018','2019','2020','2022','2023','2024','2025']),AV_SCR=new Set(['2007','2010','2011','2013']);
+const AV_ANS=new Set(['2001','2002','2003','2004','2005','2006','2007','2008','2009','2010','2011','2012','2013','2014','2015','2016','2017','2018','2019','2020','2022','2023','2024','2025']),AV_SCR=new Set(['2001','2002','2003','2004','2005','2006','2007','2008','2009','2010','2011','2013']);
 const avH=t=>`<span class="av"><span>解答 ${AV_ANS.has(t.y)?'○':'×'}</span><span>スクリプト ${AV_SCR.has(t.y)?'○':'×'}</span></span>`;
 const avL=t=>`、解答${AV_ANS.has(t.y)?'あり':'なし'}、スクリプト${AV_SCR.has(t.y)?'あり':'なし'}`;
 const $=id=>document.getElementById(id);
@@ -454,12 +459,11 @@ const renderAns=()=>{const k=KEYS[cur.id],box=$('ans');if(!k){box.hidden=true;pa
   return `<div class="q"><span class="qn num">(${n})</span><div class="seg num" role="group" aria-label="(${n}) の答え" data-n="${n}">${bs}</div>${mk}</div>`}).join('');
  $('aScore').textContent=g?`${score(cur.id)} / ${key.length}`:'';$('grade').hidden=g;paintMark()};
 let QD=null,qReq=null;
-const noQ=m=>{const n=$('noQ');n.textContent=m||'';n.hidden=!m};
+const noQ=(m,ans)=>{const n=$('noQ');n.textContent=m||'';n.hidden=!m;$('ansBtn').hidden=!ans};
 const renderQ=()=>{const box=$('qa');noQ('');if(cur.set!=='todai'){box.hidden=true;inkOn(false);renderMS(null);noQ('設問は本で見てください。');return}$('qTitle').textContent=`${cur.y}年 (${cur.p.slice(1)})`;const lead=$('qLead'),body=$('qBody');
- const none=m=>{box.hidden=true;lead.innerHTML='';body.innerHTML='';inkOn(false);renderMS(null);noQ(m)};
- if(+cur.y<2007){none('2001〜2006年度は設問の文字データがないため、表示できません。');return}
+ const none=(m,ans)=>{box.hidden=true;lead.innerHTML='';body.innerHTML='';inkOn(false);renderMS(null);noQ(m,ans)};
  if(!QD){none('設問を読み込み中…');if(!qReq)qReq=LISTEN.json('q').then(d=>{QD=d;renderQ()}).catch(()=>{qReq=null;if(cur.set==='todai')noQ('設問を読み込めませんでした。ページを開き直してください。')});return}
- const q=QD[cur.id];if(!q){none('この回の設問はありません。');return}box.hidden=false;lead.innerHTML=q.lead;body.innerHTML=q.body;inkOn(true);renderMS(q.ms,q.key,q.src)};
+ const q=QD[cur.id];if(!q){none('この回の設問はありません。');return}if(q.ans){none('この回は設問の文字データがまだないため、解答とスクリプトだけ見られます。',true);return}box.hidden=false;lead.innerHTML=q.lead;body.innerHTML=q.body;inkOn(true);renderMS(q.ms,q.key,q.src)};
 const paintCells=()=>{let n=0;for(const b of sheet.querySelectorAll('.cell')){const t=byId(b.dataset.id),d=!!S.done[t.id];if(d)n++;b.classList.toggle('is-done',d);b.setAttribute('aria-current',t.id===cur.id?'true':'false');b.querySelector('.bar i').style.width=Math.min(100,(S.pos[t.id]||0)/t.d*100)+'%';const k=KEYS[t.id],a=S.ans[t.id];b.querySelector('.cn').textContent=k&&a&&a.g?score(t.id)+' / '+k[1].length:(t.set==='todai'&&MS[t.id]&&MS[t.id]._s)||''}$('count').textContent=`聴いた ${n} / ${sheet.querySelectorAll('.cell').length}`;if(scr==='list')renderList()};
 const paintBar=()=>{const b=sheet.querySelector(`.cell[data-id="${cur.id}"] .bar i`);if(b)b.style.width=Math.min(100,(S.pos[cur.id]||0)/cur.d*100)+'%'};
 const paintSeg=()=>{for(const b of $('speed').children)b.setAttribute('aria-pressed',String(+b.dataset.v===+S.speed));for(const b of $('rep').children)b.setAttribute('aria-pressed',String(b.dataset.v===S.rep));for(const b of $('view').children)b.setAttribute('aria-pressed',String(b.dataset.v===S.view));for(const b of $('lview').children)b.setAttribute('aria-pressed',String(b.dataset.v===S.view))};
@@ -559,12 +563,12 @@ const msSave=()=>{for(const k in MS)if(!Object.keys(MS[k]).length)delete MS[k];t
 const msCount=()=>{const a=MS[cur.id]||{};$('msCount').textContent=msCur?`記入 ${msCur.filter(([k])=>a[k]).length} / ${msCur.length}`:'';paintMark()};
 const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const msOk=(i,n)=>{const a=MS[cur.id]||{},k=msKey[i],ch=msCur[i][1];return ch?a[n]===k:!!a[n]&&norm(a[n])===norm(k)};
-function renderMS(list,key,src){const box=$('ms');msCur=list&&list.length?list:null;msKey=msCur&&key&&key.length===msCur.length?key:null;if(!msCur){box.hidden=true;paintMark();return}box.hidden=false;const a=MS[cur.id]||{},g=!!(msKey&&a._g);
+function renderMS(list,key,src){scrClose();const box=$('ms');msCur=list&&list.length?list:null;msKey=msCur&&key&&key.length===msCur.length?key:null;if(!msCur){box.hidden=true;paintMark();return}box.hidden=false;const a=MS[cur.id]||{},g=!!(msKey&&a._g);
  $('msRange').textContent=`(${list[0][0]})〜(${list[list.length-1][0]})`;
  $('msQs').innerHTML=list.map(([n,ch],i)=>{const ok=g&&msOk(i,n),k=msKey?msKey[i]:'';const mk=g?(ok?'<span class="mk ok">○</span>':`<span class="mk ng">× ${escH(k)}</span>`):'';
   return `<div class="q"><span class="qn num">(${n})</span>`+(ch?`<div class="seg num" role="group" aria-label="(${n}) の答え" data-n="${n}">${ch.map(c=>{const cl=g&&!ok&&c===k?'right':g&&!ok&&c===a[n]?'wrong':'';return `<button type="button" data-v="${c}" aria-pressed="${a[n]===c}"${cl?` class="${cl}"`:''}${g?' aria-disabled="true"':''}>${c}</button>`}).join('')}</div>`:`<input type="text" data-n="${n}" value="${escH(a[n]||'')}" aria-label="(${n}) の答え（記述）" placeholder="記述" autocomplete="off" autocapitalize="off" spellcheck="false"${g?' readonly':''}>`)+mk+'</div>'}).join('');
  $('msScore').textContent=g&&a._s?a._s:'';$('msGrade').hidden=!msKey||g;
- $('msScript').hidden=!(g&&AV_SCR.has(cur.y));$('msScript').textContent='スクリプトを見る';$('msScript').setAttribute('aria-expanded','false');$('scr').hidden=true;$('scr').innerHTML='';
+ $('msScript').hidden=!(g&&AV_SCR.has(cur.y));
  $('msNote').textContent=msKey?(src||'')+(g?'':'。正解は採点するまで出ません'):'この回は正解のデータがないため、採点できません';
  clearTimeout(msArmed);msArmed=0;$('msReset').textContent='解き直す';msCount()}
 let SD=null,sReq=null;
@@ -582,8 +586,12 @@ $('mPlay').addEventListener('click',toggle);$('mBack').addEventListener('click',
  const mu=()=>{if(md){md=false;drag=false;keepPos(now(),true)}};mb.addEventListener('pointerup',mu);mb.addEventListener('pointercancel',mu)}
 {const mq=matchMedia('(max-width:859px)'),mini=$('mini');const show=()=>{const on=mq.matches;mini.hidden=!on;document.body.classList.toggle('has-mini',on);if(!on)dockOpen(false)};if(mq.addEventListener)mq.addEventListener('change',show);else if(mq.addListener)mq.addListener(show);show();
  try{new ResizeObserver(()=>document.documentElement.style.setProperty('--mini-h',mini.offsetHeight+'px')).observe(mini)}catch(e){}}
-$('msScript').addEventListener('click',()=>{const b=$('msScript'),box=$('scr');if(!box.hidden){box.hidden=true;b.textContent='スクリプトを見る';b.setAttribute('aria-expanded','false');return}
- const show=()=>{const h=SD&&SD[cur.id];box.innerHTML=h?`<h4>放送文 ${cur.y}年 (${cur.p.slice(1)})</h4>`+h:'<p>この回のスクリプトはありません。</p>';box.hidden=false;b.textContent='スクリプトを閉じる';b.setAttribute('aria-expanded','true');dockOpen(false);box.scrollIntoView({block:'start',behavior:'smooth'})};
+// 設問の下の欄（#scr）を開け閉めするボタン。採点したあとの「スクリプト」と、設問がない回の「解答とスクリプト」
+const SCR_BTN={msScript:'スクリプト',ansBtn:'解答とスクリプト'};
+function scrClose(){$('scr').hidden=true;$('scr').innerHTML='';for(const id in SCR_BTN){const b=$(id);b.textContent=SCR_BTN[id]+'を見る';b.setAttribute('aria-expanded','false')}}
+const ansHtml=q=>q&&q.ans?`<h4>解答 ${cur.y}年 (${cur.p.slice(1)})</h4><ul class="ansl">${q.ans.map(([n,a])=>`<li>${n?`<b class="num">(${escH(n)})</b>`:''}${escH(a)}</li>`).join('')}</ul>${q.src?`<p class="asrc">${escH(q.src)}</p>`:''}`:'';
+for(const bid in SCR_BTN)$(bid).addEventListener('click',()=>{const b=$(bid),box=$('scr');if(!box.hidden){scrClose();return}
+ const show=()=>{const h=SD&&SD[cur.id];box.innerHTML=ansHtml(QD&&QD[cur.id])+(h?`<h4>放送文 ${cur.y}年 (${cur.p.slice(1)})</h4>`+h:'<p>この回のスクリプトはありません。</p>');box.hidden=false;b.textContent=SCR_BTN[bid]+'を閉じる';b.setAttribute('aria-expanded','true');dockOpen(false);box.scrollIntoView({block:'start',behavior:'smooth'})};
  if(SD){show();return}box.hidden=false;box.innerHTML='<p>読み込み中…</p>';const id=cur.id;if(!sReq)sReq=LISTEN.json('s');
  sReq.then(d=>{SD=d;if(cur.id===id)show()}).catch(()=>{sReq=null;if(cur.id===id)box.innerHTML='<p>スクリプトを読み込めませんでした。開き直してください。</p>'})});
 $('msGrade').addEventListener('click',()=>{if(!msKey||!msCur)return;const a=MS[cur.id]||(MS[cur.id]={});if(a._g)return;let n=0,left=0;msCur.forEach(([l],i)=>{if(!a[l])left++;if(msOk(i,l))n++});a._g=1;a._s=`${n} / ${msCur.length}`;msSave();renderMS(msCur,msKey,QD&&QD[cur.id]?QD[cur.id].src:'');paintCells();setStatus(left?`未記入 ${left}問は×になっています`:'')});
