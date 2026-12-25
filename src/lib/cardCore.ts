@@ -48,6 +48,31 @@ export const nextJa = (t: number, now: number): string => {
 /** 日本時間の日付と時刻（ページの決まった日付に使う。src/lib/dates.ts） */
 export { jstParts, jstTime };
 
+/**
+ * 開き直しても続きから（2026-12-25）。画面に戻ったときの新しい版の読み込み直し（src/lib/pageVersion.ts）や、
+ * スマホ・タブレットがしばらく使わないページを読み込み直したときに、デッキ・今日の復習/全カード/一覧・区分などの絞り込み・
+ * 全カードの位置が消えて、いつも最初のデッキの今日の復習に戻っていた（利用者の報告）。
+ * このタブの中だけ（sessionStorage）に覚えておき、同じ学習日のうちに開き直したら戻す。学習の記録には触らない。
+ */
+export function viewSave(key: string, v: Record<string, unknown>): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ ...v, day: dayKey(Date.now()) }));
+  } catch {
+    // 覚えておけなくても、この回は使える
+  }
+}
+
+/** 覚えた画面（同じ学習日のものだけ）。なければ null */
+export function viewLoad(key: string): Record<string, unknown> | null {
+  try {
+    const o: unknown = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (!o || typeof o !== 'object' || (o as { day?: unknown }).day !== dayKey(Date.now())) return null;
+    return o as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** カードの id から決まる数（置く日をどの端末でも同じにするため） */
 export const idHash = (id: string): number => {
   let h = 0;

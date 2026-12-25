@@ -50,6 +50,8 @@ const SAME = [
   'markOf', 'setMark', 'paintSense', 'toggleSense', 'setCur', 'judgeSense', 'backSense', 'goNext',
   // 出題・ホームへの今日の残りの知らせ
   'mode', 'deckAll', 'pool', 'deck', 'dueIds', 'todayRef', 'todayReport', 'todaySoon',
+  // 開き直しても続きから・×で待っているカード（2026-12-25。戻す絞り込み VIEW_F だけはページごと）
+  'relearnIds', 'VIEWKEY', 'viewWait', 'viewKeep', 'viewBack', 'viewDrop',
   // 画面の部品
   'chips', 'drawLimNow', 'cardEl', 'KB', 'curCard', 'row', 'setMode',
   // 記録を取り込む（tests/rec-import.test.ts でも確かめる）
