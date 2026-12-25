@@ -51,3 +51,18 @@ tools/kobun330-data.mjs
 src/rashinban/bridge.ts
 src/rashinban/kke1.ts
 tools/kke1.mjs
+
+# 共通テスト 一問一答カードの記録の保存先と鍵（2026-12-25 コードの点検の3で追加）
+src/ichimon/bridge.ts
+tools/ichimon-data.mjs
+
+# 東大リスニングの記録の保存先・合わせ方と鍵
+src/listen/bridge.ts
+src/listen/sync.ts
+tools/listen-data.mjs
+tools/listen-admin-key.mjs
+
+# 今日やること・過去問セット・まちがいカードの記録の保存先（保存のキーや形）
+src/today/store.ts
+src/kakoset/store.ts
+src/machigai/store.ts
