@@ -205,7 +205,7 @@ describe('Fの確認（fixRec・fixDue）', () => {
 
 // すでに決まっている復習の日をならす（applySpreadFix。1回だけ）
 const NEAR_CONST = pick(/const NEAR_SPREAD_UPTO = [^\n]*\n[^\n]*\n/);
-const HELPERS = pick(/const idHash = [^\n]*\nconst recId = [^\n]*\nfunction moveRec\(st, due\)\{[^\n]*\}/);
+const HELPERS = pick(/const idHash = [^\n]*\nconst recId = [^\n]*\nconst moveRec = CC\.moveRec;[^\n]*/);
 const APPLY = pick(/function applySpreadFix\(now\)\{[\s\S]*?\n\}/);
 function setupFix(SRS: Record<string, Rec>, cards: { id: string; _t?: boolean; ss?: string[] }[]) {
   const env = {

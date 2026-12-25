@@ -115,7 +115,7 @@ describe('古文・漢文：Fの確認を共通テストの前に置き直す（
       pick(/const FIX_WINDOWS = .*;/),
       pick(/function fixDue\(id, now\)\{[\s\S]*?\n\}/),
       pick(/function applyFixMove\(now\)\{[\s\S]*?\n\}/),
-      pick(/function moveRec\(st, due\)\{[^\n]*\}/),
+      pick(/const moveRec = CC\.moveRec;/),
     ].join('\n');
     return new Function(...Object.keys(env), code + '\nreturn { applyFixMove, fixDue };')(...Object.values(env)) as {
       applyFixMove: (now: number) => boolean;
@@ -162,5 +162,44 @@ describe('古文・漢文：Fの確認を共通テストの前に置き直す（
     expect(s).toContain('  if (applyFixMove()) saveAll();');
     expect(s).toContain('  if (changed && applyFixMove()) changed = true;\n');
     expect(s).toContain('applyKbySplit() | applyFixMove() | applyLevelFix());');
+  });
+});
+
+/* ===== 2026-12-25 にまとめた小さな処理（コードの点検の5）。前の4ページの書き方と同じ答えになることを確かめる ===== */
+describe('cardCore：前は4ページに写しがあった小さな処理', () => {
+  // 前のページの書き方（記録の行き先が変わると記録が読めなくなるので、同じ答えかを多くのキーで比べる）
+  const oldShard = (k: string, n: number) => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % n; };
+  it('shardOf：前のページと同じ行き先（16と4、いろいろなキー）。値も固定', () => {
+    const keys = ['k330-001', 'k330-e001-1', 'kb-y05~s0', 'chiri-12-3', 'ichimon-日本史-1', 'take_after>je', '鉄緑 1〜4 No.1', '', 'a'.repeat(300)];
+    for (let i = 0; i < 2000; i++) keys.push('c-' + i, 'k330-' + String(i).padStart(3, '0') + '~s' + (i % 5));
+    for (const k of keys) for (const n of [16, 4]) expect(CC.shardOf(k, n)).toBe(oldShard(k, n));
+    expect([CC.shardOf('k330-001', 16), CC.shardOf('kb-y05~s0', 16), CC.shardOf('chiri-12-3', 4), CC.shardOf('ichimon-日本史-1', 4)]).toEqual(
+      [oldShard('k330-001', 16), oldShard('kb-y05~s0', 16), oldShard('chiri-12-3', 4), oldShard('ichimon-日本史-1', 4)],
+    );
+    expect(CC.shardOf('a', 16)).toBe(12);   // FNV-1a("a") = 0xe40c292c
+  });
+
+  it('moveRec：日を動かし、間隔も同じ日数だけ。1日より短くしない。ほかの項目はそのまま', () => {
+    const due = new Date(2027, 0, 10, 4).getTime();
+    const st = { ef: 2.5, iv: 10, reps: 3, due, lapses: 0, fx: 1, lv: 1 };
+    expect(CC.moveRec(st, due + 3 * CC.DAY)).toEqual({ ...st, due: due + 3 * CC.DAY, iv: 13 });
+    expect(CC.moveRec(st, due - 20 * CC.DAY).iv).toBe(1);
+    expect(st.due).toBe(due);   // 元の記録は変えない
+  });
+
+  it('spreadWin・SPREAD_MIN_IV：前と同じ幅（4割前・1.5割後ろ、どちらも1日以上）', () => {
+    expect(CC.SPREAD_MIN_IV).toBe(4);
+    for (let iv = 1; iv <= 400; iv++) expect(CC.spreadWin(iv)).toEqual([Math.max(1, Math.round(iv * 0.4)), Math.max(1, Math.round(iv * 0.15))]);
+  });
+
+  it('fmtIv・esc・canon・pickRec', () => {
+    expect([0, 1, 2, 30].map(CC.fmtIv)).toEqual(['10分後', '明日', '2日後', '30日後']);
+    expect(CC.esc(`<a href="x">Tom's & "B"</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;Tom&#39;s &amp; &quot;B&quot;&lt;/a&gt;');
+    expect(CC.esc(12)).toBe('12');
+    expect(CC.canon({ b: 1, a: { x: 2 } })).toBe(CC.canon({ a: { x: 2 }, b: 1 }));
+    expect(CC.canon(null)).toBe('[]');
+    const r = { ef: 2.5, iv: 3, reps: 2, due: 5, lapses: 0, first: 1, last: 2, g: 2, ms: 9 };
+    expect(CC.pickRec(r)).toEqual({ ef: 2.5, iv: 3, reps: 2, due: 5, lapses: 0, first: 1, last: 2 });
+    expect(CC.pickRec(null)).toBeNull();
   });
 });

@@ -419,8 +419,8 @@ function firstSolid(c, now){
    （早めに出しただけで定着済みが学習中に戻らないように。2026-12-15。前は初見○の7日後を3日前に置くと間隔4日＝学習中になっていた）。
    2026-12-13 に範囲を広げた（本人の希望「英語やっぱ山何とかならせれん？」）。前は7日以上・前後1割（最低1日）で、12/19・20 に山が残っていた。
    早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
-const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
-const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const SPREAD_MIN_IV = CC.SPREAD_MIN_IV;   // 間隔4日以上を散らす（src/lib/cardCore.ts）
+const spreadWin = CC.spreadWin;           // 散らす幅：間隔の4割前〜1.5割後ろ
 const spreadKind = c => c._t ? "tango" : (c._j ? "juku" : "wabun");
 const spreadDecks = kind => DECKS.filter(d => d.kind === kind && !HIDDEN_DECKS.has(d.key));
 const spreadIv = (c, iv, days) => iv >= solidIv(c) ? Math.max(days, solidIv(c)) : days;
@@ -468,7 +468,7 @@ const NEAR_SPREAD_UPTO = new Date(2026, 11, 14).getTime(), NEAR_SPREAD_UNTIL = n
 const NEAR_SPREAD_FROM = new Date(2026, 11, 16).getTime(), NEAR_SPREAD_DAYS = 7;   // 12/16〜12/22
 const idHash = CC.idHash;
 const recId = k => k.replace(/(~s\d+|~cz|~r1>je|~r1|>je)$/, "");
-function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+const moveRec = CC.moveRec;   // 復習の日を動かし、間隔も同じ日数だけ変える（src/lib/cardCore.ts）
 function applySpreadFix(now){
   now = now || Date.now();
   let changed = false;
@@ -567,9 +567,9 @@ let listHide = false, listQ = "";
 /* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
 const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
-const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
 const mdOf = CC.mdOf;   // 復習日（月/日）
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
 const plain = s => String(s).replace(/[{}]/g, "");
 /* 東大過去問・自由英作文の穴埋め：頭文字も出さず、語の長さだけ下線で示す（本人の希望・2026-11-30） */
@@ -684,8 +684,8 @@ const yrCount = c => c.y ? c.y.split("　").reduce((n, p) => n + p.replace(/^\S+
 let SRS = lsGet(LSKEY);
 CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
 const NSH = 16;
-const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
-const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
+const canon = CC.canon;
 const synced = Array.from({length: NSH}, () => ({}));   // 各文書に入っていると分かっている記録（キーごと）
 let shardRefs = null, writing = false, dirty = false;
 function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
@@ -797,7 +797,7 @@ function sensesOf(c){
   return c._ss;
 }
 const senseKey = (c, i) => c.id + "~s" + i;
-const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+const pickRec = CC.pickRec;
 let msCard = null;   // 今出している、意味が2つ以上の英和カード（意味・記録・評価できる意味・×にした意味）
 function senseState(c){
   const ss = sensesOf(c); if (ss.length < 2) return null;
@@ -1649,7 +1649,7 @@ async function setupImport(mark){
    形はアーティファクト版の wabun-records.json と同じ（app・cards）なので、上の「取り込む」でそのまま戻せる。
    学習の進み具合を Claude に分析してもらうときにも、このファイルを渡す */
 /* 記録の書き出し（控え）：和文英訳・地理・古文単語330で同じ形（文字をコピー／ファイルで保存。docs/DESIGN.md） */
-const expText = () => JSON.stringify({app: "wabun-cards", exported: Date.now(), cards: SRS});
+const expText = () => JSON.stringify({app: "wabun-cards", v: 1, exported: Date.now(), cards: SRS});
 document.getElementById("exp").onclick = () => {
   const box = document.getElementById("expBox"), tx = document.getElementById("expTx");
   if (!box.hidden) { box.hidden = true; return; }

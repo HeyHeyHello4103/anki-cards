@@ -45,7 +45,7 @@ const K = pickFrom(read('kobun330/index.html'));
 const K_CODE = [
   K(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadKind = [^\n]*\nconst spreadDecks = [^\n]*\nconst spreadIv = [^\n]*/),
   K(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/),
-  K(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nfunction moveRec\([^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/),
+  K(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nconst moveRec = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/),
 ].join('\n');
 function kobun(DECKS: Deck[], SRS: Record<string, Rec>): Fns {
   const env = {
@@ -157,7 +157,7 @@ const C = pickFrom(read('chiri/index.html'));
 const C_CODE = [
   C(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadIv = [^\n]*/),
   C(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/),
-  C(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nfunction moveRec\([^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now\)\{[\s\S]*?\n\}/),
+  C(/const LEVEL_AT = [^\n]*\nconst idHash = [^\n]*\nconst moveRec = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now\)\{[\s\S]*?\n\}/),
 ].join('\n');
 function chiri(DECKS: Deck[], SRS: Record<string, Rec>): Fns {
   const env = { CC, DECKS, SRS, startOfDay, DAY, SOLID_IV: 7, sk: (c: Card) => c.id, senseKey: (c: Card, i: number) => c.id + '~s' + i };

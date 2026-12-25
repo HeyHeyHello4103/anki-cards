@@ -414,8 +414,8 @@ function firstSolid(c, now){
    同じ枚数なら予定日に近い日、さらに同じなら早い日。翌日・3日後（4日未満）の間隔は動かさない。
    間隔（iv）は置いた日までの日数にそろえる。ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
    早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
-const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
-const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const SPREAD_MIN_IV = CC.SPREAD_MIN_IV;   // 間隔4日以上を散らす（src/lib/cardCore.ts）
+const spreadWin = CC.spreadWin;           // 散らす幅：間隔の4割前〜1.5割後ろ
 const spreadKind = c => c._kb ? "kanbun" : "tango";   // このページのデッキは古文（kind "tango"。付録も）と漢文（kind "kanbun"）だけ
 const spreadDecks = kind => DECKS.filter(d => d.kind === kind);
 const spreadIv = (c, iv, days) => iv >= solidIv(c) ? Math.max(days, solidIv(c)) : days;
@@ -481,7 +481,7 @@ function applyFixMove(now){
    置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
 const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
 const idHash = CC.idHash;
-function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+const moveRec = CC.moveRec;   // 復習の日を動かし、間隔も同じ日数だけ変える（src/lib/cardCore.ts）
 function levelRec(c, st, due){ const r = moveRec(st, due); r.iv = spreadIv(c, st.iv || 0, r.iv); r.lv = 1; return r; }
 function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
   let changed = false;
@@ -525,9 +525,9 @@ let listHide = false, listQ = "";
 /* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
 const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
-const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
+const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
 const mdOf = CC.mdOf;   // 復習日（月/日）
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
 const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
 /* 古文：ルビ（漢字《よみ》）をふりがなにし、見出し語（{ }）に色をつける */
@@ -541,8 +541,8 @@ const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 例文・付録は親�
 let SRS = lsGet(LSKEY);
 CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
 const NSH = 16;
-const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
-const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
+const canon = CC.canon;
 const synced = Array.from({length: NSH}, () => ({}));   // 各文書に入っていると分かっている記録（キーごと）
 let shardRefs = null, writing = false, dirty = false;
 function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
@@ -634,7 +634,7 @@ function sensesOf(c){
 }
 /* 精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk） */
 const senseKey = (c, i) => c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i;
-const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+const pickRec = CC.pickRec;
 let msCard = null;   // 今出している、意味が2つ以上のカード（意味・記録・評価できる意味・×にした意味）
 function senseState(c){
   const ss = sensesOf(c); if (ss.length < 2) return null;
