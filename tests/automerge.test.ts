@@ -20,6 +20,11 @@ describe('自動マージ：手でマージするファイルの判定', () => {
     expect(manualFiles(files, list)).toEqual(files);
   });
 
+  it('ページを開く部分で共通の処理（記録の保存先と鍵）も手でマージする', () => {
+    const files = ['src/lib/bridgeCommon.ts', 'src/lib/kke1CardPage.ts'];
+    expect(manualFiles(files, list)).toEqual(files);
+  });
+
   it('一覧の書き方：/ で終わるものはその中すべて、* は / を含まない', () => {
     expect(patternOf('.github/').test('.github/workflows/x.yml')).toBe(true);
     expect(patternOf('src/*.ts').test('src/a.ts')).toBe(true);

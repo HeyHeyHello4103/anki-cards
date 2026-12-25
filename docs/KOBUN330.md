@@ -50,7 +50,7 @@ Enter は1つ進みます（2026-12-10、本人の希望。和文英訳・地理
 | ファイル | 中身 |
 |---|---|
 | `kobun330/index.html` | ページ本体。`<script type="text/x-kobun330" id="app">` の中身はアーティファクト版と同じ（カードの読み込みと、記録の読み込みの一部だけ違う） |
-| `src/kobun330/bridge.ts` | カードの読み込み（data.bin を開く）と、記録の保存先を Firestore につなぐ部分 |
+| `src/kobun330/bridge.ts` | カードの読み込み（data.bin を開く）と、記録の保存先を Firestore につなぐ部分（開く流れは一問一答と共通の `src/lib/kke1CardPage.ts`。ここはこのページの違いだけ） |
 | `public/kobun330/data.bin` | カードの中身（`words.json`・`furoku.json`・`kanbun.json`。暗号化） |
 | `tools/kobun330-data.mjs` | data.bin の書き出し・作り直し |
 

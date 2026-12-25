@@ -8,6 +8,8 @@ import { portalGroups } from '../src/pages/Portal';
 const read = (p: string) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const page = read('ichimon/index.html');
 const bridge = read('src/ichimon/bridge.ts');
+const kke1 = read('src/lib/kke1CardPage.ts');
+const common = read('src/lib/bridgeCommon.ts');
 
 describe('共通テスト 一問一答カード：ページ', () => {
   it('本体は鍵の用意ができてから動く（type="text/x-ichimon"）', () => {
@@ -20,13 +22,16 @@ describe('共通テスト 一問一答カード：ページ', () => {
     expect(page).toContain('LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper"');
     expect(page).toContain('db.doc("data/users/" + uid + "/ichimon-srs-" + i)');
     expect(page).not.toMatch(/chiri-srs|chiri-cards-v1|window\.CHIRI/);
-    expect(bridge).toContain("doc(db, 'users', uid, 'ichimon', docName(path))");
-    expect(bridge).toContain("m[1].replace(/^ichimon-/, '')");
+    expect(bridge).toContain("sub: 'ichimon',");
+    expect(bridge).toContain('drop: /^ichimon-/,');
+    expect(kke1).toContain('pageDocRef(uid, page.sub, docName(path, page.drop))');
+    expect(common).toContain("doc(db, 'users', uid, sub, name)");
   });
   it('鍵は過去問演習と同じ catalog/kakomon、端末には ichimon-key:{uid} で覚える', () => {
-    expect(bridge).toContain("doc(db, 'catalog', 'kakomon')");
-    expect(bridge).toContain("const keyLs = (uid: string) => 'ichimon-key:' + uid;");
-    expect(bridge).toContain("fetch('data.bin', { cache: 'no-cache' })");
+    expect(common).toContain("doc(db, 'catalog', 'kakomon')");
+    expect(bridge).toContain("keyPrefix: 'ichimon-key:',");
+    expect(kke1).toContain('const keyLs = (uid: string) => page.keyPrefix + uid;');
+    expect(kke1).toContain("fetch('data.bin', { cache: 'no-cache' })");
   });
   it('地図・人口ピラミッド・取り込み欄は持たない。勉強ホームへ戻るリンクはある', () => {
     expect(page).not.toMatch(/mapSVG|pyrSVG|injectMaps|setupImport|id="mig"/);

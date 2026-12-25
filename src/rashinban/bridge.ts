@@ -1,7 +1,4 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, getFirestore } from 'firebase/firestore';
-import { firebaseConfig } from '../firebaseConfig';
+import { denied, lsGet, lsSet, sayIn, sharedKey, signedIn } from '../lib/bridgeCommon';
 import { readHomeLogin, writeHomeLogin } from '../lib/homeLogin';
 import { importKey } from './kke1';
 import { addHomeLink, installData, runPage } from './run';
@@ -19,55 +16,17 @@ import { addHomeLink, installData, runPage } from './run';
  * 詳しくは docs/RASHINBAN.md。
  */
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
 const keyLs = (uid: string) => 'rashinban-key:' + uid;
 
-function lsGet(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function lsSet(k: string, v: string | null) {
-  try {
-    if (v === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, v);
-  } catch {
-    // 覚えておけなくても、この回は開ける
-  }
-}
+// Firebase の用意・端末の保存・ログインの確認・共通の鍵は src/lib/bridgeCommon.ts（6ページで共通）
 
 /** 一覧の場所に案内を出す（link を渡すと勉強ホームへのリンクにする） */
 function say(before: string, link?: string, after = '') {
   const p = document.createElement('p');
   p.className = 'empty';
-  p.textContent = before;
-  if (link) {
-    const a = document.createElement('a');
-    a.href = '../';
-    a.textContent = link;
-    p.append(a, after);
-  }
+  sayIn(p, before, link, after);
   document.getElementById('listView')?.replaceChildren(p);
 }
-
-const signedIn = new Promise<User | null>((resolve) => {
-  const off = onAuthStateChanged(auth, (user) => {
-    off();
-    resolve(user);
-  });
-});
-
-async function sharedKey(): Promise<string> {
-  const s = await getDoc(doc(db, 'catalog', 'kakomon'));
-  const k: unknown = s.exists() ? s.data().key : '';
-  return typeof k === 'string' ? k : '';
-}
-
-const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 
 async function main() {
   addHomeLink();
