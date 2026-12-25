@@ -11,9 +11,10 @@
     var t = 'light';
     try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
     var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var m = (t === 'dark' || (t === 'auto' && dark)) ? 'dark' : 'light';   // 「端末に合わせる」（auto）もここで決めて data-theme に書く（勉強ホームと同じ。2026-12-25）
+    r.setAttribute('data-theme', m);
     var ms = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+    for (var i = 0; i < ms.length; i++) ms[i].content = m === 'dark' ? '#121211' : '#F6F5F2';
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
@@ -37,7 +38,9 @@
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
 <!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
+<script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
+<script type="module" src="/src/lib/deckSlidePage.ts"></script>
 <script type="module" src="/src/ichimon/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
 <script type="module" src="/src/lib/pageNameApply.ts"></script>
@@ -58,14 +61,6 @@
 }
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
-    --mark:#d79a72; --mark-bg:#2a2320;
-    color-scheme:dark;
-  }
-}
 :root[data-theme="dark"]{
   --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
   --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
@@ -93,14 +88,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .segm button{min-height:30px; padding:0 12px; border:0; border-radius:7px; background:none; color:var(--ink2); font-size:14px}
 .segm button[aria-pressed="true"]{background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04)}
 
-#decks{display:grid; gap:12px; margin:20px 0 14px}
-.dglab{margin:0 0 6px; font-size:12px; font-weight:600; color:var(--ink3); letter-spacing:.06em}
-.decks{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px}
-.deck{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; text-align:left; min-width:0}
-.deck .dn{font-size:14px; color:var(--ink); font-weight:600}
-.deck[aria-pressed="true"] .dn{color:var(--accent)}
-.deck .dc{font-size:12px; color:var(--ink3)}
-.deck .dc b{color:var(--bad); font-weight:600}
+/* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
 .filters{display:grid; gap:8px; margin:0 0 12px}
 .frow{display:flex; gap:8px; align-items:baseline}
@@ -184,6 +172,10 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 }
 .nav{display:flex; gap:10px; margin-top:12px}
 .nav button{flex:1; min-height:44px; padding:0 12px; font-size:15px}
+/* 1つ戻る：問題の面と終わった画面だけ、カードの下の真ん中に（2026-12-25） */
+.undo{display:flex; align-items:center; justify-content:center; gap:6px; margin:12px auto 0; padding:6px 16px; font-weight:600}
+.undo[hidden]{display:none}
+.undo svg{width:16px; height:16px}
 .empty{margin:auto; text-align:center; color:var(--ink2); line-height:2}
 
 /* 一覧 */
@@ -219,8 +211,6 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 @media (max-width:520px){
   .segm{display:flex; width:100%}
   .segm button{flex:1 1 0; padding:0 8px}
-  .decks{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .decks:has(> :only-child){grid-template-columns:minmax(0,1fr)}   /* 1つだけの群れは全幅（ほかの群れの2つ分とそろえる） */
   .fc{padding:22px 18px}
   .fcq.ja{font-size:19px}
   .lrow{grid-template-columns:minmax(0,1fr)}
@@ -298,6 +288,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
     <button id="prev">前へ<kbd class="kb">A</kbd></button>
     <button id="next">次へ<kbd class="kb">D</kbd></button>
   </div>
+  <button type="button" class="undo" id="undo" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg>1つ戻る<kbd class="kb">Backspace</kbd></button>
   <!-- ページの下の並びは、どの暗記カードのページも 出典（あれば）→ 記録の説明 → 記録を書き出す・記録を取り込む（2026-12-17 見た目の統一。取り込むは 2026-12-21） -->
   <div class="note">出典：共通テスト過去問演習の「判断の根拠」。いまは生物の試作です。<details><summary>くわしく</summary><p>出典：共通テスト過去問演習の「判断の根拠」（問題ごとの解説）。いまは試作で、生物の2025・2026年の本試・追試と、2020年の本試の分です。1つの根拠から1〜数枚を作り、表から答えが1つに決まるか解き直して確かめています。グラフ・実験の読み取りや計算の途中など、覚えることがない根拠はカードにしていません（一覧のいちばん下で見られます）。</p></details></div>
   <p class="note" id="sync">読み込んでいます…</p>
@@ -319,7 +310,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
    デッキは教科ごと（今は生物だけ）、区分は分野（過去問演習の分野の大きな分け方）。地理 一問一答カード（chiri/）と同じ作り */
 let DECKS = [], GROUPS = [];
 
-const DAY = 86400000, LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper";
+const CC = window.CardCore, DAY = CC.DAY, LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper";
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 const deckOf = dk => DECKS.find(d => d.key === dk);
@@ -355,23 +346,27 @@ const SOLID_IV = 7;
 let listHide = false, listQ = "";
 /* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
-const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
-const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
-const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
+const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
+const mdOf = CC.mdOf;   // 復習日（月/日）
+const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 
 /* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
    アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
 let SRS = lsGet(LSKEY);
+CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
+const UDKEY = LSKEY.replace(/-v1$/, "-undone"), UNDONE = lsGet(UDKEY);   // 1つ戻るで取り消した記録（キー → 取り消した記録の last。CC.takeRemote）。端末の保存は 〇〇-cards-undone
+if (CC.pruneUndone(UNDONE, SRS, Date.now())) lsSet(UDKEY, UNDONE);
 const NSH = 4;
-const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
-const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
+const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
+const canon = CC.canon;
 const synced = Array.from({length: NSH}, () => ({}));
 let shardRefs = null, writing = false, dirty = false;
 function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
 function dirtyShards(){
   const s = new Set();
   for (const k in SRS) { const i = shardOf(k); if (!s.has(i) && synced[i][k] !== canon(SRS[k])) s.add(i); }
+  for (let i = 0; i < NSH; i++) if (!s.has(i) && Object.keys(synced[i]).some(k => !SRS[k])) s.add(i);   // 1つ戻るで消した記録（はじめてのカード）が残っている文書も
   return s;
 }
 function showSync(ok){
@@ -384,7 +379,8 @@ function mergeRemote(snap){
   const remote = (snap.data() || {}).cards || {};
   for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
   let changed = false;
-  for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  for (const k in remote) { if (CC.takeRemote(SRS[k], remote[k], UNDONE[k])) { SRS[k] = remote[k]; changed = true; } }   // last が新しいほう。1つ戻るで取り消した記録は取り込まない
+  if (changed && CC.alignDues(SRS)) changed = true;   // 前の版の夜0時の復習日は朝4時に（いちばん先に）
   if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
@@ -399,7 +395,7 @@ async function pushRemote(){
       mergeRemote(await shardRefs[i].get());   // 別の端末で進めた分を先に取り込む
       const cards = shardCards(i);
       await shardRefs[i].set({cards, updated: Date.now()});
-      for (const k in cards) synced[i][k] = canon(cards[k]);
+      synced[i] = {}; for (const k in cards) synced[i][k] = canon(cards[k]);   // 書いた文書の中身は cards と同じ（1つ戻るで消した記録も消えた）
     } catch(e) { ok = false; }
   }
   writing = false;
@@ -444,8 +440,8 @@ function firstSolid(now){
    翌日・3日後（4日未満）の間隔は動かさない。間隔（iv）は置いた日までの日数にそろえる。
    ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
    早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
-const SPREAD_MIN_IV = 4, SPREAD_EARLY = 0.4, SPREAD_LATE = 0.15;
-const spreadWin = iv => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
+const SPREAD_MIN_IV = CC.SPREAD_MIN_IV;   // 間隔4日以上を散らす（src/lib/cardCore.ts）
+const spreadWin = CC.spreadWin;           // 散らす幅：間隔の4割前〜1.5割後ろ
 const spreadIv = (iv, days) => iv >= SOLID_IV ? Math.max(days, SOLID_IV) : days;
 function spreadRec(c, rec, now){
   if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
@@ -469,13 +465,9 @@ const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSol
    押したカードは定着済みにして、ふだんの復習から外し、共通テスト（2027-01-16）の前（1/4〜1/13。共通テストの過去問から作ったカードなので、地理と同じ）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
    一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした答えだけを定着済みにし、×にした答えはふだんどおり早めに出す */
-const FIX_FROM_MD = [0, 4], FIX_DAYS = 10;   // 1月4日から10日間（1/4〜1/13）
+const FIX_WINDOWS = [[0, 4, 10]];   // 1月4日から10日間（1/4〜1/13）
 function fixDue(id, now){
-  const y = new Date(now).getFullYear();
-  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+  return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
 }
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
@@ -493,8 +485,8 @@ function fixRec(c, prev, now){
    答えが2つ以上のカードは、カードと同じ日に来る答えの記録も同じ日に動かす。
    置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
 const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
-const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
+const idHash = CC.idHash;
+const moveRec = CC.moveRec;   // 復習の日を動かし、間隔も同じ日数だけ変える（src/lib/cardCore.ts）
 function levelRec(st, due){ const r = moveRec(st, due); r.iv = spreadIv(st.iv || 0, r.iv); r.lv = 1; return r; }
 function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
   let changed = false;
@@ -574,8 +566,7 @@ function todayDecks(){
 function todayReport(force){
   clearTimeout(todayT); todayT = null;
   if (!todayRef) return;
-  const now = Date.now(), t = new Date(now), pad = n => String(n).padStart(2, "0");
-  const day = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const now = Date.now(), day = CC.dayKey(now);   // 学習日（朝4時区切り）
   const decks = todayDecks(), prev = todaySent;
   if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
   const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
@@ -646,12 +637,13 @@ function drawDecks(){
       const kids = kidsOf(d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
       b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
       const n = dueIds(d.key, true).length + kids.reduce((s, x) => s + dueIds(x.key, true).length, 0), pp = progressOf(fcs);   // デッキ全体（絞り込みにかかわらず）
-      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%' + (n ? '　今日 <b>' + n + '</b>' : '') + '</span>';
+      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 <b>' + n + '</b></span>' : '');
       b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });
     g.appendChild(grid); box.appendChild(g);
   });
+  if (window.DeckSlide) window.DeckSlide.slideDecks(box);   // 同じ幅のボタンを横にスライド（src/lib/deckSlide.ts）。ボタンの3行目が今日の枚数
 }
 function progressOf(cs){
   const today = startOfDay(Date.now());
@@ -755,7 +747,7 @@ let flipped = false;
    項目ごとの記録のキーは「カードID~s番号」。カード自体の記録は項目ごとの記録のまとめ（復習日は一番早い項目、間隔は一番短い項目）で、
    ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。項目に分ける前に解いたカードは、その記録をすべての項目に引き継ぐ */
 const senseKey = (c, i) => c.id + "~s" + i;
-const pickRec = r => r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+const pickRec = CC.pickRec;
 let msCard = null;   // 今出している、答えが2つ以上のカード（項目・記録・評価できる項目・×にした項目）
 function senseState(c){
   const ss = c && c.ss; if (!ss || ss.length < 2) return null;
@@ -838,6 +830,7 @@ function goNext(){
 function submitSenses(fix){
   const ms = msCard, c = ms && ms.c; if (!c || c !== curCard() || ms.done) return;
   ms.done = true;
+  undoPush(c, ms);
   const now = Date.now(), prev = SRS[c.id];
   let anyX = false, allX = true, anyH = false, graded = 0;
   ms.ss.forEach((t, i) => {
@@ -881,7 +874,7 @@ function syncModes(){
 function render(){
   if (!DECKS.length) return;
   syncModes();
-  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true;
+  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true; drawUndo();
   msCard = null; HINT = HINTS.one;
   document.getElementById("nav").hidden = !(mode === "all" && deck().cards.length);
   const cs = deck().cards, listEl = document.getElementById("list");
@@ -926,7 +919,7 @@ function render(){
 }
 function flip(){
   const a = cardEl.querySelector(".fcans"); if (!a) return;
-  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped;
+  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped; drawUndo();
   cardEl.querySelector(".fchint").textContent = HINT[flipped ? 1 : 0];
 }
 cardEl.onclick = e => {
@@ -944,10 +937,35 @@ cardEl.onkeydown = e => {
   if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
   flip();
 };
+/* 1つ戻る（2026-12-25。利用者の要望「押し間違えて定着済みにしてしまうことがある」。docs/DESIGN.md）：直前の評価（できなかった・あやしい・できた・
+   定着済みにする・記録して次へ）を取り消し、そのカードの答えの面に戻る。答えが2つ以上のカードは付けた✓×△も戻す。続けて押すとさらに前へ（20枚まで）。
+   記録は評価する前のものに戻す（はじめてのカードは記録を消して未学習に）。アカウントに送ったあとでも、取り消した記録は取り込まない（UNDONE・CC.takeRemote）。
+   デッキか出し方（今日の復習・全カード）を変えたら戻れない。ボタンは問題の面と終わった画面だけに出す。キーは同じところで Backspace */
+const UNDO = [];
+function undoPush(c, ms){
+  const keys = [...new Set([sk(c), c.id].concat(ms ? ms.ss.map((t, i) => senseKey(c, i)) : []))];
+  UNDO.push({ id: c.id, dk: deckKey, mode, queue: queue.slice(), qpos, allPos, recs: CC.snapRecs(SRS, keys), marks: ms ? ms.ss.map((t, i) => markOf(ms, i)) : null });
+  if (UNDO.length > 20) UNDO.shift();
+}
+function canUndo(){ const u = UNDO[UNDO.length - 1]; return !!u && u.dk === deckKey && u.mode === mode; }
+function undoLast(){
+  if (!canUndo()) { UNDO.length = 0; drawUndo(); return; }
+  const u = UNDO.pop();
+  if (CC.restoreRecs(SRS, u.recs, UNDONE)) { lsSet(UDKEY, UNDONE); saveAll(); }
+  if (mode === "due") { queue = u.queue; qpos = u.qpos; }
+  else { const i = deck().cards.findIndex(x => x.id === u.id); allPos = i >= 0 ? i : u.allPos; }
+  render();
+  const c = curCard(); if (!c || c.id !== u.id) return;
+  flip();
+  if (msCard && u.marks) { u.marks.forEach((m, i) => { if (m && msCard.open[i]) { setMark(msCard, i, m); paintSense(i); } }); setCur(msCard.ss.length); }
+}
+function drawUndo(){ document.getElementById("undo").hidden = flipped || mode === "list" || !canUndo(); }
+document.getElementById("undo").onclick = undoLast;
 function fixCard(){
   const c = curCard(); if (!c || grade.hidden) return;
   if (msCard) { if (!msCard.done) submitSenses(true); return; }
   const k = sk(c), prev = SRS[k];
+  undoPush(c, null);
   SRS[k] = fixRec(c, prev, Date.now());
   saveAll();
   if (mode === "due") qpos++;
@@ -957,6 +975,7 @@ function fixCard(){
 document.getElementById("gfix").onclick = fixCard;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
+  undoPush(c, null);
   SRS[sk(c)] = gradeRec(c, SRS[sk(c)], g, Date.now());
   saveAll();
   if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
@@ -992,11 +1011,12 @@ document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  /* Backspace・Delete（Mac の delete）：1つ戻る（本人の希望・2026-12-10）。答えを出しているときだけ効く。
+  /* Backspace・Delete（Mac の delete）：1つ戻る（本人の希望・2026-12-10）。問題の面と終わった画面では、前のカードの評価を取り消して戻る（2026-12-25）。
      意味（答え）ごとの○×では S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。いちばん上では何もしない）。
      答えが1つのカードでは答えを隠して問題に戻る（Enter の逆） */
   if (e.key === "Backspace" || e.key === "Delete") {
-    if (grade.hidden || mode === "list") return;
+    if (mode === "list") return;
+    if (grade.hidden) { if (!canUndo()) return; e.preventDefault(); if (!e.repeat) undoLast(); return; }   // 問題の面・終わった画面では、前のカードの評価を取り消して戻る（1つ戻る。2026-12-25）
     e.preventDefault();
     if (!e.repeat) { if (msCard) backSense(); else flip(); }
     return;
@@ -1111,7 +1131,7 @@ function setupRecIn(app, fix){
     await run(text);
   };
 }
-setupRecIn("ichimon-cards", () => migrateOld() | applyLevelFix());   // 取り込んだあとは、前の版のカードIDの記録の引き継ぎと日ならし（mergeRemote と同じ）
+setupRecIn("ichimon-cards", () => CC.alignDues(SRS) | migrateOld() | applyLevelFix());   // 取り込んだあとは、前の版のカードIDの記録の引き継ぎと日ならし（mergeRemote と同じ）
 /* カードの中身は bridge.ts が data.bin を開いて window.ICHIMON に入れてから、この本体を動かす */
 Promise.resolve(window.ICHIMON.data).then(o => {
   DECKS = o.decks; deckKey = DECKS[0].key;

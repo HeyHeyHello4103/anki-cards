@@ -14,6 +14,12 @@ const ref = (uid: string, id: string) => doc(db, 'users', uid, COL, id);
 
 /** 書き込みのドキュメントの id（/ は使えないので _ にする） */
 export const inkId = (setId: string, pid: string) => `${setId}~${pid}`.replace(/\//g, '_');
+/**
+ * 冊子（ページ画像）の上の書き込みのドキュメントの、問題の側の id。文字版とは段落の並びが違うので別に覚える。
+ * 冊子しかない問題では、ページを欄の幅いっぱいに出したときの書き込みに使う（前の狭い幅の書き込みは …~{問題の id} のまま。keepsOldWidth）。
+ * 回数は数字なので …~{回数} とは重ならない
+ */
+export const bookletPid = (pid: string) => `${pid}~p`;
 export const archId = (id: string, n: number) => `${id}~${n}`;
 
 export type InkDoc = { s: Stroke[]; arch: number[]; upd: number };
@@ -22,6 +28,24 @@ export async function loadInk(uid: string, id: string): Promise<InkDoc> {
   const d = await getDoc(ref(uid, id));
   const v = d.exists() ? d.data() : {};
   return { s: cleanStrokes(v.s), arch: cleanArch(v.arch), upd: typeof v.upd === 'number' ? v.upd : 0 };
+}
+
+/**
+ * 冊子しかない問題を、前の狭い幅のまま出すか（wide は欄の幅いっぱいにしてからの書き込み。なければ null）。
+ * 書き込みの座標は欄の幅が基準なので、狭い幅のときに書いた線は、ページの幅を変えると位置がずれる。
+ * 両方に書き込みがあるとき（前の版の画面が残っていた端末で書いたとき）は、あとから書いたほうに合わせる
+ */
+export const oldWidthWins = (old: InkDoc, wide: InkDoc | null) => old.s.length > 0 && (!wide?.s.length || old.upd > wide.upd);
+
+/** 冊子しかない問題を、前の狭い幅のまま出すか。前の書き込みがあるか確かめられないときは、ずれないように狭い幅のまま */
+export async function keepsOldWidth(uid: string, setId: string, pid: string): Promise<boolean> {
+  try {
+    const old = await loadInk(uid, inkId(setId, pid));
+    if (!old.s.length) return false;
+    return oldWidthWins(old, await loadInk(uid, inkId(setId, bookletPid(pid))));
+  } catch {
+    return true;
+  }
 }
 
 export function saveInk(uid: string, id: string, s: Stroke[]) {

@@ -89,12 +89,6 @@ export function waiting(d: MDoc): [string, Req][] {
     .sort((a, b) => b[1].at - a[1].at);
 }
 
-/** 依頼のうち、下書きが届いているもの */
-export function readyCount(d: MDoc, dr: Drafts | null): number {
-  if (!dr) return 0;
-  return waiting(d).filter(([id]) => dr.drafts[id]).length;
-}
-
 /** カードのうち、今日出すかを決めるのに使うところ（勉強ホームの「今日やること」も同じ数え方。src/today/logic.ts の machigaiRow） */
 type LimCard = { bad?: unknown; at?: number; s?: { due: number; lr: number | null; fr?: number; l?: number } };
 

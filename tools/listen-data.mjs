@@ -44,6 +44,11 @@ export function check(q, s) {
     if (!v || typeof v.lead !== 'string' || typeof v.body !== 'string') throw new Error('設問の形が違います（lead・body）: ' + k);
     if (v.ms !== undefined && !Array.isArray(v.ms)) throw new Error('マークシート（ms）はリストにします: ' + k);
     if (v.key !== undefined && !Array.isArray(v.key)) throw new Error('正解（key）はリストにします: ' + k);
+    if (v.ans !== undefined) {
+      const ok = Array.isArray(v.ans) && v.ans.length && v.ans.every((a) => Array.isArray(a) && a.length === 2 && typeof a[0] === 'string' && typeof a[1] === 'string' && a[1]);
+      if (!ok) throw new Error('解答だけの回（ans）は [[番号, 解答], …] にします: ' + k);
+      if (v.ms || v.key) throw new Error('解答だけの回（ans）には ms・key を付けません（設問があるなら ms・key にします）: ' + k);
+    }
   }
   for (const [k, v] of Object.entries(s)) {
     if (!id.test(k)) throw new Error('放送文の回の名前が違います: ' + k);

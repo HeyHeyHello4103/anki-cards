@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { imageUrl } from './data';
-import type { Fig, Pane } from './format';
+import { isBooklet, type Fig, type Pane } from './format';
+import { measurePage } from './pageFit';
 import { openZoom } from '../lib/zoom';
 
 /**
@@ -14,7 +15,8 @@ import { openZoom } from '../lib/zoom';
 const LS = { on: 'ks:fg', geo: 'ks:fgg' } as const;
 const MINW = 180;
 
-export type FigItem = { svg: string | null; path: string | null; alt: string };
+/** page は、冊子のページの画像（スキャンの傾きを直して出す。src/kakoset/pageFit.ts） */
+export type FigItem = { svg: string | null; path: string | null; alt: string; page?: true };
 
 /** 問題タブの図を、出てくる順に1枚ずつ（問題の画面の図と同じ順） */
 export function figItems(q: Pane[]): FigItem[] {
@@ -24,7 +26,7 @@ export function figItems(q: Pane[]): FigItem[] {
       if (!('fig' in b)) continue;
       const f: Fig = b.fig;
       if (f.svg) out.push({ svg: f.svg, path: null, alt: f.alt });
-      for (const path of f.images) out.push({ svg: null, path, alt: f.alt });
+      for (const path of f.images) out.push({ svg: null, path, alt: f.alt, ...(isBooklet(p) && { page: true as const }) });
     }
   return out;
 }
@@ -49,28 +51,43 @@ function lsSet(key: string, v: unknown) {
   }
 }
 
+/** スキャンの傾きを戻す角度（測れなければ 0） */
+const rotOf = (src: string) =>
+  measurePage(src).then(
+    (p) => p.rot,
+    () => 0,
+  );
+
 function FigImg({ uid, it, onZoom }: { uid: string; it: FigItem; onZoom: () => void }) {
   const [src, setSrc] = useState(it.svg ?? '');
   const [failed, setFailed] = useState(false);
+  const [rot, setRot] = useState(0);
   useEffect(() => {
     setFailed(false);
+    setRot(0);
     if (it.svg || !it.path) {
       setSrc(it.svg ?? '');
       return;
     }
     setSrc('');
     let alive = true;
-    imageUrl(uid, it.path).then(
-      (u) => alive && setSrc(u),
-      () => alive && setFailed(true),
-    );
+    imageUrl(uid, it.path)
+      .then(async (u) => ({ u, r: it.page ? await rotOf(u) : 0 }))
+      .then(
+        ({ u, r }) => {
+          if (!alive) return;
+          setRot(r);
+          setSrc(u);
+        },
+        () => alive && setFailed(true),
+      );
     return () => {
       alive = false;
     };
   }, [uid, it.svg, it.path]); // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return <p className="small muted">（{it.alt}を読み込めませんでした）</p>;
   return src ? (
-    <img className="ks-fw-img zm-able" src={src} alt={it.alt} draggable={false} onClick={onZoom} title="押すと拡大して見られます" />
+    <img className="ks-fw-img zm-able" style={rot ? { transform: `rotate(${rot}deg)` } : undefined} src={src} alt={it.alt} draggable={false} onClick={onZoom} title="押すと拡大して見られます" />
   ) : (
     <div className="ks-fw-wait" aria-label="図を読み込み中" />
   );
@@ -79,13 +96,15 @@ function FigImg({ uid, it, onZoom }: { uid: string; it: FigItem; onZoom: () => v
 /** 小窓の図を全部、拡大の画面（src/lib/zoom.ts）で開く。読み込めない図は飛ばす */
 async function zoomItems(uid: string, items: FigItem[], sel: number) {
   const urls = await Promise.all(items.map((it) => (it.svg ? Promise.resolve(it.svg) : it.path ? imageUrl(uid, it.path).catch(() => '') : Promise.resolve(''))));
-  const list = items.map((it, i) => ({ src: urls[i], alt: it.alt, i })).filter((x) => x.src);
+  const rots = await Promise.all(items.map((it, i) => (it.page && urls[i] ? rotOf(urls[i]) : 0)));
+  const list = items.map((it, i) => ({ src: urls[i], alt: it.alt, rot: rots[i], i })).filter((x) => x.src);
   const at = Math.max(0, list.findIndex((x) => x.i === sel));
   openZoom(list, at);
 }
 
 /** ボタン（タイマーの帯の中）と小窓 */
-export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: (i: number) => void): { button: ReactNode; win: ReactNode } {
+/** onGo が null なら「元の場所へ」を出さない（冊子を出しているとき。図は冊子のページの中にあるので） */
+export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: ((i: number) => void) | null): { button: ReactNode; win: ReactNode } {
   const [on, setOnS] = useState(() => lsGet(LS.on, (v): v is boolean => typeof v === 'boolean', false));
   const [sel, setSel] = useState(0);
   useEffect(() => setSel(0), [pid]);
@@ -109,7 +128,7 @@ export function useFigWin(uid: string, pid: string, items: FigItem[], onGo: (i: 
       </button>
     ),
     win: on ? (
-      <FigWin uid={uid} items={items} sel={cur} onSel={setSel} onClose={() => setOn(false)} onGo={() => onGo(cur)} />
+      <FigWin uid={uid} items={items} sel={cur} onSel={setSel} onClose={() => setOn(false)} onGo={onGo && (() => onGo(cur))} />
     ) : null,
   };
 }
@@ -127,7 +146,7 @@ function FigWin({
   sel: number;
   onSel: (i: number) => void;
   onClose: () => void;
-  onGo: () => void;
+  onGo: (() => void) | null;
 }) {
   const win = useRef<HTMLDivElement>(null);
   const geo = useRef<Geo | null>(lsGet<Geo | null>(LS.geo, (v): v is Geo | null => v === null || isGeo(v), null));
@@ -259,9 +278,11 @@ function FigWin({
         <button type="button" className="ks-fw-b" onClick={() => void zoomItems(uid, items, sel)} title="図を画面いっぱいに出して拡大する">
           拡大
         </button>
-        <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
-          元の場所へ
-        </button>
+        {onGo && (
+          <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
+            元の場所へ
+          </button>
+        )}
         <button type="button" className="ks-fw-b ks-fw-x" onClick={onClose} aria-label="小窓を閉じる" title="小窓を閉じる">
           ×
         </button>
