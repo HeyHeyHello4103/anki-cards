@@ -37,6 +37,7 @@
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
 <!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
+<script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
 <script type="module" src="/src/kobun330/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
@@ -401,7 +402,7 @@ let tangoState = "loading";
 let kanbunState = "loading";   // 精選漢文（data.bin の kanbun）
 const TANGO_X_URL = "teppeki-s1.json";      // 鉄壁 #1〜#45 の追加分（本どおりの語義、語源メモ・絵、和英の例文カード、隠す語、足す語）
 
-const DAY = 86400000, LSKEY = "kobun330-cards-v1", NPKEY = "kobun330-cards-newper", DIRKEY = "kobun330-cards-dir";
+const CC = window.CardCore, DAY = CC.DAY, LSKEY = "kobun330-cards-v1", NPKEY = "kobun330-cards-newper", DIRKEY = "kobun330-cards-dir";
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 let DIR = (lsGet(DIRKEY).d === "je") ? "je" : "ej";
@@ -481,16 +482,14 @@ function spreadRec(c, rec, now){
 }
 const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now, c._j), now);
 /* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
-   押したカードは定着済みにして、ふだんの復習から外し、本番前（2/1〜2/20。英語のFと同じ期間）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
+   押したカードは定着済みにして、ふだんの復習から外し、本番前に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
+   確認の期間は共通テストの前の 1/4〜1/13（地理と同じ。古文・漢文は共通テストでも使うため。2026-12-25 に変えた。前は英語と同じ 2/1〜2/20）。
+   1/4 からあとに押したカードは、二次試験の前の 2/1〜2/20 に来る。
    一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした意味（答え）だけを定着済みにし、×にした意味（答え）はふだんどおり早めに出す */
-const FIX_FROM_MD = [1, 1], FIX_DAYS = 20;   // 2月1日から20日間（2/1〜2/20）
+const FIX_WINDOWS = [[0, 4, 10], [1, 1, 20]];   // 共通テストの前の1月4日から10日間（1/4〜1/13）。そのあとに押したら二次試験の前の2月1日から20日間（2/1〜2/20）
 function fixDue(id, now){
-  const y = new Date(now).getFullYear();
-  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+  return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
 }
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
@@ -498,6 +497,23 @@ function fixRec(c, prev, now){
   const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
   return lapses ? spreadRec(c, rec, now) : rec;
+}
+/* Fの確認の期間を共通テストの前にしたとき（2026-12-25、コードの点検。本人「全部直して」）、前の期間（2/1〜2/20）に入っている、
+   忘れたことのないFの記録を、今の期間（1/4〜1/13。fixDue）に置き直す。1月の期間が始まる前だけ。置く日はカードの id で決まるので、どの端末で開いても同じ。
+   意味（答え）ごとの記録も同じ。間隔（iv）は動かした日数だけ引く（moveRec）。記録は消さない */
+function applyFixMove(now){
+  now = now || Date.now();
+  const nd0 = fixDue("", now); if (new Date(nd0).getMonth() !== 0) return false;
+  const fy = new Date(nd0).getFullYear(), oldFrom = new Date(fy, 1, 1).getTime(), oldTo = new Date(fy, 1, 21).getTime();
+  let changed = false;
+  DECKS.forEach(d => d.cards.forEach(c => {
+    [sk(c)].concat(sensesOf(c).map((t, i) => senseKey(c, i))).forEach(k => {
+      const st = SRS[k];
+      if (!st || !st.fx || st.lapses || !st.due || st.due < oldFrom || st.due >= oldTo) return;
+      SRS[k] = moveRec(st, fixDue(c.id, now)); changed = true;
+    });
+  }));
+  return changed;
 }
 /* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
    対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
@@ -508,7 +524,7 @@ function fixRec(c, prev, now){
    意味（答え）が2つ以上のカードは、カードと同じ日に来る意味の記録も同じ日に動かす。
    置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
 const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
-const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const idHash = CC.idHash;
 function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
 function levelRec(c, st, due){ const r = moveRec(st, due); r.iv = spreadIv(c, st.iv || 0, r.iv); r.lv = 1; return r; }
 function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
@@ -563,9 +579,9 @@ const SEC_ORDER = {
 let listHide = false, listQ = "";
 /* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
-const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
 const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
-const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
+const mdOf = CC.mdOf;   // 復習日（月/日）
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
 const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
@@ -681,6 +697,7 @@ const yrCount = c => c.y ? c.y.split("　").reduce((n, p) => n + p.replace(/^\S+
 /* アカウント側は16の文書に分けて保存する。1つの文書には256KiBまでしか入らず、
    11/26に1つの文書（srs）がほぼ上限に達してから保存が止まっていたため。srs は読み込みだけ続ける */
 let SRS = lsGet(LSKEY);
+CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
 const NSH = 16;
 const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
 const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
@@ -703,9 +720,11 @@ function mergeRemote(snap, isShard){
   if (isShard) for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
   let changed = false;
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed && CC.alignDues(SRS)) changed = true;   // 前の版の夜0時の復習日は朝4時に（いちばん先に）
   if (changed && fixJukuKnown()) changed = true;
   if (changed && applyTangoSolid()) changed = true;
   if (changed && applyKbySplit()) changed = true;
+  if (changed && applyFixMove()) changed = true;
   if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
@@ -1437,8 +1456,7 @@ function todayDecks(){
 function todayReport(force){
   clearTimeout(todayT); todayT = null;
   if (!todayRef) return;
-  const now = Date.now(), t = new Date(now), pad = n => String(n).padStart(2, "0");
-  const day = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const now = Date.now(), day = CC.dayKey(now);   // 学習日（朝4時区切り）
   const decks = todayDecks(), prev = todaySent;
   if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
   const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
@@ -1935,6 +1953,7 @@ buildQueue(); render();
   /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
   try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
   if (applyKbySplit()) saveAll();   // 重要語を読みごとのカードに分けた分の記録を引き継ぐ（2026-12-18）
+  if (applyFixMove()) saveAll();   // Fの確認を共通テストの前に置き直す（2026-12-25）
   if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）
   if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
 })();
@@ -2030,7 +2049,7 @@ function setupRecIn(app, fix){
     await run(text);
   };
 }
-setupRecIn("kobun330-cards", () => fixJukuKnown() | applyTangoSolid() | applyKbySplit() | applyLevelFix());   // 取り込んだあとは、アカウントから取り込んだとき（mergeRemote）と同じ処理をする
+setupRecIn("kobun330-cards", () => CC.alignDues(SRS) | fixJukuKnown() | applyTangoSolid() | applyKbySplit() | applyFixMove() | applyLevelFix());   // 取り込んだあとは、アカウントから取り込んだとき（mergeRemote）と同じ処理をする
 
 /* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
 (async () => {
