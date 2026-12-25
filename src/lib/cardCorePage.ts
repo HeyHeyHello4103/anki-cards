@@ -1,0 +1,16 @@
+import { DAY, alignDues, dayKey, fixDue, idHash, mdOf, startOfDay } from './cardCore';
+
+/**
+ * 暗記カードのページ（英語・古文漢文・地理・一問一答）の index.html から、bridge.ts より前に読む。
+ * ページの本体（<script id="app">。ふつうの script）が共通の処理（src/lib/cardCore.ts）を window.CardCore から使えるようにする。
+ * 各ページの bridge.ts は手でマージするファイルなので、別のファイルにしている（src/lib/cardLimitsPage.ts と同じ）。
+ */
+const api = { DAY, startOfDay, dayKey, mdOf, idHash, fixDue, alignDues };
+
+declare global {
+  interface Window {
+    CardCore?: typeof api;
+  }
+}
+
+window.CardCore = api;

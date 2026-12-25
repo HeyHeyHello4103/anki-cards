@@ -37,6 +37,7 @@
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
 <!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
+<script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
 <script type="module" src="/src/chiri/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
@@ -361,7 +362,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 let DECKS = [], MAPS = null;
 const GROUPS = ["地理"];
 
-const DAY = 86400000, LSKEY = "chiri-cards-v1", NPKEY = "chiri-cards-newper";
+const CC = window.CardCore, DAY = CC.DAY, LSKEY = "chiri-cards-v1", NPKEY = "chiri-cards-newper";
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 const deckOf = dk => DECKS.find(d => d.key === dk);
@@ -458,14 +459,15 @@ function pyrSVG(fig){
   o += '<text class="py-t" x="' + (cx - 8) + '" y="' + (H - 3) + '" text-anchor="end">男性</text><text class="py-t" x="' + (cx + 8) + '" y="' + (H - 3) + '">女性</text>';
   return o + '</svg>';
 }
-const startOfDay = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
 const fmtIv = iv => iv === 0 ? "10分後" : (iv === 1 ? "明日" : iv + "日後");
-const mdOf = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };   // 復習日（月/日）
+const mdOf = CC.mdOf;   // 復習日（月/日）
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 /* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
    アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
 let SRS = lsGet(LSKEY);
+CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
 const NSH = 4;
 const shardOf = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % NSH; };
 const canon = r => JSON.stringify(Object.keys(r || {}).sort().map(k => [k, r[k]]));
@@ -488,6 +490,7 @@ function mergeRemote(snap){
   for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
   let changed = false;
   for (const k in remote) { if (!SRS[k] || (remote[k].last || 0) > (SRS[k].last || 0)) { SRS[k] = remote[k]; changed = true; } }
+  if (changed && CC.alignDues(SRS)) changed = true;   // 前の版の夜0時の復習日は朝4時に（いちばん先に）
   if (changed && applyLevelFix()) changed = true;
   if (changed) lsSet(LSKEY, SRS);
   return changed;
@@ -572,13 +575,9 @@ const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSol
    押したカードは定着済みにして、ふだんの復習から外し、共通テスト（2027-01-16）の前（1/4〜1/13。地理は共通テストだけで使うので、英語のFの2/1〜2/20ではなくその前にした）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
    一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした答えだけを定着済みにし、×にした答えはふだんどおり早めに出す */
-const FIX_FROM_MD = [0, 4], FIX_DAYS = 10;   // 1月4日から10日間（1/4〜1/13）
+const FIX_WINDOWS = [[0, 4, 10]];   // 1月4日から10日間（1/4〜1/13）
 function fixDue(id, now){
-  const y = new Date(now).getFullYear();
-  let start = new Date(y, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  if (now >= start) start = new Date(y + 1, FIX_FROM_MD[0], FIX_FROM_MD[1]).getTime();
-  let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return startOfDay(start + (h % FIX_DAYS) * DAY + DAY / 2);
+  return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
 }
 function fixRec(c, prev, now){
   const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
@@ -596,7 +595,7 @@ function fixRec(c, prev, now){
    答えが2つ以上のカードは、カードと同じ日に来る答えの記録も同じ日に動かす。
    置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
 const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
-const idHash = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const idHash = CC.idHash;
 function moveRec(st, due){ return Object.assign({}, st, { due, iv: Math.max(1, (st.iv || 0) + Math.round((due - startOfDay(st.due)) / DAY)) }); }
 function levelRec(st, due){ const r = moveRec(st, due); r.iv = spreadIv(st.iv || 0, r.iv); r.lv = 1; return r; }
 function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
@@ -677,8 +676,7 @@ function todayDecks(){
 function todayReport(force){
   clearTimeout(todayT); todayT = null;
   if (!todayRef) return;
-  const now = Date.now(), t = new Date(now), pad = n => String(n).padStart(2, "0");
-  const day = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
+  const now = Date.now(), day = CC.dayKey(now);   // 学習日（朝4時区切り）
   const decks = todayDecks(), prev = todaySent;
   if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
   const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
@@ -1245,7 +1243,7 @@ function setupRecIn(app, fix){
     await run(text);
   };
 }
-setupRecIn("chiri-cards", () => migrateOld() | applyLevelFix());   // 取り込んだあとは、前の版のカードIDの記録の引き継ぎと日ならし（mergeRemote と同じ）
+setupRecIn("chiri-cards", () => CC.alignDues(SRS) | migrateOld() | applyLevelFix());   // 取り込んだあとは、前の版のカードIDの記録の引き継ぎと日ならし（mergeRemote と同じ）
 /* サイト版：カードの中身は bridge.ts が data.bin を開いて window.CHIRI に入れてから、この本体を動かす */
 Promise.resolve([window.CHIRI.data, window.CHIRI.maps]).then(([o, m]) => {
   MAPS = m; injectMaps();

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as CC from '../src/lib/cardCore';
 
 // 復習の日の分散（spreadRec。鉄壁で始め、2026-12-15 に和文英訳・英熟語にも）と、Fの確認期間（2/1〜2/20）。docs/WABUN.md
 const src = readFileSync(new URL('../wabun/index.html', import.meta.url), 'utf8');
@@ -10,12 +11,12 @@ const pick = (re: RegExp) => {
 };
 const SPREAD_CONST = pick(/const SPREAD_MIN_IV = [^\n]*\nconst spreadWin = [^\n]*\nconst spreadKind = [^\n]*\nconst spreadDecks = [^\n]*\nconst spreadIv = [^\n]*/);
 const SPREAD = pick(/function spreadRec\(c, rec, now\)\{[\s\S]*?\n\}/);
-const FIX_CONST = pick(/const FIX_FROM_MD = .*;/);
+const FIX_CONST = pick(/const FIX_WINDOWS = .*;/);
 const FIX_DUE = pick(/function fixDue\(id, now\)\{[\s\S]*?\n\}/);
 const FIX_REC = pick(/function fixRec\(c, prev, now\)\{[\s\S]*?\n\}/);
 
 const DAY = 86400000;
-const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const { startOfDay } = CC;   // 学習日の始まり（朝4時。2026-12-25 から。src/lib/cardCore.ts）
 const NOW = new Date(2026, 11, 10, 20, 0).getTime();   // 2026-12-10 20:00
 const TODAY = startOfDay(NOW);
 const dayAt = (n: number) => startOfDay(TODAY + n * DAY + DAY / 2);
@@ -33,7 +34,7 @@ function setup(loads: Record<number, number>, extra: Record<string, Rec> = {}, m
   }
   for (const [id, rec] of Object.entries(extra)) { cards.push({ id, _t: true }); SRS[id] = rec; }
   const env = {
-    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
+    CC, DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
     SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']),
     solidIv: (c: { _t?: boolean; _j?: boolean }) => (c._t || c._j ? 7 : 21),
   };
@@ -174,7 +175,7 @@ describe('spreadRec（鉄壁の復習の日を分散）', () => {
 describe('Fの確認（fixRec・fixDue）', () => {
   it('忘れたことのない語は 2/1〜2/20 のどこかに確認が来る', () => {
     const { fixDue } = setup({});
-    const lo = new Date(2027, 1, 1).getTime(), hi = new Date(2027, 1, 20).getTime();
+    const lo = new Date(2027, 1, 1, 4).getTime(), hi = new Date(2027, 1, 20, 4).getTime();   // 朝4時（学習日の始まり）
     const seen = new Set<number>();
     for (let i = 0; i < 400; i++) {
       const d = fixDue('tp-' + String(i).padStart(4, '0'), NOW);
@@ -208,7 +209,7 @@ const HELPERS = pick(/const idHash = [^\n]*\nconst recId = [^\n]*\nfunction move
 const APPLY = pick(/function applySpreadFix\(now\)\{[\s\S]*?\n\}/);
 function setupFix(SRS: Record<string, Rec>, cards: { id: string; _t?: boolean; ss?: string[] }[]) {
   const env = {
-    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] }],
+    CC, DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] }],
     SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, SPREAD_MIN_IV: 7,
     sensesOf: (c: { ss?: string[] }) => c.ss || [], senseKey: (c: { id: string }, i: number) => c.id + '~s' + i,
   };
@@ -219,7 +220,7 @@ function setupFix(SRS: Record<string, Rec>, cards: { id: string; _t?: boolean; s
   };
 }
 const AT_1212 = new Date(2026, 11, 12, 11, 0).getTime();
-const md = (m: number, d: number) => new Date(m >= 12 ? 2026 : 2027, m - 1, d).getTime();
+const md = (m: number, d: number) => new Date(m >= 12 ? 2026 : 2027, m - 1, d, 4).getTime();   // 復習日は朝4時（学習日の始まり）
 
 describe('applySpreadFix（すでに決まっている日をならす）', () => {
   it('Fを押した×歴なしの記録は、2/11〜2/21 から今の確認期間（2/1〜2/20）の id で決まる日へ。×歴あり・F以外は動かさない', () => {
@@ -287,7 +288,7 @@ describe('applySpreadFix（すでに決まっている日をならす）', () =>
 const LEVEL = pick(/const LEVEL_AT = [^\n]*\nconst LEVEL_ATS = [^\n]*\nconst levelKeys = [\s\S]*?\n\};\nconst levelGroup = [^\n]*\nfunction levelRec\([^\n]*\nfunction applyLevelFix\(now\)\{[\s\S]*?\n\}\nfunction levelPass\(now, kind\)\{[\s\S]*?\n\}/);
 function setupLevel(SRS: Record<string, Rec>, cards: Card[], more: Deck[] = []) {
   const env = {
-    DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
+    CC, DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
     SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']), JUKU_RESTART: new Set(),
     solidIv: (c: { _t?: boolean; _j?: boolean }) => (c._t || c._j ? 7 : 21),
     sensesOf: (c: { ss?: string[] }) => c.ss || [], senseKey: (c: { id: string }, i: number) => c.id + '~s' + i,

@@ -1,0 +1,166 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import * as CC from '../src/lib/cardCore';
+
+// 暗記カードのページで共通の処理（src/lib/cardCore.ts）。1日の区切りを朝4時に（2026-12-25、コードの点検。本人「全部直して」「みんなのデータとか消さないように」）
+const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const PAGES = ['wabun', 'kobun330', 'chiri', 'ichimon'] as const;
+const at = (m: number, d: number, h = 0, min = 0) => new Date(m >= 12 ? 2026 : 2027, m - 1, d, h, min).getTime();
+const DAY = 86400000;
+
+describe('1日の区切りは朝4時（勉強ホームの今日やることと同じ）', () => {
+  it('夜0時〜4時は前の日、朝4時から次の日', () => {
+    expect(CC.startOfDay(at(12, 25, 20))).toBe(at(12, 25, 4));
+    expect(CC.startOfDay(at(12, 26, 1, 30))).toBe(at(12, 25, 4));
+    expect(CC.startOfDay(at(12, 26, 3, 59))).toBe(at(12, 25, 4));
+    expect(CC.startOfDay(at(12, 26, 4))).toBe(at(12, 26, 4));
+    expect(CC.dayKey(at(12, 26, 1, 30))).toBe('2026-12-25');
+    expect(CC.dayKey(at(12, 26, 4))).toBe('2026-12-26');
+  });
+
+  it('復習日は朝4時：今日の始まり＋n日も朝4時', () => {
+    const t = CC.startOfDay(at(12, 26, 2)) + 3 * DAY;
+    expect(t).toBe(at(12, 28, 4));
+    expect(CC.mdOf(t)).toBe('12/28');
+  });
+});
+
+describe('前の版の復習日（夜0時）を同じ日の朝4時に置き直す（alignDues）', () => {
+  it('夜0時ちょうどの due だけ朝4時にする。日付・ほかの値は変えない。何度呼んでも同じ', () => {
+    const srs: Record<string, { due?: number; iv?: number; last?: number; fx?: number } | null> = {
+      a: { due: at(1, 10), iv: 20, last: at(12, 20, 21), fx: 1 },
+      b: { due: at(12, 26, 4), iv: 3 },              // もう朝4時
+      c: { due: at(12, 25, 21, 10), iv: 0 },         // できなかった（10分後）
+      d: { due: 0, iv: 0 },
+      e: null,
+      's~s1': { due: at(2, 3), iv: 40 },              // 意味ごとの記録
+    };
+    expect(CC.alignDues(srs)).toBe(true);
+    expect(srs.a).toEqual({ due: at(1, 10, 4), iv: 20, last: at(12, 20, 21), fx: 1 });
+    expect(srs.b!.due).toBe(at(12, 26, 4));
+    expect(srs.c!.due).toBe(at(12, 25, 21, 10));
+    expect(srs.d!.due).toBe(0);
+    expect(srs.e).toBeNull();
+    expect(srs['s~s1']!.due).toBe(at(2, 3, 4));
+    expect(Object.keys(srs)).toEqual(['a', 'b', 'c', 'd', 'e', 's~s1']);   // 記録は消さない
+    expect(CC.alignDues(srs)).toBe(false);
+  });
+
+  it('置き直した復習日は、新しい区切りでも同じ日に数える', () => {
+    const srs = { a: { due: at(1, 10) } };
+    CC.alignDues(srs);
+    expect(CC.startOfDay(srs.a.due)).toBe(at(1, 10, 4));
+    expect(CC.mdOf(srs.a.due)).toBe('1/10');
+    // 1/10 の夜0時〜4時（まだ 1/9 の学習日）には出ない。朝4時から出る
+    expect(srs.a.due <= at(1, 10, 2)).toBe(false);
+    expect(srs.a.due <= at(1, 10, 4)).toBe(true);
+  });
+});
+
+describe('「定着済みにする」の確認の日（fixDue）', () => {
+  const W1: CC.FixWindow[] = [[0, 4, 10]];
+  const W2: CC.FixWindow[] = [[0, 4, 10], [1, 1, 20]];
+  it('now より後に始まるいちばん早い期間の中の、id で決まる日（朝4時）', () => {
+    for (let i = 0; i < 50; i++) {
+      const id = 'x-' + i;
+      const a = new Date(CC.fixDue(id, at(12, 25, 10), W2));
+      expect([a.getFullYear(), a.getMonth(), a.getHours()]).toEqual([2027, 0, 4]);
+      expect(a.getDate()).toBeGreaterThanOrEqual(4);
+      expect(a.getDate()).toBeLessThanOrEqual(13);
+      const b = new Date(CC.fixDue(id, at(1, 4, 5), W2));
+      expect([b.getFullYear(), b.getMonth()]).toEqual([2027, 1]);
+      expect(b.getDate()).toBeLessThanOrEqual(20);
+      const c = new Date(CC.fixDue(id, at(1, 4, 5), W1));
+      expect([c.getFullYear(), c.getMonth()]).toEqual([2028, 0]);
+      // 同じ id ならどの端末でも同じ日
+      expect(CC.fixDue(id, at(12, 25, 10), W2)).toBe(CC.fixDue(id, at(12, 30, 23), W2));
+    }
+  });
+});
+
+describe('4つのページが共通の処理を使う', () => {
+  it.each(PAGES)('%s：cardCorePage を bridge.ts より前に読み、日付は CardCore のものを使う', (p) => {
+    const s = read(p + '/index.html');
+    const i = s.indexOf('<script type="module" src="/src/lib/cardCorePage.ts"></script>');
+    expect(i).toBeGreaterThan(0);
+    expect(i).toBeLessThan(s.indexOf(`src="/src/${p}/bridge.ts"`));
+    expect(s).toContain('const CC = window.CardCore, DAY = CC.DAY, LSKEY');
+    expect(s).toMatch(/\nconst startOfDay = CC\.startOfDay;/);
+    expect(s).toMatch(/\nconst mdOf = CC\.mdOf;/);
+    expect(s).toMatch(/\nconst idHash = CC\.idHash;/);
+    expect(s).toContain('  return CC.fixDue(id, now, FIX_WINDOWS);');
+    expect(s).toContain('const now = Date.now(), day = CC.dayKey(now);');
+    expect(s).not.toMatch(/setHours\(0,\s*0,\s*0,\s*0\)/);   // 夜0時の区切りは残っていない
+  });
+
+  it.each(PAGES)('%s：記録を読んだとき（端末・アカウント・取り込み）に、いちばん先に夜0時の復習日を置き直す', (p) => {
+    const s = read(p + '/index.html');
+    expect(s).toContain('let SRS = lsGet(LSKEY);\nCC.alignDues(SRS);');
+    expect(s).toMatch(/\n {2}for \(const k in remote\) \{ if \(!SRS\[k\][^\n]*\n {2}if \(changed && CC\.alignDues\(SRS\)\) changed = true;/);
+    expect(s).toMatch(/\nsetupRecIn\("[a-z0-9]+-cards", \(\) => CC\.alignDues\(SRS\) \| /);
+  });
+});
+
+describe('古文・漢文：Fの確認を共通テストの前に置き直す（applyFixMove）', () => {
+  const s = read('kobun330/index.html');
+  const pick = (re: RegExp) => re.exec(s)![0];
+  type Rec = { due: number; iv: number; fx?: number; lapses?: number; [k: string]: unknown };
+  type Card = { id: string; ss?: string[] };
+  const setup = (cards: Card[], SRS: Record<string, Rec>) => {
+    const env = {
+      CC, DAY, startOfDay: CC.startOfDay, SRS, DECKS: [{ key: 'k330', cards }],
+      sk: (c: Card) => c.id, sensesOf: (c: Card) => c.ss || [], senseKey: (c: Card, i: number) => c.id + '~s' + i,
+    };
+    const code = [
+      pick(/const FIX_WINDOWS = .*;/),
+      pick(/function fixDue\(id, now\)\{[\s\S]*?\n\}/),
+      pick(/function applyFixMove\(now\)\{[\s\S]*?\n\}/),
+      pick(/function moveRec\(st, due\)\{[^\n]*\}/),
+    ].join('\n');
+    return new Function(...Object.keys(env), code + '\nreturn { applyFixMove, fixDue };')(...Object.values(env)) as {
+      applyFixMove: (now: number) => boolean;
+      fixDue: (id: string, now: number) => number;
+    };
+  };
+
+  it('2/1〜2/20 に入っている、忘れたことのないFの記録を 1/4〜1/13 へ。意味ごとの記録も。2回目は何もしない', () => {
+    const SRS: Record<string, Rec> = {
+      a: { due: at(2, 10, 4), iv: 50, fx: 1, lapses: 0, last: at(12, 21, 20) },
+      b: { due: at(2, 10, 4), iv: 50, fx: 1, lapses: 1 },        // 忘れたことがある：動かさない
+      c: { due: at(2, 10, 4), iv: 50 },                          // F ではない：動かさない
+      d: { due: at(1, 20, 4), iv: 30, fx: 1 },                    // 期間の外：動かさない
+      'e~s0': { due: at(2, 3, 4), iv: 40, fx: 1 },
+      'e~s1': { due: at(1, 2, 4), iv: 5 },
+    };
+    const before = JSON.parse(JSON.stringify(SRS));
+    const { applyFixMove, fixDue } = setup([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e', ss: ['x', 'y'] }], SRS);
+    const NOW = at(12, 25, 12);
+    expect(applyFixMove(NOW)).toBe(true);
+    const na = fixDue('a', NOW);
+    expect(SRS.a.due).toBe(na);
+    expect(new Date(na).getMonth()).toBe(0);
+    expect(SRS.a.iv).toBe(50 + Math.round((na - at(2, 10, 4)) / DAY));
+    expect(SRS.a.iv).toBeGreaterThanOrEqual(7);
+    expect(SRS.a.last).toBe(before.a.last);
+    expect(SRS['e~s0'].due).toBe(fixDue('e', NOW));
+    expect(SRS.b).toEqual(before.b);
+    expect(SRS.c).toEqual(before.c);
+    expect(SRS.d).toEqual(before.d);
+    expect(SRS['e~s1']).toEqual(before['e~s1']);
+    expect(Object.keys(SRS).sort()).toEqual(Object.keys(before).sort());   // 記録は消さない
+    expect(applyFixMove(NOW)).toBe(false);
+  });
+
+  it('1/4 の朝4時からあと（1月の期間が始まったら）は何もしない', () => {
+    const SRS: Record<string, Rec> = { a: { due: at(2, 10, 4), iv: 50, fx: 1 } };
+    const { applyFixMove } = setup([{ id: 'a' }], SRS);
+    expect(applyFixMove(at(1, 4, 6))).toBe(false);
+    expect(SRS.a.due).toBe(at(2, 10, 4));
+  });
+
+  it('ページを開いたとき・アカウントから読んだとき・取り込んだときに呼ぶ', () => {
+    expect(s).toContain('  if (applyFixMove()) saveAll();');
+    expect(s).toContain('  if (changed && applyFixMove()) changed = true;\n');
+    expect(s).toContain('applyKbySplit() | applyFixMove() | applyLevelFix());');
+  });
+});
