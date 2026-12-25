@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   anchorStroke,
+  canDraw,
+  fingerScrolls,
+  fitOf,
   INK_MAX,
   inkSize,
   offsetOf,
@@ -8,12 +11,16 @@ import {
   PEN_NAME,
   PEN_WIDTH,
   PENS,
+  placed,
   PW,
   touches,
+  type Fit,
+  type Mode,
   type Pen,
   type Stroke,
   type Tool,
 } from './ink';
+import type { PageFit, PageInk } from './pageFit';
 import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
 import { errText } from '../lib/errText';
 
@@ -21,14 +28,16 @@ import { errText } from '../lib/errText';
  * 問題文への書き込み（手書き）。共通テスト過去問演習のサイトの書き込みと同じ使い勝手（本人の希望・2026-12-09）。
  * - 「読む」：ペン（Apple Pencil など）だけが書ける。指とマウスはふつうにスクロール・選択
  * - 「書く」：指・マウスでも書ける（その間、問題文の上では指でスクロールしない）
+ *   ただし、ペンを1回でも使った端末では、指はスクロール・2本指の拡大になり、書けるのはペンとマウスだけ
+ *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
  * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
  * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
  * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。
- * 読む・書くと選んだペンは、この端末だけに覚える（localStorage の ks:pmode・ks:pen）。
+ * 読む・書くと選んだペン、ペンを使ったことがあるか、「指でも書く」は、この端末だけに覚える
+ * （localStorage の ks:pmode・ks:pen・ks:pencil・ks:finger）。
  */
 
-const LS = { mode: 'ks:pmode', pen: 'ks:pen' } as const;
-type Mode = 'read' | 'write';
+const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: 'ks:pencil', finger: 'ks:finger' } as const;
 const TOOLS: Tool[] = [...PENS, 'e'];
 
 /** 書き込みを段落に結びつけるときの段落（見出し・段落・図）。上から順に並ぶ */
@@ -50,6 +59,7 @@ function lsSet(key: string, v: unknown) {
   }
 }
 const isMode = (v: unknown): v is Mode => v === 'read' || v === 'write';
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const isTool = (v: unknown): v is Tool => typeof v === 'string' && (TOOLS as string[]).includes(v);
 
 function strokePath(ctx: CanvasRenderingContext2D, p: number[], dy: number) {
@@ -78,17 +88,39 @@ function drawOne(ctx: CanvasRenderingContext2D, c: Pen, w: number, p: number[], 
   ctx.restore();
 }
 
-type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
+type Live = { id: number; erase: boolean; before: Stroke[]; tops: number[]; fits: (Fit | null)[]; c: Pen; p: number[]; base: HTMLCanvasElement | null };
 
 export type InkCtl = ReturnType<typeof useInk>;
+
+/**
+ * els（冊子のページの画像か、その読み込み中の枠。同じ InkArea の中）の上の書き込みの点を、ページごとに。
+ * 画像の幅を 1 とした、画像の左上からの位置（src/kakoset/pageFit.ts の fitPages に渡す）
+ */
+export function inkOn(strokes: Stroke[], els: Element[]): PageInk[] {
+  const wrap = els[0]?.closest('.ks-inkwrap');
+  if (!wrap || !strokes.length) return els.map(() => []);
+  const r = wrap.getBoundingClientRect();
+  const all = [...wrap.querySelectorAll(ANCHORS)];
+  return els.map((el) => {
+    const a = all.indexOf(el);
+    const b = (el.closest('.ks-figbox') ?? el).getBoundingClientRect();
+    const left = ((b.left - r.left) / (r.width || 1)) * PW;
+    const width = (b.width / (r.width || 1)) * PW || PW;
+    return strokes.filter((s) => s.a === a).flatMap((s) => s.p.map((v, i) => (i % 2 ? v : v - left) / width));
+  });
+}
 
 export function useInk(uid: string, setId: string, pid: string) {
   const id = inkId(setId, pid);
   const [mode, setModeS] = useState<Mode>(() => lsGet(LS.mode, isMode, 'read'));
   const [tool, setToolS] = useState<Tool>(() => lsGet(LS.pen, isTool, 'k'));
+  const [pencil, setPencil] = useState(() => lsGet(LS.pencil, isBool, false));
+  const [finger, setFingerS] = useState(() => lsGet(LS.finger, isBool, false));
   const [status, setStatus] = useState('');
   const [arch, setArch] = useState<number[]>([]);
   const [viewN, setViewN] = useState<number | null>(null);
+  /** 読み込んだときの書き込み（書いている途中では変わらない）。紙の大きさを決めるのに使う（inkOn） */
+  const [base, setBase] = useState<Stroke[]>([]);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const st = useRef({
     id,
@@ -104,18 +136,31 @@ export function useInk(uid: string, setId: string, pid: string) {
     penDown: false,
     mode,
     tool,
+    pencil,
+    finger,
     tok: 0,
   });
   st.current.mode = mode;
   st.current.tool = tool;
+  st.current.pencil = pencil;
+  st.current.finger = finger;
 
   /* ---------- 描く ---------- */
-  const tops = useCallback((): number[] => {
+  /** 段落の上端（tops）と、縮尺と傾きを直して出しているページの直し方（fits。ほかの段落は null）。直したページの上端は、画像ではなく紙の上端 */
+  const places = useCallback((): { tops: number[]; fits: (Fit | null)[] } => {
     const w = st.current.wrap;
-    if (!w) return [];
+    if (!w) return { tops: [], fits: [] };
     const r = w.getBoundingClientRect();
     const u = PW / (r.width || 1);
-    return [...w.querySelectorAll<HTMLElement>(ANCHORS)].map((el) => (el.getBoundingClientRect().top - r.top) * u);
+    const tops: number[] = [];
+    const fits: (Fit | null)[] = [];
+    for (const el of w.querySelectorAll<HTMLElement>(ANCHORS)) {
+      const f = el.dataset.fit ? (JSON.parse(el.dataset.fit) as PageFit) : null;
+      const b = (f ? (el.parentElement ?? el) : el).getBoundingClientRect();
+      tops.push((b.top - r.top) * u);
+      fits.push(f ? fitOf((b.left - r.left) * u, b.width * u, f, u) : null);
+    }
+    return { tops, fits };
   }, []);
 
   const sizeCanvas = useCallback(() => {
@@ -141,7 +186,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const s = canvas.width / PW;
-    const ts = tops();
+    const { tops: ts, fits } = places();
     const ink = getComputedStyle(wrap).getPropertyValue('--text').trim() || PEN_COLOR.k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -149,10 +194,16 @@ export function useInk(uid: string, setId: string, pid: string) {
     const list = view ?? strokes;
     // 蛍光ペンを先に（ほかの線の下に）
     const cw = wrap.clientWidth;
-    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, x.p, offsetOf(x, ts), ink);
-    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), x.p, offsetOf(x, ts), ink);
+    for (const x of list) if (x.c === 'y') drawOne(ctx, x.c, x.w, placed(x, fits), offsetOf(x, ts), ink);
+    for (const x of list) if (x.c !== 'y') drawOne(ctx, x.c, lineW(x.c, x.w, cw), placed(x, fits), offsetOf(x, ts), ink);
     if (live && !live.erase) live.base = null;
-  }, [sizeCanvas, tops]);
+  }, [sizeCanvas, places]);
+
+  // 読み込んだ書き込みに合わせてページの大きさが変わったら（inkOn）、その位置で描き直す
+  useEffect(() => {
+    const t = requestAnimationFrame(redraw);
+    return () => cancelAnimationFrame(t);
+  }, [base, redraw]);
 
   const drawLive = useCallback(() => {
     const { canvas, live, wrap } = st.current;
@@ -257,6 +308,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.live = null;
     setViewN(null);
     setArch([]);
+    setBase([]);
     setStatus('');
     bump();
     redraw();
@@ -265,6 +317,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       (d) => {
         if (!alive || st.current.dirty || st.current.undo.length) return; // 読み込む前に書き始めていたら、そちらを残す
         st.current.strokes = d.s;
+        setBase(d.s);
         setArch(d.arch);
         bump();
         redraw();
@@ -316,7 +369,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       const eraseAt = (p: [number, number]) => {
         const L = S.live;
         if (!L) return;
-        const kept = S.strokes.filter((x) => !touches(x, L.tops, p));
+        const kept = S.strokes.filter((x) => !touches(x, L.tops, p, undefined, L.fits));
         if (kept.length !== S.strokes.length) {
           S.strokes = kept;
           redraw();
@@ -331,13 +384,14 @@ export function useInk(uid: string, setId: string, pid: string) {
       const down = (e: PointerEvent) => {
         if (S.view || e.button > 0) return;
         if ((e.target as Element | null)?.closest?.('[data-noink]')) return; // 図の虫めがねなど、書き込みの上のボタン
+        const pen = e.pointerType === 'pen';
+        if (e.pointerType === 'touch' && S.penDown) return; // ペンで書いている間は、手のひらを無視
         if (e.pointerType === 'touch' && S.live) {
           cancel(); // 2本目の指：書くのをやめる（拡大・スクロールのため）
           return;
         }
-        const pen = e.pointerType === 'pen';
-        if (S.mode === 'read' && !pen) return;
-        if (e.pointerType === 'touch' && S.penDown) return; // ペンで書いている間は、手のひらを無視
+        if (!canDraw(e.pointerType, S.mode, S.pencil, S.finger)) return;
+        if (pen && S.live) cancel(); // 先に置いた手のひらの線は残さない
         e.preventDefault();
         try {
           wrap.setPointerCapture(e.pointerId);
@@ -347,7 +401,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         if (pen) S.penDown = true;
         const p = pt(e);
         const erase = S.tool === 'e';
-        S.live = { id: e.pointerId, erase, before: S.strokes, tops: tops(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
+        S.live = { id: e.pointerId, erase, before: S.strokes, ...places(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
         if (erase) eraseAt(p);
         else drawLive();
       };
@@ -369,9 +423,17 @@ export function useInk(uid: string, setId: string, pid: string) {
         }
         if (!L.erase) drawLive();
       };
+      // ペンを離した。初めてペンを使った端末なら覚えて、次から指はスクロールにする（書いている途中では切り替えない）
+      const penUp = () => {
+        if (S.penDown && !S.pencil) {
+          setPencil(true);
+          lsSet(LS.pencil, true);
+        }
+        S.penDown = false;
+      };
       const up = (e: PointerEvent) => {
         const L = S.live;
-        if (e.pointerType === 'pen') S.penDown = false;
+        if (e.pointerType === 'pen') penUp();
         if (!L || e.pointerId !== L.id) return;
         S.live = null;
         if (L.erase) {
@@ -379,17 +441,23 @@ export function useInk(uid: string, setId: string, pid: string) {
           return;
         }
         const before = S.strokes;
-        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops)];
+        S.strokes = [...S.strokes, anchorStroke(L.c, PEN_WIDTH[L.c], L.p, L.tops, L.fits)];
         changed(before);
         redraw();
       };
       const cancelEv = (e: PointerEvent) => {
-        if (e.pointerType === 'pen') S.penDown = false;
+        if (e.pointerType === 'pen') penUp();
         if (S.live && e.pointerId === S.live.id) cancel();
       };
-      // 「読む」のとき：ペンで書いている間は、画面がスクロールしないように
+      // 指でスクロールできるとき（「読む」と、ペンを使う端末の「書く」）：ペンで書いている間は、画面がスクロールしないように
       const stylus = (e: TouchEvent) => {
-        if (S.mode === 'write' || S.view) return;
+        if (S.view || !e.cancelable) return;
+        if (S.mode === 'write' && !fingerScrolls(S.mode, S.pencil, S.finger)) return; // CSS の touch-action: none で止まっている
+        if (S.penDown) {
+          e.preventDefault(); // touchType のないブラウザ（Android・Windows）のペンと、書いている間の手のひら
+          return;
+        }
+        if ((e.target as Element | null)?.closest?.('[data-noink]')) return; // 虫めがねなどは、ペンでも押せる
         for (const t of Array.from(e.touches)) {
           if ((t as Touch & { touchType?: string }).touchType === 'stylus') {
             e.preventDefault();
@@ -443,7 +511,7 @@ export function useInk(uid: string, setId: string, pid: string) {
         }
       };
     },
-    [changed, drawLive, redraw, tops],
+    [changed, drawLive, redraw, places],
   );
 
   /* ---------- 前の回の書き込み ---------- */
@@ -474,6 +542,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (n == null) {
       S.view = null;
       setViewN(null);
+      setBase(S.strokes);
       redraw();
       return;
     }
@@ -485,6 +554,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       (s) => {
         if (st.current.tok !== tok) return;
         st.current.view = s;
+        setBase(s);
         redraw();
       },
       (e: Error) => st.current.tok === tok && setStatus('前の書き込みを読み込めませんでした：' + errText(e)),
@@ -494,6 +564,10 @@ export function useInk(uid: string, setId: string, pid: string) {
   const setMode = (m: Mode) => {
     setModeS(m);
     lsSet(LS.mode, m);
+  };
+  const setFinger = (on: boolean) => {
+    setFingerS(on);
+    lsSet(LS.finger, on);
   };
   const setTool = (t: Tool) => {
     setToolS(t);
@@ -508,7 +582,11 @@ export function useInk(uid: string, setId: string, pid: string) {
   return {
     mode,
     tool,
+    pencil,
+    finger,
+    fingerScroll: fingerScrolls(mode, pencil, finger),
     status,
+    base,
     arch,
     viewN,
     hasInk: st.current.strokes.length > 0,
@@ -516,12 +594,45 @@ export function useInk(uid: string, setId: string, pid: string) {
     canRedo: !viewN && st.current.redo.length > 0,
     setMode,
     setTool,
+    setFinger,
     undo,
     redo,
     clearAll,
     archive,
     view,
     attach,
+  };
+}
+
+/**
+ * もう一方の見せ方（冊子を出しているときの文字版、文字版を出しているときの冊子）の書き込み。
+ * あるかどうかの印、前の回の書き込みの入口、「白紙から解き直す」でいっしょにしまうのに使う。pid が null なら何もしない
+ */
+export function useOtherInk(uid: string, setId: string, pid: string | null) {
+  const id = pid ? inkId(setId, pid) : null;
+  const [st, setSt] = useState<{ id: string | null; s: Stroke[]; arch: number[] }>({ id: null, s: [], arch: [] });
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    loadInk(uid, id).then(
+      (d) => alive && setSt({ id, s: d.s, arch: d.arch }),
+      () => {
+        // 読めなければ印を出さないだけ（切り替えて開けば、そちらで知らせる）
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, id]);
+  const cur = id && st.id === id ? st : null;
+  return {
+    hasInk: !!cur?.s.length,
+    arch: cur?.arch ?? [],
+    archive: (n: number) => {
+      if (!id || !cur?.s.length) return;
+      setSt({ id, s: [], arch: [...new Set([...cur.arch, n])].sort((a, b) => a - b) });
+      archiveInk(uid, id, n, cur.s).catch((e: unknown) => console.error(e));
+    },
   };
 }
 
@@ -534,8 +645,9 @@ export function InkArea({ ink, children }: { ink: InkCtl; children: ReactNode })
     if (!wrap.current || !canvas.current) return;
     return attach(wrap.current, canvas.current);
   }, [attach]);
+  const write = ink.mode === 'write' && ink.viewN == null;
   return (
-    <div ref={wrap} className={'ks-inkwrap' + (ink.mode === 'write' && ink.viewN == null ? ' write' : '')}>
+    <div ref={wrap} className={'ks-inkwrap' + (write ? ' write' : '') + (write && ink.fingerScroll ? ' fscroll' : '')}>
       {children}
       <canvas ref={canvas} className="ks-ink" aria-hidden="true" />
     </div>
@@ -566,10 +678,21 @@ export function InkTools({ ink }: { ink: InkCtl }) {
         <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="ペン（Apple Pencil など）だけで書く。指とマウスはスクロール">
           読む
         </button>
-        <button type="button" aria-pressed={ink.mode === 'write'} onClick={() => ink.setMode('write')} title="指・マウスでも書く">
+        <button type="button" aria-pressed={ink.mode === 'write'} onClick={() => ink.setMode('write')} title={ink.pencil && !ink.finger ? 'ペンとマウスで書く。指はスクロール' : '指・マウスでも書く'}>
           書く
         </button>
       </div>
+      {ink.pencil && ink.mode === 'write' && (
+        <button
+          type="button"
+          className="btn small"
+          aria-pressed={ink.finger}
+          onClick={() => ink.setFinger(!ink.finger)}
+          title="ペン（Apple Pencil など）を使う端末では、指はスクロールになる。押しておくと指でも書ける"
+        >
+          指でも書く
+        </button>
+      )}
       <div className="ks-pens" role="group" aria-label="ペン">
         {TOOLS.map((t) => (
           <button

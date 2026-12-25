@@ -10,7 +10,8 @@ import './zoom.css';
  * - 大きさは図の幅・高さを実際に変えて出す（SVG の図は拡大してもぼやけない）。
  */
 
-export type ZoomItem = { src: string; alt: string };
+/** rot：スキャンの傾きを戻す角度（度。右回りが正。図の真ん中が中心） */
+export type ZoomItem = { src: string; alt: string; rot?: number };
 
 export const MAX_SCALE = 10;
 const DOUBLE_SCALE = 2.5;
@@ -103,7 +104,8 @@ export function openZoom(items: ZoomItem[], start = 0) {
     ty = clampPos(ty, h, sh);
     img.style.width = w + 'px';
     img.style.height = h + 'px';
-    img.style.transform = `translate(${tx}px, ${ty}px)`;
+    const rot = list[idx].rot;
+    img.style.transform = `translate(${tx}px, ${ty}px)` + (rot ? ` translate(50%, 50%) rotate(${rot}deg) translate(-50%, -50%)` : '');
     pct.textContent = Math.round(s * 100) + '%';
     out.disabled = s <= 1.001;
     inn.disabled = s >= MAX_SCALE - 0.001;
@@ -130,6 +132,7 @@ export function openZoom(items: ZoomItem[], start = 0) {
     img.style.visibility = 'hidden';
     const done = () => {
       // 縦横比：幅を決めて出したときの高さから（大きさの書いていない SVG も viewBox の比になる）。取れなければ画像の元の大きさから
+      img.style.transform = 'none';
       img.style.width = '1000px';
       img.style.height = 'auto';
       const r = img.getBoundingClientRect();
@@ -301,12 +304,12 @@ export function visibleImages(selector: string, scope: ParentNode = document): H
   return [...scope.querySelectorAll<HTMLImageElement>(selector)].filter((im) => !!im.currentSrc && im.getClientRects().length > 0);
 }
 
-/** 押した図から、同じ種類の図を全部並べて開く */
+/** 押した図から、同じ種類の図を全部並べて開く（data-rot のある図は、その角度だけ回して出す） */
 export function openZoomFrom(img: HTMLImageElement, selector: string) {
   const imgs = visibleImages(selector);
   const list = imgs.includes(img) ? imgs : [img];
   openZoom(
-    list.map((im) => ({ src: im.currentSrc || im.src, alt: im.alt })),
+    list.map((im) => ({ src: im.currentSrc || im.src, alt: im.alt, rot: Number(im.dataset.rot) || 0 })),
     list.indexOf(img),
   );
 }

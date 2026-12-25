@@ -1,23 +1,28 @@
 import 'katex/dist/katex.min.css';
 import './kakoset.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { go, useRoute } from '../lib/router';
 import { DeleteButton } from '../components/DeleteButton';
 import { HomeLink } from '../components/HomeLink';
 import { errText } from '../lib/errText';
 import { pageName } from '../lib/pageName';
 import { imageUrl, loadEntry, loadSetsData } from './data';
-import { panesOf, type Entry, type Fig, type Pane, type Tab } from './format';
+import { isBooklet, isPageOnly, panesOf, splitBooklet, type Entry, type Fig, type Pane, type QView, type Tab } from './format';
 import { parseImport, planImport, type ImportPlan, type ImportRec } from './importRecs';
 import { useRefPanel } from './RefPanel';
-import { InkArea, InkTools, useInk } from './Ink';
+import { InkArea, inkOn, InkTools, useInk, useOtherInk } from './Ink';
+import type { Stroke } from './ink';
+import { bookletPid, keepsOldWidth } from './inkStore';
+import { fitPages, measurePage, type PageFit, type PageSize } from './pageFit';
 import { figItems, useFigWin } from './FigWin';
 import { openZoomFrom } from '../lib/zoom';
 import {
+  daiLabel,
   daiList,
   defaultFull,
   fmtScore,
   fmtTime,
+  colLabelOf,
   gridOf,
   latest,
   matches,
@@ -35,11 +40,11 @@ import {
   ruiGroups,
   unsavedRuiFrom,
   summary,
-  tableIds,
   today,
   univList,
   questionsFor,
   scoreFromMarks,
+  nextUnmarked,
   validScore,
   WEAK_RATIO,
   yearBounds,
@@ -70,10 +75,13 @@ import {
  *   #/sets            … セットの一覧
  *   #/sets/new        … セットを作る
  *   #/sets/import     … 演習記録（claude.ai）のコードから記録を取り込む
+ *   #/sets/check      … 問題用紙の点検（管理者だけ。入口は置かない）
  *   #/sets/{id}       … 演習記録の表（「過去問｜類題」の切り替えの「過去問」）
  *   #/sets/{id}/rui   … 類題（元の大問ごとの一覧。表には入れない。本人の希望・2026-12-17）
  *   #/sets/{id}/p/{問題の id} … 問題を解く
  */
+
+const PageCheck = lazy(() => import('./PageCheck'));
 
 type Loaded = { data: SetsData; byId: Map<string, Item> };
 
@@ -117,7 +125,7 @@ const Spinner = () => <div className="spinner" aria-label="読み込み中" />;
 const itemName = (it: Item) => `${it.u} ${it.y} ${it.lab}`;
 const ratioClass = (p: number, full: number) => (p >= full * 0.8 ? 'hi' : p >= full * WEAK_RATIO ? 'mid' : 'lo');
 
-export default function SetsApp({ uid }: { uid: string }) {
+export default function SetsApp({ uid, isAdmin = false }: { uid: string; isAdmin?: boolean }) {
   const route = useRoute();
   const { loaded, error } = useSetsData(uid);
   const [, sub, third, pid] = route;
@@ -141,7 +149,13 @@ export default function SetsApp({ uid }: { uid: string }) {
   else if (!sub) body = <SetList uid={uid} loaded={loaded} />;
   else if (sub === 'new') body = <Builder uid={uid} loaded={loaded} />;
   else if (sub === 'import') body = <ImportView uid={uid} loaded={loaded} />;
-  else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} />;
+  else if (sub === 'check' && isAdmin)
+    body = (
+      <Suspense fallback={<Spinner />}>
+        <PageCheck uid={uid} items={loaded.data.items} />
+      </Suspense>
+    );
+  else if (third === 'p' && pid) body = <ProblemView uid={uid} setId={sub} pid={pid} loaded={loaded} canBooklet={isAdmin} />;
   else if (third === 'add') body = <AddView uid={uid} setId={sub} loaded={loaded} />;
   else body = <SetView uid={uid} setId={sub} loaded={loaded} tab={third === 'rui' ? 'rui' : 'kako'} />;
   return (
@@ -176,26 +190,94 @@ function SetList({ uid, loaded }: { uid: string; loaded: Loaded }) {
       ) : sets.length === 0 ? (
         <p className="muted">まだセットがありません。「作成」から作れます。</p>
       ) : (
-        // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）
+        // 一覧には「削除」を置かない。消すのはセットを開いた画面のいちばん下だけ（本人の希望・2026-12-10「削除が手軽すぎる」）。
+        // 1つのセットを、ホームの入口と同じタイル（科目の絵・2列）にする（本人の希望・2026-12-22「あじけない」→ 4案から「ホームと同じタイル」）
         <div className="ks-sets">
           {sets.map((s) => {
             const sm = summary(s, loaded.byId);
             const fresh = newMatches(s, loaded.data.items).length;
             return (
-              <div key={s.id} className="ks-set">
-                <a className="ks-set-a" href={`#/sets/${encodeURIComponent(s.id)}`}>
-                  <b>{s.name}</b>
-                  <span className="ks-set-meta">
-                    {tableIds(s, loaded.byId).length}題 ・ 解いた {sm.solved}題{sm.ratio != null && ` ・ 平均 ${Math.round(sm.ratio * 100)}%`}
+              <a key={s.id} className="ks-set" href={`#/sets/${encodeURIComponent(s.id)}`}>
+                <span className="portal-icon exam">
+                  <SubjectIcon s={setSubject(s, loaded.byId)} />
+                </span>
+                <b>{s.name}</b>
+                <span className="ks-set-meta">
+                  <span>
+                    {sm.solved} / {sm.total}題
                   </span>
-                  {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
-                </a>
-              </div>
+                  {sm.ratio != null && <span>平均 {Math.round(sm.ratio * 100)}%</span>}
+                </span>
+                {fresh > 0 && <span className="ks-badge">新しい問題 {fresh}題</span>}
+                <span className="ks-set-bar" role="img" aria-label={`解いた ${sm.solved} / ${sm.total}題`}>
+                  <i style={{ width: `${sm.total ? (sm.solved / sm.total) * 100 : 0}%` }} />
+                </span>
+              </a>
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+/** セットの科目（作ったときの条件。なければ入っている問題から） */
+function setSubject(set: KSet, byId: Map<string, Item>): string {
+  return set.cond.s || set.ids.map((id) => byId.get(id)?.s).find((x) => !!x) || '';
+}
+
+/** 一覧のタイルの科目の絵（ホームの入口の絵と同じ線の太さ・大きさ）。絵のない科目はホームの「過去問」の絵 */
+function SubjectIcon({ s }: { s: string }) {
+  const c = {
+    width: 24,
+    height: 24,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (s === '物理')
+    // 原子
+    return (
+      <svg {...c}>
+        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)" />
+        <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)" />
+      </svg>
+    );
+  if (s === '化学')
+    // 三角フラスコ
+    return (
+      <svg {...c}>
+        <path d="M9.5 3h5" />
+        <path d="M10.5 3v6.2L5 18.6A1.6 1.6 0 0 0 6.4 21h11.2a1.6 1.6 0 0 0 1.4-2.4L13.5 9.2V3" />
+        <path d="M7.6 15h8.8" />
+      </svg>
+    );
+  if (s === '数学')
+    // Σ
+    return (
+      <svg {...c}>
+        <path d="M17.5 6.5V4.5h-11l6 7.5-6 7.5h11v-2" />
+      </svg>
+    );
+  if (s === '英語')
+    // 開いた本
+    return (
+      <svg {...c}>
+        <path d="M12 7.5v13" />
+        <path d="M3 5.5a1 1 0 0 1 1-1h4.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 3.5-3.5H20a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1h-5a3 3 0 0 0-3 2.5A3 3 0 0 0 9 18H4a1 1 0 0 1-1-1z" />
+      </svg>
+    );
+  return (
+    <svg {...c}>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M9 11h7M9 15h7M9 7h3" />
+    </svg>
   );
 }
 
@@ -509,7 +591,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                   values={dais}
                   selected={(n) => !off.includes(n)}
                   onToggle={(n) => setOff(off.includes(n) ? off.filter((x) => x !== n) : [...off, n])}
-                  label={(n) => String(n)}
+                  label={(n) => daiLabel(items, us, s, n)}
                 />
               </div>
             )}
@@ -721,7 +803,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const oneUniv = new Set(grid.rows.map((r) => r.u)).size <= 1;
   const rows = grid.rows;
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
-  const colLabel = (i: number) => grid.rows.map((r) => r.cells[i]?.lab).find(Boolean) ?? `第${grid.cols[i]}問`;
+  const colLabel = (i: number) => colLabelOf(grid, i);
   return (
     <>
       {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
@@ -1060,6 +1142,56 @@ function Figure({ uid, path, alt }: { uid: string; path: string; alt: string }) 
   return src ? <ZoomFig src={src} alt={alt} lazy /> : <div className="ks-fig-wait" aria-label="図を読み込み中" />;
 }
 
+/**
+ * 冊子のページ。スキャンの傾きと左右の余白を直し、1つの問題の中では字の大きさをそろえて出す（src/kakoset/pageFit.ts。本人の指摘・2026-12-24）。
+ * どのページをどれだけの大きさにするかは全部のページで決まるので、そろうまでは待つ（読めなかったページは除いて決める。大きさを測れなかったページは、欄の幅いっぱいに出す）。
+ * ink は読み込んだ書き込み。前に右の余白に書いた計算などが紙の外に出ないように、それも入る大きさにする
+ */
+function Pages({ uid, paths, alt, ink }: { uid: string; paths: string[]; alt: string; ink: Stroke[] }) {
+  const [pages, setPages] = useState<({ src: string; size: PageSize | null } | null)[] | null>(null);
+  const [fits, setFits] = useState<(PageFit | null)[]>([]);
+  const els = useRef<(HTMLElement | null)[]>([]);
+  const key = paths.join('\n');
+  useEffect(() => {
+    let alive = true;
+    setPages(null);
+    Promise.all(
+      paths.map((path) =>
+        imageUrl(uid, path)
+          .then(async (src) => ({ src, size: await measurePage(src).catch(() => null) }))
+          .catch(() => null),
+      ),
+    ).then((got) => alive && setPages(got));
+    return () => {
+      alive = false;
+    };
+  }, [uid, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!pages) return;
+    const on = els.current.slice(0, pages.length);
+    const marks = on.every((e) => !!e) ? inkOn(ink, on as HTMLElement[]) : [];
+    setFits(fitPages(pages.map((p) => p && p.size), marks));
+  }, [pages, ink]);
+  return (
+    <>
+      {paths.map((path, i) => {
+        const at = (el: HTMLElement | null) => {
+          els.current[i] = el;
+        };
+        if (!pages) return <div key={path} ref={at} className="ks-fig-wait" aria-label="図を読み込み中" />;
+        const p = pages[i];
+        if (!p)
+          return (
+            <p key={path} ref={at} className="small muted ks-fig-err">
+              （{alt}を読み込めませんでした）
+            </p>
+          );
+        return <ZoomFig key={path} at={at} src={p.src} alt={alt} size={p.size ?? undefined} fit={fits[i]} />;
+      })}
+    </>
+  );
+}
+
 /** 拡大の対象にする図（src/lib/zoom.ts。押した図から、画面に出ている図を順に見られる） */
 const ZOOM_SEL = 'img.ks-fig';
 
@@ -1067,14 +1199,26 @@ const ZOOM_SEL = 'img.ks-fig';
  * 図1枚。右上の虫めがねか、図そのものを押すと拡大して見られる（本人の希望・2026-12-12）。
  * 書き込みの「書く」のときと、ペンでさわったときは、図を押しても開かない（線を書くため）。虫めがねはいつでも開く。
  */
-function ZoomFig({ src, alt, lazy }: { src: string; alt: string; lazy?: boolean }) {
+function ZoomFig({ src, alt, lazy, size, fit, at }: { src: string; alt: string; lazy?: boolean; size?: PageSize; fit?: PageFit | null; at?: (el: HTMLElement | null) => void }) {
   const img = useRef<HTMLImageElement>(null);
   const kind = useRef('');
   const open = () => img.current && openZoomFrom(img.current, ZOOM_SEL);
   return (
-    <div className="ks-figbox">
+    <div className={'ks-figbox' + (fit ? ' fit' : '')} style={fit ? { aspectRatio: `1 / ${fit.h}` } : undefined}>
       <img
-        ref={img}
+        ref={(el) => {
+          img.current = el;
+          at?.(el);
+        }}
+        width={size?.w}
+        height={size?.h}
+        data-fit={fit ? JSON.stringify(fit) : undefined}
+        data-rot={fit?.rot || undefined}
+        style={
+          fit
+            ? { width: `${fit.k * 100}%`, left: `${fit.x * 100}%`, top: `${(fit.y / fit.h) * 100}%`, transform: fit.rot ? `rotate(${fit.rot}deg)` : undefined }
+            : undefined
+        }
         className="ks-fig zm-able"
         src={src}
         alt={alt}
@@ -1097,19 +1241,18 @@ function ZoomFig({ src, alt, lazy }: { src: string; alt: string; lazy?: boolean 
   );
 }
 
-function FigView({ uid, fig }: { uid: string; fig: Fig }) {
+const NO_INK: Stroke[] = [];
+function FigView({ uid, fig, pages, ink }: { uid: string; fig: Fig; pages?: boolean; ink?: Stroke[] }) {
   return (
     <>
       {fig.svg && <ZoomFig src={fig.svg} alt={fig.alt} />}
-      {fig.images.map((path) => (
-        <Figure key={path} uid={uid} path={path} alt={fig.alt} />
-      ))}
+      {pages ? <Pages uid={uid} paths={fig.images} alt={fig.alt} ink={ink ?? NO_INK} /> : fig.images.map((path) => <Figure key={path} uid={uid} path={path} alt={fig.alt} />)}
     </>
   );
 }
 
-/** 区切り1つ。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
-function PaneView({ uid, p }: { uid: string; p: Pane }) {
+/** 区切り1つ（pages は、冊子のページのとき。ink はその上の書き込み）。本文の段落は続けて1つの箱に、図はその間に（問題冊子の図は問題文の中の元の場所。src/lib/figAnchor.ts） */
+function PaneView({ uid, p, pages, ink }: { uid: string; p: Pane; pages?: boolean; ink?: Stroke[] }) {
   const groups: ({ html: string } | { fig: Fig })[] = [];
   for (const b of p.blocks) {
     const last = groups[groups.length - 1];
@@ -1120,11 +1263,16 @@ function PaneView({ uid, p }: { uid: string; p: Pane }) {
     <section className={'ks-sec' + (p.cls ? ' ' + p.cls : '')}>
       <h3 className="ks-sec-h">{p.label}</h3>
       {groups.map((g, i) =>
-        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} />,
+        'html' in g ? <div key={i} className="ks-sec-b" dangerouslySetInnerHTML={{ __html: g.html }} /> : <FigView key={i} uid={uid} fig={g.fig} pages={pages} ink={ink} />,
       )}
     </section>
   );
 }
+
+const QVIEWS: { k: QView; label: string }[] = [
+  { k: 'booklet', label: '冊子' },
+  { k: 'text', label: '文字' },
+];
 
 const TABS: { k: Tab; label: string }[] = [
   { k: 'q', label: '問題' },
@@ -1132,24 +1280,35 @@ const TABS: { k: Tab; label: string }[] = [
   { k: 'an', label: '分析' },
 ];
 
-function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; pid: string; loaded: Loaded }) {
+function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; setId: string; pid: string; loaded: Loaded; canBooklet: boolean }) {
   const { set, error } = useSet(uid, setId);
   const it = loaded.byId.get(pid);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [entryErr, setEntryErr] = useState('');
   const [tab, setTab] = useState<Tab>('q');
+  // 元の問題冊子と文字版の両方がある問題は、冊子を先に出す（src/kakoset/format.ts の splitBooklet）。問題を開くたびに冊子から
+  // 冊子しかない問題では、booklet＝欄の幅いっぱい・text＝前の狭い幅（どちらも冊子。切り替えのボタンの「文字」は noText）
+  const [qview, setQview] = useState<QView>('booklet');
+  // 冊子しかない問題：狭い幅のときの書き込みがあって、狭い幅のまま出すか（null は確かめている間）
+  const [oldW, setOldW] = useState<boolean | null>(null);
+  // 冊子しかない問題で、切り替えの「文字」を選んでいるか（文字版がないことだけを出す。本人の希望・2026-12-23）
+  const [noText, setNoText] = useState(false);
+  // もう一方の見せ方の、前の回の書き込みを開くとき：切り替えてから出す
+  const [oldInk, setOldInk] = useState<{ v: QView; n: number } | null>(null);
   const [form, setForm] = useState<{ idx: number | null } | null>(null);
   const timer = useTimer(`ks-timer:${setId}:${pid}`);
   const tabsRef = useRef<HTMLDivElement>(null);
   // 原子量（化学）・数表（数学）：タイマーの帯の下に出して、画面についてくる（src/kakoset/RefPanel.tsx）
   const ref = useRefPanel(it ?? { id: pid, s: '' });
-  // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）
-  const ink = useInk(uid, setId, pid);
 
   useEffect(() => {
     setEntry(null);
     setEntryErr('');
     setTab('q');
+    setQview('booklet');
+    setOldW(null);
+    setNoText(false);
+    setOldInk(null);
     setForm(null);
     if (!it) return;
     let alive = true;
@@ -1163,14 +1322,57 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
   }, [uid, pid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const panes = useMemo(() => (entry ? panesOf(entry) : null), [entry]);
+  const two = useMemo(() => (panes ? splitBooklet(panes.q) : null), [panes]);
+  // 冊子のページを出すのは管理者だけ（元の冊子の転載にあたるため。docs/KAKOSET.md）。ほかの人には今までどおり文字版だけ
+  // 冊子しかない問題（阪大・名大・東北大の物理）は、だれにでも今までどおり冊子を出す。幅はほかの大学の冊子とそろえる（本人の指摘・2026-12-23）
+  const only = useMemo(() => !two && !!panes && isPageOnly(panes.q), [panes, two]);
+  const booklet = (only || (!!two && canBooklet)) && qview === 'booklet';
+  const qpanes = two ? two[booklet ? 'booklet' : 'text'] : (panes?.q ?? []);
+  // 問題文への書き込み（共通テスト過去問演習と同じ使い勝手。src/kakoset/Ink.tsx）。冊子と文字版は別々に覚える
+  const ink = useInk(uid, setId, booklet ? bookletPid(pid) : pid);
+  const other = useOtherInk(uid, setId, only || (two && canBooklet) ? (booklet ? pid : bookletPid(pid)) : null);
+  // 狭い幅のときの書き込みがある問題は、線がずれないように狭い幅のまま出す（「白紙から解き直す」でしまったら広い幅へ）
+  useEffect(() => {
+    if (!only) return;
+    let alive = true;
+    setOldW(null);
+    keepsOldWidth(uid, setId, pid).then((keep) => {
+      if (!alive) return;
+      setOldW(keep);
+      setQview(keep ? 'text' : 'booklet');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [only, uid, setId, pid]);
+  const showQview = (v: QView) => {
+    if (only) return setNoText(v === 'text');
+    setOldInk(null);
+    setQview(v);
+  };
+  /** 切り替えのボタンで、いま選ばれているほう */
+  const shown: QView = only ? (noText ? 'text' : 'booklet') : qview;
+  const { view: viewInk } = ink;
+  useEffect(() => {
+    if (!oldInk || oldInk.v !== qview) return;
+    viewInk(oldInk.n);
+    setOldInk(null);
+  }, [oldInk, qview]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 冊子しかない問題：狭い幅でしまった前の回の書き込みを見終わったら、広い幅に戻す
+  useEffect(() => {
+    if (only && oldW === false && qview === 'text' && !oldInk && ink.viewN == null) setQview('booklet');
+  }, [only, oldW, qview, oldInk, ink.viewN]);
   // 問題の図を動かせる小窓に出す（src/kakoset/FigWin.tsx）
-  const figs = useMemo(() => (panes ? figItems(panes.q) : []), [panes]);
-  const fig = useFigWin(uid, pid, figs, (i) => {
+  // 冊子と文字版の両方があれば、小窓に出すのは切り出した図だけ（ページ全体は出さない）
+  const figs = useMemo(() => (panes ? figItems(two ? two.text : panes.q) : []), [panes, two]);
+  const goFig = (i: number) => {
     setTab('q');
+    setNoText(false);
     requestAnimationFrame(() =>
       document.querySelectorAll('.ks-inkwrap .ks-fig, .ks-inkwrap .ks-fig-wait, .ks-inkwrap .ks-fig-err')[i]?.scrollIntoView({ block: 'center' }),
     );
-  });
+  };
+  const fig = useFigWin(uid, pid, figs, booklet && !only ? null : goFig);
   if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
   if (set === undefined) return <Spinner />;
   // 類題（表に入らない問題）は「類題」の一覧へ戻る
@@ -1242,7 +1444,7 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           )}
         </div>
         {ref.panel}
-        {tab === 'q' && panes && panes.q.length > 0 && <InkTools ink={ink} />}
+        {tab === 'q' && panes && panes.q.length > 0 && !(only && (oldW == null || noText)) && <InkTools ink={ink} />}
       </div>
       {fig.win}
 
@@ -1272,6 +1474,22 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                 )}
                 {a.m && <span className="ks-rec-m">{a.m}</span>}
                 <span className="spacer" />
+                {!ink.arch.includes(i + 1) && other.arch.includes(i + 1) && (
+                  <button
+                    type="button"
+                    className="link-btn small"
+                    title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
+                    onClick={() => {
+                      const v: QView = booklet ? 'text' : 'booklet';
+                      setTab('q');
+                      setNoText(false);
+                      setQview(v);
+                      setOldInk({ v, n: i + 1 });
+                    }}
+                  >
+                    書き込み
+                  </button>
+                )}
                 {ink.arch.includes(i + 1) && (
                   <button
                     type="button"
@@ -1280,7 +1498,8 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
                     title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
                     onClick={() => {
                       setTab('q');
-                      ink.view(ink.viewN === i + 1 ? null : i + 1);
+                      setNoText(false);
+                      ink.view(ink.viewN === i + 1 && !noText ? null : i + 1);
                     }}
                   >
                     書き込み
@@ -1297,15 +1516,19 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
             <input type="checkbox" checked={redo} onChange={(e) => report(setRedo(uid, setId, pid, e.target.checked))} />
             <span>もう一度解く</span>
           </label>
-          {ink.hasInk && ink.viewN == null && !ink.arch.includes(list.length) && (
+          {((ink.hasInk && !ink.arch.includes(list.length)) || (other.hasInk && !other.arch.includes(list.length))) && ink.viewN == null && (
             <p className="row small ks-fresh">
               <button
                 type="button"
                 className="btn small"
                 onClick={() => {
-                  ink.archive(list.length);
+                  // 冊子と文字版の書き込みを、どちらも同じ回としてしまう
+                  if (ink.hasInk && !ink.arch.includes(list.length)) ink.archive(list.length);
+                  if (!other.arch.includes(list.length)) other.archive(list.length);
+                  if (only) setOldW(false);
                   timer.reset();
                   setTab('q');
+                  setNoText(false);
                 }}
               >
                 白紙から解き直す
@@ -1342,15 +1565,39 @@ function ProblemView({ uid, setId, pid, loaded }: { uid: string; setId: string; 
           <Spinner />
         ) : tab !== 'q' && !revealed ? (
           <p className="muted ks-locked">解答と分析は「採点する」から開きます。</p>
+        ) : tab === 'q' && only && oldW == null ? (
+          <Spinner />
         ) : panes[tab].length ? (
           tab === 'q' ? (
-            <InkArea ink={ink}>
-              <div className="ks-secs">
-                {panes.q.map((p, i) => (
-                  <PaneView key={i} uid={uid} p={p} />
-                ))}
-              </div>
-            </InkArea>
+            <>
+              {(two || only) && canBooklet && (
+                <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
+                  {QVIEWS.map((v) => (
+                    <button key={v.k} type="button" aria-pressed={shown === v.k} onClick={() => showQview(v.k)}>
+                      {v.label}
+                      {shown !== v.k && (only ? v.k === 'booklet' && ink.hasInk : other.hasInk) && <i className="ks-qv-ink" role="img" aria-label="書き込みあり" title="書き込みあり" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {only && noText ? (
+                <p className="muted">文字起こしデータないです</p>
+              ) : (
+                <InkArea key={booklet ? 'b' : 't'} ink={ink}>
+                  <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>
+                    {qpanes.map((p, i) =>
+                      booklet && only && isBooklet(p) ? (
+                        <div key={i} className="ks-pages ks-only">
+                          <PaneView uid={uid} p={p} pages ink={ink.base} />
+                        </div>
+                      ) : (
+                        <PaneView key={i} uid={uid} p={p} pages={isBooklet(p)} ink={ink.base} />
+                      ),
+                    )}
+                  </div>
+                </InkArea>
+              )}
+            </>
           ) : (
             <div className="ks-secs">
               {panes[tab].map((p, i) => (
@@ -1441,11 +1688,13 @@ function ScoreForm({
   const nO = qs.filter((q) => marks[q] === 'o').length;
   const nX = qs.filter((q) => marks[q] === 'x').length;
   const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), set.full) || redo);
+  const formRef = useRef<HTMLFormElement>(null);
   const pn = Number(p);
   const ok = p.trim() !== '' && validScore(pn, set.full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
   const mn = min.trim() === '' ? null : Number(min);
   return (
     <form
+      ref={formRef}
       className="panel stack ks-score kf"
       onSubmit={(e) => {
         e.preventDefault();
@@ -1455,10 +1704,11 @@ function ScoreForm({
         onSave(a, r);
       }}
     >
+      <MarkDock qs={qs} marks={marks} onMark={mark} formRef={formRef} />
       <h2 className="ks-h2">{initial ? '記録を直す' : '点数を記録する'}</h2>
       <div className="ks-marks" role="group" aria-label="設問ごとの○×">
         <div className="row small muted">
-          <span>設問ごとの○×（上の解答と見くらべて）</span>
+          <span>設問ごとの○×</span>
           <span className="spacer" />
           <span>
             ○{nO} ・ ×{nX} ・ まだ{qs.length - nO - nX}
@@ -1539,6 +1789,87 @@ function ScoreForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * 採点の帯：解答を読みながら設問ごとの ○× を付ける（本人の希望・2026-12-23「回答を見ながらマルバツつけれるようにしたい」）。
+ * 点数を付ける画面は長い解答の下にあるので、そこが見えていないあいだだけ、画面のいちばん下に止めて出す（問題・解答・分析のどのタブでも）。
+ * ○か×を押すと、まだ付けていない次の設問へ進む。上の設問の名前を押せばその設問に戻れ、同じ印をもう一度押すと消える。
+ */
+function MarkDock({
+  qs,
+  marks,
+  onMark,
+  formRef,
+}: {
+  qs: string[];
+  marks: Record<string, Mark>;
+  onMark: (q: string, v: Mark) => void;
+  formRef: RefObject<HTMLFormElement | null>;
+}) {
+  const [cur, setCur] = useState(() => qs.find((q) => !marks[q]) ?? qs[0]);
+  const [hidden, setHidden] = useState(true);
+  const strip = useRef<HTMLDivElement>(null);
+  // 点数を付ける画面が帯の上まで来たら隠す（同じ ○× の一覧がそこにある）
+  useEffect(() => {
+    const f = formRef.current;
+    if (!f) return;
+    const io = new IntersectionObserver(([e]) => setHidden(e.isIntersecting), { rootMargin: '0px 0px -150px 0px' });
+    io.observe(f);
+    return () => io.disconnect();
+  }, [formRef]);
+  // いまの設問を、横に並んだ名前の真ん中へ（scrollIntoView はページも動かすことがあるので使わない）
+  useEffect(() => {
+    const s = strip.current;
+    const b = s?.querySelector<HTMLElement>('[aria-current]');
+    if (s && b) s.scrollLeft = b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2;
+  }, [cur, hidden]);
+  if (hidden) return null;
+  const press = (v: Mark) => {
+    const off = marks[cur] === v;
+    onMark(cur, v);
+    if (!off) setCur(nextUnmarked(qs, { ...marks, [cur]: v }, cur) ?? cur);
+  };
+  const left = qs.some((q) => !marks[q]);
+  return (
+    <div className="ks-dock" role="group" aria-label="解答を見ながら○×を付ける">
+      <div className="ks-dock-in">
+        <div className="ks-dock-qs" ref={strip}>
+          {qs.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className={'ks-dq ' + (marks[q] ?? '')}
+              aria-current={q === cur ? 'true' : undefined}
+              aria-label={q + (marks[q] ? (marks[q] === 'o' ? ' ○' : ' ×') : ' まだ')}
+              onClick={() => setCur(q)}
+            >
+              {q}
+              {marks[q] && <b>{marks[q] === 'o' ? '○' : '×'}</b>}
+            </button>
+          ))}
+        </div>
+        <div className="ks-dock-b">
+          <span className="ks-dock-q" aria-live="polite">
+            {cur}
+          </span>
+          <button type="button" className="ks-ox o" aria-pressed={marks[cur] === 'o'} aria-label={`${cur} ○`} onClick={() => press('o')}>
+            ○
+          </button>
+          <button type="button" className="ks-ox x" aria-pressed={marks[cur] === 'x'} aria-label={`${cur} ×`} onClick={() => press('x')}>
+            ×
+          </button>
+          <button
+            type="button"
+            className={'btn' + (left ? '' : ' primary')}
+            onClick={() => formRef.current?.querySelector('.ks-p')?.scrollIntoView({ block: 'center' })}
+          >
+            点数へ
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

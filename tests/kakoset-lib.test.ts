@@ -36,6 +36,21 @@ describe('過去問セット：羅針盤の題名を読む', () => {
       expect(e.t.length).toBeGreaterThan(0);
     }
   });
+  it('冊子が2つある年度（京大数学 2007〜2010）は、理系乙が1〜6番・理系甲が7〜12番で、同じ年度の中で重ならない', () => {
+    const base = { content: '京大過去問', subject: '数学' };
+    expect(parseEntry({ ...base, id: 'kyotomath-2008b-1', title: '京大 2008 理系乙 第1問　接線' })).toMatchObject({ y: 2008, n: 1, lab: '理系乙 第1問', t: '接線' });
+    expect(parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 第6問　球面' })).toMatchObject({ y: 2008, n: 12, lab: '理系甲 第6問', t: '球面' });
+    expect(() => parseEntry({ ...base, id: 'kyotomath-2008a-6', title: '京大 2008 理系甲 球面' })).toThrow();
+  });
+  it('最後の大問が選択問題の年度（名大数学 2007〜2009・九大化学 2007〜2009・2014）は、(B) が (A) の次の番号で、同じ年度の中で重ならない', () => {
+    const base = { content: '名大過去問', subject: '数学' };
+    expect(parseEntry({ ...base, id: 'nagoyamath-2008-4', title: '名大 2008 第4問(A)　格子点の個数' })).toMatchObject({ y: 2008, n: 4, lab: '第4問(A)', t: '格子点の個数' });
+    expect(parseEntry({ ...base, id: 'nagoyamath-2008-5', title: '名大 2008 第4問(B)　期待値' })).toMatchObject({ y: 2008, n: 5, lab: '第4問(B)', t: '期待値' });
+    expect(parseEntry({ ...base, id: 'nagoyamath-2007-5', title: '名大 2007 第4問(b)　確率' })).toMatchObject({ y: 2007, n: 5, lab: '第4問(b)' });
+    const kyu = { content: '九大過去問', subject: '化学' };
+    expect(parseEntry({ ...kyu, id: 'kyudaichem-2008-6', title: '九大 2008 〔6A〕　題名A' })).toMatchObject({ y: 2008, n: 6, lab: '〔6A〕', t: '題名A' });
+    expect(parseEntry({ ...kyu, id: 'kyudaichem-2008-7', title: '九大 2008 〔6B〕　題名B' })).toMatchObject({ y: 2008, n: 7, lab: '〔6B〕', t: '題名B' });
+  });
   it('形が違えば止める（新しい大学を足したときに気づけるように）', () => {
     const base = { id: 'x-2020-1', content: '某大過去問', subject: '化学' };
     expect(() => parseEntry({ ...base, title: '某大 第1問　年度なし' })).toThrow();

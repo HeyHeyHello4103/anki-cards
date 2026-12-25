@@ -120,11 +120,6 @@ export function skipNew(uid: string, id: string, pids: string[]) {
   return updateDoc(ref(uid, id), { skip: arrayUnion(...pids), updatedAt: Date.now() });
 }
 
-/** セットから外す（記録は残す。また足せば戻る） */
-export function removeFromSet(uid: string, id: string, pid: string) {
-  return updateDoc(ref(uid, id), { ids: arrayRemove(pid), skip: arrayUnion(pid), updatedAt: Date.now() });
-}
-
 export function deleteSet(uid: string, id: string) {
   return deleteDoc(ref(uid, id));
 }

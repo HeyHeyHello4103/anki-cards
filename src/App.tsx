@@ -186,7 +186,7 @@ function Ready({ uid, name, email, member, children }: { uid: string; name: stri
   if (route[0] === 'sets')
     return (
       <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
-        <SetsApp uid={uid} />
+        <SetsApp uid={uid} isAdmin={isAdmin} />
       </Suspense>
     );
   if (route[0] === 'machigai')
