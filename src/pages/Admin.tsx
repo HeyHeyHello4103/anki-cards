@@ -280,7 +280,7 @@ function Invites() {
               {codes.map(({ code, createdAt }) => (
                 <tr key={code}>
                   <td>
-                    <b style={{ fontSize: 18, letterSpacing: '0.06em' }}>{code}</b>
+                    <b style={{ fontSize: 17, letterSpacing: '0.06em' }}>{code}</b>
                   </td>
                   <td className="small muted">{createdAt ? new Date(createdAt).toLocaleDateString('ja-JP') + ' に作成' : ''}</td>
                   <td className="num">
@@ -296,7 +296,7 @@ function Invites() {
       )}
       <div>
         <button className="btn" onClick={create} disabled={codes === null}>
-          招待コードを作る
+          招待コードを作成
         </button>
       </div>
       {msg && <div className="notice error">{msg}</div>}
@@ -313,7 +313,7 @@ function ClaudeUsage() {
   const why = last?.why === 'nolimit' ? '上限が決まっていないので止めました' : last?.why === 'nokey' ? '鍵がないので止めました' : last?.why === 'auth' ? '鍵が使えませんでした' : '';
   return (
     <section className="panel stack">
-      <h2 style={{ margin: 0 }}>Claudeの案（毎朝の自動）</h2>
+      <h2 style={{ margin: 0 }}>AI案（毎朝の自動）</h2>
       {!st ? (
         <p className="muted">まだ一度も動いていません（docs/CLAUDE-OFFER.md）。</p>
       ) : (
@@ -475,8 +475,12 @@ function Progress({ me }: { me: AdminMe }) {
           active.map((r) => (
             <div className="user-card" key={r.uid}>
               <div className="row">
-                <button className="link-btn" aria-expanded={open === r.uid} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
-                  <b>{r.label}</b> <span className="small muted">{open === r.uid ? '▲ 閉じる' : '▼ 詳しく'}</span>
+                {/* 開け閉めのしるしは今日やることと同じ左の ▽（閉じているときは ▷。2026-12-17 見た目の統一） */}
+                <button className="link-btn fold-btn" aria-expanded={open === r.uid} title={open === r.uid ? '閉じる' : '詳しく'} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
+                  <span className={'chev' + (open === r.uid ? '' : ' is-closed')} aria-hidden="true">
+                    ▽
+                  </span>
+                  <b>{r.label}</b>
                 </button>
                 {r.email && r.label !== r.email && <span className="small muted">{r.email}</span>}
                 <span className="spacer" />
@@ -504,14 +508,14 @@ function Progress({ me }: { me: AdminMe }) {
         )}
         {/* 説明は短く、欄の意味はたたむ（2026-12-21 説明文の点検） */}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          名前を押すと、今日やることや毎朝の案の数も出ます。「画面を見る」でその人の画面を見られます（保存されません）。1日の区切りは朝4時。
+          名前を押すと、今日やることや毎朝のAI案の数も出ます。「画面を見る」でその人の画面を見られます（保存されません）。1日の区切りは朝4時。
         </p>
         <details className="small muted">
           <summary>欄の意味</summary>
           <ul style={{ margin: '6px 0 0', paddingLeft: '1.2em' }}>
             <li>ホームを開いた：その日はじめて勉強ホームを開いた時刻（2026年12月12日から）</li>
             <li>共通テスト過去問演習：最後に開いたか解いた時刻</li>
-            <li>今日やること（決めたもの）：本人がリストに入れた数（毎朝の案は「決める」まで入らない）</li>
+            <li>今日やること（決めたもの）：本人がリストに入れた数（毎朝のAI案は「決める」まで入らない）</li>
           </ul>
         </details>
         {rows && !loading && notYet.length > 0 && (
