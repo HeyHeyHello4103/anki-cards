@@ -1581,7 +1581,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 </div>
               )}
               {only && noText ? (
-                <p className="muted">文字起こしデータないです</p>
+                <p className="muted">この問題には文字起こしデータがありません。</p>
               ) : (
                 <InkArea key={booklet ? 'b' : 't'} ink={ink}>
                   <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>

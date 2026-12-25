@@ -122,3 +122,61 @@ export const canon = (r: Record<string, unknown> | null | undefined): string =>
 /** 間隔の計算に使う項目だけを写す（記録の引き継ぎに使う） */
 export const pickRec = (r: SrsRec | null | undefined) =>
   r ? { ef: r.ef, iv: r.iv, reps: r.reps, due: r.due, lapses: r.lapses, first: r.first, last: r.last } : null;
+
+/* ===== 1つ戻る（2026-12-25。利用者の要望「押し間違えて定着済みにしてしまうことがある」。docs/DESIGN.md） =====
+   直前の評価を取り消すと、記録は評価する前のものに戻る（はじめてのカードは記録を消して未学習に）。
+   記録は「last が新しいほうを残す」で端末とアカウントをそろえているので、戻した記録（last が古い・記録がない）は、
+   アカウントに送ってあった取り消し前の記録に負けてしまう。そこで、取り消した記録の last をキーごとに端末に覚えておき（Undone）、
+   その時刻までの記録はアカウントから来ても取り込まない（takeRemote）。取り込まなかった文書はこの端末の記録で書き直す（dirtyShards）。 */
+
+/** 1つ戻るで取り消した記録の覚え（記録のキー → 取り消した記録の last） */
+export type Undone = Record<string, number>;
+
+type LastRec = { last?: number } | null | undefined;
+
+/**
+ * アカウントの記録 remote を、この端末の記録 local の代わりに取り込むか。
+ * last が新しいほう（前からの決め方）。ただし1つ戻るで取り消した記録（last が undoneAt まで）は取り込まない。
+ */
+export function takeRemote(local: LastRec, remote: LastRec, undoneAt?: number): boolean {
+  const t = (remote && remote.last) || 0;
+  if (undoneAt && t <= undoneAt) return false;
+  return !local || t > ((local && local.last) || 0);
+}
+
+/** 評価する前の記録を写しておく（記録がなければ null） */
+export function snapRecs(srs: Record<string, LastRec>, keys: readonly string[]): Record<string, LastRec> {
+  const o: Record<string, LastRec> = {};
+  for (const k of keys) o[k] = srs[k] ? { ...srs[k] } : null;
+  return o;
+}
+
+/**
+ * 写しておいた記録に戻す（null なら記録を消す）。そのあとに付けた記録の last を undone に覚える（大きいほう）。
+ * 写したときと同じ記録（そのあと変えていない）はそのまま。変えた記録があれば true
+ */
+export function restoreRecs(srs: Record<string, LastRec>, snap: Record<string, LastRec>, undone: Undone): boolean {
+  let changed = false;
+  for (const k in snap) {
+    const cur = srs[k], prev = snap[k];
+    if (canon(cur as Record<string, unknown>) === canon(prev as Record<string, unknown>) && !!cur === !!prev) continue;
+    if (cur && cur.last) undone[k] = Math.max(undone[k] || 0, cur.last);
+    if (prev) srs[k] = { ...prev };
+    else delete srs[k];
+    changed = true;
+  }
+  return changed;
+}
+
+/** 取り消しの覚えのうち、もう要らないもの（そのあと解き直して新しい記録になった・30日たった）を消す。消したら true */
+export function pruneUndone(undone: Undone, srs: Record<string, LastRec>, now: number): boolean {
+  let changed = false;
+  for (const k in undone) {
+    const st = srs[k];
+    if ((st && (st.last || 0) > undone[k]) || undone[k] < now - 30 * DAY) {
+      delete undone[k];
+      changed = true;
+    }
+  }
+  return changed;
+}
