@@ -32,6 +32,21 @@ describe('東大リスニング：ページ', () => {
     expect(page).toContain('id="sync"');
     expect(page).toContain('<a class="home" href="../">');
   });
+  it('年度の一覧と、プレーヤーの「← 一覧」がある（# の名前は要素の id と重ならない）', () => {
+    expect(page).toContain('id="lGrid"');
+    expect(page).toContain('id="toList"');
+    expect(page).not.toMatch(/\bid="list"/);
+  });
+});
+
+describe('東大リスニング：設問がない回（2001〜2006年度）', () => {
+  it('解答とスクリプトは、ボタンを押すまで出さない', () => {
+    expect(page).toMatch(/<button class="ghost" id="ansBtn"[^>]* hidden>解答とスクリプトを見る<\/button>/);
+    expect(app).toContain('if(q.ans){none(');
+  });
+  it('回を替えると、開いていたスクリプトの欄を閉じる', () => {
+    expect(app).toContain('function renderMS(list,key,src){scrClose();');
+  });
 });
 
 describe('東大リスニング：データの確かめ', () => {
@@ -44,6 +59,14 @@ describe('東大リスニング：データの確かめ', () => {
     expect(() => check({ '2007-3A': { lead: 1, body: '' } }, {})).toThrow();
     expect(() => check({}, { '2007-3A': '' })).toThrow();
     expect(() => check([], {})).toThrow();
+  });
+  it('設問がなく解答だけの回（ans）は、番号と解答の組のリストにする', () => {
+    const a = { lead: '', body: '', ans: [['1', 'エ'], ['', 'ア、イ']], src: '' };
+    expect(check({ '2001-3A': a }, {})).toEqual({ q: 1, s: 0 });
+    expect(() => check({ '2001-3A': { ...a, ans: [] } }, {})).toThrow();
+    expect(() => check({ '2001-3A': { ...a, ans: ['エ'] } }, {})).toThrow();
+    expect(() => check({ '2001-3A': { ...a, ans: [['1', '']] } }, {})).toThrow();
+    expect(() => check({ '2001-3A': { ...a, ms: [['1', ['ア']]] } }, {})).toThrow();
   });
   it('音声の名前（ページの url() と同じ）', () => {
     for (const n of ['2001-3A', '2025-3C', 'kb/1-A', 'kb/10-C', 'kb/Ex-1', 'ks/9-B']) expect(AUDIO_NAME.test(n)).toBe(true);
