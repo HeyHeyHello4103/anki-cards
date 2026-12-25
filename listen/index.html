@@ -344,8 +344,6 @@ table.lg{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0
 .lc .s{font-size:11px;opacity:.85}
 .lc.em .n{font-size:13px;font-weight:500;color:var(--mute)}
 .lc.dn .n,.lc.dn .s{color:var(--deep);opacity:1}
-.lc.md .n{font-size:13px}
-.lc.md .n,.lc.md .s,.lc .s.md{color:var(--hard);opacity:1;font-weight:700}
 .lc .pl{position:absolute;top:2px;left:5px;font-size:11px;color:var(--mute)}
 .lc[aria-current=true]{box-shadow:inset 0 0 0 2px var(--deep)}
 @media (hover:hover) and (pointer:fine){button.lc:hover{box-shadow:inset 0 0 0 2px var(--deep)}}
@@ -605,9 +603,9 @@ $('msReset').addEventListener('click',e=>{const b=e.currentTarget;if(!MS[cur.id]
 let scr='',booted=false,routing=false,lnArmed=0;
 const shade=(g,m)=>{const r=g/m;return r<.5?'pk':r>=1?'g5':r>=.9?'g4':r>=.8?'g3':r>=.7?'g2':r>=.6?'g1':'g0'};
 const gradeOf=t=>{if(t.set==='todai'){const m=MS[t.id];if(!m||!m._g||!m._s)return null;const[a,b]=String(m._s).split('/').map(x=>parseInt(x,10));return b>0?[a||0,b]:null}const k=KEYS[t.id],a=S.ans[t.id];return k&&a&&a.g?[score(t.id),k[1].length]:null};
-const lCell=(t,col)=>{const g=gradeOf(t),p=S.pos[t.id]||0,mid=p>3&&p<t.d-3,d=!!S.done[t.id];let c,n,s='',lb=SETS[t.set].label(t);
- if(g){c=shade(g[0],g[1]);n=`${g[0]}<small>/${g[1]}</small>`;lb+=`、${g[0]} / ${g[1]}`}else if(d){c='dn';n='✓';lb+='、聴いた'}else if(mid){c='md';n='途中';s=fmt(p);lb+='、途中 '+fmt(p)}else{c='em';n=fmt(t.d);lb+='、まだ'}
- if(mid&&c!=='md'){s=`<span class="s md">途中 ${fmt(p)}</span>`;lb+='、途中 '+fmt(p)}else if(s)s=`<span class="s">${s}</span>`;else if(c==='dn')s='<span class="s">聴いた</span>';
+// マスは点数・✓・長さだけ。途中まで聴いた位置は出さない（本人の希望・2026-12-26「途中の表示いらない」。続きから流すのはそのまま）
+const lCell=(t,col)=>{const g=gradeOf(t),d=!!S.done[t.id];let c,n,s='',lb=SETS[t.set].label(t);
+ if(g){c=shade(g[0],g[1]);n=`${g[0]}<small>/${g[1]}</small>`;lb+=`、${g[0]} / ${g[1]}`}else if(d){c='dn';n='✓';s='<span class="s">聴いた</span>';lb+='、聴いた'}else{c='em';n=fmt(t.d);lb+='、まだ'}
  const pl=t.p.slice(-1)!==col?`<span class="pl">${t.p}</span>`:'';
  return `<td><button class="lc ${c}" type="button" data-id="${t.id}" aria-current="${t.id===cur.id}" aria-label="${lb}">${pl}<span class="n">${n}</span>${s}</button></td>`};
 const renderList=()=>{const set=SETS[S.view]?S.view:'todai',L=T.filter(t=>t.set===set),ys=[...new Set(L.map(t=>t.y))],C=['A','B','C'];if(set==='todai')ys.reverse();let n=0;
