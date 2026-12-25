@@ -1,4 +1,4 @@
-import { collection, collectionGroup, deleteDoc, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, deleteField, doc, documentId, getDoc, getDocs, onSnapshot, query, setDoc, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { decodeText, downloadCsv, parseDelimited } from '../lib/csv';
 import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
@@ -22,6 +22,7 @@ import { OldCardsPanel } from './AdminOld';
 import { UserDetail } from './AdminUser';
 import { newInviteCode } from '../lib/invite';
 import { startSpectate } from '../lib/spectate';
+import { groupMembers, planMerge, planSplit, selectionActions, type PersonPlan } from '../lib/people';
 import type { MemberDoc, Role, UserDoc } from '../lib/types';
 
 export function Admin({ tab }: { tab: string }) {
@@ -356,10 +357,33 @@ function Members() {
 
   const remove = async (key: string) => {
     if (!confirm(`${key} の登録を解除します。この人はログインしても使えなくなります（学習記録は残ります）。よろしいですか？`)) return;
-    await deleteDoc(doc(db, 'members', key)).catch((err: Error) => setMsg({ kind: 'error', text: err.message }));
+    await deleteDoc(doc(db, 'members', key)).catch((err: Error) => setListErr(err.message));
   };
 
-  const list = Object.entries(members ?? {}).sort((a, b) => (a[1].addedAt ?? 0) - (b[1].addedAt ?? 0));
+  // 同じ人の別のアカウントをまとめる（✓を入れて「同じ人にまとめる」、外すときも✓から。src/lib/people.ts）
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [listErr, setListErr] = useState<string | null>(null);
+  const all = members ?? {};
+  const groups = groupMembers(all);
+  const accounts = groups.reduce((n, g) => n + g.length, 0);
+  const sel = picked.filter((e) => all[e]);
+  const can = selectionActions(all, sel);
+  const toggle = (e: string) => setPicked((p) => (p.includes(e) ? p.filter((x) => x !== e) : [...p, e]));
+  const apply = async (plan: PersonPlan) => {
+    setBusy(true);
+    setListErr(null);
+    try {
+      const b = writeBatch(db);
+      for (const [e, v] of Object.entries(plan)) b.update(doc(db, 'members', e), { person: v ?? deleteField() });
+      await b.commit();
+      setPicked([]);
+    } catch (err) {
+      setListErr((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="stack">
@@ -395,34 +419,60 @@ function Members() {
       </form>
 
       <section className="panel">
-        <h2>登録済みの利用者（{list.length}人）</h2>
+        <h2>
+          登録済みの利用者（{groups.length}人{groups.length !== accounts ? `・${accounts}アカウント` : ''}）
+        </h2>
+        {sel.length > 0 && (
+          <div className="notice info row member-bar">
+            <span>{sel.length}件選んでいます</span>
+            <span className="spacer" />
+            {/* まとめられるならまとめるだけを出す（まとまった組の1つとほかを選んだときは組ごとまとめる）。外すのは、まとまっているものだけを選んだとき */}
+            {can.merge ? (
+              <button className="btn small primary" onClick={() => apply(planMerge(all, sel))} disabled={busy}>
+                同じ人にまとめる
+              </button>
+            ) : can.split ? (
+              <button className="btn small" onClick={() => apply(planSplit(all, sel))} disabled={busy}>
+                まとめを外す
+              </button>
+            ) : null}
+          </div>
+        )}
+        {listErr && <div className="notice error">{listErr}</div>}
         <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>表示名</th>
-                <th>メールアドレス</th>
-                <th>権限</th>
-                <th />
-              </tr>
-            </thead>
+          <table className="data members">
             <tbody>
-              {list.map(([key, m]) => (
-                <tr key={key}>
-                  <td>{m.name || '—'}</td>
-                  <td style={{ wordBreak: 'break-all' }}>{key}</td>
-                  <td>{m.role === 'admin' ? '管理者' : '利用者'}</td>
-                  <td className="num">
-                    {key === d.email ? (
-                      <span className="small muted">あなた</span>
-                    ) : (
-                      <button className="btn small danger" onClick={() => remove(key)}>
-                        解除
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {groups.flatMap((g) =>
+                g.map((key, i) => {
+                  const m = all[key];
+                  const cls = [sel.includes(key) ? 'picked' : '', g.length > 1 ? 'same' : '', g.length > 1 && i < g.length - 1 ? 'joined' : '']
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <tr key={key} className={cls || undefined}>
+                      <td>
+                        <label className="check">
+                          <input type="checkbox" checked={sel.includes(key)} onChange={() => toggle(key)} />
+                          <span style={{ minWidth: 0 }}>
+                            <span>{m.name || key}</span>
+                            {m.role === 'admin' && <span className="tag plain member-role">管理者</span>}
+                            {m.name && <span className="small muted member-mail">{key}</span>}
+                          </span>
+                        </label>
+                      </td>
+                      <td className="num">
+                        {key === d.email ? (
+                          <span className="small muted">あなた</span>
+                        ) : (
+                          <button className="btn small danger" onClick={() => remove(key)}>
+                            解除
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }),
+              )}
             </tbody>
           </table>
         </div>
