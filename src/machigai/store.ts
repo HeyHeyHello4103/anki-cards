@@ -1,6 +1,6 @@
 import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { readDoc, type Card, type MDoc, type Req } from './logic';
+import { readDoc, type Card, type MDoc } from './logic';
 
 /**
  * まちがいカードの保存先（docs/MACHIGAI.md）。
@@ -8,7 +8,6 @@ import { readDoc, type Card, type MDoc, type Req } from './logic';
  * - card_req/{自動のid}    … AI に下書きを頼む置き場（だれでも読める。名前・メール・uid は入れない）
  * 共通テスト過去問演習（kyotsu-kakomon の src/mcard.js）も同じ形で書く。名前や形を変えると両方が読めなくなるので変えない。
  */
-export const REQ_COL = 'card_req';
 const ref = (uid: string) => doc(db, 'users', uid, 'mcard', 'main');
 
 export function watchDoc(uid: string, cb: (d: MDoc) => void, err: (e: Error) => void): () => void {
@@ -28,8 +27,4 @@ export const del = deleteField;
 
 export function putCard(uid: string, id: string, c: Card) {
   return patch(uid, { cards: { [id]: c } });
-}
-
-export function putReq(uid: string, id: string, r: Partial<Req>) {
-  return patch(uid, { reqs: { [id]: r } });
 }
