@@ -11,9 +11,10 @@
     var t = 'light';
     try { t = localStorage.getItem('kk:theme') || 'light'; } catch (_) {}
     var r = document.documentElement, dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var m = (t === 'dark' || (t === 'auto' && dark)) ? 'dark' : 'light';   // 「端末に合わせる」（auto）もここで決めて data-theme に書く（勉強ホームと同じ。2026-12-25）
+    r.setAttribute('data-theme', m);
     var ms = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < ms.length; i++) ms[i].content = (t === 'dark' || (t === 'auto' && dark)) ? '#121211' : '#F6F5F2';
+    for (var i = 0; i < ms.length; i++) ms[i].content = m === 'dark' ? '#121211' : '#F6F5F2';
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'kk:theme' || e.key === null) apply(); });
@@ -59,14 +60,6 @@
 }
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
-    --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
-    --mark:#d79a72; --mark-bg:#2a2320;
-    color-scheme:dark;
-  }
-}
 :root[data-theme="dark"]{
   --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
   --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
