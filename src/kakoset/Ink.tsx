@@ -11,6 +11,7 @@ import {
   PEN_NAME,
   PEN_WIDTH,
   PENS,
+  penStillDown,
   placed,
   PW,
   touches,
@@ -134,6 +135,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     canvas: null as HTMLCanvasElement | null,
     live: null as Live | null,
     penDown: false,
+    penAt: 0,
     mode,
     tool,
     pencil,
@@ -395,7 +397,10 @@ export function useInk(uid: string, setId: string, pid: string) {
         } catch {
           // つかめなくても書ける
         }
-        if (pen) S.penDown = true;
+        if (pen) {
+          S.penDown = true;
+          S.penAt = Date.now();
+        }
         const p = pt(e);
         const erase = S.tool === 'e';
         S.live = { id: e.pointerId, erase, before: S.strokes, ...places(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
@@ -403,6 +408,11 @@ export function useInk(uid: string, setId: string, pid: string) {
         else drawLive();
       };
       const move = (e: PointerEvent) => {
+        // ペンが動いた時刻を覚える。画面から浮いて動いた（buttons が 0）なら離したとみなす（離したのを取りこぼしたとき）
+        if (e.pointerType === 'pen' && S.penDown) {
+          if (e.buttons) S.penAt = Date.now();
+          else S.penDown = false;
+        }
         const L = S.live;
         if (!L || e.pointerId !== L.id) return;
         const evs = e.getCoalescedEvents?.() ?? [e];
@@ -450,6 +460,7 @@ export function useInk(uid: string, setId: string, pid: string) {
       const stylus = (e: TouchEvent) => {
         if (S.view || !e.cancelable) return;
         if (S.mode === 'write' && !fingerScrolls(S.mode, S.pencil, S.finger)) return; // CSS の touch-action: none で止まっている
+        if (S.penDown && !penStillDown(e.touches, S.penAt, Date.now())) S.penDown = false; // ペンを離したのを取りこぼしていた（ink.ts）
         if (S.penDown) {
           e.preventDefault(); // touchType のないブラウザ（Android・Windows）のペンと、書いている間の手のひら
           return;

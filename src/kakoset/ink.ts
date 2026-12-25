@@ -32,6 +32,26 @@ export function canDraw(kind: string, mode: Mode, pen: boolean, finger: boolean)
   if (kind === 'pen') return true;
   return mode === 'write' && !(kind === 'touch' && fingerScrolls(mode, pen, finger));
 }
+/*
+ * ペンを離したのを取りこぼしたとき（ご友人の報告・2026-12-26「読むなのにスクロール出来なくなった」。共通テスト過去問演習の src/pen.js と同じ）。
+ * ブラウザが「ペンを離した」の知らせ（pointerup・pointercancel）を落とすと、ペンで書いている途中のままになり、
+ * 手のひらよけで指のスクロールを止め続けていた（開き直すまで直らない）。指が触れたときに、ペンがもう画面にないとわかれば途中の印を外す。
+ */
+export const PEN_STALE_MS = 1500;
+/**
+ * 指が触れたとき、ペンがまだ画面に触れているか。list：触れている点の一覧（TouchEvent.touches）。
+ * touchType（iPad の Safari だけにある。ペンは "stylus"）がわかれば、一覧にペンがあるかで決める。
+ * わからないブラウザでは、ペンの最後の動き（penAt）から PEN_STALE_MS のあいだだけ触れているとみなす。
+ */
+export function penStillDown(list: ArrayLike<object>, penAt: number, now: number): boolean {
+  let known = false;
+  for (const t of Array.from(list)) {
+    const kind = (t as { touchType?: unknown }).touchType;
+    if (kind === 'stylus') return true;
+    if (typeof kind === 'string') known = true;
+  }
+  return !known && now - penAt < PEN_STALE_MS;
+}
 /** 保存できる大きさ（JSON の文字数。共通テスト過去問演習と同じ） */
 export const INK_MAX = 240000;
 /** 消しゴムの半径（座標の単位） */
