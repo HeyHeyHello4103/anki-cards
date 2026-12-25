@@ -1,6 +1,7 @@
 import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
+import { readProgressCache, writeProgressCache, type ProgressBase } from '../lib/adminProgressCache';
 import { dayKey } from '../lib/dates';
 import { db } from '../lib/firebase';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
@@ -352,7 +353,7 @@ function ClaudeUsage() {
  *  これで users/{uid} の文書がない（共通テスト過去問演習だけを使った）人も出る。名前がわからない人は「名前のわからない利用者」と出す。
  *  ホームを開いた時刻は1人1回ずつ読み、読めた人から出す（2026-12-22。前は1人4〜5回読み、全員そろうまで何も出さなかった）。
  *  今日やることの数・毎朝の案などの細かい数は、名前を押したときに読む（src/pages/AdminUser.tsx） */
-type Base = { uid: string; email: string; label: string; kyotsuAt: number };
+type Base = ProgressBase;
 type ProgressRow = Base & Activity & { homeReady: boolean };
 
 /** 共通テスト過去問演習の記録がある人（users/{uid} の文書がない人も含む）と、その最後の時刻。ルールが古くて読めなければ空 */
@@ -380,12 +381,14 @@ async function readHomeAt(uid: string): Promise<number> {
 }
 
 function Progress({ me }: { me: AdminMe }) {
-  const [base, setBase] = useState<Base[] | null>(null);
+  /** このタブで前に読んだ一覧の控え。あればすぐ出して、裏で読み直す（見るだけモードの「やめる」で戻ったとき。2026-12-25。src/lib/adminProgressCache.ts） */
+  const [saved] = useState(() => readProgressCache(me.uid));
+  const [base, setBase] = useState<Base[] | null>(saved?.base ?? null);
   /** 読めた人のホームを開いた時刻（更新しても、読み直すまでは前の値を出す） */
-  const [homeAt, setHomeAt] = useState<Record<string, number>>({});
+  const [homeAt, setHomeAt] = useState<Record<string, number>>(saved?.homeAt ?? {});
   /** いまの読み込みで、まだホームを開いた時刻が届いていない人数 */
   const [pending, setPending] = useState(0);
-  const [members, setMembers] = useState<Record<string, MemberDoc>>({});
+  const [members, setMembers] = useState<Record<string, MemberDoc>>(saved?.members ?? {});
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   /** 読み込みの回の番号。「更新」で前の回の結果が後から届いても使わない（画面を離れたときも進める） */
@@ -410,11 +413,15 @@ function Progress({ me }: { me: AdminMe }) {
       setMembers(mm);
       setBase(list);
       setPending(list.length);
+      // この回で届いたホームを開いた時刻。全員分そろったら控えに書く
+      const got: Record<string, number> = {};
       for (const r of list) {
         void readHomeAt(r.uid).then((at) => {
           if (run !== runRef.current) return;
           setHomeAt((h) => ({ ...h, [r.uid]: at }));
           setPending((n) => n - 1);
+          got[r.uid] = at;
+          if (Object.keys(got).length === list.length) writeProgressCache({ by: me.uid, at: Date.now(), base: list, homeAt: got, members: mm });
         });
       }
     } catch (e) {
@@ -438,7 +445,9 @@ function Progress({ me }: { me: AdminMe }) {
     [base, homeAt],
   );
   const now = Date.now();
-  const loading = !rows || pending > 0;
+  /** 一覧の全員のホームを開いた時刻がある（控えから出したときもそう）。読み直しの途中かは pending で見る */
+  const shown = (rows ?? []).filter((r) => r.homeReady).length;
+  const loading = !rows || shown < rows.length;
   const active = (rows ?? []).filter((r) => lastAt(r) > 0);
   const notYet = Object.keys(members).filter((e) => !active.some((r) => r.email === e));
   const c = todayCounts(active, now);
@@ -458,11 +467,12 @@ function Progress({ me }: { me: AdminMe }) {
           <div className="notice">
             {loading ? (
               <>
-                読み込み中…（{rows.length - pending}/{rows.length}人）
+                読み込み中…（{shown}/{rows.length}人）
               </>
             ) : (
               <>
                 今日使った人 <b>{c.any}</b>人（ホーム {c.home}人・共通テスト過去問演習 {c.kyotsu}人、うち共通テスト過去問演習だけ {c.kyotsuOnly}人）
+                {pending > 0 && <span className="small muted">　読み直しています…</span>}
               </>
             )}
           </div>
