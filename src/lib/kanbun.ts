@@ -4,7 +4,7 @@
  * - ふりがな：｜親文字《ふりがな》。傍点は ｜親文字《・・》
  * - 漢文：```漢文 〜 ``` で囲んだ中は、訓点つきの縦書きにする。1行が1行。
  *   漢字のあとに 《ふりがな》・カタカナ（送り仮名）・{左の送り仮名}・[返り点]・句読点 の順（古文・漢文 復習カードの漢文の書き方に合わせた）。
- *   { } は再読文字の2度目の読み（猶ホ{キ}[二]）。熟語をつなぐ線は返り点の後ろに ‐（窮[二‐]歴）。
+ *   { } は再読文字の2度目の読み（猶ホ{キ}[二]）。熟語をつなぐ線は返り点の後ろに ‐（窮[二‐]歴）。返り点がなく線だけのときは 惟[‐]只。
  *   長い行は枠の高さで折り返すので、散文は1段落を1行に書く。
  *   空欄は □《b》（四角の中に記号）。
  *   傍線は <a>…</a>（a〜e。右に線と記号）。全角の空白はそのままあける。
@@ -14,7 +14,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** エスケープした後の文の ｜漢字《かな》 を ruby にする。表の区切りの「 ｜ 」は、すぐ後ろに《 》がないのでそのまま */
 export const ruby = (html: string) => html.replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>');
 
-const TOKEN = /<(\/?)([a-z])>|(　|[「『・]|[」』][、。]?)|([^\s《》[\]{}<>ァ-ヶー、。])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\{([^}]*)\})?(?:\[([^\]‐]+)(‐)?\])?([、。])?/gu;
+const TOKEN = /<(\/?)([a-z])>|(　|[「『・]|[」』][、。]?)|([^\s《》[\]{}<>ァ-ヶー、。])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\{([^}]*)\})?(?:\[([^\]‐]*)(‐)?\])?([、。])?/gu;
 
 function line(src: string): string {
   let out = '';
@@ -38,7 +38,7 @@ function line(src: string): string {
         `<span class="kb-c" style="height:${h}em">${esc(m[4])}` +
         (right ? `<span class="kb-r">${esc(right)}</span>` : '') +
         (m[7] ? `<span class="kb-m">${esc(m[7])}</span>` : '') +
-        (m[8] ? `<span class="kb-k${m[9] ? ' kb-h' : ''}${m[8].length > 1 ? ' kb-2' : ''}">${esc(m[8])}</span>` : '') +
+        (m[8] || m[9] ? `<span class="kb-k${m[9] ? (m[8] ? ' kb-h' : ' kb-n') : ''}${m[8].length > 1 ? ' kb-2' : ''}">${esc(m[8])}</span>` : '') +
         (m[10] ? `<span class="kb-p">${m[10]}</span>` : '') +
         mark +
         '</span>';
@@ -59,6 +59,7 @@ export const KANBUN_CSS = `
 .kanbun .kb-k{left:0;top:2.15em}
 .kanbun .kb-m{left:-1.1em;top:2em}
 .kanbun .kb-h{border-right:1.5px solid currentColor}
+.kanbun .kb-n{left:1em;top:2.2em;height:1.5em;border-left:1.5px solid currentColor}
 .kanbun .kb-2{letter-spacing:-.42em;margin-top:-.15em}
 .kanbun .kb-p{position:absolute;left:0;top:1em}
 .kanbun .kb-sp{display:inline-block;width:1em;height:.8em}

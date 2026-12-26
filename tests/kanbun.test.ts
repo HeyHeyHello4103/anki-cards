@@ -35,6 +35,10 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
     expect(kanbun('美名・尊爵')).toContain('<span class="kb-b">・</span>');
     expect(kanbun('母ヲ[一]」。吏')).toContain('<span class="kb-b">」<span class="kb-p">。</span></span>');
   });
+  it('返り点がない熟語の線は、線だけを引く', () => {
+    expect(kanbun('惟《た》[‐]只《だ》')).toContain('<span class="kb-r">た</span><span class="kb-k kb-n"></span>');
+    expect(kanbun('窮[二‐]歴')).toContain('<span class="kb-k kb-h">二</span>');
+  });
   it('空欄は四角の中に記号を入れる', () => {
     expect(kanbun('者ニ[一]、□《b》能')).toContain('<span class="kb-box">b</span>');
   });
