@@ -20,7 +20,11 @@ export const PENS: Pen[] = ['k', 'r', 'b', 'y'];
 export const PEN_COLOR: Record<Pen, string> = { k: '#1D2024', r: '#C8352B', b: '#2A56A6', y: 'rgba(255,212,0,0.45)' };
 export const PEN_WIDTH: Record<Pen, number> = { k: 6, r: 6, b: 6, y: 44 };
 export const PEN_NAME: Record<Tool, string> = { k: '黒のペン', r: '赤のペン', b: '青のペン', y: '蛍光ペン', e: '消しゴム' };
-/** 「読む」はペンだけが書ける。「書く」は指・マウスでも書ける（ただし fingerScrolls のあいだ、指はスクロール） */
+/**
+ * 「読む」は何でも書かない（ペンでも指でもスクロール。本人の希望・2026-12-26「読むのときはアップルペンシル、指によらず読むになるようにして」。
+ * 人によっては Apple Pencil だけで指が反応しないため。それまでは「読む」でもペンだけは書けた）。
+ * 「書く」は指・マウスでも書ける（ただし fingerScrolls のあいだ、指はスクロール）
+ */
 export type Mode = 'read' | 'write';
 /**
  * 「書く」のとき、指をスクロールにするか（本人の希望・2026-12-24「アップルペンシルが有効な時は指はスクロールになるようにしたい」）。
@@ -29,8 +33,8 @@ export type Mode = 'read' | 'write';
 export const fingerScrolls = (mode: Mode, pen: boolean, finger: boolean) => mode === 'write' && pen && !finger;
 /** さわったもの（PointerEvent の pointerType）で線を書けるか */
 export function canDraw(kind: string, mode: Mode, pen: boolean, finger: boolean): boolean {
-  if (kind === 'pen') return true;
-  return mode === 'write' && !(kind === 'touch' && fingerScrolls(mode, pen, finger));
+  if (mode !== 'write') return false;
+  return kind === 'pen' || !(kind === 'touch' && fingerScrolls(mode, pen, finger));
 }
 /*
  * ペンを離したのを取りこぼしたとき（ご友人の報告・2026-12-26「読むなのにスクロール出来なくなった」。共通テスト過去問演習の src/pen.js と同じ）。

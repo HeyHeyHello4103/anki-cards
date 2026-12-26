@@ -27,7 +27,7 @@ import { errText } from '../lib/errText';
 
 /**
  * 問題文への書き込み（手書き）。共通テスト過去問演習のサイトの書き込みと同じ使い勝手（本人の希望・2026-12-09）。
- * - 「読む」：ペン（Apple Pencil など）だけが書ける。指とマウスはふつうにスクロール・選択
+ * - 「読む」：何でも書かない。ペン（Apple Pencil など）でも指でもスクロール（本人の希望・2026-12-26。それまではペンだけ書けた）
  * - 「書く」：指・マウスでも書ける（その間、問題文の上では指でスクロールしない）
  *   ただし、ペンを1回でも使った端末では、指はスクロール・2本指の拡大になり、書けるのはペンとマウスだけ
  *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
@@ -456,10 +456,11 @@ export function useInk(uid: string, setId: string, pid: string) {
         if (e.pointerType === 'pen') penUp();
         if (S.live && e.pointerId === S.live.id) cancel();
       };
-      // 指でスクロールできるとき（「読む」と、ペンを使う端末の「書く」）：ペンで書いている間は、画面がスクロールしないように
+      // ペンを使う端末の「書く」（指はスクロール）：ペンで書いている間は、画面がスクロールしないように。
+      // 「読む」はペンでもスクロールするので止めない。指でも書く「書く」は CSS の touch-action: none で止まっている
       const stylus = (e: TouchEvent) => {
         if (S.view || !e.cancelable) return;
-        if (S.mode === 'write' && !fingerScrolls(S.mode, S.pencil, S.finger)) return; // CSS の touch-action: none で止まっている
+        if (!fingerScrolls(S.mode, S.pencil, S.finger)) return;
         if (S.penDown && !penStillDown(e.touches, S.penAt, Date.now())) S.penDown = false; // ペンを離したのを取りこぼしていた（ink.ts）
         if (S.penDown) {
           e.preventDefault(); // touchType のないブラウザ（Android・Windows）のペンと、書いている間の手のひら
@@ -683,7 +684,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
   return (
     <div className="row ks-inkbar" role="toolbar" aria-label="書き込みの道具">
       <div className="ks-seg" role="group" aria-label="モード">
-        <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="ペン（Apple Pencil など）だけで書く。指とマウスはスクロール">
+        <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="書き込まない。ペンでも指でもスクロール">
           読む
         </button>
         <button type="button" aria-pressed={ink.mode === 'write'} onClick={() => ink.setMode('write')} title={ink.pencil && !ink.finger ? 'ペンとマウスで書く。指はスクロール' : '指・マウスでも書く'}>

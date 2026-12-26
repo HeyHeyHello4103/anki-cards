@@ -32,11 +32,10 @@ describe('書き込み：段落に結びつける', () => {
 });
 
 describe('書き込み：ペン・指・マウスで書けるか', () => {
-  it('「読む」はペンだけ', () => {
-    for (const pen of [false, true]) {
-      expect(canDraw('pen', 'read', pen, false)).toBe(true);
-      expect(canDraw('touch', 'read', pen, true)).toBe(false);
-      expect(canDraw('mouse', 'read', pen, true)).toBe(false);
+  it('「読む」は、ペンでも指でもマウスでも書かない（2026-12-26 本人の希望）', () => {
+    for (const pen of [false, true]) for (const finger of [false, true]) {
+      expect(fingerScrolls('read', pen, finger)).toBe(false);
+      for (const k of ['pen', 'touch', 'mouse']) expect(canDraw(k, 'read', pen, finger)).toBe(false);
     }
   });
   it('「書く」は、ペンを使ったことのない端末では指でも書ける', () => {
