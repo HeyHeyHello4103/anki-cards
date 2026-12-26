@@ -18,6 +18,14 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
     expect(h).toContain('<span class="kb-u"><span class="kb-l">a</span>');
     expect(h).toContain('style="height:2.1em">落');
   });
+  it('句読点・一レ点・再読文字の左の読み・熟語をつなぐ線', () => {
+    const h = kanbun('猶ホ{キ}[二]成スガ[一レ]鋼ヲ、窮[二‐]歴');
+    expect(h).toContain('猶<span class="kb-r">ホ</span><span class="kb-m">キ</span><span class="kb-k">二</span>');
+    expect(h).toContain('<span class="kb-k kb-2">一レ</span>');
+    expect(h).toContain('鋼<span class="kb-r">ヲ</span><span class="kb-p">、</span>');
+    expect(h).toContain('窮<span class="kb-k kb-h">二</span>');
+    expect((h.match(/kb-c/g) ?? []).length).toBe(5);
+  });
   it('```漢文 だけ縦書き。ほかの ``` は今までどおりの枠', () => {
     expect(fmt('前\n```漢文\n石\n```\n後')).toMatch(/^<p>前<\/p><div class="kanbun"[\s\S]*<p>後<\/p>$/);
     expect(fmt('```\nA<B\n```')).toBe('<pre class="ks-code">A&lt;B</pre>');

@@ -3,7 +3,9 @@
  *
  * - ふりがな：｜親文字《ふりがな》。傍点は ｜親文字《・・》
  * - 漢文：```漢文 〜 ``` で囲んだ中は、訓点つきの縦書きにする。1行が1行。
- *   漢字のあとに 《ふりがな》・カタカナ（送り仮名）・[返り点] の順（古文・漢文 復習カードの漢文の書き方に合わせた）。
+ *   漢字のあとに 《ふりがな》・カタカナ（送り仮名）・{左の送り仮名}・[返り点]・句読点 の順（古文・漢文 復習カードの漢文の書き方に合わせた）。
+ *   { } は再読文字の2度目の読み（猶ホ{キ}[二]）。熟語をつなぐ線は返り点の後ろに ‐（窮[二‐]歴）。
+ *   長い行は枠の高さで折り返すので、散文は1段落を1行に書く。
  *   傍線は <a>…</a>（a〜e。右に線と記号）。全角の空白はそのままあける。
  */
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -11,7 +13,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** エスケープした後の文の ｜漢字《かな》 を ruby にする。表の区切りの「 ｜ 」は、すぐ後ろに《 》がないのでそのまま */
 export const ruby = (html: string) => html.replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>');
 
-const TOKEN = /<(\/?)([a-z])>|(　)|([^\s《》[\]<>ァ-ヶー])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\[([^\]]+)\])?/gu;
+const TOKEN = /<(\/?)([a-z])>|(　)|([^\s《》[\]{}<>ァ-ヶー、。])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\{([^}]*)\})?(?:\[([^\]‐]+)(‐)?\])?([、。])?/gu;
 
 function line(src: string): string {
   let out = '';
@@ -21,11 +23,13 @@ function line(src: string): string {
     else {
       const right = (m[5] ?? '') + (m[6] ?? '');
       // 右のかなは半分の大きさ。長いときは字の送りを広げて、次の字のかなと重ならないようにする
-      const h = Math.max(1.9, right.length * 0.5 + 0.1);
+      const h = Math.max(m[10] ? 2.3 : 1.9, right.length * 0.5 + 0.1);
       out +=
         `<span class="kb-c" style="height:${h}em">${esc(m[4])}` +
         (right ? `<span class="kb-r">${esc(right)}</span>` : '') +
-        (m[7] ? `<span class="kb-k">${esc(m[7])}</span>` : '') +
+        (m[7] ? `<span class="kb-m">${esc(m[7])}</span>` : '') +
+        (m[8] ? `<span class="kb-k${m[9] ? ' kb-h' : ''}${m[8].length > 1 ? ' kb-2' : ''}">${esc(m[8])}</span>` : '') +
+        (m[10] ? `<span class="kb-p">${m[10]}</span>` : '') +
         '</span>';
     }
   }
@@ -35,14 +39,19 @@ function line(src: string): string {
 export const kanbun = (src: string) => `<div class="kanbun" tabindex="0">${src.split('\n').filter((l) => l.trim()).map(line).join('')}</div>`;
 
 export const KANBUN_CSS = `
-.kanbun{writing-mode:vertical-rl;overflow-x:auto;max-width:100%;padding:22px 2px 12px;margin:12px 0;font-size:19px;line-height:1}
-.kanbun .kb-line{white-space:nowrap;margin-right:1.55em}
-.kanbun .kb-c{display:inline-block;position:relative;width:1em;vertical-align:top}
-.kanbun .kb-r,.kanbun .kb-k{position:absolute;font-size:.5em;line-height:1;white-space:nowrap}
+.kanbun{writing-mode:vertical-rl;overflow-x:auto;max-width:100%;max-height:640px;padding:22px 2px 12px 10px;margin:12px 0;font-size:19px;line-height:1}
+.kanbun .kb-line{line-height:2.55em}
+.kanbun .kb-c{display:inline-block;position:relative;width:1em;line-height:1;vertical-align:middle}
+.kanbun .kb-r,.kanbun .kb-k,.kanbun .kb-m{position:absolute;font-size:.5em;line-height:1;white-space:nowrap}
 .kanbun .kb-r{left:2.1em;top:0}
 .kanbun .kb-k{left:0;top:2.15em}
+.kanbun .kb-m{left:-1.1em;top:2em}
+.kanbun .kb-h{border-right:1.5px solid currentColor}
+.kanbun .kb-2{letter-spacing:-.42em;margin-top:-.15em}
+.kanbun .kb-p{position:absolute;left:0;top:1em}
 .kanbun .kb-sp{display:inline-block;width:1em;height:.8em}
-.kanbun .kb-u{display:inline-block;position:relative}
+.kanbun .kb-u{display:inline-block;position:relative;line-height:1;vertical-align:middle}
+.kanbun .kb-u .kb-c{vertical-align:top}
 .kanbun .kb-u::after{content:"";position:absolute;left:1.68em;top:0;bottom:.5em;border-left:1.5px solid currentColor}
 .kanbun .kb-l{position:absolute;writing-mode:horizontal-tb;font-size:12px;line-height:1;left:29px;top:-14px}
 .sec-b rt{font-size:.5em}`;
