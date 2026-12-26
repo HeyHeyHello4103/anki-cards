@@ -1,0 +1,241 @@
+/* 共通の部品：ホームへ戻る・ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・絞り込みの行・窓・一覧の窓・今日やること
+   勉強ホーム（anki-cards の src/lib/parts.css）と共通テスト過去問演習（kyotsu-kakomon の src/parts.css）で一字一句同じ。
+   色は --ui-* の名前で書き、各ページ（サイト）の頭で自分の色の名前に1回だけ対応づける（docs/DESIGN.md「共通の部品」）。
+   片方を変えたら、もう片方も同じに直し、両方の tests/shared-copies の値も直す（2026-12-26 ボタンと部品の統一） */
+
+button, a, summary, label{-webkit-tap-highlight-color:transparent}
+
+/* 勉強ホームへ戻るボタン（どのページも同じ）：高さ 30・丸い枠・青。ページの上から 24px、題名までのすき間 12px（置き場所の余白はページごと） */
+.home{display:inline-flex; align-items:center; align-self:flex-start; gap:5px; min-height:30px; padding:0 12px 0 9px; box-sizing:border-box;
+  border:1px solid var(--ui-accent); border-radius:999px; background:var(--ui-surface); color:var(--ui-accent); font-size:13px; font-weight:500; line-height:1; text-decoration:none}
+.home svg{flex:none; width:15px; height:15px}
+
+/* ボタン：大 44px（.btn）・中 36px（.btn.small）。白に線、主ボタンは青で塗る（.primary）。字は太さ600・濃い字 */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; margin:0; padding:0 18px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink);
+  font:inherit; font-size:15px; font-weight:600; line-height:1.4; text-decoration:none; cursor:pointer}
+.btn.small{min-height:36px; padding:0 14px; font-size:14px}
+.btn.block{display:flex; width:100%}
+.btn svg{flex:none; width:16px; height:16px}
+.btn:disabled{opacity:.4; cursor:default}
+.btn.primary{background:var(--ui-accent); border-color:var(--ui-accent); color:#fff}
+/* 削除：1回目は赤い字に赤い線、もう一度押すと消える状態（.armed）は赤く塗る */
+.btn.danger{border-color:var(--ui-danger); color:var(--ui-danger)}
+.btn.danger.armed{background:var(--ui-danger); color:#fff}
+/* 押しっぱなしのボタン（絞り込み・切り取るなど）：青の薄い面＋青の線と字 */
+.btn[aria-pressed="true"]{background:var(--ui-accent-soft); border-color:var(--ui-accent); color:var(--ui-accent)}
+
+/* チップ：絞り込み（30px）と、選んで足すもの（.big 36px）。丸い形。選んだものは青の薄い面＋青の線と字 */
+.chips{display:flex; flex-wrap:wrap; gap:6px; min-width:0}
+.chip{display:inline-flex; align-items:center; gap:4px; min-height:30px; max-width:100%; margin:0; padding:0 12px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:999px; background:var(--ui-surface); color:var(--ui-ink);
+  font:inherit; font-size:13px; font-weight:400; line-height:1.4; text-align:left; text-decoration:none; cursor:pointer}
+.chip.big{min-height:36px; padding:6px 14px; font-size:14px}
+.chip[aria-pressed="true"], .chip.on{background:var(--ui-accent-soft); border-color:var(--ui-accent); color:var(--ui-accent)}
+.chip:disabled{opacity:.4; cursor:default}
+/* 足すチップ：青い「＋」と太字。マウスを乗せると青の薄い面 */
+.chip.add{gap:6px; padding-left:12px; font-weight:600}
+.chip .plus{flex:none; color:var(--ui-accent); font-weight:700}
+
+/* 1つを選ぶ切り替え：灰色の溝の中で選んだものを白く浮かせる（外 36・中 30）。PC は字の長さ、スマホは横いっぱいに等分 */
+.seg{display:inline-flex; flex:none; gap:2px; width:fit-content; max-width:100%; padding:3px; box-sizing:border-box; border-radius:10px; background:var(--ui-surface-2)}
+.seg > button, .seg > a{display:inline-flex; align-items:center; justify-content:center; gap:4px; flex:1 1 auto; min-height:30px; margin:0; padding:0 12px; box-sizing:border-box;
+  border:0; border-radius:7px; background:none; color:var(--ui-ink-2); font:inherit; font-size:14px; line-height:1.4; text-decoration:none; white-space:nowrap; cursor:pointer}
+.seg > [aria-pressed="true"], .seg > [aria-selected="true"], .seg > [aria-current="page"]{background:var(--ui-surface); color:var(--ui-ink); font-weight:600; box-shadow:var(--ui-shadow)}
+.seg > button:disabled{cursor:default}
+@media (max-width:520px){
+  .seg{display:flex; width:100%}
+  .seg > button, .seg > a{flex:1 1 0; padding:0 8px}
+}
+
+/* ページの中のタブ（問題／解答など）：青い下線 */
+.tabs{display:flex; gap:4px; border-bottom:1px solid var(--ui-line); overflow-x:auto; scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs > a, .tabs > button{display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:0 0 -1px; padding:0 16px; border:0; border-bottom:2px solid transparent;
+  border-radius:0; background:none; color:var(--ui-ink-2); font:inherit; font-size:15px; line-height:1.4; text-decoration:none; white-space:nowrap; cursor:pointer}
+.tabs > [aria-current="page"], .tabs > [aria-selected="true"]{color:var(--ui-ink); border-bottom-color:var(--ui-accent); font-weight:600}
+
+/* 開け閉めする見出し：左に枠の付いた小さな箱（26px・角丸10・面2）の ▽。閉じているとき（aria-expanded="false"）は回して ▷ */
+.fold{display:inline-flex; align-items:center; gap:8px; min-height:36px; margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer}
+.chev{display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface-2); color:var(--ui-ink-2);
+  font-size:13px; font-weight:400; line-height:1; transition:transform .15s ease}
+[aria-expanded="false"] > .chev{transform:rotate(-90deg)}
+.fold:focus-visible > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
+
+/* ×（閉じる・外す）：36px の透明なボタン */
+.xbtn{display:inline-flex; align-items:center; justify-content:center; flex:none; width:36px; height:36px; margin:0; padding:0; border:0; border-radius:10px;
+  background:none; color:var(--ui-ink-3); font:inherit; font-size:17px; line-height:1; cursor:pointer}
+
+/* ○×：36px の四角。押した ○ は緑、× は赤で塗る（.skip の × ＝やらない、は灰色） */
+.ox{display:inline-flex; flex:none; gap:4px}
+.ox > button{display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; margin:0; padding:0; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink-3);
+  font:inherit; font-size:17px; font-weight:700; line-height:1; cursor:pointer}
+.ox > .o[aria-pressed="true"]{background:var(--ui-good); border-color:var(--ui-good); color:var(--ui-surface)}
+.ox > .x[aria-pressed="true"]{background:var(--ui-danger); border-color:var(--ui-danger); color:var(--ui-surface)}
+.ox.skip > .x[aria-pressed="true"]{background:var(--ui-ink-3); border-color:var(--ui-ink-3); color:var(--ui-surface)}
+
+/* 数の札：タブに付く残りの数（.badge、青）と、朝に決めた順番（.order、青） */
+.badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; margin-left:6px; padding:0 5px; box-sizing:border-box;
+  border-radius:999px; background:var(--ui-accent); color:#fff; font-size:11px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; vertical-align:1px}
+.order{display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box;
+  border-radius:999px; background:var(--ui-accent); color:#fff; font-size:12px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; text-decoration:none}
+
+/* リンクのような字のボタン：まわりと同じ大きさ、下線を 3px 離す */
+.lnk{display:inline; margin:0; padding:0; border:0; background:none; color:var(--ui-accent); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+
+/* 絞り込みの行の見出し（「区分」「年度」など） */
+.flab{flex:none; width:3.4em; font-size:12px; line-height:1.4; color:var(--ui-ink-3)}
+
+/* 絞り込みの行：見出し（.flab）とチップ（.chips）。区分・定着度・分野・種類は「すべて ▾」のチップ（.pickbtn）1つにたたみ、押すと選ぶ窓 */
+.frows{display:grid; gap:8px; margin:0 0 12px}
+.frow{display:flex; gap:8px; align-items:baseline}
+.pickbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pickbtn svg{flex:none; width:12px; height:12px; margin-right:-2px}
+
+/* 一覧の窓（.win.list）：暗記カードの上限設定・区分や定着度を選ぶ窓と、過去問演習の分野・種類を選ぶ窓。
+   見出しの右に小さく名前、中の一覧（.win-list）だけをスクロールし、下に「やめる｜決める」。
+   選ぶ行（.pickrow）は1行に1つ・右端に数。選んだ行は色・太さを変えず、右に ✓ が付くだけ（2026-12-26 尾田さん「色変えずにチェックが付くだけでいい」） */
+.win.list{gap:0; overflow:hidden}
+.win.list > form{display:flex; flex-direction:column; min-height:0; margin:0}
+.win.list h2{display:flex; align-items:baseline; gap:8px; margin:0 0 6px}
+.win.list h2 small{font-size:12px; font-weight:400; color:var(--ui-ink-3)}
+.win-list{overflow:auto; overscroll-behavior:contain; min-height:0; border-top:1px solid var(--ui-line)}
+.win.list .win-acts{margin-top:12px}
+.pickrow{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0; padding:6px 4px; box-sizing:border-box; text-align:left;
+  border:0; border-bottom:1px solid var(--ui-line); border-radius:0; background:none; color:var(--ui-ink); font:inherit; font-size:14px; line-height:1.5; cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow:focus-visible{outline:2px solid var(--ui-accent); outline-offset:-2px}
+.pickrow.big .picklb{font-weight:700}   /* 大分類（中の分野をまとめて付け外し） */
+.pickrow.sub{padding-left:20px}
+.picklb{flex:1; min-width:0; overflow-wrap:anywhere}
+.pickn{flex:none; font-size:12px; color:var(--ui-ink-3); font-variant-numeric:tabular-nums}
+.pickck{flex:none; display:inline-flex; width:16px; height:16px; color:var(--ui-accent)}
+.pickck svg{width:16px; height:16px}
+
+/* ボタンを横に並べる行 */
+.acts{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+
+/* 窓：後ろを 40% 暗くし、真ん中に出す。幅 440（.wide は 600）・余白 16・角丸 14・枠なし。
+   ボタンは下に「やめる｜（する動き）」を同じ幅で横いっぱいに（.win-acts）。する動きのない窓は横いっぱいの「閉じる」1つ */
+.win-bg{position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:12px; background:rgba(0,0,0,.4)}
+.win{display:flex; flex-direction:column; gap:12px; width:min(440px, 100%); max-height:calc(100dvh - 24px); margin:auto; padding:16px; box-sizing:border-box; overflow:auto;
+  border:0; border-radius:14px; background:var(--ui-surface); color:var(--ui-ink); box-shadow:0 18px 48px -12px rgba(0,0,0,.35); font-size:15px; line-height:1.7}
+.win.wide{width:min(600px, 100%)}
+dialog.win{max-width:calc(100vw - 24px)}
+dialog.win:not([open]){display:none}
+dialog.win::backdrop{background:rgba(0,0,0,.4)}
+.win h2{margin:0; font-size:17px; font-weight:700; line-height:1.4}
+.win-acts{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px}
+.win-acts.col{grid-auto-flow:row}   /* 3つ以上は縦に並べる */
+
+/* 今日やること：勉強ホームの「今日やること」と過去問演習の「今日やること（共通テスト）」で同じ部品・同じ並び。
+   箱の中は 見出し（開け閉め・「n/m 済み」・「＋ 追加」）→ AI案 → 行の一覧。「＋ 追加」は窓（.win.today-sheet） */
+.today{display:flex; flex-direction:column; gap:10px; padding:16px; box-sizing:border-box; border-radius:14px; background:var(--ui-surface); border:1px solid var(--ui-line)}
+.today[hidden]{display:none}
+.today-head{display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+.today-head h2{margin:0; font-size:17px; font-weight:700; line-height:1.3}
+.today-head-acts{display:flex; gap:8px; margin-left:auto}
+.today-count{padding:0 10px; border-radius:999px; background:var(--ui-surface-2); font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums}
+.today-body{display:flex; flex-direction:column; gap:10px}
+.today-empty{margin:0}
+/* 行：行のあいだに線を引いた一覧。左から 済みの丸（24px）・名前と小さな字・時間・「開く →」・× */
+.today-list{list-style:none; margin:0; padding:0}
+.today-row{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--ui-line)}
+.today-row:last-child{border-bottom:0; padding-bottom:0}
+.today-mark{flex:none; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; box-sizing:border-box;
+  border-radius:999px; border:2px solid var(--ui-ink-3); background:transparent; color:var(--ui-surface)}
+button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せる大きさを 44px に（見た目は 24px のまま） */
+.today-row.is-done .today-mark{border-color:var(--ui-good); background:var(--ui-good)}
+.today-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.4}
+.today-label > .order{margin-right:6px; vertical-align:1px}
+.today-row.is-done .today-label{color:var(--ui-ink-3); text-decoration:line-through}
+.today-row.is-done .order{background:var(--ui-ink-3)}
+.today-sub{font-size:12px; color:var(--ui-ink-2)}
+.today-row.is-done .today-sub{color:var(--ui-good)}
+.today-mins{flex:none; font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums; white-space:nowrap}
+.today-row.is-done .today-mins{color:var(--ui-ink-3)}
+.today-mins-btn{margin:0; padding:2px 8px; border:1px solid var(--ui-line); border-radius:999px; background:none; color:var(--ui-ink); cursor:pointer}
+/* 共通テストの時間の欄（分）。字が 16px より小さいと iPhone で押したときに画面が拡大されるので 16px。高さは「決める」と同じ 36px */
+.today-kytime{flex:none; display:flex; align-items:center; gap:4px; margin:0}
+.today-kytime > input[type="text"], .today-plan-ky > input[type="text"]{width:64px; height:36px; min-height:36px; margin:0; padding:0 8px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); font-size:16px; text-align:right; font-variant-numeric:tabular-nums}
+.today-open{flex:none; margin:0; padding:0; border:0; background:none; color:var(--ui-accent); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer}
+.today-row > span.xbtn{cursor:default}
+/* AI案：青い線の箱。行は 番号・文（共通テストは時間の欄とノルマ）・目安の分・○×。下に合計と「決める」 */
+.today-offer{display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:10px; border:1px solid var(--ui-accent); background:var(--ui-accent-soft)}
+.today-offer-title{font-size:14px; color:var(--ui-accent)}
+.today-plan{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+.today-plan-row{display:flex; align-items:center; gap:8px; min-height:48px; padding:4px 6px 4px 10px; box-sizing:border-box; border-radius:10px; background:var(--ui-surface); font-size:14px}
+.today-plan-text{flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.today-plan-row.is-off .today-plan-text, .today-plan-row.is-off .today-mins{color:var(--ui-ink-3); text-decoration:line-through}
+.today-plan-row.is-off .order{opacity:.5}
+.today-plan-ky{display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px}
+.today-plan-quota{font-size:12px; color:var(--ui-ink-2)}
+.today-offer-acts{display:flex; align-items:center; gap:8px}
+.today-offer-acts .primary{flex:none; min-width:120px}
+.today-plan-sum{flex:1 1 auto; font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums}
+.today-plan-sum b{color:var(--ui-ink)}
+.today-plan-sum.is-over, .today-plan-sum.is-over b{color:var(--ui-danger)}
+.today-offer-foot{display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:12px; line-height:1.5; color:var(--ui-ink-2)}
+/* 「＋ 追加」の窓：題名・区切り線で分けた段（科目 → おすすめ → 年度から選ぶ）・下に横いっぱいの「閉じる」 */
+.today-sheet{gap:0}
+.today-sheet-head{display:flex; flex-direction:column; gap:4px; padding-bottom:14px}
+.today-part{display:flex; flex-direction:column; gap:8px; padding:14px 0; border-top:1px solid var(--ui-line)}
+.today-part-title{font-size:14px; font-weight:600; color:var(--ui-ink)}
+.today-hint{font-size:12px; line-height:1.5; color:var(--ui-ink-3)}
+.today-sheet > .btn.block{margin-top:4px}
+.today-yearhead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.today-kygroup{display:flex; flex-direction:column; gap:6px}
+.today-kytag{font-size:12px; font-weight:600; color:var(--ui-ink-2)}
+.today-years{display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px}
+.today-years.is-ky{grid-template-columns:repeat(auto-fill, 64px)}
+/* 年度のボタン：角丸 10・14px。済んだ年度は面2、入っている年度は押せない（40%） */
+.today-year{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; min-height:44px; margin:0; padding:4px 10px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); font-size:14px; text-align:left; cursor:pointer}
+.today-year small{min-height:1em; font-size:11px; color:var(--ui-ink-3)}
+.today-years.is-ky .today-year{align-items:center; text-align:center; padding:4px}
+.today-years.is-ky .today-year small{min-height:0; line-height:1.2}
+.today-year.done{background:var(--ui-surface-2); color:var(--ui-ink-2)}
+.today-year:disabled{opacity:.4; cursor:default}
+/* スマホ：見出しを折り返さない。行は名前の右に「開く →」と × だけ、時間は名前の下の段。AI案は番号と ○× を行の高さの真ん中に */
+@media (max-width:520px){
+  .today-head{gap:8px}
+  .today-head h2, .today-count, .today-head .btn{white-space:nowrap}
+  .today-head .fold{gap:6px}
+  .today-count{padding:0 7px; font-size:12px}
+  .today-head > .spacer{display:none}
+  .today-head > .btn{margin-left:auto; padding:0 10px}
+  .today-row{display:grid; grid-template-columns:24px minmax(0, 1fr) auto auto; gap:0; align-items:center}
+  .today-row > .today-mark{grid-column:1; grid-row:1}
+  .today-row > .today-text{grid-column:2; grid-row:1; margin-left:10px}
+  .today-row > .today-open{grid-column:3; grid-row:1; margin-left:10px}
+  .today-row > .xbtn{grid-column:4; grid-row:1; margin-left:2px}
+  .today-row > .today-mins, .today-row > .today-kytime{grid-column:2 / -1; grid-row:2; justify-self:start; margin-left:10px}
+  .today-row > span.today-mins{margin-top:2px; font-size:12px; line-height:1.4}
+  .today-row > .today-mins-btn, .today-row > .today-kytime{margin-top:6px}
+  .today-offer{padding:12px 10px}
+  .today-plan-row{display:grid; grid-template-columns:auto minmax(0, 1fr) auto; column-gap:8px; row-gap:0; padding:8px 6px 8px 8px}
+  .today-plan-row > .order{grid-column:1; grid-row:1 / span 2; align-self:center}
+  .today-plan-row > .today-plan-text{grid-column:2; grid-row:1; align-self:center; line-height:1.5}
+  .today-plan-row > .today-mins{grid-column:2; grid-row:2; justify-self:start; margin-top:2px; font-size:12px}
+  .today-plan-row > .ox{grid-column:3; grid-row:1 / span 2; align-self:center}
+}
+
+/* マウスを乗せたとき（マウスのある端末だけ。指で押したあとに色が残らないように） */
+@media (hover:hover) and (pointer:fine){
+  .home:hover{background:var(--ui-accent-soft)}
+  .btn:not(:disabled):hover{background:var(--ui-surface-2)}
+  .btn.primary:not(:disabled):hover{background:var(--ui-accent); filter:brightness(1.05)}
+  .btn.danger.armed:not(:disabled):hover{background:var(--ui-danger); filter:brightness(1.05)}
+  .btn[aria-pressed="true"]:not(:disabled):hover{background:var(--ui-accent-soft)}
+  .chip:not(:disabled):not([aria-pressed="true"]):not(.on):hover{background:var(--ui-surface-2)}
+  .chip.add:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
+  .tabs > a:hover, .tabs > button:hover{color:var(--ui-ink)}
+  .fold:hover > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
+  button.xbtn:hover{background:var(--ui-surface-2); color:var(--ui-ink)}
+  .ox > button:not([aria-pressed="true"]):hover{background:var(--ui-surface-2)}
+  .pickrow:hover{background:var(--ui-surface-2)}
+  .today-year:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
+}

@@ -1,3 +1,5 @@
+// 共通の部品（ボタン・チップ・切り替えなど。src/lib/parts.css。勉強ホーム・過去問演習と同じ）。このファイルは4ページでいちばん先に読むので、ほかの部品の CSS より前に入る
+import './parts.css';
 import {
   DAY,
   SPREAD_MIN_IV,

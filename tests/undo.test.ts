@@ -118,7 +118,7 @@ describe('4ページの1つ戻る（undoPush・undoLast）', () => {
 
   it.each(PAGES)('%s：ボタンは問題の面と終わった画面だけ。Backspace も同じところで1つ戻る', (p) => {
     const page = read(p + '/index.html');
-    expect(page).toContain('<button type="button" class="undo" id="undo" hidden>');
+    expect(page).toContain('<button type="button" class="btn small undo" id="undo" hidden>');
     expect(page).toContain('1つ戻る<kbd class="kb">Backspace</kbd></button>');
     expect(page).toContain('function drawUndo(){ document.getElementById("undo").hidden = flipped || mode === "list" || !canUndo(); }');
     expect(page).toContain('flipped = false; grade.hidden = true; drawUndo();');

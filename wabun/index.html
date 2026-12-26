@@ -51,6 +51,10 @@
   --line:#e4e3df; --accent:#2a78d6; --accent-bg:#e6f0fc; --good:#2c7a4b; --bad:#c0392b; --hard:#a8620a; --surface2:#f0efec;
   --mark:#8a4b2a; --mark-bg:#f6efe9;
   --radius:10px;
+  /* 共通の部品（src/lib/parts.css。勉強ホーム・過去問演習と同じ）の色の名前 */
+  --ui-surface:var(--surface); --ui-surface-2:var(--surface2); --ui-line:var(--line); --ui-ink:var(--ink); --ui-ink-2:var(--ink2); --ui-ink-3:var(--ink3);
+  --ui-accent:var(--accent); --ui-accent-soft:var(--accent-bg); --ui-danger:var(--bad); --ui-good:var(--good);
+  --ui-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04);
   --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
   --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","MS PMincho",serif;
   --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;
@@ -65,6 +69,7 @@
   --bg:#121211; --surface:#1a1a19; --ink:#ece9e3; --ink2:#c3c2b7; --ink3:#9a998f;
   --line:#2f2f2c; --accent:#3987e5; --accent-bg:#15283f; --good:#6fcf97; --bad:#ef6b6b; --hard:#e3a43a; --surface2:#232321;
   --mark:#d79a72; --mark-bg:#2a2320;
+  --ui-shadow:0 1px 2px rgba(0,0,0,.4);
   color-scheme:dark;
 }
 body{
@@ -74,28 +79,14 @@ body{
 .wrap{max-width:760px; margin:0 auto; padding:24px 16px 60px}
 h1{font-size:22px; font-weight:700; line-height:1.4; margin:0 0 2px; letter-spacing:.02em; text-wrap:balance}
 .sub{margin:0; color:var(--ink3); font-size:13px}
-/* ボタンは 中 36px が基本（大 44px・小 30px。docs/DESIGN.md） */
-button{
-  font:inherit; font-size:14px; line-height:1.4; min-height:36px; padding:6px 14px; border-radius:var(--radius);
-  border:1px solid var(--line); background:var(--surface); color:var(--ink2); cursor:pointer;
-}
-button:hover{border-color:var(--ink3)}
+/* ボタン・チップ・切り替え・○×などの形は共通の部品（src/lib/parts.css。勉強ホーム・過去問演習と同じ）。ここは字と押せるしるしだけ */
+button{font:inherit; color:inherit; cursor:pointer}
 button:focus-visible, select:focus-visible, input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--accent); color:var(--accent)}
-/* 1つを選ぶ切り替え（今日の復習／全カード／一覧）：勉強ホームの切り替えと同じ白く浮かせる形（外枠 36px・角丸10、中 30px・角丸7） */
-/* 切り替えの溝は「面2」（勉強ホーム・過去問演習の切り替えと同じ色。スマホでは横いっぱい。2026-12-17 見た目の統一） */
-.segm{display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:var(--surface2)}
-.segm button{min-height:30px; padding:0 12px; border:0; border-radius:7px; background:none; color:var(--ink2); font-size:14px}
-.segm button[aria-pressed="true"]{background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.04)}
+/* 1つを選ぶ切り替え（今日の復習／全カード／一覧）は共通の部品の .seg（スマホでは横いっぱい） */
 
 /* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
-.filters{display:grid; gap:8px; margin:0 0 12px}
-.frow{display:flex; gap:8px; align-items:baseline}
-.flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
-.secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
-/* 絞り込みのチップ：勉強ホームのチップと同じ（高さ 30px・丸い形） */
-.secs button{min-height:30px; font-size:13px; padding:0 12px; border-radius:999px}
+/* 絞り込みの行は共通の部品の .frows・.frow、見出しは .flab、チップは .chips・.chip */
 .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
 /* 「上限設定」のボタンと、その横の今日の枚数・窓は src/lib/cardLimits.css（どの暗記カードのページも同じ） */
 .count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
@@ -152,7 +143,9 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .grade{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
 .grade .gf{grid-column:1 / -1; padding:8px 6px}   /* 定着済みにする（F）：3つの評価の下に横長で */
 /* 評価ボタン：勉強ホームのカード（暗記カード本体・まちがいカード）と同じ形・同じ大きさ */
-.grade button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:10px 6px; font-size:15px; font-weight:600}
+.grade button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:10px 6px; font-size:15px; font-weight:600;
+  border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); line-height:1.4}
+.grade button:active{transform:scale(.98)}
 .grade small{font-size:12px; font-weight:400; color:var(--ink3)}
 .grade .g0{border-color:var(--bad); color:var(--bad)}
 .grade .g1{border-color:var(--hard); color:var(--hard)}   /* あやしい：黄（本人の希望・2026-12-21。意味ごとの△と同じ色） */
@@ -165,11 +158,9 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
   #grade:not([hidden]) ~ .nav .kb{visibility:hidden}   /* 答えを出している間の A・D は評価に使うので、前へ・次へ の目印は消す */
 }
 .nav{display:flex; gap:10px; margin-top:12px}
-.nav button{flex:1; min-height:44px; padding:0 12px; font-size:15px}
+.nav .btn{flex:1; padding:0 12px}
 /* 1つ戻る：問題の面と終わった画面だけ、カードの下の真ん中に（2026-12-25） */
-.undo{display:flex; align-items:center; justify-content:center; gap:6px; margin:12px auto 0; padding:6px 16px; font-weight:600}
-.undo[hidden]{display:none}
-.undo svg{width:16px; height:16px}
+.btn.undo{display:flex; width:fit-content; margin:12px auto 0}
 .empty{margin:auto; text-align:center; color:var(--ink2); line-height:2}
 
 /* 英熟語の一覧 */
@@ -197,12 +188,9 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 #sync:empty{display:none}
 .exp{display:grid; gap:6px; margin:10px 0 0; font-size:13px; color:var(--ink2)}
 .exp textarea{width:100%; height:90px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink)}
-.expbtn{min-height:30px; font-size:12px; color:var(--ink3); background:none; border:1px solid currentColor; border-radius:999px; padding:0 12px}
 /* 東大過去問・自由英作文の一覧：日本語は長い文なので、ふつうの書体・太さで（2026-12-17。ほかのデッキと同じく一覧を出す） */
 .lq.lj{font-family:var(--sans); font-size:15px; font-weight:400; line-height:1.8}
 @media (max-width:520px){
-  .segm{display:flex; width:100%}
-  .segm button{flex:1 1 0; padding:0 8px}
   .fc{padding:22px 18px}
   .fcq.en{font-size:19px}
   .fcq.ja{font-size:19px}
@@ -237,9 +225,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 .grade.multi{grid-template-columns:1fr}
 @media (hover:hover) and (pointer:fine){ .sn.cur, #gsub.cur{box-shadow:0 0 0 2px var(--accent)} }   /* キー操作で今評価している意味（全部つけたら「記録して次へ」） */
 /* サイト版：共通ホームへ戻るリンクと、記録の取り込み欄。カードを読み込むまでは見出しと案内だけ出す */
-.home{display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 12px 0 9px; margin:0 0 12px; border:1px solid var(--accent); border-radius:999px; background:var(--surface); color:var(--accent); font-size:13px; font-weight:500; line-height:1; text-decoration:none}
-.home:hover{background:var(--accent-bg)}
-.home svg{width:15px; height:15px; flex:none}
+.home{margin:0 0 12px}   /* 形は共通の部品の .home */
 .mig{display:grid; gap:6px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
 .mig b{font-size:14px}
 .mig input{font:inherit; max-width:100%}
@@ -277,21 +263,21 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <div id="decks"></div>
 
   <!-- 絞り込みの行の順は、どの暗記カードのページも 種類・形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ） -->
-  <div class="filters">
-    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
-    <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="secs" id="dirs"></div></div>
-    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
-    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
-    <div class="frow" id="srcRow" hidden><span class="flab">出典</span><div class="secs" id="srcs"></div></div>
-    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
+  <div class="frows">
+    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="chips" id="tks"></div></div>
+    <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="chips" id="dirs"></div></div>
+    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="chips" id="secs"></div></div>
+    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="chips" id="imps"></div></div>
+    <div class="frow" id="srcRow" hidden><span class="flab">出典</span><div class="chips" id="srcs"></div></div>
+    <div class="frow"><span class="flab">定着度</span><div class="chips" id="stas"></div></div>
   </div>
   <div class="bar">
-    <div class="segm" role="group" aria-label="出し方">
+    <div class="seg" role="group" aria-label="出し方">
       <button id="mDue" aria-pressed="true">今日の復習</button>
       <button id="mAll" aria-pressed="false">全カード</button>
       <button id="mList" aria-pressed="false">一覧</button>
     </div>
-    <button type="button" class="limbtn" id="limBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h7M12 4h2M2 12h2M7 12h7"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="5.5" cy="12" r="1.6"/></svg>上限設定</button>
+    <button type="button" class="btn small limbtn" id="limBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h7M12 4h2M2 12h2M7 12h7"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="5.5" cy="12" r="1.6"/></svg>上限設定</button>
     <span class="limnow" id="limNow"></span>
     <span class="count" id="count"></span>
   </div>
@@ -310,21 +296,21 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
     <button id="gfix" class="gf"><span>定着済みにする</span><kbd class="kb">F</kbd></button>
   </div>
   <div class="nav" id="nav" hidden>
-    <button id="prev">前へ<kbd class="kb">A</kbd></button>
-    <button id="next">次へ<kbd class="kb">D</kbd></button>
+    <button class="btn" id="prev">前へ<kbd class="kb">A</kbd></button>
+    <button class="btn" id="next">次へ<kbd class="kb">D</kbd></button>
   </div>
-  <button type="button" class="undo" id="undo" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg>1つ戻る<kbd class="kb">Backspace</kbd></button>
+  <button type="button" class="btn small undo" id="undo" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg>1つ戻る<kbd class="kb">Backspace</kbd></button>
   <p class="note" id="sync">読み込んでいます…</p>
-  <p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button> <button type="button" class="expbtn" id="recIn">記録を取り込む</button></p>
+  <p class="note"><button type="button" class="btn small" id="exp">記録を書き出す</button> <button type="button" class="btn small" id="recIn">記録を取り込む</button></p>
   <div class="exp" id="expBox" hidden>
     <span>記録の控えです。コピーかファイルで残せます。</span>
     <textarea id="expTx" readonly aria-label="書き出した記録"></textarea>
-    <span><button id="expCopy" type="button">コピー</button> <button id="expSave" type="button">ファイルで保存</button> <span id="expMsg" role="status"></span></span>
+    <span><button class="btn small" id="expCopy" type="button">コピー</button> <button class="btn small" id="expSave" type="button">ファイルで保存</button> <span id="expMsg" role="status"></span></span>
   </div>
   <div class="exp" id="recInBox" hidden>
     <span>書き出した文字を貼るか、ファイルを選んでください。今の記録は消えません。</span>
     <textarea id="recInTx" aria-label="書き出した記録を貼り付ける" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{&quot;app&quot;:&quot;wabun-cards&quot;, …}"></textarea>
-    <span><button id="recInGo" type="button">取り込む</button> <button id="recInPick" type="button">ファイルを選ぶ</button> <input type="file" id="recInFile" accept=".json,.txt,application/json,text/plain" hidden aria-label="書き出した記録のファイルを選ぶ"> <span id="recInMsg" role="status"></span></span>
+    <span><button class="btn small" id="recInGo" type="button">取り込む</button> <button class="btn small" id="recInPick" type="button">ファイルを選ぶ</button> <input type="file" id="recInFile" accept=".json,.txt,application/json,text/plain" hidden aria-label="書き出した記録のファイルを選ぶ"> <span id="recInMsg" role="status"></span></span>
   </div>
 </div>
 
@@ -1057,7 +1043,7 @@ function buildQueue(){ queue = dueIds(deckKey); qpos = 0; }
 function chips(boxId, items, state){
   const box = document.getElementById(boxId); box.innerHTML = "";
   [["すべて", ""]].concat(items).forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.textContent = lb;
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = lb;
     b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
     b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
     box.appendChild(b);
@@ -1066,7 +1052,7 @@ function chips(boxId, items, state){
 function drawDirs(){
   const box = document.getElementById("dirs"); box.innerHTML = "";
   [["英→日（意味）", "ej"], ["日→英（英作文）", "je"]].forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.textContent = lb;
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = lb;
     b.setAttribute("aria-pressed", DIR === v);
     b.onclick = () => { DIR = v; lsSet(DIRKEY, {d: v}); allPos = 0; buildQueue(); render(); };
     box.appendChild(b);
@@ -1075,7 +1061,7 @@ function drawDirs(){
 function drawWmodes(){
   const box = document.getElementById("dirs"); box.innerHTML = "";
   [["全文", "full"], ["穴埋め", "cz"]].forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.textContent = lb;
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = lb;
     b.setAttribute("aria-pressed", (czOn(deckKey) ? "cz" : "full") === v);
     b.onclick = () => { WMODE[deckKey] = v; lsSet(WMKEY, WMODE); allPos = 0; buildQueue(); render(); };
     box.appendChild(b);
@@ -1094,7 +1080,7 @@ function drawFilters(){
   if (!tkRow.hidden) {
     const box = document.getElementById("tks"); box.innerHTML = "";
     fam.forEach(d => {
-      const b = document.createElement("button"); b.textContent = (d.label || "英和") + "（" + d.cards.length + "）";
+      const b = document.createElement("button"); b.className = "chip"; b.textContent = (d.label || "英和") + "（" + d.cards.length + "）";
       b.setAttribute("aria-pressed", d.key === deckKey);
       b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
       box.appendChild(b);
@@ -1209,7 +1195,7 @@ function drawTangoList(){
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + (c.n || "") + " " + plain(c.e || "") + " " + (c.j || "")).toLowerCase().includes(q));
   let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
-    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+    '<button class="btn small" id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   [...new Set(cs.map(c => c.sec))].forEach(s => {
     const rows = cs.filter(c => c.sec === s);
@@ -1237,7 +1223,7 @@ function drawWabunList(){
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || ((c.jp || "") + " " + (c.model || "") + " " + (c.no || "") + " " + c.id).toLowerCase().includes(q));
   let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
-    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+    '<button class="btn small" id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   [...new Set(cs.map(c => c.sec || ""))].forEach(s => {
     const rows = cs.filter(c => (c.sec || "") === s);
@@ -1261,7 +1247,7 @@ function drawList(){
   const q = listQ.trim().toLowerCase();
   const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + plain(c.e) + " " + plain(c.j)).toLowerCase().includes(q));
   let h = '<div class="lhead"><p class="lhow">' + esc(IMP_HOW) + lTap() + '</p>' +
-    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
+    '<button class="btn small" id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
   if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
   ["A", "B", "C"].forEach(k => {
     const tier = cs.filter(c => c.imp === k); if (!tier.length) return;

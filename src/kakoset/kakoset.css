@@ -2,26 +2,9 @@
 .ks {
   padding-top: calc(24px + env(safe-area-inset-top));
 }
-/* 一つ上の画面へ戻るリンク（「← 過去問セット」）。ホームへ戻るボタン（.home）と同じ位置・同じすき間 */
-/* セットの中のページの「← 過去問セット」：「ホームへ戻る」と同じ丸いボタン（高さ 30・青。docs/DESIGN.md。2026-12-17 見た目の統一） */
+/* 一つ前の画面へ戻るボタン（「← 一覧」。.btn.small の白いボタン）：ページの頭、題名の上。ほかのページの「← 一覧」と同じ形（2026-12-26 ボタンと部品の統一） */
 .ks-back {
-  display: inline-flex;
-  align-items: center;
   align-self: flex-start;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 12px 0 10px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-}
-.ks-back:hover {
-  background: var(--accent-soft);
 }
 .ks .stack > .ks-back {
   margin-bottom: -4px;
@@ -210,10 +193,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* 「過去問｜類題」の切り替え（.segmented。横いっぱい） */
-.ks-view button {
-  font-size: 14px;
-}
+/* 「過去問｜類題」の切り替えは共通の部品の .seg（src/lib/parts.css。スマホでは横いっぱい） */
 
 /* 類題を年度ごとにまとめた枠（最初は閉じて年度だけ。押すと開く。本人の希望・2026-12-18） */
 .ks-rys {
@@ -244,30 +224,6 @@
 .ks-ryh:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-/* 開閉のしるし（docs/DESIGN.md の決まり：枠の付いた小さな箱の ▽、閉じているときは回して ▷） */
-.ks-chev {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1;
-  transition: transform 0.15s ease;
-}
-.ks-chev.is-closed {
-  transform: rotate(-90deg);
-}
-.ks-ryh:hover .ks-chev,
-.ks-ryh:focus-visible .ks-chev {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 .ks-ry-y {
   font-size: 16px;
@@ -473,31 +429,16 @@ a.ks-rg-h:hover .ks-name {
 .ks-ntbar {
   margin-bottom: 6px;
 }
-/* 小さな切り替え（.segmented と同じ形：外枠 36px・角丸10、中の1つ 30px・角丸7） */
+/* 道具や表の中の小さな切り替え（ペンのモード・数表・表の点数・問題の見せ方）：共通の部品の .seg。
+   帯の中に置くので、スマホでも横いっぱいにせず字の長さのまま（はみ出すときは折り返す） */
 .ks-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  width: fit-content;
 }
-.ks-seg button {
-  border: none;
-  background: none;
-  min-height: 30px;
+.ks-seg > button {
+  flex: 0 0 auto;
   padding: 0 12px;
-  border-radius: 7px;
-  cursor: pointer;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 14px;
-}
-.ks-seg button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow);
 }
 .ks-ntwrap {
   overflow: auto;
@@ -631,27 +572,10 @@ a.ks-rg-h:hover .ks-name {
   /* 「採点する」でここへ動いたとき、上に止まっているタイマーの帯に隠れないように */
   scroll-margin-top: calc(56px + env(safe-area-inset-top));
 }
-.ks-tab {
-  font: inherit;
-  font-size: 15px;
-  padding: 10px 16px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.ks-tab[aria-selected='true'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
-}
-.ks-tab.none {
+.ks-tabs > .ks-tab-none {
   color: var(--text-3);
 }
 .ks-tab-note {
-  margin-left: 6px;
   font-size: 11px;
   font-weight: 400;
   color: var(--text-3);
@@ -886,29 +810,6 @@ a.ks-rg-h:hover .ks-name {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.ks-ox {
-  flex: none;
-  width: 40px;
-  height: 36px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-3);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ks-ox.o[aria-pressed='true'] {
-  background: var(--ok-bg);
-  border-color: var(--good);
-  color: var(--ok-ink);
-}
-.ks-ox.x[aria-pressed='true'] {
-  background: var(--warn-bg);
-  border-color: var(--hard);
-  color: var(--warn-ink);
-}
 /* 採点の帯（SetsApp.tsx の MarkDock）：解答を読みながら ○× を付けられるよう、画面のいちばん下に止める */
 .ks-dock {
   position: fixed;
@@ -982,7 +883,7 @@ a.ks-rg-h:hover .ks-name {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.ks-dock .ks-ox {
+.ks-dock .ox > button {
   width: 64px;
   height: 44px;
   touch-action: manipulation;

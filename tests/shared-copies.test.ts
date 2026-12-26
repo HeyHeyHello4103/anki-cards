@@ -15,6 +15,8 @@ const SHARED = {
   dayStartHour: 4,
   kke1Magic: [0x4b, 0x4b, 0x45, 0x31],
   suhyoSha256: '8d3a729c82506d8b909a9b34374c869269f6fdafca65784d65da7f5191a7fba2',
+  // 共通の部品（ボタン・チップ・切り替え・窓・今日やることなど。2026-12-26 ボタンと部品の統一）。中身を変えたら両方の値を直す
+  partsSha256: 'a1938d01cd655b4ae8e43c1df1795b8abeda627f8583206a28cfa136b27815cd',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);
@@ -23,6 +25,10 @@ const list = (src: string, name: string) => {
 };
 
 describe('両サイトで写して持っているもの', () => {
+  it('共通の部品（src/lib/parts.css）は両サイトで一字一句同じ', () => {
+    expect(createHash('sha256').update(read('src/lib/parts.css')).digest('hex')).toBe(SHARED.partsSha256);
+  });
+
   it('見るだけモードで端末の保存をそのまま通す名前（src/lib/spectate.ts）', () => {
     const s = read('src/lib/spectate.ts');
     expect(list(s, 'PASS_EXACT')).toEqual(SHARED.passExact);

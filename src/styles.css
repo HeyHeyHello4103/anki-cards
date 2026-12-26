@@ -40,6 +40,18 @@
   font-size: 15px;
   line-height: 1.7;
   -webkit-text-size-adjust: 100%;
+  /* 共通の部品（src/lib/parts.css）の色の名前 */
+  --ui-surface: var(--surface);
+  --ui-surface-2: var(--surface-2);
+  --ui-line: var(--border);
+  --ui-ink: var(--text);
+  --ui-ink-2: var(--text-2);
+  --ui-ink-3: var(--text-3);
+  --ui-accent: var(--accent);
+  --ui-accent-soft: var(--accent-soft);
+  --ui-danger: var(--danger);
+  --ui-good: var(--good);
+  --ui-shadow: var(--shadow);
 }
 
 /* ダーク（端末に合わせる・ダークを選んだとき。src/lib/theme.ts と index.html の先頭が <html data-theme> を決める） */
@@ -139,32 +151,9 @@ h3 {
   text-decoration: none;
 }
 
-.nav {
-  display: flex;
-  gap: 2px;
-  background: var(--surface-2);
-  border-radius: 10px;
-  padding: 3px;
-}
-
-/* 切り替え（.segmented と同じ形：外枠 36px・角丸10、中の1つ 30px・角丸7） */
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 7px;
-  text-decoration: none;
-  color: var(--text-2);
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.nav a[aria-current='page'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  font-weight: 600;
+/* 上の帯の「ホーム｜管理」は切り替え（.seg、src/lib/parts.css）。スマホでも横いっぱいにしない */
+.topbar > .seg {
+  width: auto;
 }
 
 .stack {
@@ -200,32 +189,7 @@ h3 {
   color: var(--text-2);
 }
 
-/* 勉強ホームへ戻るボタン（src/components/HomeLink.tsx）。両サイトの全ページで同じ形：高さ 30px・丸い枠・青。
-   ページの上から 24px、題名までのすき間 12px（docs/DESIGN.md） */
-.home {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 12px 0 9px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-}
-.home:hover {
-  background: var(--accent-soft);
-}
-.home svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
+/* 勉強ホームへ戻るボタン（src/components/HomeLink.tsx）は共通の部品の .home（src/lib/parts.css） */
 .stack > .home {
   margin-bottom: -4px;
 }
@@ -434,42 +398,6 @@ h3 {
   min-width: 0;
   color: var(--text);
 }
-.portal-sheet-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  background: rgba(0, 0, 0, 0.4);
-}
-@media (min-width: 521px) {
-  .portal-sheet-bg {
-    align-items: center;
-  }
-}
-.portal-sheet {
-  width: min(420px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-.portal-sheet-title {
-  font-size: 17px;
-  color: var(--text);
-}
-.portal-sheet-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
 /* 指で操作する端末ではスライドで動かすので、‹ › は出さない */
 @media (hover: none), (pointer: coarse) {
   .portal-arrows {
@@ -556,11 +484,6 @@ h3 {
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.portal-theme .segmented {
-  flex: 1;
-  min-width: 330px;
-  max-width: 360px;
-}
 .portal-theme + .portal-account {
   border-top: none;
   padding-top: 0;
@@ -573,11 +496,6 @@ h3 {
 .portal-youbou + .portal-theme {
   border-top: none;
   padding-top: 0;
-}
-/* 要望の窓は中身が多いので、画面（スマホでキーボードが出たときも）に収まらなければ窓の中をスクロールする */
-.youbou-sheet {
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
 }
 /* 書いているあいだの枠は、入力欄・選び肢と同じ青（docs/DESIGN.md） */
 .youbou-sheet textarea:focus-visible {
@@ -595,80 +513,6 @@ h3 {
 
 /* ---------- ボタン・入力 ---------- */
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--text);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.btn:hover {
-  background: var(--surface-2);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-.btn.primary:hover {
-  filter: brightness(1.05);
-}
-
-.btn.danger {
-  color: var(--danger);
-}
-
-/* 削除の確かめ（src/components/DeleteButton.tsx）：もう一度押すと消える状態は赤く塗る */
-.btn.danger.armed {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
-}
-
-.btn.block {
-  width: 100%;
-}
-
-/* ボタンの高さは 大 44px・中 36px・小 30px の3段（docs/DESIGN.md）。いちばん大事な操作も 44px で、色で目立たせる */
-.btn.big {
-  min-height: 44px;
-  font-size: 16px;
-}
-
-.btn.small {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 14px;
-  border-radius: 10px;
-}
-
-.link-btn {
-  background: none;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  padding: 0;
-  text-decoration: underline;
-}
-
 label.field {
   display: flex;
   flex-direction: column;
@@ -681,13 +525,23 @@ input[type='text'],
 input[type='email'],
 input[type='password'],
 input[type='number'],
-input[type='date'],
-select {
+input[type='date'] {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+  font-size: 16px;
+  width: 100%;
+}
+
+/* ▼で選ぶ欄は 36px・16px（両サイト同じ。16px より小さいと iPhone で押したときに画面が拡大される） */
+select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--surface);
   font-size: 16px;
   width: 100%;
 }
@@ -1131,12 +985,11 @@ button:focus-visible {
   color: var(--text-3);
 }
 
+/* 評価ボタンはカードのすぐ下に置く（暗記カードの4ページと同じ。画面の下に貼りつけない。2026-12-26 ボタンと部品の統一） */
 .grades {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  position: sticky;
-  bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
 .grade {
@@ -1149,9 +1002,10 @@ button:focus-visible {
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
   cursor: pointer;
-  box-shadow: var(--shadow);
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* 評価ボタン：和文英訳・地理・古文のカードと同じ形（できなかった＝赤の枠と字、あやしい＝黄の枠と字〈2026-12-21 から。前はふつう〉、できた＝緑の枠と字） */
@@ -1467,28 +1321,6 @@ table.data th.num {
   border-bottom: none;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-}
-
-.tabs a {
-  padding: 10px 14px;
-  text-decoration: none;
-  color: var(--text-2);
-  border-bottom: 2px solid transparent;
-  white-space: nowrap;
-  font-size: 14px;
-}
-
-.tabs a[aria-current='page'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
-}
-
 .issue-list {
   list-style: none;
   margin: 0;
@@ -1654,12 +1486,6 @@ table.members tr.picked td {
   line-height: 1.6;
 }
 
-.chips {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 /* 新しい版のお知らせ */
 .update-banner {
   position: sticky;
@@ -1683,32 +1509,9 @@ table.members tr.picked td {
   gap: 8px;
 }
 
-.chip-label {
-  flex: none;
-  width: 3.5em;
+/* 見出し（.flab、src/lib/parts.css）をチップの1段目の字にそろえる */
+.chip-row > .flab {
   padding-top: 6px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-
-.chips .chip {
-  font: inherit;
-  font-size: 13px;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-}
-
-/* 選んでいる絞り込み（いくつでも選べるもの）：薄い青＋青の枠。1つを選ぶ切り替えは .segmented、画面のタブは .tabs（docs/DESIGN.md） */
-.chips .chip[aria-pressed='true'],
-.btn[aria-pressed='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 .list-group {
@@ -1901,39 +1704,6 @@ input[type='search'] {
   border-top: 1px solid var(--border);
 }
 
-.segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--surface-2);
-  border-radius: 10px;
-  padding: 3px;
-}
-
-.segmented button {
-  border: none;
-  background: none;
-  min-height: 30px;
-  border-radius: 7px;
-  cursor: pointer;
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.segmented.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.segmented.three button {
-  white-space: nowrap;
-  padding: 0 6px;
-}
-
-.segmented button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow);
-}
-
 .spinner {
   width: 28px;
   height: 28px;
@@ -2008,35 +1778,4 @@ textarea.ai-report {
   display: block;
   height: 100%;
   background: var(--accent);
-}
-
-/* 開け閉めのしるし（今日やることの .today-chev と同じ形：枠の付いた小さな箱の ▽、閉じているときは回して ▷。docs/DESIGN.md） */
-.fold-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.chev {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
-  transition: transform 0.15s ease;
-}
-.chev.is-closed {
-  transform: rotate(-90deg);
-}
-.fold-btn:hover .chev,
-.fold-btn:focus-visible .chev {
-  border-color: var(--accent);
-  color: var(--accent);
 }

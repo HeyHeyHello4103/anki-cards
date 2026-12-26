@@ -87,7 +87,7 @@ for (const P of PAGES) {
     });
 
     it('画面：「上限設定」ボタンと今日の枚数だけ。前の欄・「上限」の行はない', () => {
-      expect(page).toContain('<button type="button" class="limbtn" id="limBtn" aria-haspopup="dialog">');
+      expect(page).toContain('<button type="button" class="btn small limbtn" id="limBtn" aria-haspopup="dialog">');
       expect(page).toContain('<span class="limnow" id="limNow"></span>');
       for (const id of ['newper', 'revper', 'solidper', 'revSecRow', 'revSecs', 'revNow']) expect(page).not.toContain(`id="${id}"`);
       // window.CardLimits を作るファイルは bridge.ts より前に読む

@@ -476,8 +476,8 @@ function Progress({ me }: { me: AdminMe }) {
             <div className="user-card" key={r.uid}>
               <div className="row">
                 {/* 開け閉めのしるしは今日やることと同じ左の ▽（閉じているときは ▷。2026-12-17 見た目の統一） */}
-                <button className="link-btn fold-btn" aria-expanded={open === r.uid} title={open === r.uid ? '閉じる' : '詳しく'} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
-                  <span className={'chev' + (open === r.uid ? '' : ' is-closed')} aria-hidden="true">
+                <button type="button" className="fold" aria-expanded={open === r.uid} title={open === r.uid ? '閉じる' : '詳しく'} onClick={() => setOpen(open === r.uid ? null : r.uid)}>
+                  <span className="chev" aria-hidden="true">
                     ▽
                   </span>
                   <b>{r.label}</b>
