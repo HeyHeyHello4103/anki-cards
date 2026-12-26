@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kanbun, ruby } from '../src/lib/kanbun';
+import { KANBUN_CSS, kanbun, ruby } from '../src/lib/kanbun';
 import { fmt } from '../src/kakoset/format';
 
 describe('国語の文字版（ふりがな・漢文の訓点）', () => {
@@ -41,6 +41,10 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
   });
   it('空欄は四角の中に記号を入れる', () => {
     expect(kanbun('者ニ[一]、□《b》能')).toContain('<span class="kb-box">b</span>');
+  });
+  it('傍線は中の部品1つずつに引くので、どの部品も位置の基準になる（句の間の空白で、線がページの端まで伸びない）', () => {
+    expect(kanbun('<a>堪フル　時人</a>')).toContain('<span class="kb-sp"></span>');
+    for (const c of ['kb-c', 'kb-sp', 'kb-b', 'kb-box']) expect(KANBUN_CSS).toMatch(new RegExp(`\\.kanbun \\.${c}\\{[^}]*position:relative`));
   });
   it('```漢文 だけ縦書き。ほかの ``` は今までどおりの枠', () => {
     expect(fmt('前\n```漢文\n石\n```\n後')).toMatch(/^<p>前<\/p><div class="kanbun"[\s\S]*<p>後<\/p>$/);

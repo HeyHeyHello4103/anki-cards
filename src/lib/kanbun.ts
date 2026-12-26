@@ -62,11 +62,11 @@ export const KANBUN_CSS = `
 .kanbun .kb-n{left:1em;top:2.2em;height:1.5em;border-left:1.5px solid currentColor}
 .kanbun .kb-2{letter-spacing:-.42em;margin-top:-.15em}
 .kanbun .kb-p{position:absolute;left:0;top:1em}
-.kanbun .kb-sp{display:inline-block;width:1em;height:.8em}
+.kanbun .kb-sp{display:inline-block;position:relative;width:1em;height:.8em;line-height:1;vertical-align:middle}
 .kanbun .kb-b{display:inline-block;position:relative;width:1em;height:1em;line-height:1;vertical-align:middle}
 .kanbun .kb-b:has(.kb-p){height:1.6em}
 .kanbun .kb-b .kb-p{top:.5em}
-.kanbun .kb-box{display:inline-block;width:1.2em;height:1.2em;margin-bottom:.5em;border:1.5px solid currentColor;box-sizing:border-box;writing-mode:horizontal-tb;text-align:center;line-height:1em;font-size:1em;vertical-align:middle}
+.kanbun .kb-box{display:inline-block;position:relative;width:1.2em;height:1.2em;margin-bottom:.5em;border:1.5px solid currentColor;box-sizing:border-box;writing-mode:horizontal-tb;text-align:center;line-height:1em;font-size:1em;vertical-align:middle}
 .kanbun .kb-u>*::after{content:"";position:absolute;left:1.68em;top:0;bottom:0;border-left:1.5px solid currentColor}
 .kanbun .kb-u>:last-child::after{bottom:.5em}
 .kanbun .kb-l{position:absolute;writing-mode:horizontal-tb;font-size:12px;line-height:1;left:29px;top:-14px}
