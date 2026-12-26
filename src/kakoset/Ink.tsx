@@ -4,8 +4,7 @@ import {
   canDraw,
   fingerScrolls,
   fitOf,
-  INK_MAX,
-  inkSize,
+  inkFits,
   offsetOf,
   PEN_COLOR,
   PEN_NAME,
@@ -22,7 +21,7 @@ import {
   type Tool,
 } from './ink';
 import type { PageFit, PageInk } from './pageFit';
-import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
+import { archiveInk, dropInkLocal, inkId, loadArchive, loadInk, readInkLocal, saveInk, saveInkLocal } from './inkStore';
 import { errText } from '../lib/errText';
 
 /**
@@ -32,13 +31,16 @@ import { errText } from '../lib/errText';
  *   ただし、ペンを1回でも使った端末では、指はスクロール・2本指の拡大になり、書けるのはペンとマウスだけ
  *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
  * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
- * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
+ * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。保存先に入りきらないほど多いときは、この端末に残す。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
  * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。
  * 読む・書くと選んだペン、ペンを使ったことがあるか、「指でも書く」は、この端末だけに覚える
  * （localStorage の ks:pmode・ks:pen・ks:pencil・ks:finger）。
  */
 
 const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: 'ks:pencil', finger: 'ks:finger' } as const;
+/** 保存先に入りきらず、この端末に残したとき（共通テスト過去問演習と同じ文） */
+const BIG_LOCAL = '書き込みが多いので、この端末だけに保存しました。少し消すとアカウントにも保存できます';
+const BIG_FAIL = '書き込みが多すぎて保存できません。一部を消してください';
 const TOOLS: Tool[] = [...PENS, 'e'];
 
 /** 書き込みを段落に結びつけるときの段落（見出し・段落・図）。上から順に並ぶ */
@@ -235,15 +237,24 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (S.timer) clearTimeout(S.timer);
     S.timer = 0;
     if (!S.dirty) return;
-    if (inkSize(S.strokes) > INK_MAX) {
-      setStatus('書き込みが多すぎて保存できません。一部を消してください');
+    const myId = S.id;
+    const upd = Date.now();
+    // 保存先の1つのドキュメントに入りきらない（ink.ts の inkFits）：消えないようにこの端末に残す。
+    // 開き直したときは loadInk がこの端末の分（新しいほう）を出し、少し消して入るようになれば保存先へ送る
+    if (!inkFits(S.strokes)) {
+      if (saveInkLocal(uid, myId, S.strokes, upd)) {
+        S.dirty = false;
+        setStatus(BIG_LOCAL);
+      } else setStatus(BIG_FAIL);
       return;
     }
     S.dirty = false;
-    const myId = S.id;
-    // 保存できたことは出さない（失敗などの前の知らせを消すだけ）
-    saveInk(uid, myId, S.strokes).then(
-      () => st.current.id === myId && !st.current.dirty && setStatus(''),
+    // 保存できたことは出さない（失敗などの前の知らせを消すだけ）。送れたら、それより古いこの端末の控えを消す
+    saveInk(uid, myId, S.strokes, upd).then(
+      () => {
+        dropInkLocal(uid, myId, upd);
+        if (st.current.id === myId && !st.current.dirty) setStatus('');
+      },
       (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + errText(e)),
     );
   }, [uid]);
@@ -318,10 +329,26 @@ export function useInk(uid: string, setId: string, pid: string) {
         st.current.strokes = d.s;
         setBase(d.s);
         setArch(d.arch);
+        if (d.local) {
+          // この端末だけの書き込みを出した：保存先へ送ってみる（まだ入りきらなければ、この端末に残したままと知らせる）
+          st.current.dirty = true;
+          if (st.current.timer) clearTimeout(st.current.timer);
+          st.current.timer = setTimeout(flush, 900);
+        }
         bump();
         redraw();
       },
-      (e: Error) => alive && setStatus('書き込みを読み込めませんでした：' + errText(e)),
+      (e: Error) => {
+        if (!alive) return;
+        setStatus('書き込みを読み込めませんでした：' + errText(e));
+        // 保存先を読めなくても、この端末の控えがあれば出す（このあと書いた分といっしょに保存される）
+        const b = readInkLocal(uid, id);
+        if (!b || st.current.dirty || st.current.undo.length) return;
+        st.current.strokes = b.s;
+        setBase(b.s);
+        bump();
+        redraw();
+      },
     );
     return () => {
       alive = false;
@@ -528,6 +555,10 @@ export function useInk(uid: string, setId: string, pid: string) {
   const archive = (n: number) => {
     const S = st.current;
     if (S.view) return;
+    if (!inkFits(S.strokes)) {
+      setStatus('書き込みが多すぎてしまえません。少し消してから、もう一度押してください');
+      return;
+    }
     if (S.timer) clearTimeout(S.timer);
     S.timer = 0;
     const s = S.strokes;
@@ -639,6 +670,7 @@ export function useOtherInk(uid: string, setId: string, pid: string | null) {
     arch: cur?.arch ?? [],
     archive: (n: number) => {
       if (!id || !cur?.s.length) return;
+      if (!inkFits(cur.s)) return; // 保存先に入りきらない（この端末だけにある）書き込みは、しまわずに残す
       setSt({ id, s: [], arch: [...new Set([...cur.arch, n])].sort((a, b) => a - b) });
       archiveInk(uid, id, n, cur.s).catch((e: unknown) => console.error(e));
     },
