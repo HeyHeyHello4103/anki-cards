@@ -6,6 +6,7 @@
  *   漢字のあとに 《ふりがな》・カタカナ（送り仮名）・{左の送り仮名}・[返り点]・句読点 の順（古文・漢文 復習カードの漢文の書き方に合わせた）。
  *   { } は再読文字の2度目の読み（猶ホ{キ}[二]）。熟語をつなぐ線は返り点の後ろに ‐（窮[二‐]歴）。
  *   長い行は枠の高さで折り返すので、散文は1段落を1行に書く。
+ *   空欄は □《b》（四角の中に記号）。
  *   傍線は <a>…</a>（a〜e。右に線と記号）。全角の空白はそのままあける。
  */
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -25,6 +26,11 @@ function line(src: string): string {
     }
     else if (m[3]) out += m[3] === '　' ? '<span class="kb-sp"></span>' : `<span class="kb-b">${m[3][0]}${m[3][1] ? `<span class="kb-p">${m[3][1]}</span>` : ''}</span>`;
     else {
+      // 空欄は □《b》。四角の中に記号を入れる
+      if (m[4] === '□' && m[5]) {
+        out += `<span class="kb-box">${esc(m[5])}</span>`;
+        continue;
+      }
       const right = (m[5] ?? '') + (m[6] ?? '');
       // 右のかなは半分の大きさ。長いときは字の送りを広げて、次の字のかなと重ならないようにする
       const h = Math.max(m[10] ? 2.3 : 1.9, right.length * 0.5 + 0.1);
@@ -59,6 +65,7 @@ export const KANBUN_CSS = `
 .kanbun .kb-b{display:inline-block;position:relative;width:1em;height:1em;line-height:1;vertical-align:middle}
 .kanbun .kb-b:has(.kb-p){height:1.6em}
 .kanbun .kb-b .kb-p{top:.5em}
+.kanbun .kb-box{display:inline-block;width:1.2em;height:1.2em;margin-bottom:.5em;border:1.5px solid currentColor;box-sizing:border-box;writing-mode:horizontal-tb;text-align:center;line-height:1em;font-size:1em;vertical-align:middle}
 .kanbun .kb-u>*::after{content:"";position:absolute;left:1.68em;top:0;bottom:0;border-left:1.5px solid currentColor}
 .kanbun .kb-u>:last-child::after{bottom:.5em}
 .kanbun .kb-l{position:absolute;writing-mode:horizontal-tb;font-size:12px;line-height:1;left:29px;top:-14px}

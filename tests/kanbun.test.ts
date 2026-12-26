@@ -35,6 +35,9 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
     expect(kanbun('美名・尊爵')).toContain('<span class="kb-b">・</span>');
     expect(kanbun('母ヲ[一]」。吏')).toContain('<span class="kb-b">」<span class="kb-p">。</span></span>');
   });
+  it('空欄は四角の中に記号を入れる', () => {
+    expect(kanbun('者ニ[一]、□《b》能')).toContain('<span class="kb-box">b</span>');
+  });
   it('```漢文 だけ縦書き。ほかの ``` は今までどおりの枠', () => {
     expect(fmt('前\n```漢文\n石\n```\n後')).toMatch(/^<p>前<\/p><div class="kanbun"[\s\S]*<p>後<\/p>$/);
     expect(fmt('```\nA<B\n```')).toBe('<pre class="ks-code">A&lt;B</pre>');
