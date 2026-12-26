@@ -109,7 +109,7 @@ describe('記録を取り込む：4つのページで同じ', () => {
   it.each(PAGES)('$file：「記録を書き出す」の横に「記録を取り込む」、書き出しの欄の下に取り込みの欄', ({ file, app }) => {
     const s = read(file);
     expect(s).toContain(
-      '<p class="note"><button type="button" class="expbtn" id="exp">記録を書き出す</button> <button type="button" class="expbtn" id="recIn">記録を取り込む</button></p>',
+      '<p class="note"><button type="button" class="btn small" id="exp">記録を書き出す</button> <button type="button" class="btn small" id="recIn">記録を取り込む</button></p>',
     );
     const exp = s.indexOf('<div class="exp" id="expBox" hidden>');
     const box = s.indexOf('<div class="exp" id="recInBox" hidden>');

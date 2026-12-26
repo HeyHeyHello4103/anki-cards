@@ -290,7 +290,7 @@ const field = (id: string, v: number | undefined, label: string) =>
 function theDialog(): HTMLDialogElement {
   if (!dlg) {
     const nd = document.createElement('dialog');
-    nd.className = 'lim';
+    nd.className = 'win lim';
     nd.setAttribute('aria-labelledby', 'limH');
     // 開いたときは窓そのものに合わせる（最初の入力欄に合わせると、スマホでいきなりキーボードが出るため）
     nd.tabIndex = -1;
@@ -339,7 +339,7 @@ export function openLimits(o: OpenOpts): void {
     `</div><p class="limnote">空欄は上限なし。` +
     (per ? 'ふつうの画面の復習の上限は、区分の数を足したもの（1つでも空欄なら上限なし）。' : '') +
     (o.account ? '数字はアカウントに保存（どの端末でも同じ）。' : 'ログインしていないため、この端末だけに保存します。') +
-    `</p><div class="limbtns"><button type="button" class="limno">やめる</button><button type="submit" class="limok">保存</button></div></form>`;
+    `</p><div class="win-acts"><button type="button" class="btn limno">やめる</button><button type="submit" class="btn primary limok">保存</button></div></form>`;
   const form = d.querySelector('form') as HTMLFormElement;
   const num = (id: string) => readNum((d.querySelector('#' + id) as HTMLInputElement).value);
   (d.querySelector('.limno') as HTMLButtonElement).onclick = () => d.close();
@@ -420,7 +420,7 @@ export function choiceLabel(items: ChoiceItem[], values: readonly string[], name
 export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'pickbtn';
+  b.className = 'chip pickbtn';
   b.setAttribute('aria-haspopup', 'dialog');
   const lb = choiceLabel(o.items, o.values, o.name);
   b.setAttribute('aria-pressed', String(picked(o.items, o.values).length > 0));
@@ -446,7 +446,7 @@ export function openChoice(o: ChoiceOpts): void {
       .join('');
   d.innerHTML =
     `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="limbody">${rows()}</div>` +
-    `<div class="limbtns"><button type="button" class="limno">やめる</button><button type="button" class="limok">決める</button></div></form>`;
+    `<div class="win-acts"><button type="button" class="btn limno">やめる</button><button type="button" class="btn primary limok">決める</button></div></form>`;
   const body = d.querySelector('.limbody') as HTMLElement;
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.pickrow');

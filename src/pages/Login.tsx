@@ -96,7 +96,7 @@ export function Login() {
           登録した人だけが使えます。
         </p>
       </div>
-      <button className="btn block big" onClick={google} disabled={busy}>
+      <button className="btn block" onClick={google} disabled={busy}>
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -106,7 +106,7 @@ export function Login() {
         Googleでログイン
       </button>
       <div className="or">またはメールアドレスで</div>
-      <div className="segmented" role="group" aria-label="ログインか新規登録か">
+      <div className="seg" role="group" aria-label="ログインか新規登録か">
         <button aria-pressed={mode === 'in'} onClick={() => setMode('in')} type="button">
           ログイン
         </button>
@@ -129,13 +129,13 @@ export function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <button className="btn primary block big" type="submit" disabled={busy}>
+        <button className="btn primary block" type="submit" disabled={busy}>
           {mode === 'in' ? 'ログイン' : '登録して確認メールを受け取る'}
         </button>
       </form>
       {mode === 'in' && (
         <div className="center small">
-          <button className="link-btn" onClick={reset} type="button">
+          <button className="lnk" onClick={reset} type="button">
             パスワードを忘れた場合
           </button>
         </div>
@@ -172,7 +172,7 @@ export function VerifyEmail({ user, onRecheck }: { user: User; onRecheck: () => 
       <p className="muted small" style={{ margin: 0 }}>
         届かない場合は迷惑メールフォルダも確認してください。
       </p>
-      <button className="btn primary block big" onClick={check} disabled={busy}>
+      <button className="btn primary block" onClick={check} disabled={busy}>
         確認しました
       </button>
       <div className="row">

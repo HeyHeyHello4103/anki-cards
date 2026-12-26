@@ -25,43 +25,6 @@
   font-size: 17px;
   font-weight: 700;
 }
-.today-fold {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-/* 題名の左の開閉のしるし。押せるとわかるよう、枠の付いた小さな箱にする（本人の希望・2026-12-12） */
-.today-chev {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1;
-  transition: transform 0.15s ease;
-}
-.today-chev.is-closed {
-  transform: rotate(-90deg);
-}
-.today-fold:hover .today-chev,
-.today-fold:focus-visible .today-chev {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .today-count {
   padding: 0 10px;
   border-radius: 999px;
@@ -137,26 +100,8 @@ button.today-mark {
   color: var(--accent);
   text-decoration: none;
 }
-.today-x {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: 17px;
-  cursor: pointer;
-}
-.today-x:hover {
-  background: var(--surface-2);
-}
 .today-sheet {
   gap: 0;
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
 }
 .today-sheet-head {
   display: flex;
@@ -183,41 +128,6 @@ button.today-mark {
 }
 .today-sheet > .btn.block {
   margin-top: 4px;
-}
-.today-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.today-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-  padding-block: 6px;
-  text-align: left;
-  line-height: 1.4;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.today-chip:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.today-chip-plus {
-  flex: none;
-  color: var(--accent);
-  font-weight: 700;
 }
 .today-free {
   display: flex;
@@ -294,63 +204,15 @@ button.today-mark {
   color: var(--text-3);
   text-decoration: line-through;
 }
-.today-plan-row.is-off .today-num {
+.today-plan-row.is-off .order {
   opacity: 0.5;
 }
-/* ○ と × のボタン（行の中のボタンなので 36px。共通テスト過去問演習の AI案の ○× と同じ形。docs/DESIGN.md） */
-.today-ox {
-  flex: none;
-  display: inline-flex;
-  gap: 4px;
-}
-.today-ox button {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-3);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.today-ox .today-o.on {
-  border-color: var(--good);
-  background: var(--good);
-  color: var(--surface);
-}
-.today-ox .today-x2.on {
-  border-color: var(--text-3);
-  background: var(--text-3);
-  color: var(--surface);
-}
-/* 朝に決めた順番の番号 */
-.today-num {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
+/* 朝に決めた順番の番号（.order、src/lib/parts.css）：項目名の前に置くときのすき間 */
+.today-label > .order {
   margin-right: 6px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--surface);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
   vertical-align: 1px;
 }
-.today-plan-row .today-num {
-  margin-right: 0;
-}
-.today-row.is-done .today-num {
+.today-row.is-done .order {
   background: var(--text-3);
 }
 /* 目安の分 */
@@ -447,35 +309,6 @@ button.today-mark {
 .today-kind > span:first-child {
   flex: 1 1 auto;
 }
-/* 1つを選ぶ切り替え：勉強ホーム・過去問演習の .segmented と同じ形（灰色の溝の中で選んだものを白く浮かせる。外 36・中 30。docs/DESIGN.md） */
-.today-seg {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.today-seg button {
-  min-width: 64px;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--text-2);
-  font-size: 14px;
-  cursor: pointer;
-}
-.today-seg button.on {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow);
-}
-.today-seg button:disabled {
-  cursor: default;
-}
 /* 共通テストの項目の時間（本人が入れる。入れた時間に見合う大問数が出る） */
 .today-kytime {
   flex: none;
@@ -527,27 +360,7 @@ button.today-mark {
 
 /* 「＋ 追加」：共通テスト・二次試験・その他に分けて、科目から選ぶ（本人の希望・2026-12-11） */
 .today-tabs {
-  display: flex;
   margin: 4px 0 2px;
-}
-.today-tabs button {
-  flex: 1 1 0;
-}
-.today-pill {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 14px;
-  cursor: pointer;
-}
-.today-pill.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
 }
 .today-yearhead {
   display: flex;
@@ -584,9 +397,6 @@ button.today-mark {
   min-height: 0;
   line-height: 1.2;
 }
-.today-years.is-ky .today-year:disabled {
-  opacity: 0.35;
-}
 .today-year {
   display: flex;
   flex-direction: column;
@@ -603,9 +413,11 @@ button.today-mark {
   text-align: left;
   cursor: pointer;
 }
-.today-year:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+@media (hover: hover) and (pointer: fine) {
+  .today-year:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 .today-year small {
   min-height: 1em;
@@ -617,15 +429,15 @@ button.today-mark {
   color: var(--text-2);
 }
 .today-year:disabled {
-  opacity: 0.55;
+  opacity: 0.4;
   cursor: default;
 }
-.today-chip.off {
+.chip.add.off {
   color: var(--text-3);
   background: var(--surface-2);
   cursor: default;
 }
-.today-chip.off small {
+.chip.add.off small {
   font-size: 11px;
 }
 .today-deckgroup {
@@ -656,11 +468,11 @@ button.today-mark {
   font-weight: 700;
   text-align: center;
 }
-.today-pickpill:not(.on) {
+.today-pickpill:not([aria-pressed='true']) {
   color: var(--text-3);
   background: var(--surface-2);
 }
-.today-textrow > .today-x {
+.today-textrow > .xbtn {
   flex: none;
   width: 28px;
   margin-left: auto;
@@ -670,12 +482,6 @@ button.today-mark {
   align-self: flex-start;
   gap: 8px;
   min-height: 36px;
-}
-.today-pickfold .today-chev {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  font-size: 11px;
 }
 .today-pickfold .today-count {
   font-size: 12px;
@@ -827,7 +633,7 @@ button.today-mark {
   .today-head .btn {
     white-space: nowrap;
   }
-  .today-fold {
+  .today-head .fold {
     gap: 6px;
   }
   .today-count {
@@ -863,7 +669,7 @@ button.today-mark {
     grid-row: 1;
     margin-left: 10px;
   }
-  .today-row > .today-x {
+  .today-row > .xbtn {
     grid-column: 4;
     grid-row: 1;
     margin-left: 2px;
@@ -905,7 +711,7 @@ button.today-mark {
     row-gap: 0;
     padding: 8px 6px 8px 8px;
   }
-  .today-plan-row > .today-num {
+  .today-plan-row > .order {
     grid-column: 1;
     grid-row: 1 / span 2;
     align-self: center;
@@ -923,18 +729,13 @@ button.today-mark {
     margin-top: 2px;
     font-size: 12px;
   }
-  .today-plan-row > .today-ox {
+  .today-plan-row > .ox {
     grid-column: 3;
     grid-row: 1 / span 2;
     align-self: center;
   }
-  /* ○× は行の中のボタンの高さ（36px）にして、名前の幅を広げる */
-  .today-ox button {
-    width: 36px;
-    height: 36px;
-  }
 }
 
-span.today-x:hover {
+span.xbtn:hover {
   background: none;
 }

@@ -98,7 +98,7 @@ export function Countdowns({ uid, sync, kyotsu }: { uid: string; sync: boolean; 
       </div>
 
       {sheet && (
-        <div className="portal-sheet-bg" onClick={() => setSheet(null)}>
+        <div className="win-bg" onClick={() => setSheet(null)}>
           {sheet.kind === 'add' ? (
             <GoalForm
               title="目標を追加"
@@ -176,7 +176,7 @@ function GoalForm({
   const [err, setErr] = useState<string | null>(null);
   return (
     <form
-      className="portal-sheet"
+      className="win"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -188,7 +188,7 @@ function GoalForm({
         onSubmit(name, date);
       }}
     >
-      <b className="portal-sheet-title">{title}</b>
+      <h2>{title}</h2>
       {full ? (
         <span className="small muted">目標は{GOALS_MAX}個まで追加できます。追加するときは、一覧から消してください。</span>
       ) : (
@@ -221,7 +221,7 @@ function GoalForm({
           {err && <span className="small portal-goal-err">{err}</span>}
         </>
       )}
-      <div className="portal-sheet-row">
+      <div className="win-acts">
         <button type="button" className="btn" onClick={onCancel}>
           {full ? '閉じる' : 'やめる'}
         </button>

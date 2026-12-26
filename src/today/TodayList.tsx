@@ -163,8 +163,8 @@ function KyTime({ label, mins, onSet }: { label: string; mins?: number; onSet: (
 function PickGroup({ title, count, open, onToggle, children }: { title: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <div className="today-deckgroup">
-      <button type="button" className="today-fold today-pickfold" aria-expanded={open} onClick={onToggle}>
-        <span className={'today-chev' + (open ? '' : ' is-closed')} aria-hidden="true">
+      <button type="button" className="fold today-pickfold" aria-expanded={open} onClick={onToggle}>
+        <span className="chev" aria-hidden="true">
           ▽
         </span>
         <span className="today-kytag">{title}</span>
@@ -227,7 +227,7 @@ const KY_COLS = [['設問別', '大問別'], ['通し'], ['解き直し']];
 
 function PickPill({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={'today-pill today-pickpill' + (on ? ' on' : '')} aria-pressed={on} title={title} onClick={onClick}>
+    <button type="button" className="chip big today-pickpill" aria-pressed={on} title={title} onClick={onClick}>
       <span className="today-pickmark" aria-hidden="true">
         {on ? '✓' : ''}
       </span>
@@ -849,7 +849,7 @@ export function TodayList({ uid }: { uid: string }) {
             <span className="today-text">
               <span className="today-label">
                 {r.p !== undefined && (
-                  <span className="today-num" aria-label={`${r.p}番目`}>
+                  <span className="order" aria-label={`${r.p}番目`}>
                     {r.p}
                   </span>
                 )}
@@ -868,11 +868,11 @@ export function TodayList({ uid }: { uid: string }) {
               </a>
             )}
             {r.remove ? (
-              <button type="button" className="today-x" aria-label={`${r.label}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
+              <button type="button" className="xbtn" aria-label={`${r.label}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
                 ×
               </button>
             ) : (
-              <span className="today-x" aria-hidden="true" />
+              <span className="xbtn" aria-hidden="true" />
             )}
           </li>
         ))}
@@ -885,7 +885,7 @@ export function TodayList({ uid }: { uid: string }) {
         <h2>
           <button
             type="button"
-            className="today-fold"
+            className="fold"
             aria-expanded={open}
             aria-controls="today-body"
             title={open ? '閉じる' : '開く'}
@@ -895,7 +895,7 @@ export function TodayList({ uid }: { uid: string }) {
             }}
           >
             {/* 開閉のしるし：開いているとき ▽、閉じているとき ▷（▽を回す）。本人の希望・2026-12-12 */}
-            <span className={'today-chev' + (open ? '' : ' is-closed')} aria-hidden="true">
+            <span className="chev" aria-hidden="true">
               ▽
             </span>
             今日やること
@@ -934,7 +934,7 @@ export function TodayList({ uid }: { uid: string }) {
                   const quota = kit && km ? kyQuota(kyotsu, kit, km, day) : null;
                   return (
                     <li key={t} className={'today-plan-row' + (v === false ? ' is-off' : '')}>
-                      <span className="today-num">{i + 1}</span>
+                      <span className="order">{i + 1}</span>
                       <span className="today-plan-text">
                         {t}
                         {ky && v !== false && (
@@ -956,11 +956,11 @@ export function TodayList({ uid }: { uid: string }) {
                         )}
                       </span>
                       {m ? <span className="today-mins">{fmtMins(m)}</span> : null}
-                      <span className="today-ox" role="group" aria-label={t}>
-                        <button type="button" className={'today-o' + (v === true ? ' on' : '')} aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
+                      <span className="ox skip" role="group" aria-label={t}>
+                        <button type="button" className="o" aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
                           ○
                         </button>
-                        <button type="button" className={'today-x2' + (v === false ? ' on' : '')} aria-pressed={v === false} aria-label="やらない" onClick={() => setPick({ ...pick, [t]: false })}>
+                        <button type="button" className="x" aria-pressed={v === false} aria-label="やらない" onClick={() => setPick({ ...pick, [t]: false })}>
                           ×
                         </button>
                       </span>
@@ -997,12 +997,12 @@ export function TodayList({ uid }: { uid: string }) {
       )}
 
       {adding && (
-        <div className="portal-sheet-bg" onClick={() => setAdding(false)}>
-          <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="今日やることに追加" onClick={(e) => e.stopPropagation()}>
+        <div className="win-bg" onClick={() => setAdding(false)}>
+          <div className="win today-sheet" role="dialog" aria-modal="true" aria-label="今日やることに追加" onClick={(e) => e.stopPropagation()}>
             <div className="today-sheet-head">
-              <b className="portal-sheet-title">今日やることに追加</b>
+              <h2>今日やることに追加</h2>
             </div>
-            <div className="today-seg today-tabs" role="tablist" aria-label="追加する種類">
+            <div className="seg today-tabs" role="tablist" aria-label="追加する種類">
               {(
                 [
                   ['ky', '共通テスト'],
@@ -1010,7 +1010,7 @@ export function TodayList({ uid }: { uid: string }) {
                   ['other', 'その他'],
                 ] as const
               ).map(([v, l]) => (
-                <button key={v} type="button" role="tab" aria-selected={addTab === v} className={addTab === v ? 'on' : ''} onClick={() => setAddTab(v)}>
+                <button key={v} type="button" role="tab" aria-selected={addTab === v} onClick={() => setAddTab(v)}>
                   {l}
                 </button>
               ))}
@@ -1020,10 +1020,10 @@ export function TodayList({ uid }: { uid: string }) {
                 {!kyB.length ? (
                   <>
                     {ktCands.length > 0 && (
-                      <div className="today-chips">
+                      <div className="chips">
                         {ktCands.map((c) => (
-                          <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
-                            <span className="today-chip-plus" aria-hidden="true">
+                          <button key={c.k} type="button" className="chip big add" onClick={() => addEntries([kyotsuEntry(c)])}>
+                            <span className="plus" aria-hidden="true">
                               ＋
                             </span>
                             {c.l}
@@ -1036,12 +1036,12 @@ export function TodayList({ uid }: { uid: string }) {
                 ) : (
                   <>
                     <span className="today-part-title">科目</span>
-                    <div className="today-chips">
+                    <div className="chips">
                       {kyCats.map((g) => (
                         <button
                           key={g.c}
                           type="button"
-                          className={'today-pill' + (kyCatCur === g ? ' on' : '')}
+                          className="chip big"
                           aria-pressed={kyCatCur === g}
                           onClick={() => kyCatCur !== g && pickKySubj(g.subs.some((x) => x.s === kyCatLast[g.c]) ? kyCatLast[g.c] : g.subs[0].s)}
                         >
@@ -1050,9 +1050,9 @@ export function TodayList({ uid }: { uid: string }) {
                       ))}
                     </div>
                     {kyCatCur && kyCatCur.subs.length > 1 && (
-                      <div className="today-chips">
+                      <div className="chips">
                         {kyCatCur.subs.map((x) => (
-                          <button key={x.s} type="button" className={'today-pill' + (kyCur?.s === x.s ? ' on' : '')} aria-pressed={kyCur?.s === x.s} onClick={() => pickKySubj(x.s)}>
+                          <button key={x.s} type="button" className="chip big" aria-pressed={kyCur?.s === x.s} onClick={() => pickKySubj(x.s)}>
                             {x.n}
                           </button>
                         ))}
@@ -1061,10 +1061,10 @@ export function TodayList({ uid }: { uid: string }) {
                     {kyCur && kyCur.pick.length > 0 && (
                       <>
                         <span className="today-part-title">おすすめ</span>
-                        <div className="today-chips">
+                        <div className="chips">
                           {kyCur.pick.map((c) => (
-                            <button key={c.k} type="button" className="today-chip" onClick={() => addEntries([kyotsuEntry(c)])}>
-                              <span className="today-chip-plus" aria-hidden="true">
+                            <button key={c.k} type="button" className="chip big add" onClick={() => addEntries([kyotsuEntry(c)])}>
+                              <span className="plus" aria-hidden="true">
                                 ＋
                               </span>
                               {c.g === 'r' ? '解き直し' : `次の回 ${c.e ?? c.l}${c.g === 't' ? '（通し）' : ''}`}
@@ -1078,9 +1078,9 @@ export function TodayList({ uid }: { uid: string }) {
                         <div className="today-yearhead">
                           <span className="today-part-title">年度から選ぶ</span>
                           {kyCur.modes.length > 1 && (
-                            <span className="today-seg">
+                            <span className="seg">
                               {kyCur.modes.map((m) => (
-                                <button key={m.g} type="button" className={kyModeCur?.g === m.g ? 'on' : ''} aria-pressed={kyModeCur?.g === m.g} onClick={() => setKyMode(m.g)}>
+                                <button key={m.g} type="button" aria-pressed={kyModeCur?.g === m.g} onClick={() => setKyMode(m.g)}>
                                   {m.tag}
                                 </button>
                               ))}
@@ -1122,12 +1122,12 @@ export function TodayList({ uid }: { uid: string }) {
                 ) : (
                   <>
                     <span className="today-part-title">科目</span>
-                    <div className="today-chips">
+                    <div className="chips">
                       {nijiCats.map((g) => (
                         <button
                           key={g.c}
                           type="button"
-                          className={'today-pill' + (nijiCatCur === g ? ' on' : '')}
+                          className="chip big"
                           aria-pressed={nijiCatCur === g}
                           onClick={() => nijiCatCur !== g && pickNijiSubj(g.subs.some((x) => x.s === nijiCatLast[g.c]) ? nijiCatLast[g.c] : g.subs[0].s)}
                         >
@@ -1136,9 +1136,9 @@ export function TodayList({ uid }: { uid: string }) {
                       ))}
                     </div>
                     {nijiCatCur && nijiCatCur.subs.length > 1 && (
-                      <div className="today-chips">
+                      <div className="chips">
                         {nijiCatCur.subs.map((x) => (
-                          <button key={x.s} type="button" className={'today-pill' + (nijiCur?.subj === x.s ? ' on' : '')} aria-pressed={nijiCur?.subj === x.s} onClick={() => pickNijiSubj(x.s)}>
+                          <button key={x.s} type="button" className="chip big" aria-pressed={nijiCur?.subj === x.s} onClick={() => pickNijiSubj(x.s)}>
                             {x.n}
                           </button>
                         ))}
@@ -1189,18 +1189,18 @@ export function TodayList({ uid }: { uid: string }) {
                       {groups.map((gname) => (
                         <div key={gname} className="today-deckgroup">
                           <span className="today-hint">{groupName(gname)}</span>
-                          <div className="today-chips">
+                          <div className="chips">
                             {ds
                               .filter((d) => d.group === gname)
                               .map((d) =>
                                 d.state === 'on' ? (
-                                  <span key={d.key} className="today-chip off">
+                                  <span key={d.key} className="chip big add off">
                                     {d.label}
                                     <small>入っています</small>
                                   </span>
                                 ) : (
-                                  <button key={d.key} type="button" className="today-chip" onClick={() => pickDeck(d)}>
-                                    <span className="today-chip-plus" aria-hidden="true">
+                                  <button key={d.key} type="button" className="chip big add" onClick={() => pickDeck(d)}>
+                                    <span className="plus" aria-hidden="true">
                                       ＋
                                     </span>
                                     {d.label}
@@ -1224,9 +1224,9 @@ export function TodayList({ uid }: { uid: string }) {
                   <label className="today-part-title" htmlFor="today-free">
                     自分で書く
                   </label>
-                  <div className="today-chips">
+                  <div className="chips">
                     {FREE_SUBJ.map((sj) => (
-                      <button key={sj} type="button" className={'today-pill' + (freeSubj === sj ? ' on' : '')} aria-pressed={freeSubj === sj} onClick={() => setFreeSubj(freeSubj === sj ? '' : sj)}>
+                      <button key={sj} type="button" className="chip big" aria-pressed={freeSubj === sj} onClick={() => setFreeSubj(freeSubj === sj ? '' : sj)}>
                         {sj}
                       </button>
                     ))}
@@ -1247,10 +1247,10 @@ export function TodayList({ uid }: { uid: string }) {
         </div>
       )}
       {wish && (
-        <div className="portal-sheet-bg" onClick={() => setWish(false)}>
-          <div className="portal-sheet today-sheet" role="dialog" aria-modal="true" aria-label="AI案の要望" onClick={(e) => e.stopPropagation()}>
+        <div className="win-bg" onClick={() => setWish(false)}>
+          <div className="win today-sheet" role="dialog" aria-modal="true" aria-label="AI案の要望" onClick={(e) => e.stopPropagation()}>
             <div className="today-sheet-head">
-              <b className="portal-sheet-title">AI案の要望</b>
+              <h2>AI案の要望</h2>
             </div>
             <form
               className="today-part"
@@ -1359,7 +1359,7 @@ export function TodayList({ uid }: { uid: string }) {
                   )}
                   {choices.cards.map((g) => (
                     <PickGroup key={g.group} title={groupName(g.group)} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
-                      <div className="today-chips">
+                      <div className="chips">
                         {g.items.map((x) => (
                           <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
                         ))}
@@ -1374,7 +1374,7 @@ export function TodayList({ uid }: { uid: string }) {
                           <button type="button" className="today-textmemo" onClick={() => setTextForm({ edit: t.n, n: t.n, m: t.m })}>
                             {t.m || 'メモを書く'}
                           </button>
-                          <button type="button" className="today-x" aria-label={`${t.n}を消す`} title="消す" onClick={() => dropText(t.n)}>
+                          <button type="button" className="xbtn" aria-label={`${t.n}を消す`} title="消す" onClick={() => dropText(t.n)}>
                             ×
                           </button>
                         </div>
@@ -1408,7 +1408,7 @@ export function TodayList({ uid }: { uid: string }) {
                       )
                     )}
                   </PickGroup>
-                  <div className="today-chips">
+                  <div className="chips">
                     <PickPill label="教材でない項目（目標から考えたもの）" on={allowCfg.free} onClick={flipFree} />
                   </div>
                   {pickSet && (
@@ -1426,12 +1426,11 @@ export function TodayList({ uid }: { uid: string }) {
                 return (
                   <div key={d} className="today-kind">
                     <span>{i === 0 ? '今日' : shortDay(d)}</span>
-                    <span className="today-seg">
+                    <span className="seg">
                       {(['w', 'h'] as const).map((v) => (
                         <button
                           key={v}
                           type="button"
-                          className={k === v ? 'on' : ''}
                           aria-pressed={k === v}
                           disabled={kinds === undefined}
                           onClick={() =>

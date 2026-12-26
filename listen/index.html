@@ -46,7 +46,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Got
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
 .wrap{max-width:1040px;margin:0 auto}
 .num{font-family:Barlow,"Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
-button{font:inherit;color:inherit;cursor:pointer}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,.wave:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .top{background:var(--sky)}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:20px}
@@ -65,8 +65,10 @@ h1{font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0;text-wrap:balance;fo
 .wave>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .wave .b{fill:var(--wave)}.wave .p{fill:var(--deep)}.wave .h{fill:var(--red)}
 .times{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mute)}
-.ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px;font-size:13px;color:var(--mute)}
-.ghost:hover{border-color:var(--deep);color:var(--deep)}
+/* 中 36px の白いボタン（勉強ホーム・過去問演習の .btn.small と同じ形：白に線・太字・濃い字。マウスを乗せると灰色、マウスのときだけ） */
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
+.ghost:disabled{opacity:.4;cursor:default}
+@media (hover:hover) and (pointer:fine){.ghost:not(:disabled):hover{background:var(--seg)}}
 .ctrls{display:flex;justify-content:center;align-items:center;gap:clamp(6px,2vw,16px);margin:16px 0 8px}
 .ic{width:48px;height:48px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;flex:none}
 .ic svg{width:22px;height:22px;fill:currentColor}
@@ -116,9 +118,10 @@ kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .q .seg button.wrong[aria-pressed=true]{background:var(--red);color:#fff}
 .mk{flex:none;font-weight:700;white-space:nowrap}
 .mk.ok{color:var(--deep)}.mk.ng{color:var(--red)}
-.abtn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}
-.go{background:var(--deep);color:var(--on);border:0;border-radius:999px;min-height:44px;padding:0 22px;font-weight:700}
-.go:hover{filter:brightness(1.08)}
+.abtn{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+/* 青い主ボタン（.btn.primary と同じ：大 44px・左右 18px・太字。マウスを乗せると少し明るく） */
+.go{background:var(--deep);color:var(--on);border:1px solid var(--deep);border-radius:999px;min-height:44px;padding:0 18px;font-size:15px;font-weight:600;line-height:1.4}
+@media (hover:hover) and (pointer:fine){.go:not(:disabled):hover{filter:brightness(1.05)}}
 .abtn a{font-size:13px;color:var(--deep)}
 .cell .cn:empty{display:none}
 .av{display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px;line-height:1.35;color:var(--mute);margin-top:2px}
@@ -232,7 +235,7 @@ body.nokt .kt,body.nokt #view{display:none}
 .side{display:flex;flex-direction:column;gap:12px}
 .now{gap:6px 10px}
 .pickb{min-height:36px;padding:0 14px;font-size:14px;font-weight:600;color:var(--deep);border-color:var(--deep);background:var(--card)}
-.pickb:hover{background:var(--soft)}
+@media (hover:hover) and (pointer:fine){.pickb:hover{background:var(--soft)}}
 body.nokt .tag{display:none}
 .mainc{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .mainc:not(:has(> :not([hidden]))){display:none}
@@ -255,7 +258,7 @@ body.nokt .tag{display:none}
 .mmark{flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--deep);background:var(--card);color:var(--deep);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .mmark[aria-expanded=true]{background:var(--soft)}
 /* 回を選ぶ窓（後ろを 40% 暗く・角丸 14・下に横いっぱいの「閉じる」。docs/DESIGN.md） */
-.pick{border:0;border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 48px);box-shadow:0 18px 48px -12px rgba(0,0,0,.35)}
+.pick{border:0;border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 48px);box-shadow:0 18px 48px -12px rgba(0,0,0,.35)}
 .pick[open]{display:flex;flex-direction:column}
 .pick::backdrop{background:rgba(0,0,0,.4)}
 .pick .ph{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
@@ -268,7 +271,7 @@ body:has(.pick[open]){overflow:hidden}
 .about{margin:0}
 .about summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:14px;color:var(--ink2);min-height:36px}
 .about summary::-webkit-details-marker{display:none}
-.about summary::before{content:'▽';display:grid;place-items:center;width:26px;height:26px;border-radius:10px;border:1px solid var(--line);background:var(--seg);font-size:11px;color:var(--mute);transition:transform .15s}
+.about summary::before{content:'▽';display:grid;place-items:center;width:26px;height:26px;border-radius:10px;border:1px solid var(--line);background:var(--seg);font-size:13px;color:var(--mute);transition:transform .15s}
 .about:not([open]) summary::before{transform:rotate(-90deg)}
 .about .note{margin-top:8px}
 @media (min-width:860px){
@@ -309,8 +312,8 @@ body:has(.pick[open]){overflow:hidden}
    - 開くと一覧（年×A・B・C の表）。マスを押すとその回のプレーヤーへ。プレーヤーの左上の「← 一覧」で戻る（共通テスト過去問演習の「← 一覧」と同じ形）
    - 表の形・点数の色は共通テスト過去問演習の得点表・勉強ホームの過去問セットと同じ（5割以上は緑の濃淡、5割未満はピンク）
    - 「回を選ぶ」の窓はプレーヤーの中で回を替えるときのために残す */
-.back{display:none;align-items:center;gap:4px;min-height:36px;padding:0 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600}
-.back:hover{background:var(--seg)}
+.back{display:none;align-items:center;gap:6px;min-height:36px;padding:0 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600}
+@media (hover:hover) and (pointer:fine){.back:hover{background:var(--seg)}}
 body.scr-play .back{display:inline-flex}
 body.scr-play .home,body.scr-play main,body.scr-play .lst,body.scr-list .lay,body.scr-list .mini,body.wl .lst{display:none!important}
 body.scr-list.has-mini{padding-bottom:0}

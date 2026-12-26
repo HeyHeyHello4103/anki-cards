@@ -175,8 +175,8 @@ export default function PageCheck({ uid, items }: { uid: string; items: Item[] }
   const kinds = (Object.keys(ODD) as Odd[]).map((k) => ({ k, pages: odd.filter((o) => o.odd.includes(k)) })).filter((x) => x.pages.length);
   return (
     <div className="stack">
-      <a className="ks-back" href="#/sets">
-        ← 過去問セット
+      <a className="btn small ks-back" href="#/sets">
+        ← 一覧
       </a>
       <h1 className="ks-h1">問題用紙の点検</h1>
       <p className="muted">

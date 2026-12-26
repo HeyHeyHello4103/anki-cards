@@ -1,0 +1,113 @@
+/* 共通の部品：ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・窓・絞り込みの見出し
+   勉強ホーム（anki-cards の src/lib/parts.css）と共通テスト過去問演習（kyotsu-kakomon の src/parts.css）で一字一句同じ。
+   色は --ui-* の名前で書き、各ページ（サイト）の頭で自分の色の名前に1回だけ対応づける（docs/DESIGN.md「共通の部品」）。
+   片方を変えたら、もう片方も同じに直し、両方の tests/shared-copies の値も直す（2026-12-26 ボタンと部品の統一） */
+
+button, a, summary, label{-webkit-tap-highlight-color:transparent}
+
+/* ボタン：大 44px（.btn）・中 36px（.btn.small）。白に線、主ボタンは青で塗る（.primary）。字は太さ600・濃い字 */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; margin:0; padding:0 18px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink);
+  font:inherit; font-size:15px; font-weight:600; line-height:1.4; text-decoration:none; cursor:pointer}
+.btn.small{min-height:36px; padding:0 14px; font-size:14px}
+.btn.block{display:flex; width:100%}
+.btn svg{flex:none; width:16px; height:16px}
+.btn:disabled{opacity:.4; cursor:default}
+.btn.primary{background:var(--ui-accent); border-color:var(--ui-accent); color:#fff}
+/* 削除：1回目は赤い字に赤い線、もう一度押すと消える状態（.armed）は赤く塗る */
+.btn.danger{border-color:var(--ui-danger); color:var(--ui-danger)}
+.btn.danger.armed{background:var(--ui-danger); color:#fff}
+/* 押しっぱなしのボタン（絞り込み・切り取るなど）：青の薄い面＋青の線と字 */
+.btn[aria-pressed="true"]{background:var(--ui-accent-soft); border-color:var(--ui-accent); color:var(--ui-accent)}
+
+/* チップ：絞り込み（30px）と、選んで足すもの（.big 36px）。丸い形。選んだものは青の薄い面＋青の線と字 */
+.chips{display:flex; flex-wrap:wrap; gap:6px; min-width:0}
+.chip{display:inline-flex; align-items:center; gap:4px; min-height:30px; max-width:100%; margin:0; padding:0 12px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:999px; background:var(--ui-surface); color:var(--ui-ink);
+  font:inherit; font-size:13px; font-weight:400; line-height:1.4; text-align:left; text-decoration:none; cursor:pointer}
+.chip.big{min-height:36px; padding:6px 14px; font-size:14px}
+.chip[aria-pressed="true"], .chip.on{background:var(--ui-accent-soft); border-color:var(--ui-accent); color:var(--ui-accent)}
+.chip:disabled{opacity:.4; cursor:default}
+/* 足すチップ：青い「＋」と太字。マウスを乗せると青の薄い面 */
+.chip.add{gap:6px; padding-left:12px; font-weight:600}
+.chip .plus{flex:none; color:var(--ui-accent); font-weight:700}
+
+/* 1つを選ぶ切り替え：灰色の溝の中で選んだものを白く浮かせる（外 36・中 30）。PC は字の長さ、スマホは横いっぱいに等分 */
+.seg{display:inline-flex; flex:none; gap:2px; width:fit-content; max-width:100%; padding:3px; box-sizing:border-box; border-radius:10px; background:var(--ui-surface-2)}
+.seg > button, .seg > a{display:inline-flex; align-items:center; justify-content:center; gap:4px; flex:1 1 auto; min-height:30px; margin:0; padding:0 12px; box-sizing:border-box;
+  border:0; border-radius:7px; background:none; color:var(--ui-ink-2); font:inherit; font-size:14px; line-height:1.4; text-decoration:none; white-space:nowrap; cursor:pointer}
+.seg > [aria-pressed="true"], .seg > [aria-selected="true"], .seg > [aria-current="page"]{background:var(--ui-surface); color:var(--ui-ink); font-weight:600; box-shadow:var(--ui-shadow)}
+.seg > button:disabled{cursor:default}
+@media (max-width:520px){
+  .seg{display:flex; width:100%}
+  .seg > button, .seg > a{flex:1 1 0; padding:0 8px}
+}
+
+/* ページの中のタブ（問題／解答など）：青い下線 */
+.tabs{display:flex; gap:4px; border-bottom:1px solid var(--ui-line); overflow-x:auto; scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs > a, .tabs > button{display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:0 0 -1px; padding:0 16px; border:0; border-bottom:2px solid transparent;
+  border-radius:0; background:none; color:var(--ui-ink-2); font:inherit; font-size:15px; line-height:1.4; text-decoration:none; white-space:nowrap; cursor:pointer}
+.tabs > [aria-current="page"], .tabs > [aria-selected="true"]{color:var(--ui-ink); border-bottom-color:var(--ui-accent); font-weight:600}
+
+/* 開け閉めする見出し：左に枠の付いた小さな箱（26px・角丸10・面2）の ▽。閉じているとき（aria-expanded="false"）は回して ▷ */
+.fold{display:inline-flex; align-items:center; gap:8px; min-height:36px; margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer}
+.chev{display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface-2); color:var(--ui-ink-2);
+  font-size:13px; font-weight:400; line-height:1; transition:transform .15s ease}
+[aria-expanded="false"] > .chev{transform:rotate(-90deg)}
+.fold:focus-visible > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
+
+/* ×（閉じる・外す）：36px の透明なボタン */
+.xbtn{display:inline-flex; align-items:center; justify-content:center; flex:none; width:36px; height:36px; margin:0; padding:0; border:0; border-radius:10px;
+  background:none; color:var(--ui-ink-3); font:inherit; font-size:17px; line-height:1; cursor:pointer}
+
+/* ○×：36px の四角。押した ○ は緑、× は赤で塗る（.skip の × ＝やらない、は灰色） */
+.ox{display:inline-flex; flex:none; gap:4px}
+.ox > button{display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; margin:0; padding:0; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink-3);
+  font:inherit; font-size:17px; font-weight:700; line-height:1; cursor:pointer}
+.ox > .o[aria-pressed="true"]{background:var(--ui-good); border-color:var(--ui-good); color:var(--ui-surface)}
+.ox > .x[aria-pressed="true"]{background:var(--ui-danger); border-color:var(--ui-danger); color:var(--ui-surface)}
+.ox.skip > .x[aria-pressed="true"]{background:var(--ui-ink-3); border-color:var(--ui-ink-3); color:var(--ui-surface)}
+
+/* 数の札：タブに付く残りの数（.badge、青）と、朝に決めた順番（.order、青） */
+.badge{display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; margin-left:6px; padding:0 5px; box-sizing:border-box;
+  border-radius:999px; background:var(--ui-accent); color:#fff; font-size:11px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; vertical-align:1px}
+.order{display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box;
+  border-radius:999px; background:var(--ui-accent); color:#fff; font-size:12px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; text-decoration:none}
+
+/* リンクのような字のボタン：まわりと同じ大きさ、下線を 3px 離す */
+.lnk{display:inline; margin:0; padding:0; border:0; background:none; color:var(--ui-accent); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+
+/* 絞り込みの行の見出し（「区分」「年度」など） */
+.flab{flex:none; width:3.4em; font-size:12px; line-height:1.4; color:var(--ui-ink-3)}
+
+/* ボタンを横に並べる行 */
+.acts{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+
+/* 窓：後ろを 40% 暗くし、真ん中に出す。幅 440（.wide は 600）・余白 16・角丸 14・枠なし。
+   ボタンは下に「やめる｜（する動き）」を同じ幅で横いっぱいに（.win-acts）。する動きのない窓は横いっぱいの「閉じる」1つ */
+.win-bg{position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:12px; background:rgba(0,0,0,.4)}
+.win{display:flex; flex-direction:column; gap:12px; width:min(440px, 100%); max-height:calc(100dvh - 24px); margin:auto; padding:16px; box-sizing:border-box; overflow:auto;
+  border:0; border-radius:14px; background:var(--ui-surface); color:var(--ui-ink); box-shadow:0 18px 48px -12px rgba(0,0,0,.35); font-size:15px; line-height:1.7}
+.win.wide{width:min(600px, 100%)}
+dialog.win{max-width:calc(100vw - 24px)}
+dialog.win:not([open]){display:none}
+dialog.win::backdrop{background:rgba(0,0,0,.4)}
+.win h2{margin:0; font-size:17px; font-weight:700; line-height:1.4}
+.win-acts{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px}
+
+/* マウスを乗せたとき（マウスのある端末だけ。指で押したあとに色が残らないように） */
+@media (hover:hover) and (pointer:fine){
+  .btn:not(:disabled):hover{background:var(--ui-surface-2)}
+  .btn.primary:not(:disabled):hover{background:var(--ui-accent); filter:brightness(1.05)}
+  .btn.danger.armed:not(:disabled):hover{background:var(--ui-danger); filter:brightness(1.05)}
+  .btn[aria-pressed="true"]:not(:disabled):hover{background:var(--ui-accent-soft)}
+  .chip:not(:disabled):not([aria-pressed="true"]):not(.on):hover{background:var(--ui-surface-2)}
+  .chip.add:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
+  .tabs > a:hover, .tabs > button:hover{color:var(--ui-ink)}
+  .fold:hover > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
+  .xbtn:hover{background:var(--ui-surface-2); color:var(--ui-ink)}
+  .ox > button:not([aria-pressed="true"]):hover{background:var(--ui-surface-2)}
+}

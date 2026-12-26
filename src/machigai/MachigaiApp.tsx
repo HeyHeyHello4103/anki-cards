@@ -60,12 +60,12 @@ export default function MachigaiApp({ uid }: { uid: string }) {
         <HomeLink />
         {/* ホームで入口の名前を変えていれば、その名前（src/lib/pageName.ts） */}
         <h1 className="mc-h1">{pageName(uid, '#/machigai', 'まちがいカード')}</h1>
-        <nav className="segmented three mc-tabs" aria-label="画面">
+        <nav className="seg mc-tabs" aria-label="画面">
           <button type="button" aria-pressed={tab === 'study'} onClick={() => go('/machigai')}>
-            今日の復習{nDue > 0 && <span className="mc-n">{nDue}</span>}
+            今日の復習{nDue > 0 && <span className="badge">{nDue}</span>}
           </button>
           <button type="button" aria-pressed={tab === 'drafts'} onClick={() => go('/machigai/drafts')}>
-            下書き{nDraft > 0 && <span className="mc-n">{nDraft}</span>}
+            下書き{nDraft > 0 && <span className="badge">{nDraft}</span>}
           </button>
           <button type="button" aria-pressed={tab === 'list'} onClick={() => go('/machigai/list')}>
             一覧
