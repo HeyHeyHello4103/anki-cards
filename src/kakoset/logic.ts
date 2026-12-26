@@ -65,7 +65,7 @@ export function nextUnmarked(qs: string[], marks: Record<string, Mark>, cur: str
 export type KSet = {
   id: string;
   name: string;
-  /** 大問1つの満点 */
+  /** 大問1つの満点（大問ごとの満点は fullOf で出す） */
   full: number;
   cond: Cond;
   /** セットに入っている問題 */
@@ -169,6 +169,18 @@ export function defaultFull(c: Cond): number {
   return c.u.length > 0 && c.u.every((u) => u === '東大') ? 20 : 50;
 }
 
+/** 東大の国語の配点：第1問（現代文）だけ40点。第2問（古文）・第3問（漢文）は20点で、計80点（本人の指示・2026-12-26） */
+export const TODAI_KOKUGO_1_FULL = 40;
+const TODAI_KOKUGO_1 = /^todaikoku-\d{4}-1$/;
+
+/** その大問の満点。ふつうはセットの「大問1つの満点」。東大の国語の第1問は、セットの満点が東大の初めの20点のままなら40点（自分で変えたセットはその値） */
+export function fullOf(set: Pick<KSet, 'full'>, id: string): number {
+  return set.full === 20 && TODAI_KOKUGO_1.test(id) ? TODAI_KOKUGO_1_FULL : set.full;
+}
+
+/** 設定・作る画面で「第1問は40点」と添えるか：東大の国語で、大問1つの満点が20点のとき */
+export const kokugoNote = (c: Cond, full: number): boolean => full === 20 && c.s === '国語' && c.u.includes('東大');
+
 /** いちばん新しい記録 */
 export function latest(set: KSet, id: string): Attempt | null {
   const a = set.rec[id];
@@ -179,7 +191,7 @@ export function latest(set: KSet, id: string): Attempt | null {
 export function isWeak(set: KSet, id: string): boolean {
   if (set.redo.includes(id)) return true;
   const l = latest(set, id);
-  return !!l && l.p < set.full * WEAK_RATIO;
+  return !!l && l.p < fullOf(set, id) * WEAK_RATIO;
 }
 
 export type GridRow = { key: string; u: string; y: number; cells: (Item | null)[] };
@@ -244,15 +256,15 @@ export function colLabelOf(grid: Grid, i: number): string {
 /** 行の合計（点数を入れた大問だけ）。入れた大問がなければ null。pick は初回（firstRec）か最新（latest）か */
 export function rowTotal(set: KSet, row: GridRow, pick: (set: KSet, id: string) => Attempt | null = latest): { got: number; max: number } | null {
   let got = 0;
-  let n = 0;
+  let max = 0;
   for (const it of row.cells) {
     const l = it && pick(set, it.id);
     if (l) {
       got += l.p;
-      n++;
+      max += fullOf(set, it.id);
     }
   }
-  return n ? { got, max: n * set.full } : null;
+  return max ? { got, max } : null;
 }
 
 /** 列（大問の番号）ごとの平均点（点数を入れた大問だけ） */
@@ -269,16 +281,18 @@ export function colAverages(set: KSet, grid: Grid): (number | null)[] {
 /** セット全体：解いた大問の数と、点数の割合。byId を渡すと表の問題だけ（類題は数えない） */
 export function summary(set: KSet, byId?: Map<string, Item>): { solved: number; total: number; ratio: number | null } {
   let got = 0;
+  let max = 0;
   let solved = 0;
   const ids = byId ? tableIds(set, byId) : set.ids;
   for (const id of ids) {
     const l = latest(set, id);
     if (l) {
       got += l.p;
+      max += fullOf(set, id);
       solved++;
     }
   }
-  return { solved, total: ids.length, ratio: solved ? got / (solved * set.full) : null };
+  return { solved, total: ids.length, ratio: solved ? got / max : null };
 }
 
 /* ---------- 類題（「過去問｜類題」の「類題」。本人の希望・2026-12-17：表には入れず、元の大問ごとにまとめる） ---------- */
@@ -318,7 +332,7 @@ export function ruiState(set: KSet, id: string, day: string): RuiState {
   if (!last) return { k: 'todo' };
   // 「もう一度解く」の印（点数を付ける画面で6割未満なら初めから付く）：済にせず、7日後に全体
   const redo = set.redo.includes(id);
-  const r = last.p / set.full + 1e-9;
+  const r = last.p / fullOf(set, id) + 1e-9;
   if (!redo && (r >= 1 || (list.length >= 2 && r >= 0.9))) return { k: 'done', last };
   const part = !redo && list.length === 1 && r >= 0.9 ? '×の設問' : '全体';
   const next = addDays(last.d, part === '全体' ? 7 : 14) ?? day;
@@ -345,7 +359,7 @@ function ownRui(set: KSet, byId: Map<string, Item>): Set<string> {
 function weakOn(set: KSet, id: string, day: string): boolean {
   const list = (set.rec[id] ?? []).filter((a) => a.d <= day);
   const l = list[list.length - 1];
-  return !!l && (l.p < set.full * WEAK_RATIO || Object.values(l.q ?? {}).includes('x'));
+  return !!l && (l.p < fullOf(set, id) * WEAK_RATIO || Object.values(l.q ?? {}).includes('x'));
 }
 
 /**
@@ -520,6 +534,7 @@ export function statsOf(set: KSet, grid: Grid): Stats {
   let done = 0;
   let total = 0;
   let got = 0;
+  let max = 0;
   const solvedRows: GridRow[] = [];
   for (const r of grid.rows) {
     let any = false;
@@ -530,6 +545,7 @@ export function statsOf(set: KSet, grid: Grid): Stats {
       if (l) {
         done++;
         got += l.p;
+        max += fullOf(set, it.id);
         any = true;
       }
     }
@@ -556,7 +572,7 @@ export function statsOf(set: KSet, grid: Grid): Stats {
     done,
     total,
     avg: done ? got / done : null,
-    pct: done ? got / (done * set.full) : null,
+    pct: done ? got / max : null,
     redo: set.redo.filter((id) => set.ids.includes(id)).length,
     next,
     gaps,
