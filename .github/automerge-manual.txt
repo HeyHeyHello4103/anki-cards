@@ -18,11 +18,14 @@ src/firebaseConfig.ts
 src/lib/firebase.ts
 src/lib/auth.ts
 
+# 勉強ホームの外のページを開く部分で共通の処理（Firebase の用意・鍵・記録の保存先。2026-12-25 コードの点検の6でまとめた）
+src/lib/bridgeCommon.ts
+src/lib/kke1CardPage.ts
+
 # 記録の保存・同期・取り込み（保存のキーや形）
 src/lib/store.tsx
 src/lib/sync.ts
 src/lib/commit.ts
-src/lib/progress.ts
 
 # 勉強ホームの入口の並びと名前の保存先
 src/lib/homeLayout.ts
@@ -35,7 +38,6 @@ src/lib/homeGoals.ts
 src/lib/invite.ts
 src/pages/Admin.tsx
 src/pages/Login.tsx
-src/pages/Settings.tsx
 
 # 和文英訳 復習カードの記録の保存先と鍵
 src/wabun/bridge.ts
@@ -53,3 +55,18 @@ tools/kobun330-data.mjs
 src/rashinban/bridge.ts
 src/rashinban/kke1.ts
 tools/kke1.mjs
+
+# 共通テスト 一問一答カードの記録の保存先と鍵（2026-12-25 コードの点検の3で追加）
+src/ichimon/bridge.ts
+tools/ichimon-data.mjs
+
+# 東大リスニングの記録の保存先・合わせ方と鍵
+src/listen/bridge.ts
+src/listen/sync.ts
+tools/listen-data.mjs
+tools/listen-admin-key.mjs
+
+# 今日やること・過去問セット・まちがいカードの記録の保存先（保存のキーや形）
+src/today/store.ts
+src/kakoset/store.ts
+src/machigai/store.ts

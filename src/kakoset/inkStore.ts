@@ -8,6 +8,7 @@ import { cleanArch, cleanStrokes, type Stroke } from './ink';
  * 「白紙から解き直す」でしまった書き込みは …~{回数} の別のドキュメント（{ s, upd }）。
  * 端末にも保存されるので（src/lib/firebase.ts の persistentLocalCache）、電波がなくても書けて、つながったら送られる。
  * 記録（users/{uid}/kakoset）とは別の場所なので、書き込みが多くても記録のドキュメントは大きくならない。
+ * 1つのドキュメントに入りきらない書き込み（src/kakoset/ink.ts の inkFits）は、この端末の localStorage に残す（saveInkLocal）。
  */
 const COL = 'kakoset_ink';
 const ref = (uid: string, id: string) => doc(db, 'users', uid, COL, id);
@@ -22,12 +23,56 @@ export const inkId = (setId: string, pid: string) => `${setId}~${pid}`.replace(/
 export const bookletPid = (pid: string) => `${pid}~p`;
 export const archId = (id: string, n: number) => `${id}~${n}`;
 
-export type InkDoc = { s: Stroke[]; arch: number[]; upd: number };
+/** local：保存先より新しい、この端末だけの書き込み（入りきらなかったもの）を出している */
+export type InkDoc = { s: Stroke[]; arch: number[]; upd: number; local?: boolean };
 
+/* ---------- 保存先に入りきらない書き込みの、この端末の控え ----------
+   localStorage の ks:inkbk:{uid}:{ドキュメントの id} に { s, upd }。保存先に送れたら（その時刻より古い控えだけ）消す。
+   見るだけモードでは localStorage がページの中だけの入れ物に替わっているので、見ている人の端末には残らない（src/lib/spectate.ts） */
+const bkKey = (uid: string, id: string) => `ks:inkbk:${uid}:${id}`;
+
+/** この端末に残す。残せたら true */
+export function saveInkLocal(uid: string, id: string, s: Stroke[], upd: number): boolean {
+  try {
+    localStorage.setItem(bkKey(uid, id), JSON.stringify({ s, upd }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** この端末の控え（なければ null） */
+export function readInkLocal(uid: string, id: string): { s: Stroke[]; upd: number } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(bkKey(uid, id)) ?? 'null') as { s?: unknown; upd?: unknown } | null;
+    if (!v || typeof v !== 'object') return null;
+    const s = cleanStrokes(v.s);
+    return s.length ? { s, upd: typeof v.upd === 'number' ? v.upd : 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 保存先に upd の時刻の書き込みが入ったので、それより古い控えを消す（あとから書いた控えは残す） */
+export function dropInkLocal(uid: string, id: string, upd: number) {
+  const b = readInkLocal(uid, id);
+  if (!b || b.upd > upd) return;
+  try {
+    localStorage.removeItem(bkKey(uid, id));
+  } catch {
+    // 消せなくても、次に読むとき古いとわかる
+  }
+}
+
+/** 書き込みを読む。この端末の控えのほうが新しければ、そちらを出す（local） */
 export async function loadInk(uid: string, id: string): Promise<InkDoc> {
   const d = await getDoc(ref(uid, id));
   const v = d.exists() ? d.data() : {};
-  return { s: cleanStrokes(v.s), arch: cleanArch(v.arch), upd: typeof v.upd === 'number' ? v.upd : 0 };
+  const doc0: InkDoc = { s: cleanStrokes(v.s), arch: cleanArch(v.arch), upd: typeof v.upd === 'number' ? v.upd : 0 };
+  const b = readInkLocal(uid, id);
+  if (b && b.upd > doc0.upd) return { ...doc0, s: b.s, upd: b.upd, local: true };
+  if (b) dropInkLocal(uid, id, doc0.upd);
+  return doc0;
 }
 
 /**
@@ -48,8 +93,8 @@ export async function keepsOldWidth(uid: string, setId: string, pid: string): Pr
   }
 }
 
-export function saveInk(uid: string, id: string, s: Stroke[]) {
-  return setDoc(ref(uid, id), { s, upd: Date.now() }, { merge: true });
+export function saveInk(uid: string, id: string, s: Stroke[], upd = Date.now()) {
+  return setDoc(ref(uid, id), { s, upd }, { merge: true });
 }
 
 /**

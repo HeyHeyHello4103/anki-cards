@@ -358,8 +358,12 @@ export function openLimits(o: OpenOpts): void {
 }
 
 /* ---------- 区分・定着度を選ぶ1行（docs/DESIGN.md「暗記カードのページ」） ----------
-   区分・定着度のチップの行（鉄壁の区分だとスマホで3段）を、「すべて ▾」の1つのボタンにたたむ。押すと選ぶ窓が出て、
-   押したものにすぐ切りかわる（本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。2つの行は縦に並べる）。選べるのは今までと同じ「すべて」か1つ */
+   区分・定着度のチップの行（鉄壁の区分だとスマホで3段）を、「すべて ▾」の1つのボタンにたたむ（本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。
+   2つの行は縦に並べる）。押すと選ぶ窓が出る。
+   2026-12-26 から複数選べる（本人の希望「暗記カードも複数選択可能にして、見た目をそっちと統一」「色変えずにチェックが付くだけでいい」）：
+   行を押すと右に ✓ が付く・外れる（文字の色・太さは変えない）。「すべて」で全部外す。「決める」で切りかえて閉じ、「やめる」・窓の外・Esc は変えずに閉じる。
+   共通テスト過去問演習の設問別の「分野」「種類」も同じ形の窓（kyotsu-kakomon の src/app.js の openChoiceF）。選んだものは保存しない
+   （同じ学習日のうちにこのタブを開き直したときだけ戻す。ページの viewBack） */
 
 export interface ChoiceItem {
   label: string;
@@ -376,8 +380,9 @@ export interface ChoiceOpts {
   title: string;
   /** 先頭が「すべて」（value は空文字） */
   items: ChoiceItem[];
-  value: string;
-  onPick: (value: string) => void;
+  /** 選んでいるもの（空＝すべて） */
+  values: string[];
+  onPick: (values: string[]) => void;
 }
 
 const CHEVRON =
@@ -385,10 +390,31 @@ const CHEVRON =
 const CHECK =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
-/** ふつうの画面のボタンの文字：「すべて」、区分を選んでいれば「#21〜#30（746）」（チップのときと同じ書き方） */
-export function choiceLabel(items: ChoiceItem[], value: string): string {
-  const hit = value ? items.find((it) => it.value === value) : undefined;
-  return hit ? `${hit.label}（${hit.count}）` : 'すべて';
+/** 選んでいるもののうち、今のデッキにあるもの（items の順。別のデッキで選んだまま等の、ないものは外す） */
+function picked(items: ChoiceItem[], values: readonly string[] | undefined): ChoiceItem[] {
+  const vs = values || [];
+  return items.filter((it, i) => i > 0 && it.value && vs.includes(it.value));
+}
+
+/** 絞り込みに当てはまるか（ページの basePool・pool で使う）。sel が空（または無し）なら「すべて」 */
+export function inPick(sel: readonly string[] | string | undefined, v: string | undefined): boolean {
+  if (!sel || !sel.length) return true;
+  return typeof sel === 'string' ? sel === v : sel.includes(v ?? '');
+}
+
+/** 選んだものの名前：1つ、またはつないで10字以内ならつなぐ（「学習中・未学習」）。長ければ「区分2つ」 */
+export function pickText(labels: readonly string[], name: string): string {
+  const joined = labels.join('・');
+  return labels.length <= 1 || joined.length <= 10 ? joined : name + labels.length + 'つ';
+}
+
+/** ふつうの画面のボタンの文字：「すべて」、1つなら「#21〜#30（746）」、2つ以上は「学習中・未学習（1444）」、
+ * つないで10字を超えるときは「区分2つ（1494）」（数は選んだものの合計） */
+export function choiceLabel(items: ChoiceItem[], values: readonly string[], name = ''): string {
+  const hit = picked(items, values);
+  if (!hit.length) return 'すべて';
+  const n = hit.reduce((a, it) => a + it.count, 0);
+  return `${pickText(hit.map((it) => it.label || 'その他'), name)}（${n}）`;
 }
 
 /** box の中を「すべて ▾」のボタン1つにする。絞っているときは、選んだチップと同じ青 */
@@ -397,35 +423,54 @@ export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   b.type = 'button';
   b.className = 'pickbtn';
   b.setAttribute('aria-haspopup', 'dialog');
-  const on = !!o.value && o.items.some((it) => it.value === o.value);
-  b.setAttribute('aria-pressed', String(on));
-  b.setAttribute('aria-label', `${o.name}：${choiceLabel(o.items, o.value)}（押すと選ぶ）`);
-  b.innerHTML = `<span>${esc(choiceLabel(o.items, o.value))}</span>${CHEVRON}`;
+  const lb = choiceLabel(o.items, o.values, o.name);
+  b.setAttribute('aria-pressed', String(picked(o.items, o.values).length > 0));
+  b.setAttribute('aria-label', `${o.name}：${lb}（押すと選ぶ）`);
+  b.innerHTML = `<span>${esc(lb)}</span>${CHEVRON}`;
   b.onclick = () => openChoice(o);
   box.replaceChildren(b);
 }
 
-/** 選ぶ窓：1行に1つ、右端に枚数。今のものに ✓。押したらすぐ切りかえて閉じる。ボタンは「やめる」だけ */
+/** 選ぶ窓：1行に1つ、右端に枚数。行を押すと ✓ が付く・外れる（「すべて」で全部外す）。「やめる｜決める」 */
 export function openChoice(o: ChoiceOpts): void {
   const d = theDialog();
-  const cur = o.items.some((it) => it.value === o.value) ? o.value : '';
-  d.innerHTML =
-    `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="limbody"">` +
+  let cur = picked(o.items, o.values).map((it) => it.value);
+  const rows = () =>
     o.items
-      .map(
-        (it, i) =>
-          `<button type="button" class="pickrow" data-i="${i}" aria-current="${it.value === cur}">` +
-          `<span class="picklb">${esc(it.label || 'その他')}</span><span class="pickn">${it.count}枚</span><span class="pickck">${it.value === cur ? CHECK : ''}</span></button>`,
-      )
-      .join('') +
-    `</div><div class="limbtns"><button type="button" class="limno">やめる</button></div></form>`;
+      .map((it, i) => {
+        const on = i === 0 ? !cur.length : cur.includes(it.value);
+        return (
+          `<button type="button" class="pickrow" role="checkbox" data-i="${i}" aria-checked="${on}">` +
+          `<span class="picklb">${esc(it.label || 'その他')}</span><span class="pickn">${it.count}枚</span><span class="pickck">${on ? CHECK : ''}</span></button>`
+        );
+      })
+      .join('');
+  d.innerHTML =
+    `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="limbody">${rows()}</div>` +
+    `<div class="limbtns"><button type="button" class="limno">やめる</button><button type="button" class="limok">決める</button></div></form>`;
+  const body = d.querySelector('.limbody') as HTMLElement;
+  body.onclick = (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('.pickrow');
+    if (!b) return;
+    const i = Number(b.dataset.i);
+    const it = o.items[i];
+    if (!it) return;
+    if (i === 0) cur = [];
+    else if (cur.includes(it.value)) cur = cur.filter((v) => v !== it.value);
+    else cur = o.items.filter((x, j) => j > 0 && (cur.includes(x.value) || j === i)).map((x) => x.value);
+    // 行は作り直さず、✓ だけ付け外す（押した行のフォーカス・窓のスクロールをそのままに）
+    body.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((r) => {
+      const j = Number(r.dataset.i);
+      const on = j === 0 ? !cur.length : cur.includes(o.items[j]?.value ?? '');
+      r.setAttribute('aria-checked', String(on));
+      (r.querySelector('.pickck') as HTMLElement).innerHTML = on ? CHECK : '';
+    });
+  };
   (d.querySelector('.limno') as HTMLButtonElement).onclick = () => d.close();
-  d.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((b) => {
-    b.onclick = () => {
-      const it = o.items[Number(b.dataset.i)];
-      d.close();
-      if (it && it.value !== cur) o.onPick(it.value);
-    };
-  });
+  (d.querySelector('.limok') as HTMLButtonElement).onclick = () => {
+    const before = picked(o.items, o.values).map((it) => it.value);
+    d.close();
+    if (cur.join('\n') !== before.join('\n')) o.onPick(cur);
+  };
   show(d);
 }

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   backupDocs,
   backupFile,
+  backupStatus,
   countAnswers,
   countCards,
   countStates,
   isEmptySnapshot,
+  makeLight,
   makeMeta,
   oldUserFields,
   sameSnapshot,
@@ -83,5 +85,45 @@ describe('旧暗記カードの片付け（バックアップの計算）', () =
     expect(j.kind).toBe('anki-cards-oldcards-backup');
     expect(j.meta.cardCount).toBe(3);
     expect(sameSnapshot(j.data, s)).toBe(true);
+  });
+});
+
+describe('旧暗記カード：開いたときの見出し（中身は読まない）', () => {
+  it('枚数は catalog/main の total、総回答は users/{uid}.sum.total', () => {
+    const s = snap();
+    const l = makeLight(s.catalog, Object.keys(s.cards).length, { email: 'a@b.c', ...s.user }, null);
+    expect(l.hasOld).toBe(true);
+    expect(l.cardCount).toBe(3);
+    expect(l.chunks).toBe(Object.keys(s.cards).length);
+    expect(l.answers).toBe(countAnswers(s));
+    expect(l.meta).toBeNull();
+    expect(backupStatus(l)).toBe('none');
+  });
+  it('catalog も cards もなければ旧カードはない', () => {
+    const l = makeLight(null, 0, undefined, null);
+    expect(l.hasOld).toBe(false);
+    expect(l.cardCount).toBe(0);
+    expect(l.answers).toBe(0);
+  });
+  it('バックアップの文書の数と総回答がいまと同じなら取得済み、違えば取り直し', () => {
+    const s = snap();
+    const meta = makeMeta(s, 100);
+    const chunks = Object.keys(s.cards).length;
+    expect(backupStatus(makeLight(s.catalog, chunks, s.user, meta))).toBe('taken');
+    // カードの文書が増えた
+    expect(backupStatus(makeLight(s.catalog, chunks + 1, s.user, meta))).toBe('stale');
+    // バックアップのあとに旧カードを解いて総回答が増えた
+    const more = { ...s.user, sum: { ...(s.user.sum as object), total: countAnswers(s) + 1 } };
+    expect(backupStatus(makeLight(s.catalog, chunks, more, meta))).toBe('stale');
+  });
+  it('消したあとのバックアップは「まだ取っていない」扱い（片付け済みの表示は meta から）', () => {
+    const s = snap();
+    const l = makeLight(null, 0, undefined, { ...makeMeta(s, 100), deletedAt: 200 });
+    expect(l.hasOld).toBe(false);
+    expect(l.meta?.deletedAt).toBe(200);
+    expect(backupStatus(l)).toBe('none');
+  });
+  it('形のおかしい meta は無いものとして扱う', () => {
+    expect(makeLight(null, 0, undefined, { at: 'x' }).meta).toBeNull();
   });
 });

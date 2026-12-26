@@ -15,9 +15,13 @@ import {
   nextJa,
   moveRec,
   pickRec,
+  pruneUndone,
+  restoreRecs,
   shardOf,
+  snapRecs,
   spreadWin,
   startOfDay,
+  takeRemote,
   viewLoad,
   viewSave,
 } from './cardCore';
@@ -27,7 +31,7 @@ import {
  * ページの本体（<script id="app">。ふつうの script）が共通の処理（src/lib/cardCore.ts）を window.CardCore から使えるようにする。
  * 各ページの bridge.ts は手でマージするファイルなので、別のファイルにしている（src/lib/cardLimitsPage.ts と同じ）。
  */
-const api = { DAY, startOfDay, dayKey, mdOf, mdJa, nextJa, jstParts, jstTime, idHash, fixDue, alignDues, fmtIv, esc, SPREAD_MIN_IV, spreadWin, moveRec, shardOf, canon, pickRec, viewSave, viewLoad };
+const api = { DAY, startOfDay, dayKey, mdOf, mdJa, nextJa, jstParts, jstTime, idHash, fixDue, alignDues, fmtIv, esc, SPREAD_MIN_IV, spreadWin, moveRec, shardOf, canon, pickRec, takeRemote, snapRecs, restoreRecs, pruneUndone, viewSave, viewLoad };
 
 declare global {
   interface Window {

@@ -4,13 +4,13 @@ import {
   canDraw,
   fingerScrolls,
   fitOf,
-  INK_MAX,
-  inkSize,
+  inkFits,
   offsetOf,
   PEN_COLOR,
   PEN_NAME,
   PEN_WIDTH,
   PENS,
+  penStillDown,
   placed,
   PW,
   touches,
@@ -21,23 +21,26 @@ import {
   type Tool,
 } from './ink';
 import type { PageFit, PageInk } from './pageFit';
-import { archiveInk, inkId, loadArchive, loadInk, saveInk } from './inkStore';
+import { archiveInk, dropInkLocal, inkId, loadArchive, loadInk, readInkLocal, saveInk, saveInkLocal } from './inkStore';
 import { errText } from '../lib/errText';
 
 /**
  * 問題文への書き込み（手書き）。共通テスト過去問演習のサイトの書き込みと同じ使い勝手（本人の希望・2026-12-09）。
- * - 「読む」：ペン（Apple Pencil など）だけが書ける。指とマウスはふつうにスクロール・選択
+ * - 「読む」：何でも書かない。ペン（Apple Pencil など）でも指でもスクロール（本人の希望・2026-12-26。それまではペンだけ書けた）
  * - 「書く」：指・マウスでも書ける（その間、問題文の上では指でスクロールしない）
  *   ただし、ペンを1回でも使った端末では、指はスクロール・2本指の拡大になり、書けるのはペンとマウスだけ
  *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
  * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
- * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
+ * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。保存先に入りきらないほど多いときは、この端末に残す。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
  * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。
  * 読む・書くと選んだペン、ペンを使ったことがあるか、「指でも書く」は、この端末だけに覚える
  * （localStorage の ks:pmode・ks:pen・ks:pencil・ks:finger）。
  */
 
 const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: 'ks:pencil', finger: 'ks:finger' } as const;
+/** 保存先に入りきらず、この端末に残したとき（共通テスト過去問演習と同じ文） */
+const BIG_LOCAL = '書き込みが多いので、この端末だけに保存しました。少し消すとアカウントにも保存できます';
+const BIG_FAIL = '書き込みが多すぎて保存できません。一部を消してください';
 const TOOLS: Tool[] = [...PENS, 'e'];
 
 /** 書き込みを段落に結びつけるときの段落（見出し・段落・図）。上から順に並ぶ */
@@ -134,6 +137,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     canvas: null as HTMLCanvasElement | null,
     live: null as Live | null,
     penDown: false,
+    penAt: 0,
     mode,
     tool,
     pencil,
@@ -233,15 +237,24 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (S.timer) clearTimeout(S.timer);
     S.timer = 0;
     if (!S.dirty) return;
-    if (inkSize(S.strokes) > INK_MAX) {
-      setStatus('書き込みが多すぎて保存できません。一部を消してください');
+    const myId = S.id;
+    const upd = Date.now();
+    // 保存先の1つのドキュメントに入りきらない（ink.ts の inkFits）：消えないようにこの端末に残す。
+    // 開き直したときは loadInk がこの端末の分（新しいほう）を出し、少し消して入るようになれば保存先へ送る
+    if (!inkFits(S.strokes)) {
+      if (saveInkLocal(uid, myId, S.strokes, upd)) {
+        S.dirty = false;
+        setStatus(BIG_LOCAL);
+      } else setStatus(BIG_FAIL);
       return;
     }
     S.dirty = false;
-    const myId = S.id;
-    setStatus('書き込みを保存しています');
-    saveInk(uid, myId, S.strokes).then(
-      () => st.current.id === myId && !st.current.dirty && setStatus('書き込みを保存しました'),
+    // 保存できたことは出さない（失敗などの前の知らせを消すだけ）。送れたら、それより古いこの端末の控えを消す
+    saveInk(uid, myId, S.strokes, upd).then(
+      () => {
+        dropInkLocal(uid, myId, upd);
+        if (st.current.id === myId && !st.current.dirty) setStatus('');
+      },
       (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + errText(e)),
     );
   }, [uid]);
@@ -253,7 +266,6 @@ export function useInk(uid: string, setId: string, pid: string) {
       if (S.undo.length > 80) S.undo.shift();
       S.redo = [];
       S.dirty = true;
-      setStatus('書き込みの保存待ち');
       if (S.timer) clearTimeout(S.timer);
       S.timer = setTimeout(flush, 900);
       bump();
@@ -279,7 +291,6 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.dirty = true;
     if (S.timer) clearTimeout(S.timer);
     S.timer = setTimeout(flush, 900);
-    setStatus('書き込みの保存待ち');
     bump();
     redraw();
   }, [flush, redraw]);
@@ -291,7 +302,6 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.dirty = true;
     if (S.timer) clearTimeout(S.timer);
     S.timer = setTimeout(flush, 900);
-    setStatus('書き込みの保存待ち');
     bump();
     redraw();
   }, [flush, redraw]);
@@ -319,10 +329,26 @@ export function useInk(uid: string, setId: string, pid: string) {
         st.current.strokes = d.s;
         setBase(d.s);
         setArch(d.arch);
+        if (d.local) {
+          // この端末だけの書き込みを出した：保存先へ送ってみる（まだ入りきらなければ、この端末に残したままと知らせる）
+          st.current.dirty = true;
+          if (st.current.timer) clearTimeout(st.current.timer);
+          st.current.timer = setTimeout(flush, 900);
+        }
         bump();
         redraw();
       },
-      (e: Error) => alive && setStatus('書き込みを読み込めませんでした：' + errText(e)),
+      (e: Error) => {
+        if (!alive) return;
+        setStatus('書き込みを読み込めませんでした：' + errText(e));
+        // 保存先を読めなくても、この端末の控えがあれば出す（このあと書いた分といっしょに保存される）
+        const b = readInkLocal(uid, id);
+        if (!b || st.current.dirty || st.current.undo.length) return;
+        st.current.strokes = b.s;
+        setBase(b.s);
+        bump();
+        redraw();
+      },
     );
     return () => {
       alive = false;
@@ -398,7 +424,10 @@ export function useInk(uid: string, setId: string, pid: string) {
         } catch {
           // つかめなくても書ける
         }
-        if (pen) S.penDown = true;
+        if (pen) {
+          S.penDown = true;
+          S.penAt = Date.now();
+        }
         const p = pt(e);
         const erase = S.tool === 'e';
         S.live = { id: e.pointerId, erase, before: S.strokes, ...places(), c: erase ? 'k' : (S.tool as Pen), p: [Math.round(p[0]), Math.round(p[1])], base: null };
@@ -406,6 +435,11 @@ export function useInk(uid: string, setId: string, pid: string) {
         else drawLive();
       };
       const move = (e: PointerEvent) => {
+        // ペンが動いた時刻を覚える。画面から浮いて動いた（buttons が 0）なら離したとみなす（離したのを取りこぼしたとき）
+        if (e.pointerType === 'pen' && S.penDown) {
+          if (e.buttons) S.penAt = Date.now();
+          else S.penDown = false;
+        }
         const L = S.live;
         if (!L || e.pointerId !== L.id) return;
         const evs = e.getCoalescedEvents?.() ?? [e];
@@ -449,10 +483,12 @@ export function useInk(uid: string, setId: string, pid: string) {
         if (e.pointerType === 'pen') penUp();
         if (S.live && e.pointerId === S.live.id) cancel();
       };
-      // 指でスクロールできるとき（「読む」と、ペンを使う端末の「書く」）：ペンで書いている間は、画面がスクロールしないように
+      // ペンを使う端末の「書く」（指はスクロール）：ペンで書いている間は、画面がスクロールしないように。
+      // 「読む」はペンでもスクロールするので止めない。指でも書く「書く」は CSS の touch-action: none で止まっている
       const stylus = (e: TouchEvent) => {
         if (S.view || !e.cancelable) return;
-        if (S.mode === 'write' && !fingerScrolls(S.mode, S.pencil, S.finger)) return; // CSS の touch-action: none で止まっている
+        if (!fingerScrolls(S.mode, S.pencil, S.finger)) return;
+        if (S.penDown && !penStillDown(e.touches, S.penAt, Date.now())) S.penDown = false; // ペンを離したのを取りこぼしていた（ink.ts）
         if (S.penDown) {
           e.preventDefault(); // touchType のないブラウザ（Android・Windows）のペンと、書いている間の手のひら
           return;
@@ -519,6 +555,10 @@ export function useInk(uid: string, setId: string, pid: string) {
   const archive = (n: number) => {
     const S = st.current;
     if (S.view) return;
+    if (!inkFits(S.strokes)) {
+      setStatus('書き込みが多すぎてしまえません。少し消してから、もう一度押してください');
+      return;
+    }
     if (S.timer) clearTimeout(S.timer);
     S.timer = 0;
     const s = S.strokes;
@@ -630,6 +670,7 @@ export function useOtherInk(uid: string, setId: string, pid: string | null) {
     arch: cur?.arch ?? [],
     archive: (n: number) => {
       if (!id || !cur?.s.length) return;
+      if (!inkFits(cur.s)) return; // 保存先に入りきらない（この端末だけにある）書き込みは、しまわずに残す
       setSt({ id, s: [], arch: [...new Set([...cur.arch, n])].sort((a, b) => a - b) });
       archiveInk(uid, id, n, cur.s).catch((e: unknown) => console.error(e));
     },
@@ -675,7 +716,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
   return (
     <div className="row ks-inkbar" role="toolbar" aria-label="書き込みの道具">
       <div className="ks-seg" role="group" aria-label="モード">
-        <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="ペン（Apple Pencil など）だけで書く。指とマウスはスクロール">
+        <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="書き込まない。ペンでも指でもスクロール">
           読む
         </button>
         <button type="button" aria-pressed={ink.mode === 'write'} onClick={() => ink.setMode('write')} title={ink.pencil && !ink.finger ? 'ペンとマウスで書く。指はスクロール' : '指・マウスでも書く'}>

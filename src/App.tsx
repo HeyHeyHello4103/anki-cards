@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useAuthState, emailOf } from './lib/auth';
 import { configured } from './lib/firebase';
 import { useRoute } from './lib/router';
@@ -11,8 +11,8 @@ import { Portal } from './pages/Portal';
 import { SPECTATE, stopSpectate } from './lib/spectate';
 import type { MemberDoc } from './lib/types';
 
-/** 管理と暗記カード本体（カードのデータ・KaTeX を使う重い部分）は、開いたときに読み込む */
-const MainApp = lazy(() => import('./CardApp'));
+/** 管理（#/admin）。カードのデータは読まない（2026-12-22。src/pages/AdminApp.tsx） */
+const AdminApp = lazy(() => import('./pages/AdminApp'));
 /** 過去問セット（#/sets。docs/KAKOSET.md）。カードのデータは読まない */
 const SetsApp = lazy(() => import('./kakoset/SetsApp'));
 /** まちがいカード（#/machigai。docs/MACHIGAI.md） */
@@ -148,31 +148,37 @@ function AuthGate() {
       if (spec && specOk) {
         // 見る人の画面。管理の入口は出さない（その人の画面と同じにする）。書き込みは src/lib/firestoreGuard.ts が止める
         const member: MemberDoc = { role: 'member', name: spec.name };
-        return (
-          <Ready uid={spec.uid} name={spec.name} isAdmin={false}>
-            <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
-              <MainApp uid={spec.uid} email={spec.email} displayName={spec.name} member={member} />
-            </Suspense>
-          </Ready>
-        );
+        return <Ready uid={spec.uid} name={spec.name} email={spec.email} member={member} />;
       }
       const email = emailOf(state.user);
       const name = state.member.name || state.user.displayName || email.split('@')[0];
-      return (
-        <Ready uid={state.user.uid} name={name} isAdmin={state.member.role === 'admin'}>
-          <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
-            <MainApp uid={state.user.uid} email={email} displayName={name} member={state.member} />
-          </Suspense>
-        </Ready>
-      );
+      return <Ready uid={state.user.uid} name={name} email={email} member={state.member} />;
     }
   }
 }
 
-/** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。過去問セット（#/sets）も別に読み込む。ほかの画面（管理など）は今までどおり */
-function Ready({ uid, name, isAdmin, children }: { uid: string; name: string; isAdmin: boolean; children: ReactNode }) {
+/** 前の暗記カード本体の画面（#/study・#/stats・#/settings など）を開いたときは、ホームに移す。
+ *  その画面はホームから行けなくなっていたので、2026-12-25 に消した（コードの点検の10）。旧カードの記録は消していない（管理の「旧暗記カード」で見られる） */
+function GoHome({ uid, name, isAdmin }: { uid: string; name: string; isAdmin: boolean }) {
+  useEffect(() => {
+    history.replaceState(null, '', location.pathname + location.search + '#/');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }, []);
+  return <Portal uid={uid} name={name} isAdmin={isAdmin} sync />;
+}
+
+/** ホーム（#/）は共通ホームの入口だけを出し、カードのデータは読み込まない。過去問セット（#/sets）・まちがいカード・管理は開いたときに読み込む。
+ *  見るだけモードでは member が利用者なので、管理は「管理者だけ」と出る */
+function Ready({ uid, name, email, member }: { uid: string; name: string; email: string; member: MemberDoc }) {
   const route = useRoute();
+  const isAdmin = member.role === 'admin';
   if ((route[0] ?? '') === '') return <Portal uid={uid} name={name} isAdmin={isAdmin} sync />;
+  if (route[0] === 'admin')
+    return (
+      <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
+        <AdminApp tab={route[1] ?? ''} me={{ uid, email, name, member }} />
+      </Suspense>
+    );
   if (route[0] === 'sets')
     return (
       <Suspense fallback={<div className="spinner" aria-label="読み込み中" />}>
@@ -185,5 +191,5 @@ function Ready({ uid, name, isAdmin, children }: { uid: string; name: string; is
         <MachigaiApp uid={uid} />
       </Suspense>
     );
-  return <>{children}</>;
+  return <GoHome uid={uid} name={name} isAdmin={isAdmin} />;
 }

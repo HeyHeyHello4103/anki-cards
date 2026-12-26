@@ -39,14 +39,16 @@ body:has(dialog.lim[open]){overflow:hidden}
 .pickbtn{display:inline-flex; align-items:center; gap:4px; max-width:100%}
 .pickbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .pickbtn svg{flex:none; width:12px; height:12px; margin-right:-2px}
-/* 選ぶ窓（openChoice）：1行に1つ（上限設定の表と同じ線）、枚数は右端にそろえて右寄せ、今のものに ✓ */
+/* 選ぶ窓（openChoice）：1行に1つ（上限設定の表と同じ線）、枚数は右端にそろえて右寄せ。選んだ行は色・太さを変えず、右に ✓ が付くだけ
+   （2026-12-26 本人の希望「色変えずにチェックが付くだけでいい」。共通テスト過去問演習の分野・種類の窓も同じ） */
 .pickrow{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0; padding:6px 4px; text-align:left;
   font:inherit; font-size:14px; line-height:1.5; color:var(--ink, var(--text)); background:none; border:0; border-bottom:1px solid var(--line, var(--border)); border-radius:0; cursor:pointer}
 .pickrow:last-child{border-bottom:0}
-.pickrow:hover{background:var(--surface2, rgba(0,0,0,.03)); border-color:var(--line, var(--border))}
+/* ページの button:hover（線を濃く）を打ち消す。面の色はマウスのときだけ（スマホで押したあとに残らないように） */
+.pickrow:hover{border-color:var(--line, var(--border))}
+@media (hover:hover) and (pointer:fine){.pickrow:hover{background:var(--surface2, rgba(0,0,0,.03))}}
 .pickrow:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
 .picklb{flex:1; min-width:0; overflow-wrap:anywhere}
 .pickn{flex:none; font-size:12px; color:var(--ink3, var(--text-3)); font-variant-numeric:tabular-nums}
 .pickck{flex:none; display:inline-flex; width:16px; height:16px; color:var(--accent)}
 .pickck svg{width:16px; height:16px}
-.pickrow[aria-current="true"]{color:var(--accent); font-weight:600}

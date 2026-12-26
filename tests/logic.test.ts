@@ -12,7 +12,6 @@ import {
   type ImportRow,
 } from '../src/lib/importer';
 import { deleteCard, deleteSet, mergeSet, moveSections, moveSetOrder, moveSetToSubject, renameSections, renameSet } from '../src/lib/edit';
-import { exportProgress, parseProgressFile, planProgressImport, toAsciiJson } from '../src/lib/progress';
 import { newInviteCode, normalizeInvite } from '../src/lib/invite';
 import { checkMath, plainText, renderRich, tokenize } from '../src/lib/render';
 import {
@@ -445,45 +444,6 @@ describe('scheduler', () => {
     expect(formatDue(at('2026-10-30T04:00:00'), at('2026-10-29T23:30:00'))).toBe('明日');
     expect(formatDue(at('2026-11-01T04:00:00'), now)).toBe('3日後');
     expect(formatDue(at('2026-12-18T04:00:00'), now)).toBe('約2か月後');
-  });
-});
-
-describe('progress', () => {
-  const now = at('2026-10-29T10:00:00');
-  const st = (lr: number): SavedState => state(now + 86_400_000, State.Review, { lr, sd: 7 });
-  it('学習記録のファイルを読み、形が違う記録は捨てる', () => {
-    const f = parseProgressFile(
-      JSON.stringify({ format: 'anki-cards-progress', version: 1, source: 'x', states: { a: st(now), b: { due: 'x' } } }),
-    );
-    expect(Object.keys(f.states)).toEqual(['a']);
-    expect(() => parseProgressFile('{"format":"other"}')).toThrow('学習記録のファイルではない');
-    expect(() => parseProgressFile('not json')).toThrow('読み取れません');
-  });
-  it('カードごとに新しいほうを残し、見つからないカードは数える', () => {
-    const chunkOf = (id: string) => ({ a: 'c1', b: 'c1', c: 'c2' })[id];
-    const plan = planProgressImport(
-      { a: st(now - 10), b: st(now - 10), c: st(now - 10), z: st(now) },
-      { a: st(now - 20), b: st(now) },
-      chunkOf,
-    );
-    expect([plan.imported, plan.keptNewer, plan.notFound]).toEqual([2, 1, 1]);
-    expect(Object.keys(plan.writes.c1)).toEqual(['a']);
-    expect(Object.keys(plan.writes.c2)).toEqual(['c']);
-  });
-  it('書き出したファイルはそのまま読み込める（未学習のカードは入れない）', () => {
-    const states = { a: st(now), b: state(now, State.New) };
-    const file = exportProgress([card('a'), card('b'), card('c')], states, '英語 › 和文英訳');
-    expect(Object.keys(file.states)).toEqual(['a']);
-    expect(parseProgressFile(JSON.stringify(file))).toEqual(file);
-    // 英数字だけで書いても（BOM が付いても）同じ内容として読める
-    const ascii = toAsciiJson(file);
-    expect(/^[\x00-\x7e]*$/.test(ascii)).toBe(true);
-    expect(parseProgressFile('\uFEFF' + ascii)).toEqual(file);
-  });
-  it('以前の方式の記録は今の形にそろえて書き込む', () => {
-    const legacy = { due: now, s: 8, d: 5, st: State.Review, sd: 8, ls: 0, r: 3, l: 0, lr: now, fr: now } as SavedState;
-    const plan = planProgressImport({ a: legacy }, {}, () => 'c1');
-    expect(plan.writes.c1.a).toMatchObject({ e: 2.5, sd: 8, r: 2, st: State.Review });
   });
 });
 

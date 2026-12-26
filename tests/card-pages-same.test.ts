@@ -56,6 +56,8 @@ const SAME = [
   'chips', 'drawLimNow', 'cardEl', 'KB', 'curCard', 'row', 'setMode',
   // 記録を取り込む（tests/rec-import.test.ts でも確かめる）
   'REC_PAGES', 'readRecs', 'mergeRecs', 'setupRecIn',
+  // 1つ戻る（2026-12-25。tests/undo.test.ts でも確かめる）
+  'UDKEY', 'UNDO', 'undoPush', 'canUndo', 'undoLast', 'drawUndo',
 ];
 
 /** src/lib/cardCore.ts にまとめたもの（ページは前と同じ名前で CC から受け取るだけ。中身を書き直さない） */

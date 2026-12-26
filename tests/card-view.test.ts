@@ -31,9 +31,9 @@ describe('viewSave・viewLoad（このタブの中だけ覚える画面）', () 
   it('同じ学習日のうちは戻す', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 25, 12, 26));
-    viewSave('kobun330-cards-view', { deckKey: 'k330ex', mode: 'due', allPos: 0, f: { SEC: { k330ex: '第1章' }, STA: {} } });
+    viewSave('kobun330-cards-view', { deckKey: 'k330ex', mode: 'due', allPos: 0, f: { SEC: { k330ex: ['第1章', '第2章'] }, STA: {} } });
     vi.setSystemTime(new Date(2026, 11, 26, 3, 59));
-    expect(viewLoad('kobun330-cards-view')).toMatchObject({ deckKey: 'k330ex', mode: 'due', f: { SEC: { k330ex: '第1章' } } });
+    expect(viewLoad('kobun330-cards-view')).toMatchObject({ deckKey: 'k330ex', mode: 'due', f: { SEC: { k330ex: ['第1章', '第2章'] } } });
   });
 
   it('学習日が変わったら（朝4時を過ぎたら）戻さない', () => {

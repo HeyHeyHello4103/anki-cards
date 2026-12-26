@@ -1,9 +1,7 @@
 // 見るだけモード（管理者が利用者の画面を見る。src/lib/spectate.ts）のときは、ほかより先に端末の保存を差し替える
 import { showSpectateBar, spectating, viewUid } from '../lib/spectate';
-import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, doc, getDoc, getDocs, initializeFirestore, setDoc } from 'firebase/firestore';
-import { firebaseConfig } from '../firebaseConfig';
+import { db, denied, lsGet, lsSet, say, sharedKey, signedIn } from '../lib/bridgeCommon';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { readHomeLogin, writeHomeLogin } from '../lib/homeLogin';
 import { decrypt, importKey } from '../rashinban/kke1';
 import { audioPath, changed, fromDocs, isAdminAudio, isRecordKey, LS_KEYS, merge, metaKey, toDocs, type Docs } from './sync';
@@ -40,57 +38,12 @@ declare global {
   }
 }
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
 const keyLs = (uid: string) => 'listen-key:' + uid;
 const adminKeyLs = (uid: string) => 'listen-key2:' + uid;
 /** アカウントに送る間隔（再生中は位置が数秒ごとに変わるので、まとめて送る） */
 const PUSH_MS = 10_000;
 
-function lsGet(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function lsSet(k: string, v: string | null) {
-  try {
-    if (v === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, v);
-  } catch {
-    // 覚えておけなくても、この回は開ける
-  }
-}
-
-/** ページ下の案内の欄に出す（link を渡すと勉強ホームへのリンクにする） */
-function say(before: string, link?: string, after = '') {
-  const p = document.getElementById('sync');
-  if (!p) return;
-  p.textContent = before;
-  if (link) {
-    const a = document.createElement('a');
-    a.href = '../';
-    a.textContent = link;
-    p.append(a, after);
-  }
-}
-
-const signedIn = new Promise<User | null>((resolve) => {
-  const off = onAuthStateChanged(auth, (user) => {
-    off();
-    resolve(user);
-  });
-});
-
-async function sharedKey(): Promise<string> {
-  const s = await getDoc(doc(db, 'catalog', 'kakomon'));
-  const k: unknown = s.exists() ? s.data().key : '';
-  return typeof k === 'string' ? k : '';
-}
-
-const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+// Firebase の用意・端末の保存・案内・ログインの確認・共通の鍵は src/lib/bridgeCommon.ts（6ページで共通）
 
 /** 管理者だけが読める鍵（キムタツ2冊の音声）。管理者でなければ permission-denied */
 async function adminKeyText(): Promise<string> {

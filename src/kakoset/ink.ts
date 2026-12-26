@@ -20,7 +20,11 @@ export const PENS: Pen[] = ['k', 'r', 'b', 'y'];
 export const PEN_COLOR: Record<Pen, string> = { k: '#1D2024', r: '#C8352B', b: '#2A56A6', y: 'rgba(255,212,0,0.45)' };
 export const PEN_WIDTH: Record<Pen, number> = { k: 6, r: 6, b: 6, y: 44 };
 export const PEN_NAME: Record<Tool, string> = { k: '黒のペン', r: '赤のペン', b: '青のペン', y: '蛍光ペン', e: '消しゴム' };
-/** 「読む」はペンだけが書ける。「書く」は指・マウスでも書ける（ただし fingerScrolls のあいだ、指はスクロール） */
+/**
+ * 「読む」は何でも書かない（ペンでも指でもスクロール。本人の希望・2026-12-26「読むのときはアップルペンシル、指によらず読むになるようにして」。
+ * 人によっては Apple Pencil だけで指が反応しないため。それまでは「読む」でもペンだけは書けた）。
+ * 「書く」は指・マウスでも書ける（ただし fingerScrolls のあいだ、指はスクロール）
+ */
 export type Mode = 'read' | 'write';
 /**
  * 「書く」のとき、指をスクロールにするか（本人の希望・2026-12-24「アップルペンシルが有効な時は指はスクロールになるようにしたい」）。
@@ -29,11 +33,38 @@ export type Mode = 'read' | 'write';
 export const fingerScrolls = (mode: Mode, pen: boolean, finger: boolean) => mode === 'write' && pen && !finger;
 /** さわったもの（PointerEvent の pointerType）で線を書けるか */
 export function canDraw(kind: string, mode: Mode, pen: boolean, finger: boolean): boolean {
-  if (kind === 'pen') return true;
-  return mode === 'write' && !(kind === 'touch' && fingerScrolls(mode, pen, finger));
+  if (mode !== 'write') return false;
+  return kind === 'pen' || !(kind === 'touch' && fingerScrolls(mode, pen, finger));
 }
-/** 保存できる大きさ（JSON の文字数。共通テスト過去問演習と同じ） */
-export const INK_MAX = 240000;
+/*
+ * ペンを離したのを取りこぼしたとき（ご友人の報告・2026-12-26「読むなのにスクロール出来なくなった」。共通テスト過去問演習の src/pen.js と同じ）。
+ * ブラウザが「ペンを離した」の知らせ（pointerup・pointercancel）を落とすと、ペンで書いている途中のままになり、
+ * 手のひらよけで指のスクロールを止め続けていた（開き直すまで直らない）。指が触れたときに、ペンがもう画面にないとわかれば途中の印を外す。
+ */
+export const PEN_STALE_MS = 1500;
+/**
+ * 指が触れたとき、ペンがまだ画面に触れているか。list：触れている点の一覧（TouchEvent.touches）。
+ * touchType（iPad の Safari だけにある。ペンは "stylus"）がわかれば、一覧にペンがあるかで決める。
+ * わからないブラウザでは、ペンの最後の動き（penAt）から PEN_STALE_MS のあいだだけ触れているとみなす。
+ */
+export function penStillDown(list: ArrayLike<object>, penAt: number, now: number): boolean {
+  let known = false;
+  for (const t of Array.from(list)) {
+    const kind = (t as { touchType?: unknown }).touchType;
+    if (kind === 'stylus') return true;
+    if (typeof kind === 'string') known = true;
+  }
+  return !known && now - penAt < PEN_STALE_MS;
+}
+/**
+ * 保存先に送れる書き込みの大きさ（Firestore での大きさ・バイト。2026-12-26 ご友人の要望「上限を増やせないか」・尾田さんの了承）。
+ * Firestore の1つのドキュメントは 1 MiB（1,048,576 バイト）まで。線は配列のまま保存し、数は1つ8バイトになるので、
+ * JSON の文字数ではなく Firestore の数え方（inkBytes）で測り、ドキュメントの名前・upd・arch などの分（INK_EXTRA）を残す。
+ * それまでは JSON の文字数 240000（実際の上限の4割ほど）で止めていた。共通テスト過去問演習（src/ink-size.js）も同じ INK_MAX_BYTES。
+ * 入りきらない書き込みは、この端末に残す（src/kakoset/inkStore.ts の saveInkLocal）
+ */
+export const INK_MAX_BYTES = 1000000;
+export const INK_EXTRA = 1000;
 /** 消しゴムの半径（座標の単位） */
 export const ERASE_R = 26;
 
@@ -150,8 +181,45 @@ export function touches(s: Stroke, tops: number[], pt: [number, number], r = ERA
   return false;
 }
 
-/** 保存する中身の大きさ（JSON の文字数） */
-export const inkSize = (s: Stroke[]) => JSON.stringify(s).length;
+/** 文字列の UTF-8 のバイト数 */
+export function utf8Len(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c < 0xdc00 && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) < 0xe000) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+/**
+ * Firestore に保存したときの大きさ（https://firebase.google.com/docs/firestore/storage-size）。
+ * 文字列は UTF-8 のバイト数 + 1、数は 8、真偽と null は 1、配列は中身の和、map は「キー（文字列として）+ 値」の和。
+ * エミュレータで、ドキュメントの名前 + これ + 32 がちょうど 1,048,576 バイトで断られ始めるのを確かめた（入れ子の map に 32 は足さない）
+ */
+export function fsSize(v: unknown): number {
+  if (typeof v === 'string') return utf8Len(v) + 1;
+  if (typeof v === 'number') return 8;
+  if (typeof v === 'boolean' || v == null) return 1;
+  if (Array.isArray(v)) {
+    let n = 0;
+    for (const x of v) n += fsSize(x);
+    return n;
+  }
+  if (typeof v === 'object') {
+    let n = 0;
+    for (const [k, x] of Object.entries(v)) n += utf8Len(k) + 1 + fsSize(x);
+    return n;
+  }
+  return 0;
+}
+
+/** 書き込みを保存先に送れる大きさか */
+export const inkFits = (s: Stroke[]) => fsSize(s) + INK_EXTRA <= INK_MAX_BYTES;
 
 /** 前の回の書き込みのしるし（記録の回数）を読む */
 export function cleanArch(v: unknown): number[] {
