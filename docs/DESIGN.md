@@ -91,6 +91,8 @@
 - 1日の区切りは朝4時（2026-12-25 から。勉強ホームの今日やること・まちがいカード・過去問演習の今日やることと同じ。前のカードのページは夜0時だった）。
   上限の「今日」の数え方・「今日 n枚」・復習の日・勉強ホームへの知らせの日付は、どれも学習日（朝4時〜次の朝4時）で数える。復習の日（記録の `due`）はその日の朝4時の時刻。
   前の版が付けた夜0時の `due` は、ページが記録を読んだとき（端末・アカウント・取り込み）にいちばん先に同じ日の朝4時へ置き直す（日付は変えない。記録は消さない）。
+  日付と区切りは、端末の時間帯（タイムゾーン）にかかわらず日本時間で数える（2026-12-25。時間帯が世界標準時のタブレットで、昼の12時台がまだ朝4時より前になり、今日の復習が13時まで出なかったため。`src/lib/dates.ts`）。
+  日本時間でない端末が付けた日単位の `due`（間隔1日以上で朝4時でないもの）は、読んだときにその学習日の朝4時に早める（遅くはしない。「できなかった」の10分後はそのまま）。テストは日本時間で動かし（`vitest.config.ts`）、ほかの時間帯でも同じになることを tests/jst-day.test.ts が確かめる。
 - 日付と記録の小さな処理は共通の部品にする（`src/lib/cardCore.ts`。ページは `window.CardCore` から使う。`src/lib/cardCorePage.ts` を bridge.ts より前に読む）。
   入っているもの：学習日（`startOfDay`・`dayKey`）、復習日の表示（`mdOf`・`fmtIv`）、F の確認の日（`fixDue`）、夜0時の `due` の置き直し（`alignDues`）、日ならしの幅（`spreadWin`）、復習の日を動かす（`moveRec`）、
   記録の行き先（`shardOf`。変えると記録が読めなくなる）、HTML に入れる文字の置き換え（`esc`。4ページとも `'` も置き換える）など。ページでは前と同じ名前で受け取る（`const esc = CC.esc;`）。
@@ -123,7 +125,7 @@
 
 - 見るだけモードで端末の保存をそのまま通す名前（PASS_EXACT・PASS_PREFIX）：勉強ホーム `src/lib/spectate.ts`、過去問演習 `src/spectate.js`。
 - 表示の明るさの置き場（kk:theme）と上の帯の色（#F6F5F2・#121211）：勉強ホーム `src/lib/theme.ts`・`index.html` と暗記カードなどのページの先頭、過去問演習 `src/theme.js`・`index.html` の先頭。
-- 学習日の区切り（朝4時、DAY_START_HOUR）：勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/today.js`。
+- 学習日の区切り（日本時間の朝4時、DAY_START_HOUR）：勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/today.js`。
 - 暗号の形（KKE1）：勉強ホーム `src/rashinban/kke1.ts`・`tools/kke1.mjs`、過去問演習 `src/crypto.js`・`tools/enc-lib.mjs`。
 - 数表（正規分布・三角比・常用対数・平方根）：勉強ホーム `src/kakoset/suhyo.ts`、過去問演習 `src/suhyo.js`。
 - この文書（docs/DESIGN.md）。
