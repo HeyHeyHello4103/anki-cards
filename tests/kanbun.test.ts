@@ -26,6 +26,12 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
     expect(h).toContain('窮<span class="kb-k kb-h">二</span>');
     expect((h.match(/kb-c/g) ?? []).length).toBe(5);
   });
+  it('会話のかぎかっこも1字分で出す', () => {
+    const h = kanbun('曰ハク、「吾毎ニ[レ]見ユ。」');
+    expect(h).toContain('<span class="kb-b">「</span>');
+    expect(h).toContain('<span class="kb-b">」</span>');
+    expect((h.match(/kb-c/g) ?? []).length).toBe(4);
+  });
   it('```漢文 だけ縦書き。ほかの ``` は今までどおりの枠', () => {
     expect(fmt('前\n```漢文\n石\n```\n後')).toMatch(/^<p>前<\/p><div class="kanbun"[\s\S]*<p>後<\/p>$/);
     expect(fmt('```\nA<B\n```')).toBe('<pre class="ks-code">A&lt;B</pre>');

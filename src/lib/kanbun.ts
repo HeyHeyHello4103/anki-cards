@@ -13,13 +13,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** エスケープした後の文の ｜漢字《かな》 を ruby にする。表の区切りの「 ｜ 」は、すぐ後ろに《 》がないのでそのまま */
 export const ruby = (html: string) => html.replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>');
 
-const TOKEN = /<(\/?)([a-z])>|(　)|([^\s《》[\]{}<>ァ-ヶー、。])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\{([^}]*)\})?(?:\[([^\]‐]+)(‐)?\])?([、。])?/gu;
+const TOKEN = /<(\/?)([a-z])>|(　|[「」『』])|([^\s《》[\]{}<>ァ-ヶー、。])(?:《([^》]*)》)?([ァ-ヶー]*)(?:\{([^}]*)\})?(?:\[([^\]‐]+)(‐)?\])?([、。])?/gu;
 
 function line(src: string): string {
   let out = '';
   for (const m of src.matchAll(TOKEN)) {
     if (m[2]) out += m[1] ? '</span>' : `<span class="kb-u"><span class="kb-l">${m[2]}</span>`;
-    else if (m[3]) out += '<span class="kb-sp"></span>';
+    else if (m[3]) out += m[3] === '　' ? '<span class="kb-sp"></span>' : `<span class="kb-b">${m[3]}</span>`;
     else {
       const right = (m[5] ?? '') + (m[6] ?? '');
       // 右のかなは半分の大きさ。長いときは字の送りを広げて、次の字のかなと重ならないようにする
@@ -50,6 +50,7 @@ export const KANBUN_CSS = `
 .kanbun .kb-2{letter-spacing:-.42em;margin-top:-.15em}
 .kanbun .kb-p{position:absolute;left:0;top:1em}
 .kanbun .kb-sp{display:inline-block;width:1em;height:.8em}
+.kanbun .kb-b{display:inline-block;width:1em;height:1em;line-height:1;vertical-align:middle}
 .kanbun .kb-u{display:inline-block;position:relative;line-height:1;vertical-align:middle}
 .kanbun .kb-u .kb-c{vertical-align:top}
 .kanbun .kb-u::after{content:"";position:absolute;left:1.68em;top:0;bottom:.5em;border-left:1.5px solid currentColor}
