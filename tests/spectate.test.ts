@@ -163,9 +163,16 @@ describe('どのページも書き込みの見張りを通る', () => {
     }
   });
   it('入口はほかより先に見るだけモードを読み込む（端末の保存を先に差し替える）', () => {
-    for (const f of ['src/main.tsx', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'src/kobun330/bridge.ts', 'src/listen/bridge.ts', 'src/ichimon/bridge.ts']) {
-      const first = read(f).split('\n').find((l) => l.startsWith('import '));
-      expect(first, f).toMatch(/from '\.\.?\/lib\/spectate'|from '\.\/lib\/spectate'/);
+    const firstImport = (f: string) => read(f).split('\n').find((l) => l.startsWith('import '));
+    for (const f of ['src/main.tsx', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'src/listen/bridge.ts']) {
+      expect(firstImport(f), f).toMatch(/from '\.\.?\/lib\/spectate'|from '\.\/lib\/spectate'/);
     }
+    // 古文漢文・一問一答は src/lib/kke1CardPage.ts をいちばん先に読み、そこがいちばん先に見るだけモードを読む
+    for (const f of ['src/kobun330/bridge.ts', 'src/ichimon/bridge.ts']) {
+      expect(firstImport(f), f).toMatch(/from '\.\.\/lib\/kke1CardPage'/);
+    }
+    expect(firstImport('src/lib/kke1CardPage.ts')).toMatch(/from '\.\/spectate'/);
+    // 共通の部分（bridgeCommon）は見るだけモードを読まない（羅針盤は見るだけモードを使わないため。使うページが先に読む）
+    expect(read('src/lib/bridgeCommon.ts')).not.toMatch(/spectate'/);
   });
 });

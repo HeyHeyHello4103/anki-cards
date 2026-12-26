@@ -26,7 +26,7 @@ import {
   type MDoc,
   type Req,
 } from './logic';
-import { del, patch, putCard, watchDoc } from './store';
+import { del, patch, putCard, putState, watchDoc } from './store';
 
 /**
  * まちがいカード（#/machigai。docs/MACHIGAI.md）
@@ -102,10 +102,19 @@ function SrcLine({ src }: { src: { ref: string; h?: string } }) {
 function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; exam: string | null; nWait: number; nDraft: number }) {
   const [now, setNow] = useState(() => Date.now());
   const today = useMemo(() => todayCards(doc.cards, doc.lim, now), [doc, now]);
-  const due = today.list;
+  // 1つ戻る（2026-12-25。暗記カードのページと同じ）：直前の評価を取り消し、そのカードの答えの面に戻る。続けて押すとさらに前へ（20枚まで）。
+  // 評価する前の記録（s）に戻し（はじめてのカードは s を消して未学習に）、戻したカードを先頭に出す（pin）
+  const undoRef = useRef<{ id: string; s: Card['s'] }[]>([]);
+  const [pin, setPin] = useState<string | null>(null);
+  const pinned = pin ? today.list.find(([id]) => id === pin) : undefined;
+  const due = pinned ? [pinned, ...today.list.filter((e) => e !== pinned)] : today.list;
   const [open, setOpen] = useState(false);
   const cur = due[0];
-  useEffect(() => setOpen(false), [cur?.[0]]);
+  const openId = useRef<string | null>(null);
+  useEffect(() => {
+    setOpen(!!cur && cur[0] === openId.current);
+    openId.current = null;
+  }, [cur?.[0]]);
   // 10分後・1分後に出すカードのために、ときどき数え直す
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -158,10 +167,45 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
       {cur && <span className="small muted mc-count">残り{due.length}枚</span>}
     </div>
   );
+  const grade = (g: Grade) => {
+    if (!cur) return;
+    const [id, c] = cur;
+    const t = Date.now();
+    undoRef.current = [...undoRef.current.slice(-19), { id, s: c.s }];
+    setPin(null);
+    report(putCard(uid, id, { ...c, s: nextState(c, g, t, exam) }));
+    setNow(t);
+  };
+  const undo = () => {
+    const u = undoRef.current[undoRef.current.length - 1];
+    if (!u) return;
+    undoRef.current = undoRef.current.slice(0, -1);
+    openId.current = u.id;
+    setPin(u.id);
+    report(putState(uid, u.id, u.s));
+    setNow(Date.now());
+  };
+  const canUndo = undoRef.current.length > 0 && !open;
+  const undoBtn = canUndo && (
+    <button type="button" className="btn small mc-undo" onClick={undo}>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5.5 3 2.5 6l3 3" />
+        <path d="M2.5 6h7a4 4 0 0 1 0 8H7" />
+      </svg>
+      1つ戻る<kbd className="kb">Backspace</kbd>
+    </button>
+  );
   keyRef.current = (e) => {
-    if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select')) return;
+    // 問題の面・終わった画面の Backspace は、前のカードの評価を取り消して戻る（1つ戻る。暗記カードのページと同じ）
+    if ((e.key === 'Backspace' || e.key === 'Delete') && canUndo) {
+      e.preventDefault();
+      if (!e.repeat) undo();
+      return;
+    }
+    if (!cur) return;
     if (e.key === 'w' || e.key === 'W' || e.key === ' ') {
       e.preventDefault();
       setOpen((o) => !o);
@@ -173,11 +217,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
       e.preventDefault();
       if (e.repeat) return;
       if (!open) setOpen(true);
-      else {
-        const t2 = Date.now();
-        report(putCard(uid, cur[0], { ...cur[1], s: nextState(cur[1], Rating.Good, t2, exam) }));
-        setNow(t2);
-      }
+      else grade(Rating.Good);
       return;
     }
     if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -187,11 +227,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
       return;
     }
     const g = open ? gradeOfKey(e.key) : undefined;
-    if (g) {
-      const t2 = Date.now();
-      report(putCard(uid, cur[0], { ...cur[1], s: nextState(cur[1], g.rating, t2, exam) }));
-      setNow(t2);
-    }
+    if (g) grade(g.rating);
   };
   if (!cur)
     return (
@@ -222,15 +258,11 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
             )
           )}
         </div>
+        {undoBtn}
       </div>
     );
 
-  const [id, c] = cur;
-  const grade = (g: Grade) => {
-    const t = Date.now();
-    report(putCard(uid, id, { ...c, s: nextState(c, g, t, exam) }));
-    setNow(t);
-  };
+  const [, c] = cur;
   const preview = (g: Grade) => formatDue(nextState(c, g, Date.now(), exam).due, Date.now());
 
   return (
@@ -269,6 +301,7 @@ function StudyView({ uid, doc, exam, nWait, nDraft }: { uid: string; doc: MDoc; 
           ))}
         </div>
       )}
+      {undoBtn}
     </div>
   );
 }

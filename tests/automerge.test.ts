@@ -16,7 +16,12 @@ describe('自動マージ：手でマージするファイルの判定', () => {
   });
 
   it('ルール・記録の保存・鍵・依存パッケージ・この仕組みは手でマージする', () => {
-    const files = ['firestore.rules', 'src/lib/sync.ts', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'tools/chiri-data.mjs', 'src/kobun330/bridge.ts', 'tools/kobun330-data.mjs', 'src/lib/homeLayout.ts', 'src/lib/homeGoals.ts', 'src/rashinban/kke1.ts', 'package-lock.json', '.github/workflows/deploy.yml', '.github/automerge-manual.txt'];
+    const files = ['firestore.rules', 'src/lib/sync.ts', 'src/wabun/bridge.ts', 'src/chiri/bridge.ts', 'tools/chiri-data.mjs', 'src/kobun330/bridge.ts', 'tools/kobun330-data.mjs', 'src/lib/homeLayout.ts', 'src/lib/homeGoals.ts', 'src/rashinban/kke1.ts', 'src/ichimon/bridge.ts', 'tools/ichimon-data.mjs', 'src/listen/bridge.ts', 'src/listen/sync.ts', 'tools/listen-data.mjs', 'tools/listen-admin-key.mjs', 'src/today/store.ts', 'src/kakoset/store.ts', 'src/machigai/store.ts', 'package-lock.json', '.github/workflows/deploy.yml', '.github/automerge-manual.txt'];
+    expect(manualFiles(files, list)).toEqual(files);
+  });
+
+  it('ページを開く部分で共通の処理（記録の保存先と鍵）も手でマージする', () => {
+    const files = ['src/lib/bridgeCommon.ts', 'src/lib/kke1CardPage.ts'];
     expect(manualFiles(files, list)).toEqual(files);
   });
 

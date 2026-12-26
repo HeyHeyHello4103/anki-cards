@@ -1,5 +1,6 @@
 import { decrypt } from './kke1';
 import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
+import { addKanbunCss, kanbun } from '../lib/kanbun';
 import { openZoomFrom } from '../lib/zoom';
 
 /**
@@ -125,7 +126,14 @@ export function foldFigureNotes(root: Element) {
   }
 }
 
+/** 国語の漢文（```漢文）を訓点つきの縦書きにする関数を、ページの本体に渡す */
+export function installKanbun() {
+  addKanbunCss();
+  (window as unknown as { kanbunHTML: typeof kanbun }).kanbunHTML = kanbun;
+}
+
 export function installData(key: CryptoKey) {
+  installKanbun();
   const realFetch = window.fetch.bind(window);
 
   async function load(path: string, cache?: RequestCache): Promise<Response> {

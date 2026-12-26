@@ -116,6 +116,8 @@ export interface MemberDoc {
   role: Role;
   name?: string;
   addedAt?: number;
+  /** 同じ人の別のアカウントと同じ値（管理 → 利用者で管理者がまとめる。src/lib/people.ts）。なければそのアカウントだけで1人 */
+  person?: string;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = { examDate: null, newPerDay: 20, imp: {}, use: {} };

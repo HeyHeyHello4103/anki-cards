@@ -1522,6 +1522,52 @@ table.data th.num {
   color: var(--warn-ink);
 }
 
+.tag.plain {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+/* 管理 → 利用者の一覧（src/pages/Admin.tsx）。名前の下にメールアドレス、管理者は札。
+   ✓を入れた行は青の薄い面、同じ人にまとめたアカウントは面2＋左に青の線でつなげる（src/lib/people.ts） */
+.member-bar {
+  margin-bottom: 10px;
+  padding: 8px 10px 8px 14px;
+}
+
+table.members td {
+  vertical-align: middle;
+}
+
+table.members tr.same td {
+  background: var(--surface-2);
+}
+
+table.members tr.same td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+table.members tr.joined td {
+  border-bottom-color: transparent;
+}
+
+/* 組の終わりは少しあけて、続く組とつながって見えないようにする */
+table.members tr.same:not(.joined) td {
+  border-bottom: 6px solid var(--surface);
+}
+
+table.members tr.picked td {
+  background: var(--accent-soft);
+}
+
+.member-role {
+  margin: 0 0 0 6px;
+}
+
+.member-mail {
+  display: block;
+  word-break: break-all;
+}
+
 .check {
   display: flex;
   align-items: flex-start;
@@ -1962,4 +2008,35 @@ textarea.ai-report {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+/* 開け閉めのしるし（今日やることの .today-chev と同じ形：枠の付いた小さな箱の ▽、閉じているときは回して ▷。docs/DESIGN.md） */
+.fold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.chev.is-closed {
+  transform: rotate(-90deg);
+}
+.fold-btn:hover .chev,
+.fold-btn:focus-visible .chev {
+  border-color: var(--accent);
+  color: var(--accent);
 }

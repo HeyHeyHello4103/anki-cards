@@ -15,12 +15,15 @@ import type { Stroke } from './ink';
 import { bookletPid, keepsOldWidth } from './inkStore';
 import { fitPages, measurePage, type PageFit, type PageSize } from './pageFit';
 import { figItems, useFigWin } from './FigWin';
+import { addKanbunCss } from '../lib/kanbun';
 import { openZoomFrom } from '../lib/zoom';
 import {
   daiLabel,
   daiList,
   defaultFull,
   fmtScore,
+  fullOf,
+  kokugoNote,
   fmtTime,
   colLabelOf,
   gridOf,
@@ -69,6 +72,9 @@ import {
   watchSet,
   watchSets,
 } from './store';
+
+// 国語の漢文（訓点つきの縦書き）の CSS。羅針盤と同じ（src/lib/kanbun.ts）
+addKanbunCss();
 
 /**
  * 過去問セット（#/sets。docs/KAKOSET.md）。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作り、点数を記録する。
@@ -658,6 +664,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                 onChange={(e) => setFull(e.target.value)}
                 placeholder={String(defaultFull(cond))}
               />
+              {kokugoNote(cond, fullNum) && <KokugoNote />}
             </label>
               </>
             )}
@@ -804,6 +811,9 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const rows = grid.rows;
   const link = (id: string) => `#/sets/${encodeURIComponent(set.id)}/p/${encodeURIComponent(id)}`;
   const colLabel = (i: number) => colLabelOf(grid, i);
+  // 表にある満点（ふつうは1つ。東大の国語は40点と20点）
+  const inGrid = [...new Set(rows.flatMap((r) => r.cells.flatMap((it) => (it ? [fullOf(set, it.id)] : []))))].sort((a, b) => b - a);
+  const fulls = inGrid.length ? inGrid : [set.full];
   return (
     <>
       {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
@@ -843,7 +853,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
           <i className="yel" aria-hidden="true" />
           「もう一度解く」の印を付けた大問
         </li>
-        <li>/{fmtScore(set.full)} まだ記録がない（満点。押すと問題が開く）</li>
+        <li>{fulls.map((f) => `/${fmtScore(f)}`).join('・')} まだ記録がない（満点。押すと問題が開く）</li>
       </ul>
       <div className="kg-wrap">
         <table className="kg-grid">
@@ -876,6 +886,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
             {rows.map((r) => {
               const tot = rowTotal(set, r, pick);
               const inRow = r.cells.filter(Boolean).length;
+              const rowFull = r.cells.reduce((a, it) => a + (it ? fullOf(set, it.id) : 0), 0);
               const done = r.cells.filter((it) => it && pick(set, it.id)).length;
               return (
                 <tr key={r.key}>
@@ -889,7 +900,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                         <td key={i}>
                           <a className={'kg-dash' + (mk ? ' yel' : '')} href={link(it.id)} aria-label={`${r.key} ${it.lab} まだ記録がない。押すと問題が開く`}>
                             <span className="dm" aria-hidden="true">
-                              /{fmtScore(set.full)}
+                              /{fmtScore(fullOf(set, it.id))}
                             </span>
                           </a>
                         </td>
@@ -897,9 +908,9 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                     return (
                       <td key={i}>
                         <a
-                          className={'kg-cell ' + shade(l.p / set.full) + (mk ? ' yel' : '')}
+                          className={'kg-cell ' + shade(l.p / fullOf(set, it.id)) + (mk ? ' yel' : '')}
                           href={link(it.id)}
-                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(set.full)}点中）${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
+                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(fullOf(set, it.id))}点中）${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
                         >
                           <span className="n">{fmtScore(l.p)}</span>
                         </a>
@@ -914,7 +925,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                         {done < inRow && <span className="part">{done}題分</span>}
                       </>
                     ) : (
-                      inRow > 0 && <span className="kg-totdash">/{fmtScore(inRow * set.full)}</span>
+                      inRow > 0 && <span className="kg-totdash">/{fmtScore(rowFull)}</span>
                     )}
                   </td>
                 </tr>
@@ -982,7 +993,7 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                             {g.from ? (
                               <a className="ks-rg-h" href={link(g.from.id)} aria-label={`${itemName(g.from)}（元の大問）を開く`}>
                                 <span className="ks-name">{itemName(g.from)}</span>
-                                {l && <span className={'kg-cell ks-rp ' + shade(l.p / set.full) + (mk ? ' yel' : '')}>{fmtScore(l.p)}</span>}
+                                {g.from && l && <span className={'kg-cell ks-rp ' + shade(l.p / fullOf(set, g.from.id)) + (mk ? ' yel' : '')}>{fmtScore(l.p)}</span>}
                                 {!l && mk && <span className="kg-cell ks-rp yel">印</span>}
                                 {g.lost.length > 0 && <span className="ks-rg-x">× {g.lost.join('・')}</span>}
                               </a>
@@ -995,7 +1006,7 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
                                     <span className="spacer" />
                                     {/* 右は点数の札だけ（要復習＝「もう一度解く」の印は表と同じ黄色）。解き直しの日の管理はしない（本人の希望・2026-12-22） */}
                                     {st.k !== 'todo' && (
-                                      <span className={'kg-cell ks-rp ' + shade(st.last.p / set.full) + (set.redo.includes(it.id) ? ' yel' : '')}>
+                                      <span className={'kg-cell ks-rp ' + shade(st.last.p / fullOf(set, it.id)) + (set.redo.includes(it.id) ? ' yel' : '')}>
                                         {fmtScore(st.last.p)}
                                       </span>
                                     )}
@@ -1028,7 +1039,7 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
 function RuiDots({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   const dots = groups.map((g) =>
     g.list.map(({ it, st }) =>
-      set.redo.includes(it.id) ? { k: 'redo', r: 0 } : st.k === 'todo' ? { k: 'todo', r: 0 } : { k: 'done', r: Math.min(1, Math.max(0, st.last.p / set.full)) },
+      set.redo.includes(it.id) ? { k: 'redo', r: 0 } : st.k === 'todo' ? { k: 'todo', r: 0 } : { k: 'done', r: Math.min(1, Math.max(0, st.last.p / fullOf(set, it.id))) },
     ),
   );
   const all = dots.flat();
@@ -1051,6 +1062,9 @@ function RuiDots({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   );
 }
 
+/** 東大の国語は第1問だけ配点が違う（logic.ts の fullOf） */
+const KokugoNote = () => <span className="small muted">第1問（現代文）は40点になります。</span>;
+
 function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () => void }) {
   const [name, setName] = useState(set.name);
   const [full, setFull] = useState(String(set.full));
@@ -1065,6 +1079,7 @@ function SetSettings({ uid, set, onDone }: { uid: string; set: KSet; onDone: () 
       <label className="field">
         <span>大問1つの満点（点）</span>
         <input type="number" inputMode="decimal" min={1} step={0.5} value={full} onChange={(e) => setFull(e.target.value)} />
+        {kokugoNote(set.cond, f) && <KokugoNote />}
       </label>
       <div className="row">
         <button
@@ -1456,8 +1471,8 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
               <li key={i} className="row ks-rec">
                 <span className="ks-rec-n">{i + 1}回目</span>
                 <span>{a.d}</span>
-                <b className={'ks-rec-p ' + ratioClass(a.p, set.full)}>
-                  {fmtScore(a.p)}/{fmtScore(set.full)}
+                <b className={'ks-rec-p ' + ratioClass(a.p, fullOf(set, it.id))}>
+                  {fmtScore(a.p)}/{fmtScore(fullOf(set, it.id))}
                 </b>
                 {a.t != null && a.t > 0 && <span className="muted">{fmtTime(a.t)}</span>}
                 {a.q && Object.keys(a.q).length > 0 && (
@@ -1581,7 +1596,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 </div>
               )}
               {only && noText ? (
-                <p className="muted">文字起こしデータないです</p>
+                <p className="muted">この問題には文字起こしデータがありません。</p>
               ) : (
                 <InkArea key={booklet ? 'b' : 't'} ink={ink}>
                   <div className={'ks-secs' + (booklet && !only ? ' ks-pages' : '')}>
@@ -1613,7 +1628,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
       {form && (
         <ScoreForm
           key={String(form.idx)}
-          set={set}
+          full={fullOf(set, it.id)}
           qs={questionsFor(it)}
           initial={form.idx == null ? null : list[form.idx]}
           sec={timer.sec}
@@ -1653,7 +1668,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
 }
 
 function ScoreForm({
-  set,
+  full,
   qs,
   initial,
   sec,
@@ -1661,7 +1676,8 @@ function ScoreForm({
   onSave,
   onCancel,
 }: {
-  set: KSet;
+  /** この大問の満点 */
+  full: number;
   qs: string[];
   initial: Attempt | null;
   sec: number;
@@ -1677,7 +1693,7 @@ function ScoreForm({
   const [d, setD] = useState(initial ? initial.d : today());
   const [m, setM] = useState(initial ? initial.m : '');
   const [marks, setMarks] = useState<Record<string, Mark>>(() => ({ ...(initial?.q ?? {}) }));
-  const guess = scoreFromMarks(marks, set.full);
+  const guess = scoreFromMarks(marks, full);
   const mark = (q: string, v: Mark) => {
     const n = { ...marks };
     if (n[q] === v) delete n[q];
@@ -1687,10 +1703,10 @@ function ScoreForm({
   // 数えるのは今の設問だけ（取り込んだ記録には、演習記録の設問の名前で付いた ○× もある）
   const nO = qs.filter((q) => marks[q] === 'o').length;
   const nX = qs.filter((q) => marks[q] === 'x').length;
-  const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), set.full) || redo);
+  const [r, setR] = useState(initial ? redo : isWeakScore(Number(p), full) || redo);
   const formRef = useRef<HTMLFormElement>(null);
   const pn = Number(p);
-  const ok = p.trim() !== '' && validScore(pn, set.full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const ok = p.trim() !== '' && validScore(pn, full) && /^\d{4}-\d{2}-\d{2}$/.test(d);
   const mn = min.trim() === '' ? null : Number(min);
   return (
     <form
@@ -1736,16 +1752,16 @@ function ScoreForm({
               type="number"
               inputMode="decimal"
               min={0}
-              max={set.full}
+              max={full}
               step={0.5}
               value={p}
               onChange={(e) => {
                 setP(e.target.value);
-                if (!initial) setR(isWeakScore(Number(e.target.value), set.full) || redo);
+                if (!initial) setR(isWeakScore(Number(e.target.value), full) || redo);
               }}
               required
             />
-            <span>/ {fmtScore(set.full)}点</span>
+            <span>/ {fmtScore(full)}点</span>
           </span>
           {guess != null && String(guess) !== p && (
             <button
@@ -1753,7 +1769,7 @@ function ScoreForm({
               className="link-btn small"
               onClick={() => {
                 setP(String(guess));
-                if (!initial) setR(isWeakScore(guess, set.full) || redo);
+                if (!initial) setR(isWeakScore(guess, full) || redo);
               }}
             >
               ○の割合で入れる（{fmtScore(guess)}点）
@@ -1769,8 +1785,8 @@ function ScoreForm({
           <input type="date" value={d} onChange={(e) => setD(e.target.value)} />
         </label>
       </div>
-      {p.trim() !== '' && !validScore(pn, set.full) && (
-        <p className="small ks-warn">0〜{fmtScore(set.full)}点で、0.5点きざみで入れてください。</p>
+      {p.trim() !== '' && !validScore(pn, full) && (
+        <p className="small ks-warn">0〜{fmtScore(full)}点で、0.5点きざみで入れてください。</p>
       )}
       <label className="field">
         <span>メモ（間違えたところなど）</span>

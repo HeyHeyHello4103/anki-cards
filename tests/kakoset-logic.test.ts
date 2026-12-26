@@ -5,6 +5,8 @@ import {
   daiLabel,
   daiList,
   defaultFull,
+  fullOf,
+  kokugoNote,
   defaultName,
   yearName,
   fmtTime,
@@ -125,6 +127,32 @@ describe('過去問セット：選ぶ', () => {
     expect(yearName({ u: ['東大'], s: '物理', y0: 2010, y1: 2026, n: [1], kw: '' })).toBe('東大 物理 2010–2026');
     expect(defaultFull({ u: ['東大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(20);
     expect(defaultFull({ u: ['東大', '京大'], s: '物理', y0: 0, y1: 0, n: [], kw: '' })).toBe(50);
+  });
+});
+
+describe('過去問セット：東大の国語の配点（第1問40点・第2問20点・第3問20点）', () => {
+  const ja = [1, 2, 3].map((n) => mk(`todaikoku-2026-${n}`, '東大', '国語', 2026, n));
+  const jaById = new Map(ja.map((x) => [x.id, x]));
+  const cond = { u: ['東大'], s: '国語', y0: 2026, y1: 2026, n: [1, 2, 3], kw: '' };
+  const at = (p: number) => [{ p, d: '2026-12-26', t: null, m: '' }];
+  const s = (over: Partial<KSet> = {}) => set({ cond, ids: ja.map((x) => x.id), ...over });
+  it('満点は40・20・20。自分で満点を変えたセットと、ほかの科目はセットの値のまま', () => {
+    expect(ja.map((x) => fullOf(s(), x.id))).toEqual([40, 20, 20]);
+    expect(ja.map((x) => fullOf(s({ full: 50 }), x.id))).toEqual([50, 50, 50]);
+    expect(fullOf(set(), 't19-1')).toBe(20);
+    expect(kokugoNote(cond, 20)).toBe(true);
+    expect(kokugoNote(cond, 50)).toBe(false);
+    expect(kokugoNote(set().cond, 20)).toBe(false);
+  });
+  it('合計・割合・6割の判定も配点どおり', () => {
+    const v = s({ rec: { 'todaikoku-2026-1': at(24), 'todaikoku-2026-2': at(12), 'todaikoku-2026-3': at(20) } });
+    const g = gridOf(v, jaById);
+    expect(rowTotal(v, g.rows[0])).toEqual({ got: 56, max: 80 });
+    expect(summary(v, jaById).ratio).toBeCloseTo(0.7);
+    expect(statsOf(v, g).pct).toBeCloseTo(0.7);
+    expect(isWeak(v, 'todaikoku-2026-1')).toBe(false);
+    expect(isWeak(s({ rec: { 'todaikoku-2026-1': at(23) } }), 'todaikoku-2026-1')).toBe(true);
+    expect(ruiState(s({ rec: { 'todaikoku-2026-1': at(20) } }), 'todaikoku-2026-1', '2026-12-26').k).toBe('later');
   });
 });
 
