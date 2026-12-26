@@ -32,6 +32,7 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
     expect(h).toContain('<span class="kb-b">「</span>');
     expect(h).toContain('<span class="kb-b">」</span>');
     expect((h.match(/kb-c/g) ?? []).length).toBe(4);
+    expect(kanbun('母ヲ[一]」。吏')).toContain('<span class="kb-b">」<span class="kb-p">。</span></span>');
   });
   it('```漢文 だけ縦書き。ほかの ``` は今までどおりの枠', () => {
     expect(fmt('前\n```漢文\n石\n```\n後')).toMatch(/^<p>前<\/p><div class="kanbun"[\s\S]*<p>後<\/p>$/);
