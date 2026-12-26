@@ -17,8 +17,12 @@ const TOKEN = /<(\/?)([a-z])>|(　|[「」『』])|([^\s《》[\]{}<>ァ-ヶー�
 
 function line(src: string): string {
   let out = '';
+  let mark = ''; // 傍線の記号は最初の字に付ける（傍線が列をまたいでも、記号の位置がずれない）
   for (const m of src.matchAll(TOKEN)) {
-    if (m[2]) out += m[1] ? '</span>' : `<span class="kb-u"><span class="kb-l">${m[2]}</span>`;
+    if (m[2]) {
+      out += m[1] ? '</span>' : '<span class="kb-u">';
+      mark = m[1] ? '' : `<span class="kb-l">${m[2]}</span>`;
+    }
     else if (m[3]) out += m[3] === '　' ? '<span class="kb-sp"></span>' : `<span class="kb-b">${m[3]}</span>`;
     else {
       const right = (m[5] ?? '') + (m[6] ?? '');
@@ -30,7 +34,9 @@ function line(src: string): string {
         (m[7] ? `<span class="kb-m">${esc(m[7])}</span>` : '') +
         (m[8] ? `<span class="kb-k${m[9] ? ' kb-h' : ''}${m[8].length > 1 ? ' kb-2' : ''}">${esc(m[8])}</span>` : '') +
         (m[10] ? `<span class="kb-p">${m[10]}</span>` : '') +
+        mark +
         '</span>';
+      mark = '';
     }
   }
   return `<div class="kb-line">${out}</div>`;
@@ -51,9 +57,9 @@ export const KANBUN_CSS = `
 .kanbun .kb-p{position:absolute;left:0;top:1em}
 .kanbun .kb-sp{display:inline-block;width:1em;height:.8em}
 .kanbun .kb-b{display:inline-block;width:1em;height:1em;line-height:1;vertical-align:middle}
-.kanbun .kb-u{display:inline-block;position:relative;line-height:1;vertical-align:middle}
-.kanbun .kb-u .kb-c{vertical-align:top}
-.kanbun .kb-u::after{content:"";position:absolute;left:1.68em;top:0;bottom:.5em;border-left:1.5px solid currentColor}
+.kanbun .kb-u .kb-b{position:relative}
+.kanbun .kb-u>*::after{content:"";position:absolute;left:1.68em;top:0;bottom:0;border-left:1.5px solid currentColor}
+.kanbun .kb-u>:last-child::after{bottom:.5em}
 .kanbun .kb-l{position:absolute;writing-mode:horizontal-tb;font-size:12px;line-height:1;left:29px;top:-14px}
 .sec-b rt{font-size:.5em}`;
 

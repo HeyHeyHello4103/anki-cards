@@ -15,7 +15,8 @@ describe('国語の文字版（ふりがな・漢文の訓点）', () => {
   });
   it('傍線の記号を付け、長い送り仮名は字の送りを広げる', () => {
     const h = kanbun('<a>不[レ]</a>落ツルカト');
-    expect(h).toContain('<span class="kb-u"><span class="kb-l">a</span>');
+    expect(h).toMatch(/<span class="kb-u"><span class="kb-c"[^>]*>.(?:(?!kb-c).)*<span class="kb-l">a<\/span><\/span>/);
+    expect((h.match(/kb-l"/g) ?? []).length).toBe(1);
     expect(h).toContain('style="height:2.1em">落');
   });
   it('句読点・一レ点・再読文字の左の読み・熟語をつなぐ線', () => {
