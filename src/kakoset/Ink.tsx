@@ -751,7 +751,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
       </div>
       <button
         type="button"
-        className={'btn small' + (arm ? ' danger' : '')}
+        className={'btn small danger' + (arm ? ' armed' : '')}
         disabled={!ink.hasInk}
         onClick={() => {
           if (!arm) return setArm(true);

@@ -1,4 +1,4 @@
-/* 共通の部品：ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・窓・絞り込みの見出し
+/* 共通の部品：ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・窓・絞り込みの見出し・今日やること
    勉強ホーム（anki-cards の src/lib/parts.css）と共通テスト過去問演習（kyotsu-kakomon の src/parts.css）で一字一句同じ。
    色は --ui-* の名前で書き、各ページ（サイト）の頭で自分の色の名前に1回だけ対応づける（docs/DESIGN.md「共通の部品」）。
    片方を変えたら、もう片方も同じに直し、両方の tests/shared-copies の値も直す（2026-12-26 ボタンと部品の統一） */
@@ -97,6 +97,100 @@ dialog.win:not([open]){display:none}
 dialog.win::backdrop{background:rgba(0,0,0,.4)}
 .win h2{margin:0; font-size:17px; font-weight:700; line-height:1.4}
 .win-acts{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px}
+.win-acts.col{grid-auto-flow:row}   /* 3つ以上は縦に並べる */
+
+/* 今日やること：勉強ホームの「今日やること」と過去問演習の「今日やること（共通テスト）」で同じ部品・同じ並び。
+   箱の中は 見出し（開け閉め・「n/m 済み」・「＋ 追加」）→ AI案 → 行の一覧。「＋ 追加」は窓（.win.today-sheet） */
+.today{display:flex; flex-direction:column; gap:10px; padding:16px; box-sizing:border-box; border-radius:14px; background:var(--ui-surface); border:1px solid var(--ui-line)}
+.today[hidden]{display:none}
+.today-head{display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+.today-head h2{margin:0; font-size:17px; font-weight:700; line-height:1.3}
+.today-head-acts{display:flex; gap:8px; margin-left:auto}
+.today-count{padding:0 10px; border-radius:999px; background:var(--ui-surface-2); font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums}
+.today-body{display:flex; flex-direction:column; gap:10px}
+.today-empty{margin:0}
+/* 行：行のあいだに線を引いた一覧。左から 済みの丸（24px）・名前と小さな字・時間・「開く →」・× */
+.today-list{list-style:none; margin:0; padding:0}
+.today-row{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--ui-line)}
+.today-row:last-child{border-bottom:0; padding-bottom:0}
+.today-mark{flex:none; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; box-sizing:border-box;
+  border-radius:999px; border:2px solid var(--ui-ink-3); background:transparent; color:var(--ui-surface)}
+button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せる大きさを 44px に（見た目は 24px のまま） */
+.today-row.is-done .today-mark{border-color:var(--ui-good); background:var(--ui-good)}
+.today-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.4}
+.today-label > .order{margin-right:6px; vertical-align:1px}
+.today-row.is-done .today-label{color:var(--ui-ink-3); text-decoration:line-through}
+.today-row.is-done .order{background:var(--ui-ink-3)}
+.today-sub{font-size:12px; color:var(--ui-ink-2)}
+.today-row.is-done .today-sub{color:var(--ui-good)}
+.today-mins{flex:none; font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums; white-space:nowrap}
+.today-row.is-done .today-mins{color:var(--ui-ink-3)}
+.today-mins-btn{margin:0; padding:2px 8px; border:1px solid var(--ui-line); border-radius:999px; background:none; color:var(--ui-ink); cursor:pointer}
+/* 共通テストの時間の欄（分）。字が 16px より小さいと iPhone で押したときに画面が拡大されるので 16px。高さは「決める」と同じ 36px */
+.today-kytime{flex:none; display:flex; align-items:center; gap:4px; margin:0}
+.today-kytime > input[type="text"], .today-plan-ky > input[type="text"]{width:64px; height:36px; min-height:36px; margin:0; padding:0 8px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); font-size:16px; text-align:right; font-variant-numeric:tabular-nums}
+.today-open{flex:none; margin:0; padding:0; border:0; background:none; color:var(--ui-accent); font-size:13px; font-weight:600; text-decoration:none; cursor:pointer}
+.today-row > span.xbtn{cursor:default}
+/* AI案：青い線の箱。行は 番号・文（共通テストは時間の欄とノルマ）・目安の分・○×。下に合計と「決める」 */
+.today-offer{display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:10px; border:1px solid var(--ui-accent); background:var(--ui-accent-soft)}
+.today-offer-title{font-size:14px; color:var(--ui-accent)}
+.today-plan{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+.today-plan-row{display:flex; align-items:center; gap:8px; min-height:48px; padding:4px 6px 4px 10px; box-sizing:border-box; border-radius:10px; background:var(--ui-surface); font-size:14px}
+.today-plan-text{flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.today-plan-row.is-off .today-plan-text, .today-plan-row.is-off .today-mins{color:var(--ui-ink-3); text-decoration:line-through}
+.today-plan-row.is-off .order{opacity:.5}
+.today-plan-ky{display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px}
+.today-plan-quota{font-size:12px; color:var(--ui-ink-2)}
+.today-offer-acts{display:flex; align-items:center; gap:8px}
+.today-offer-acts .primary{flex:none; min-width:120px}
+.today-plan-sum{flex:1 1 auto; font-size:13px; color:var(--ui-ink-2); font-variant-numeric:tabular-nums}
+.today-plan-sum b{color:var(--ui-ink)}
+.today-plan-sum.is-over, .today-plan-sum.is-over b{color:var(--ui-danger)}
+.today-offer-foot{display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-size:12px; line-height:1.5; color:var(--ui-ink-2)}
+/* 「＋ 追加」の窓：題名・区切り線で分けた段（科目 → おすすめ → 年度から選ぶ）・下に横いっぱいの「閉じる」 */
+.today-sheet{gap:0}
+.today-sheet-head{display:flex; flex-direction:column; gap:4px; padding-bottom:14px}
+.today-part{display:flex; flex-direction:column; gap:8px; padding:14px 0; border-top:1px solid var(--ui-line)}
+.today-part-title{font-size:14px; font-weight:600; color:var(--ui-ink)}
+.today-hint{font-size:12px; line-height:1.5; color:var(--ui-ink-3)}
+.today-sheet > .btn.block{margin-top:4px}
+.today-yearhead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.today-kygroup{display:flex; flex-direction:column; gap:6px}
+.today-kytag{font-size:12px; font-weight:600; color:var(--ui-ink-2)}
+.today-years{display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px}
+.today-years.is-ky{grid-template-columns:repeat(auto-fill, 64px)}
+/* 年度のボタン：角丸 10・14px。済んだ年度は面2、入っている年度は押せない（40%） */
+.today-year{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; min-height:44px; margin:0; padding:4px 10px; box-sizing:border-box;
+  border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); font-size:14px; text-align:left; cursor:pointer}
+.today-year small{min-height:1em; font-size:11px; color:var(--ui-ink-3)}
+.today-years.is-ky .today-year{align-items:center; text-align:center; padding:4px}
+.today-years.is-ky .today-year small{min-height:0; line-height:1.2}
+.today-year.done{background:var(--ui-surface-2); color:var(--ui-ink-2)}
+.today-year:disabled{opacity:.4; cursor:default}
+/* スマホ：見出しを折り返さない。行は名前の右に「開く →」と × だけ、時間は名前の下の段。AI案は番号と ○× を行の高さの真ん中に */
+@media (max-width:520px){
+  .today-head{gap:8px}
+  .today-head h2, .today-count, .today-head .btn{white-space:nowrap}
+  .today-head .fold{gap:6px}
+  .today-count{padding:0 7px; font-size:12px}
+  .today-head > .spacer{display:none}
+  .today-head > .btn{margin-left:auto; padding:0 10px}
+  .today-row{display:grid; grid-template-columns:24px minmax(0, 1fr) auto auto; gap:0; align-items:center}
+  .today-row > .today-mark{grid-column:1; grid-row:1}
+  .today-row > .today-text{grid-column:2; grid-row:1; margin-left:10px}
+  .today-row > .today-open{grid-column:3; grid-row:1; margin-left:10px}
+  .today-row > .xbtn{grid-column:4; grid-row:1; margin-left:2px}
+  .today-row > .today-mins, .today-row > .today-kytime{grid-column:2 / -1; grid-row:2; justify-self:start; margin-left:10px}
+  .today-row > span.today-mins{margin-top:2px; font-size:12px; line-height:1.4}
+  .today-row > .today-mins-btn, .today-row > .today-kytime{margin-top:6px}
+  .today-offer{padding:12px 10px}
+  .today-plan-row{display:grid; grid-template-columns:auto minmax(0, 1fr) auto; column-gap:8px; row-gap:0; padding:8px 6px 8px 8px}
+  .today-plan-row > .order{grid-column:1; grid-row:1 / span 2; align-self:center}
+  .today-plan-row > .today-plan-text{grid-column:2; grid-row:1; align-self:center; line-height:1.5}
+  .today-plan-row > .today-mins{grid-column:2; grid-row:2; justify-self:start; margin-top:2px; font-size:12px}
+  .today-plan-row > .ox{grid-column:3; grid-row:1 / span 2; align-self:center}
+}
 
 /* マウスを乗せたとき（マウスのある端末だけ。指で押したあとに色が残らないように） */
 @media (hover:hover) and (pointer:fine){
@@ -108,6 +202,7 @@ dialog.win::backdrop{background:rgba(0,0,0,.4)}
   .chip.add:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
   .tabs > a:hover, .tabs > button:hover{color:var(--ui-ink)}
   .fold:hover > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
-  .xbtn:hover{background:var(--ui-surface-2); color:var(--ui-ink)}
+  button.xbtn:hover{background:var(--ui-surface-2); color:var(--ui-ink)}
   .ox > button:not([aria-pressed="true"]):hover{background:var(--ui-surface-2)}
+  .today-year:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
 }
