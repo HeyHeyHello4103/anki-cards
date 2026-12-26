@@ -265,8 +265,8 @@ footer p{margin:0}
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  // 英語の過去問の文字版：下線部は <u>…</u>、書名などの斜体は <i>…</i> と書いてあるので、この2つだけ下線・斜体にする（ほかの記号はそのまま文字で出す）
-  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;(u|i)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>').replace(/\n/g, '<br>'); }
+  // 英語の過去問の文字版：下線部は <u>…</u>、書名などの斜体は <i>…</i> と書いてあるので、下線・斜体にする（ほかの記号はそのまま文字で出す）。国語のふりがな ｜漢字《かな》 と返り点 <sub>レ</sub> も（src/lib/kanbun.ts と同じ）
+  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>').replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\n/g, '<br>'); }
   var MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
   function inline(s) {
     s = String(s == null ? '' : s);
@@ -284,11 +284,15 @@ footer p{margin:0}
     if (!t) return '';
     return t.split(/\n{2,}/).map(function (p) { return '<p>' + inline(p) + '</p>'; }).join('');
   }
-  // ``` で囲んだ部分（文字で描いた構造式など）は等幅の枠でそのまま表示する
+  // ``` で囲んだ部分（文字で描いた構造式など）は等幅の枠でそのまま表示する。```漢文 は訓点つきの縦書き（src/lib/kanbun.ts。run.ts が window.kanbunHTML に入れる）
   function fmt(s) {
     if (!s) return '';
-    var parts = String(s).replace(/\r\n?/g, '\n').split(/(?:^|\n)```[^\n]*\n([\s\S]*?)\n```(?=\n|$)/);
-    return parts.map(function (x, i) { return i % 2 ? '<pre class="code">' + esc(x) + '</pre>' : paras(x); }).join('');
+    var parts = String(s).replace(/\r\n?/g, '\n').split(/(?:^|\n)```([^\n]*)\n([\s\S]*?)\n```(?=\n|$)/);
+    return parts.map(function (x, i) {
+      if (i % 3 === 0) return paras(x);
+      if (i % 3 === 1) return '';
+      return parts[i - 1].trim() === '漢文' && window.kanbunHTML ? window.kanbunHTML(x) : '<pre class="code">' + esc(x) + '</pre>';
+    }).join('');
   }
   function parse(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
   function fullDate(s) { var d = parse(s); return d ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）' : esc(s || ''); }

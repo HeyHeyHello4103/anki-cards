@@ -15,6 +15,7 @@ import type { Stroke } from './ink';
 import { bookletPid, keepsOldWidth } from './inkStore';
 import { fitPages, measurePage, type PageFit, type PageSize } from './pageFit';
 import { figItems, useFigWin } from './FigWin';
+import { addKanbunCss } from '../lib/kanbun';
 import { openZoomFrom } from '../lib/zoom';
 import {
   daiLabel,
@@ -69,6 +70,9 @@ import {
   watchSet,
   watchSets,
 } from './store';
+
+// 国語の漢文（訓点つきの縦書き）の CSS。羅針盤と同じ（src/lib/kanbun.ts）
+addKanbunCss();
 
 /**
  * 過去問セット（#/sets。docs/KAKOSET.md）。受験の羅針盤の問題から、範囲を選んで自分の演習セットを作り、点数を記録する。
