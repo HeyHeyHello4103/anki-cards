@@ -529,12 +529,12 @@ function levelPass(now){
 let deckKey = "";
 let mode = "due", queue = [], qpos = 0, allPos = 0;
 const deckAll = () => deckOf(deckKey);
-function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => !s || c.sec === s); }
+function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => CL.inPick(s, c.sec)); }
 /* 区分と重要度で絞ったカード（定着度の絞り込みの前） */
 function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => !m || impOf(c) === m); }
 /* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
 function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
-function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => !t || stOf(c) === t); }
+function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }
 const deck = () => ({ name: deckAll().name, cards: pool(deckKey) });
 /* 今日出すカード。whole のときは絞り込み（区分・重要度・定着度）にかかわらずデッキ全体（デッキの「今日」の数と勉強ホームの「今日やること」） */
 function dueInfo(dk, whole){
@@ -606,14 +606,14 @@ function drawFilters(){
   const secs = [...new Set(all.map(c => c.sec))];
   document.getElementById("secRow").hidden = secs.length < 2;
   /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
-  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), value: SEC[deckKey] || "",
+  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), values: SEC[deckKey] || [],
     items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
     onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
   document.getElementById("impRow").hidden = !hasImp;
   if (hasImp) chips("imps", IMP_ITEMS.map(([k, lb]) => [k + " " + lb + "（" + sp.filter(c => impOf(c) === k).length + "）", k]), IMPS);
   const base = basePool(deckKey);
-  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), value: STA[deckKey] || "",
+  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
     items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
     onPick: v => { STA[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   drawLimNow();
@@ -663,7 +663,7 @@ function drawProgress(){
   const box = document.getElementById("prog"), cs = deck().cards;
   if (!cs.length || mode === "list") { box.hidden = true; return; }
   box.hidden = false;
-  const p = progressOf(cs), sec = [SEC[deckKey] || "", IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", STA[deckKey] ? STA_NAME[STA[deckKey]] : ""].filter(Boolean).join("・");
+  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
   const left = dueIds(deckKey).length;
   const todayTotal = p.doneToday + left;
   const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
@@ -718,7 +718,7 @@ function drawList(){
     });
     h += '</section>';
   });
-  const sec = SEC[deckKey] || "", sk2 = (deckAll().skips || []).filter(x => (!sec || x.sec === sec) && (!q || (x.src + " " + x.why + " " + x.ex + " " + x.qn).toLowerCase().includes(q)));
+  const sk2 = (deckAll().skips || []).filter(x => CL.inPick(SEC[deckKey], x.sec) && (!q || (x.src + " " + x.why + " " + x.ex + " " + x.qn).toLowerCase().includes(q)));
   if (sk2.length) {
     h += '<details class="lskip"><summary>カードにしなかった根拠（' + sk2.length + '）</summary>' +
       sk2.map(x => '<div class="lrow"><p class="lq"><span class="ln">' + esc(x.ex + ' ' + x.qn) + '</span><span class="lwhy">' + esc(x.why) + '</span>' + esc(x.src) + '</p></div>').join("") + '</details>';

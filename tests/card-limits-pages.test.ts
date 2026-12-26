@@ -212,15 +212,48 @@ describe('区分・定着度は1行のボタン（4ページ同じ）', () => {
       expect(b.page, d).toContain('CL.openLimits({ title: deckTitle(dk),');
     }
   });
-  it('ボタンの文字は「すべて」か「区分（枚数）」', () => {
+  it('ボタンの文字は「すべて」か「区分（枚数）」。複数なら短ければつなぎ、長ければ「区分nつ」（数は合計）', () => {
     const items = [
       { label: 'すべて', count: 30, value: '' },
       { label: '#1〜#10', count: 12, value: '#1〜#10' },
       { label: '#11〜#20', count: 18, value: '#11〜#20' },
     ];
-    expect(CardLimits.choiceLabel(items, '')).toBe('すべて');
-    expect(CardLimits.choiceLabel(items, '#11〜#20')).toBe('#11〜#20（18）');
-    // 今のデッキにない区分（別のデッキで選んだまま等）は「すべて」と出す
-    expect(CardLimits.choiceLabel(items, '#41〜#50')).toBe('すべて');
+    expect(CardLimits.choiceLabel(items, [], '区分')).toBe('すべて');
+    expect(CardLimits.choiceLabel(items, ['#11〜#20'], '区分')).toBe('#11〜#20（18）');
+    // 並びは窓の順。つなぐと10字を超えるので「区分2つ」
+    expect(CardLimits.choiceLabel(items, ['#11〜#20', '#1〜#10'], '区分')).toBe('区分2つ（30）');
+    // 今のデッキにない区分（別のデッキで選んだまま等）は数えない
+    expect(CardLimits.choiceLabel(items, ['#41〜#50'], '区分')).toBe('すべて');
+    expect(CardLimits.choiceLabel(items, ['#41〜#50', '#1〜#10'], '区分')).toBe('#1〜#10（12）');
+    const sta = [
+      { label: 'すべて', count: 100, value: '' },
+      { label: '定着済み', count: 20, value: 'solid' },
+      { label: '学習中', count: 30, value: 'learn' },
+      { label: '未学習', count: 50, value: 'none' },
+    ];
+    expect(CardLimits.choiceLabel(sta, ['none', 'learn'], '定着度')).toBe('学習中・未学習（80）');
+    expect(CardLimits.choiceLabel(sta, ['none', 'learn', 'solid'], '定着度')).toBe('定着度3つ（100）');
+  });
+  it('絞り込みの当てはまり（inPick）：空は「すべて」、配列はどれか', () => {
+    expect(CardLimits.inPick([], 'a')).toBe(true);
+    expect(CardLimits.inPick(undefined, 'a')).toBe(true);
+    expect(CardLimits.inPick(['a', 'b'], 'b')).toBe(true);
+    expect(CardLimits.inPick(['a', 'b'], 'c')).toBe(false);
+    expect(CardLimits.inPick(['a'], undefined)).toBe(false);
+    // 前の形（1つの文字）でも同じに読む
+    expect(CardLimits.inPick('', 'a')).toBe(true);
+    expect(CardLimits.inPick('a', 'a')).toBe(true);
+    expect(CardLimits.inPick('a', 'b')).toBe(false);
+  });
+  it('ページは区分・定着度を配列で持ち、inPick で絞る（4ページ同じ）', () => {
+    for (const d of ['wabun', 'kobun330', 'chiri', 'ichimon']) {
+      const page = readFileSync(new URL(`../${d}/index.html`, import.meta.url), 'utf8');
+      expect(page, d).toContain('values: SEC[deckKey] || [],');
+      expect(page, d).toContain('values: STA[deckKey] || [],');
+      expect(page, d).toContain('function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }');
+      expect(page, d).toContain('CL.inPick(s, c.sec)');
+      expect(page, d).not.toContain('!s || c.sec === s');
+      expect(page, d).toContain('CL.pickText(SEC[deckKey] || [], "区分")');
+    }
   });
 });
