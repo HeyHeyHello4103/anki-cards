@@ -1052,7 +1052,37 @@ function todayReport(force){
 function todaySoon(){ if (!todayRef) return; clearTimeout(todayT); todayT = setTimeout(todayReport, 3000); }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") todayReport(true); else todaySoon(); });
 window.addEventListener("pagehide", () => todayReport(true));
-function buildQueue(){ queue = dueIds(deckKey); qpos = 0; }
+/* 今日×をつけて、もう一度出るのを待っているカード（10分後）。開き直したときやデッキを切りかえたときも、今日の復習の最後に出す（2026-12-25）。
+   前は今日の復習を作り直すと、待っているカードが10分たつまで抜けていた */
+function relearnIds(dk){
+  const now = Date.now(), end = startOfDay(now) + DAY;
+  const wait = c => { const st = SRS[sk(c)]; return !!st && st.iv === 0 && st.due > now && st.due < end; };
+  return pool(dk).filter(wait).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due).map(c => c.id);
+}
+function buildQueue(){ queue = dueIds(deckKey).concat(relearnIds(deckKey)); qpos = 0; }
+/* 開き直しても続きから（2026-12-25）。画面に戻ったときの新しい版の読み込み直しなどで、いつも最初のデッキの今日の復習に戻っていた。
+   デッキ・今日の復習/全カード/一覧・絞り込み・全カードの位置を、このタブの中だけ覚えて、同じ学習日のうちに開き直したら戻す（src/lib/cardCore.ts の viewSave）。
+   学習の記録には触らない */
+const VIEWKEY = LSKEY.replace(/-v1$/, "-view");
+const VIEW_F = {SEC, IMP, SRC, STA};   // 戻す絞り込み（デッキごと）
+let viewWait = CC.viewLoad(VIEWKEY);
+function viewKeep(){ if (!viewWait) CC.viewSave(VIEWKEY, {deckKey, mode, allPos, f: VIEW_F}); }
+/* 覚えた画面に戻す（戻したら true）。まだ読み込んでいないデッキなら、デッキを読み込むたびに試す。開いてから画面を触ったら戻さない */
+function viewBack(){
+  const v = viewWait; if (!v || typeof v.deckKey !== "string" || !deckOf(v.deckKey)) return false;
+  viewWait = null;
+  deckKey = v.deckKey;
+  if (["due", "all", "list"].includes(v.mode)) mode = v.mode;
+  const f = v.f && typeof v.f === "object" ? v.f : {};
+  const okF = (n, x) => n === "SEC" || n === "STA" ? Array.isArray(x) && x.every(y => typeof y === "string") : typeof x === "string";   // 区分・定着度は複数選べる
+  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(n, o[k])) VIEW_F[n][k] = o[k]; }
+  const n = deck().cards.length;
+  allPos = n && Number.isInteger(v.allPos) && v.allPos > 0 ? v.allPos % n : 0;
+  buildQueue(); render(); return true;
+}
+function viewDrop(){ viewWait = null; }
+document.addEventListener("pointerdown", viewDrop, true);
+document.addEventListener("keydown", viewDrop, true);
 
 function chips(boxId, items, state){
   const box = document.getElementById(boxId); box.innerHTML = "";
@@ -1313,6 +1343,7 @@ function syncModes(){
   document.getElementById("q").placeholder = isT(deckKey) ? "単語・意味で検索" : kindOf(deckKey) === "wabun" ? "日本語・英文で検索" : "熟語・意味・例文で検索";
 }
 function render(){
+  viewKeep();   // 開き直しても続きから
   msCard = null;
   syncModes();
   drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true; drawUndo();
@@ -1528,7 +1559,7 @@ document.addEventListener("keydown", e => {
   if (mode === "all" && k === "a") document.getElementById("prev").click();
   if (mode === "all" && k === "d") document.getElementById("next").click();
 });
-buildQueue(); render();
+if (!viewBack()) { buildQueue(); render(); }
 
 /* 英熟語のデッキを読み込む。
    サイト版では、アーティファクト版で最初に行っていた「英熟語 頻出カードの記録の取り込み」と「英熟語をまとめて定着済みにする処理」
@@ -1548,6 +1579,7 @@ buildQueue(); render();
     if (changed) saveAll();
     jukuState = "ok";
   } catch(e) { jukuState = "error"; }
+  if (viewBack()) return;   // 開き直す前のデッキが英熟語なら、ここで戻す
   if (!flipped && mode !== "list") { if (mode === "due" && qpos === 0) buildQueue(); render(); } else drawDecks();
 })();
 
@@ -1626,6 +1658,7 @@ buildQueue(); render();
     if (applyTangoSolid() | applySpreadFix() | applyLevelFix()) saveAll();   // どれも必ず実行する（| は全部を評価する）
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }
+  if (viewBack()) return;   // 開き直す前のデッキが英単語なら、ここで戻す
   if (!flipped && mode !== "list") render(); else drawDecks();
 })();
 
