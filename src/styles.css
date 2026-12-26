@@ -189,32 +189,7 @@ h3 {
   color: var(--text-2);
 }
 
-/* 勉強ホームへ戻るボタン（src/components/HomeLink.tsx）。両サイトの全ページで同じ形：高さ 30px・丸い枠・青。
-   ページの上から 24px、題名までのすき間 12px（docs/DESIGN.md） */
-.home {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 12px 0 9px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-}
-.home:hover {
-  background: var(--accent-soft);
-}
-.home svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
+/* 勉強ホームへ戻るボタン（src/components/HomeLink.tsx）は共通の部品の .home（src/lib/parts.css） */
 .stack > .home {
   margin-bottom: -4px;
 }

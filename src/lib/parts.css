@@ -1,9 +1,14 @@
-/* 共通の部品：ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・窓・絞り込みの見出し・今日やること
+/* 共通の部品：ホームへ戻る・ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・絞り込みの行・窓・一覧の窓・今日やること
    勉強ホーム（anki-cards の src/lib/parts.css）と共通テスト過去問演習（kyotsu-kakomon の src/parts.css）で一字一句同じ。
    色は --ui-* の名前で書き、各ページ（サイト）の頭で自分の色の名前に1回だけ対応づける（docs/DESIGN.md「共通の部品」）。
    片方を変えたら、もう片方も同じに直し、両方の tests/shared-copies の値も直す（2026-12-26 ボタンと部品の統一） */
 
 button, a, summary, label{-webkit-tap-highlight-color:transparent}
+
+/* 勉強ホームへ戻るボタン（どのページも同じ）：高さ 30・丸い枠・青。ページの上から 24px、題名までのすき間 12px（置き場所の余白はページごと） */
+.home{display:inline-flex; align-items:center; align-self:flex-start; gap:5px; min-height:30px; padding:0 12px 0 9px; box-sizing:border-box;
+  border:1px solid var(--ui-accent); border-radius:999px; background:var(--ui-surface); color:var(--ui-accent); font-size:13px; font-weight:500; line-height:1; text-decoration:none}
+.home svg{flex:none; width:15px; height:15px}
 
 /* ボタン：大 44px（.btn）・中 36px（.btn.small）。白に線、主ボタンは青で塗る（.primary）。字は太さ600・濃い字 */
 .btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; margin:0; padding:0 18px; box-sizing:border-box;
@@ -82,6 +87,32 @@ button, a, summary, label{-webkit-tap-highlight-color:transparent}
 
 /* 絞り込みの行の見出し（「区分」「年度」など） */
 .flab{flex:none; width:3.4em; font-size:12px; line-height:1.4; color:var(--ui-ink-3)}
+
+/* 絞り込みの行：見出し（.flab）とチップ（.chips）。区分・定着度・分野・種類は「すべて ▾」のチップ（.pickbtn）1つにたたみ、押すと選ぶ窓 */
+.frows{display:grid; gap:8px; margin:0 0 12px}
+.frow{display:flex; gap:8px; align-items:baseline}
+.pickbtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pickbtn svg{flex:none; width:12px; height:12px; margin-right:-2px}
+
+/* 一覧の窓（.win.list）：暗記カードの上限設定・区分や定着度を選ぶ窓と、過去問演習の分野・種類を選ぶ窓。
+   見出しの右に小さく名前、中の一覧（.win-list）だけをスクロールし、下に「やめる｜決める」。
+   選ぶ行（.pickrow）は1行に1つ・右端に数。選んだ行は色・太さを変えず、右に ✓ が付くだけ（2026-12-26 尾田さん「色変えずにチェックが付くだけでいい」） */
+.win.list{gap:0; overflow:hidden}
+.win.list > form{display:flex; flex-direction:column; min-height:0; margin:0}
+.win.list h2{display:flex; align-items:baseline; gap:8px; margin:0 0 6px}
+.win.list h2 small{font-size:12px; font-weight:400; color:var(--ui-ink-3)}
+.win-list{overflow:auto; overscroll-behavior:contain; min-height:0; border-top:1px solid var(--ui-line)}
+.win.list .win-acts{margin-top:12px}
+.pickrow{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0; padding:6px 4px; box-sizing:border-box; text-align:left;
+  border:0; border-bottom:1px solid var(--ui-line); border-radius:0; background:none; color:var(--ui-ink); font:inherit; font-size:14px; line-height:1.5; cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow:focus-visible{outline:2px solid var(--ui-accent); outline-offset:-2px}
+.pickrow.big .picklb{font-weight:700}   /* 大分類（中の分野をまとめて付け外し） */
+.pickrow.sub{padding-left:20px}
+.picklb{flex:1; min-width:0; overflow-wrap:anywhere}
+.pickn{flex:none; font-size:12px; color:var(--ui-ink-3); font-variant-numeric:tabular-nums}
+.pickck{flex:none; display:inline-flex; width:16px; height:16px; color:var(--ui-accent)}
+.pickck svg{width:16px; height:16px}
 
 /* ボタンを横に並べる行 */
 .acts{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
@@ -194,6 +225,7 @@ button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せ
 
 /* マウスを乗せたとき（マウスのある端末だけ。指で押したあとに色が残らないように） */
 @media (hover:hover) and (pointer:fine){
+  .home:hover{background:var(--ui-accent-soft)}
   .btn:not(:disabled):hover{background:var(--ui-surface-2)}
   .btn.primary:not(:disabled):hover{background:var(--ui-accent); filter:brightness(1.05)}
   .btn.danger.armed:not(:disabled):hover{background:var(--ui-danger); filter:brightness(1.05)}
@@ -204,5 +236,6 @@ button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せ
   .fold:hover > .chev{border-color:var(--ui-accent); color:var(--ui-accent)}
   button.xbtn:hover{background:var(--ui-surface-2); color:var(--ui-ink)}
   .ox > button:not([aria-pressed="true"]):hover{background:var(--ui-surface-2)}
+  .pickrow:hover{background:var(--ui-surface-2)}
   .today-year:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
 }

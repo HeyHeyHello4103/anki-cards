@@ -290,7 +290,7 @@ const field = (id: string, v: number | undefined, label: string) =>
 function theDialog(): HTMLDialogElement {
   if (!dlg) {
     const nd = document.createElement('dialog');
-    nd.className = 'win lim';
+    nd.className = 'win list lim';
     nd.setAttribute('aria-labelledby', 'limH');
     // 開いたときは窓そのものに合わせる（最初の入力欄に合わせると、スマホでいきなりキーボードが出るため）
     nd.tabIndex = -1;
@@ -333,7 +333,7 @@ export function openLimits(o: OpenOpts): void {
     : `<div class="limrow limtop"><label for="limR0"><b>復習/日</b></label>${field('limR0', o.value.r?.[ALL], '復習/日')}</div>`;
   d.innerHTML =
     // novalidate：全角の数字（「１０」）も読むので、pattern（数字のキーボードを出すため）で保存を止めない
-    `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="limbody">` +
+    `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="win-list">` +
     `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '本の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
     rows +
     `</div><p class="limnote">空欄は上限なし。` +
@@ -445,9 +445,9 @@ export function openChoice(o: ChoiceOpts): void {
       })
       .join('');
   d.innerHTML =
-    `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="limbody">${rows()}</div>` +
+    `<form method="dialog"><h2 id="limH">${esc(o.name)}<small>${esc(o.title)}</small></h2><div class="win-list">${rows()}</div>` +
     `<div class="win-acts"><button type="button" class="btn limno">やめる</button><button type="button" class="btn primary limok">決める</button></div></form>`;
-  const body = d.querySelector('.limbody') as HTMLElement;
+  const body = d.querySelector('.win-list') as HTMLElement;
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.pickrow');
     if (!b) return;

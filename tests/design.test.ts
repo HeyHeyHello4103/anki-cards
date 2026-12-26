@@ -6,6 +6,7 @@ const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'u
 // HTML は <style> の中（<style id="site-colors"> のような属性つきも）。CSS・TS（画面の部品の中の CSS）はファイル全体
 const styleOf = (p: string) => (p.endsWith('.html') ? [...read(p).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n') : read(p));
 const FILES = [
+  'src/lib/parts.css',
   'src/styles.css',
   'src/kakoset/kakoset.css',
   'src/machigai/machigai.css',

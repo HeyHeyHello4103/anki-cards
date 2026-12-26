@@ -715,7 +715,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
     );
   return (
     <div className="row ks-inkbar" role="toolbar" aria-label="書き込みの道具">
-      <div className="ks-seg" role="group" aria-label="モード">
+      <div className="seg ks-seg" role="group" aria-label="モード">
         <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="書き込まない。ペンでも指でもスクロール">
           読む
         </button>

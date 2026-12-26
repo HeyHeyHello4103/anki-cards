@@ -138,7 +138,7 @@ function SuhyoView({ k, onK, size, onSize }: { k: SuhyoKey; onK: (k: SuhyoKey) =
   return (
     <div className="ks-ref ks-suhyo" id="ks-ref" role="region" aria-label={SUHYO_NAME[k]}>
       <div className="row ks-ntbar">
-        <div className="ks-seg" role="group" aria-label="数表の種類">
+        <div className="seg ks-seg" role="group" aria-label="数表の種類">
           {SUHYO_KEYS.map((x) => (
             <button key={x} type="button" aria-pressed={x === k} title={SUHYO_NAME[x]} onClick={() => onK(x)}>
               {SUHYO_SHORT[x]}
@@ -146,7 +146,7 @@ function SuhyoView({ k, onK, size, onSize }: { k: SuhyoKey; onK: (k: SuhyoKey) =
           ))}
         </div>
         <span className="spacer" />
-        <div className="ks-seg" role="group" aria-label="表の大きさ">
+        <div className="seg ks-seg" role="group" aria-label="表の大きさ">
           {SIZES.map((s) => (
             <button key={s.k} type="button" aria-pressed={s.k === size} onClick={() => onSize(s.k)}>
               {s.label}

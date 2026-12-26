@@ -819,7 +819,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
       {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
       <div className="row ks-lbrow">
         <span className="small muted">点数</span>
-        <div className="ks-seg" role="group" aria-label="表の点数">
+        <div className="seg ks-seg" role="group" aria-label="表の点数">
           {(
             [
               ['f', '初回の結果'],
@@ -1586,7 +1586,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           tab === 'q' ? (
             <>
               {(two || only) && canBooklet && (
-                <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
+                <div className="seg ks-seg ks-qv" role="group" aria-label="問題の見せ方">
                   {QVIEWS.map((v) => (
                     <button key={v.k} type="button" aria-pressed={shown === v.k} onClick={() => showQview(v.k)}>
                       {v.label}

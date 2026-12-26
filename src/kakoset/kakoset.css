@@ -193,10 +193,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* 「過去問｜類題」の切り替え（.segmented。横いっぱい） */
-.ks-view button {
-  font-size: 14px;
-}
+/* 「過去問｜類題」の切り替えは共通の部品の .seg（src/lib/parts.css。スマホでは横いっぱい） */
 
 /* 類題を年度ごとにまとめた枠（最初は閉じて年度だけ。押すと開く。本人の希望・2026-12-18） */
 .ks-rys {
@@ -432,31 +429,16 @@ a.ks-rg-h:hover .ks-name {
 .ks-ntbar {
   margin-bottom: 6px;
 }
-/* 小さな切り替え（.segmented と同じ形：外枠 36px・角丸10、中の1つ 30px・角丸7） */
+/* 道具や表の中の小さな切り替え（ペンのモード・数表・表の点数・問題の見せ方）：共通の部品の .seg。
+   帯の中に置くので、スマホでも横いっぱいにせず字の長さのまま（はみ出すときは折り返す） */
 .ks-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  width: fit-content;
 }
-.ks-seg button {
-  border: none;
-  background: none;
-  min-height: 30px;
+.ks-seg > button {
+  flex: 0 0 auto;
   padding: 0 12px;
-  border-radius: 7px;
-  cursor: pointer;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 14px;
-}
-.ks-seg button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow);
 }
 .ks-ntwrap {
   overflow: auto;

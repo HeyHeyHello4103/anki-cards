@@ -86,9 +86,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 
 /* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
-.filters{display:grid; gap:8px; margin:0 0 12px}
-.frow{display:flex; gap:8px; align-items:baseline}
-/* 絞り込みのチップは共通の部品の .chips・.chip、見出しは .flab */
+/* 絞り込みの行は共通の部品の .frows・.frow、見出しは .flab、チップは .chips・.chip */
 .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
 /* 「上限設定」のボタンと、その横の今日の枚数・窓は src/lib/cardLimits.css（どの暗記カードのページも同じ） */
 .count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
@@ -227,9 +225,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 .grade.multi{grid-template-columns:1fr}
 @media (hover:hover) and (pointer:fine){ .sn.cur, #gsub.cur{box-shadow:0 0 0 2px var(--accent)} }   /* キー操作で今評価している意味（全部つけたら「記録して次へ」） */
 /* サイト版：共通ホームへ戻るリンクと、記録の取り込み欄。カードを読み込むまでは見出しと案内だけ出す */
-.home{display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 12px 0 9px; margin:0 0 12px; border:1px solid var(--accent); border-radius:999px; background:var(--surface); color:var(--accent); font-size:13px; font-weight:500; line-height:1; text-decoration:none}
-.home:hover{background:var(--accent-bg)}
-.home svg{width:15px; height:15px; flex:none}
+.home{margin:0 0 12px}   /* 形は共通の部品の .home */
 .mig{display:grid; gap:6px; margin:14px 0 0; padding:12px 14px; border:1px solid var(--accent); border-radius:var(--radius); background:var(--accent-bg); font-size:13px; line-height:1.7}
 .mig b{font-size:14px}
 .mig input{font:inherit; max-width:100%}
@@ -267,7 +263,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <div id="decks"></div>
 
   <!-- 絞り込みの行の順は、どの暗記カードのページも 種類・形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ） -->
-  <div class="filters">
+  <div class="frows">
     <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="chips" id="tks"></div></div>
     <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="chips" id="dirs"></div></div>
     <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="chips" id="secs"></div></div>
