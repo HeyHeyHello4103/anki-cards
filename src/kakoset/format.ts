@@ -1,5 +1,6 @@
 import katex from 'katex';
 import 'katex/contrib/mhchem';
+import { kanbun, ruby } from '../lib/kanbun';
 import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
 
 /**
@@ -17,11 +18,12 @@ export function esc(s: unknown): string {
 }
 
 const plain = (t: string) =>
-  esc(t)
+  ruby(
+    esc(t)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     // 英語の過去問の文字版の下線部 <u>…</u> と斜体 <i>…</i>（羅針盤のページと同じ）
-    .replace(/&lt;(u|i)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>')
-    .replace(/\n/g, '<br>');
+    .replace(/&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>'),
+  ).replace(/\n/g, '<br>');
 
 const MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
 
@@ -51,11 +53,13 @@ export function parts(s: unknown): { raw: string; html: string }[] {
   if (!s) return [];
   const segs = String(s)
     .replace(/\r\n?/g, '\n')
-    .split(/(?:^|\n)```[^\n]*\n([\s\S]*?)\n```(?=\n|$)/);
+    .split(/(?:^|\n)```([^\n]*)\n([\s\S]*?)\n```(?=\n|$)/);
   const out: { raw: string; html: string }[] = [];
   segs.forEach((x, i) => {
-    if (i % 2) {
-      out.push({ raw: '', html: `<pre class="ks-code">${esc(x)}</pre>` });
+    if (i % 3 === 1) return; // ``` の後ろの名前（漢文 など）
+    if (i % 3 === 2) {
+      // ```漢文 は訓点つきの縦書き（src/lib/kanbun.ts）
+      out.push({ raw: '', html: segs[i - 1].trim() === '漢文' ? kanbun(x) : `<pre class="ks-code">${esc(x)}</pre>` });
       return;
     }
     const t = x.trim();
