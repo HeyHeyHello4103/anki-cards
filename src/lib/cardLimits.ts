@@ -362,7 +362,8 @@ export function openLimits(o: OpenOpts): void {
    2つの行は縦に並べる）。押すと選ぶ窓が出る。
    2026-12-26 から複数選べる（本人の希望「暗記カードも複数選択可能にして、見た目をそっちと統一」「色変えずにチェックが付くだけでいい」）：
    行を押すと右に ✓ が付く・外れる（文字の色・太さは変えない）。「すべて」で全部外す。「決める」で切りかえて閉じ、「やめる」・窓の外・Esc は変えずに閉じる。
-   共通テスト過去問演習の設問別の「分野」「種類」も同じ形の窓（kyotsu-kakomon の src/app.js の openChoiceF）。選んだものは今までどおり保存しない */
+   共通テスト過去問演習の設問別の「分野」「種類」も同じ形の窓（kyotsu-kakomon の src/app.js の openChoiceF）。選んだものは保存しない
+   （同じ学習日のうちにこのタブを開き直したときだけ戻す。ページの viewBack） */
 
 export interface ChoiceItem {
   label: string;
