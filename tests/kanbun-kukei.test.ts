@@ -16,7 +16,7 @@ const CODE = [
   pick(/const KNUM = [^\n]*/),
   pick(/const KBY_OKU = \{[\s\S]*?\};/), pick(/const KBY_OKU_N = \{[^\n]*/), pick(/const kbyKata = [^\n]*/),
   pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
-  pick(/const kbyHira = [^\n]*/), pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
+  pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
   pick(/const KB_KX = \{[\s\S]*?\n\};/), pick(/const KB_HIDE = [^\n]*/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
 ].join('\n');
 const build = (KB: unknown) => new Function('KB', 'const DECKS = [];\n' + CODE + '\nbuildKanbun(KB);\nreturn DECKS;')(KB) as Deck[];
