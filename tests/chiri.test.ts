@@ -15,6 +15,10 @@ describe('地理 一問一答カード：ページ', () => {
     expect(page).not.toMatch(/getJSON\("chiri-data\.json"\)|fetch\("maps\.json"\)/);
     expect(page).toContain('window.CHIRI.data');
   });
+  it('国の特徴：表は国の位置の地図、答えを出すと同じ場所の地名入りの地図に差しかえる', () => {
+    expect(page).toContain('class="fcmap cfmap" data-q="');
+    expect(page).toContain('fm.innerHTML = mapSVG(flipped ? fm.dataset.a : fm.dataset.q)');
+  });
   it('取り込み欄と、勉強ホームへ戻るリンクがある', () => {
     for (const id of ['mig', 'migLead', 'migTx', 'migGo', 'migMsg', 'sync']) expect(page).toContain(`id="${id}"`);
     expect(page).toContain('<a class="home" href="../">');
@@ -23,9 +27,15 @@ describe('地理 一問一答カード：ページ', () => {
 
 describe('地理 一問一答カード：データの確かめ', () => {
   const card = (id: string, extra = {}) => ({ id, q: '問', a: '答', ...extra });
-  const maps = { regions: {}, items: { m1: {} } };
+  const maps = { regions: { r1: {}, r2: {} }, items: { m1: { r: 'r1' }, l1: { r: 'r1' }, a1: { r: 'r1', b: 'l1' }, a2: { r: 'r1', b: 'x2' }, x2: { r: 'r2' } } };
   it('正しい形なら枚数を返す', () => {
     expect(check({ decks: [{ key: 'a', name: 'A', cards: [card('x'), card('y', { map: 'm1', ss: ['1', '2'] })] }] }, maps)).toBe(2);
+  });
+  it('国の特徴の地図（表の lmap・答えの map と先に描く b）も確かめる', () => {
+    expect(check({ decks: [{ key: 'a', name: 'A', cards: [card('x', { lmap: 'l1', map: 'a1' })] }] }, maps)).toBe(1);
+    expect(() => check({ decks: [{ key: 'a', name: 'A', cards: [card('x', { lmap: 'nai' })] }] }, maps)).toThrow();
+    expect(() => check({ decks: [{ key: 'a', name: 'A', cards: [card('x', { lmap: 'l1', map: 'a2' })] }] }, maps)).toThrow();   // b が別の白地図
+    expect(() => check({ decks: [{ key: 'a', name: 'A', cards: [card('x', { map: 'm9' })] }] }, { regions: {}, items: { m9: { r: 'zz' } } })).toThrow();
   });
   it('カードIDの重なり・ない地図・項目が1つの ss は止める', () => {
     expect(() => check({ decks: [{ key: 'a', name: 'A', cards: [card('x'), card('x')] }] }, maps)).toThrow();
