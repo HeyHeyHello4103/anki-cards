@@ -176,9 +176,11 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 /* 地図：白地図は1度だけ読み込み、カードでは <use> で使い回す */
 .map{display:block; width:100%; height:auto; border-radius:10px; background:var(--sea)}
 .fcmap .map{max-height:52vh}
+.fcmap.cfmap{margin:10px auto 0; max-width:300px}   /* 国の特徴：表の国の位置（2026-12-27） */
 .fcq.mq{margin:0 0 12px}
 .m-sea{fill:var(--sea)} .m-land{fill:var(--landc); stroke:var(--coast); stroke-width:.5} .m-lake{fill:var(--sea); stroke:var(--coast); stroke-width:.3} .m-bord{fill:none; stroke:var(--bord); stroke-width:.5}
 .m-mk{fill:var(--mk); stroke:var(--surface); stroke-width:1.5}
+.m-ring{fill:none; stroke:var(--mk); stroke-width:2}   /* 小さい国を囲む丸 */
 .m-ml{fill:none; stroke:var(--mk); stroke-linecap:round; stroke-linejoin:round; opacity:.85}
 .m-ml.blue{stroke:var(--mk2)}
 .m-ma{fill:color-mix(in srgb, var(--mk) 35%, transparent); stroke:var(--mk); stroke-width:1.5}
@@ -419,9 +421,12 @@ function mapSVG(key){
   const it = MAPS && MAPS.items[key]; if (!it) return "";
   const r = MAPS.regions[it.r];
   let o = '<svg class="map" viewBox="0 0 ' + num(r.w) + ' ' + num(r.h) + '" role="img" aria-label="' + esc(r.name) + 'の地図"><use href="#rg-' + esc(it.r) + '"/>';
-  it.s.forEach(s => {
-    if (s.t === "cty") o += '<path class="m-cty" d="' + String(s.d).replace(/[^MLZ0-9., -]/g, "") + '"/>';
+  /* b：先に描く地図（国の特徴の地名入りの地図は、国の位置の地図の塗りの上に地名を重ねる。2026-12-27） */
+  const base = it.b && MAPS.items[it.b] && MAPS.items[it.b].r === it.r ? MAPS.items[it.b].s : [];
+  base.concat(it.s).forEach(s => {
+    if (s.t === "cty") o += '<path class="m-cty" d="' + String(s.d).replace(/[^MLZmlz0-9., -]/g, "") + '"/>';
     else if (s.t === "pt") o += '<circle class="m-mk" cx="' + num(s.x) + '" cy="' + num(s.y) + '" r="' + (num(s.r) || 5.5) + '"/>';
+    else if (s.t === "ring") o += '<circle class="m-ring" cx="' + num(s.x) + '" cy="' + num(s.y) + '" r="' + (num(s.r) || 9) + '"/>';
     else if (s.t === "line") o += '<polyline class="m-ml' + (s.c === "blue" ? ' blue' : '') + '" points="' + pts(s.p) + '" style="stroke-width:' + num(s.w) + '"/>';
     else o += '<polygon class="m-ma" points="' + pts(s.p) + '"/>';
   });
@@ -1032,9 +1037,12 @@ function render(){
   if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
   if (c.t === "cf") {
     /* 国の特徴：分野ごとに1枚（本人の希望・2026-12-06）。表は国名と分野、裏はその分野の特徴を1つずつ○× */
+    /* 地図（2026-12-27 本人の希望）：表は国の位置（lmap）、答えを出すと同じ場所の地図に答えの地名が出る（map。flip で差しかえ） */
+    if (c.map && !c.lmap) ans.push('<div class="fcmap">' + mapSVG(c.map) + '</div>');
     cardEl.innerHTML =
       '<p class="fcid"><span>国の特徴　' + esc(c.sheet) + '</span><span class="st">' + status + '</span></p>' +
-      '<p class="fcq ja cq">' + esc(c.name) + '</p><p class="fcask"><span class="cfk">' + esc(c.f === "日本と" ? "日本との関係" : c.f) + '</span>' +
+      '<p class="fcq ja cq">' + esc(c.name) + '</p>' +
+      (c.lmap ? '<div class="fcmap cfmap" data-q="' + esc(c.lmap) + '" data-a="' + esc(c.map || c.lmap) + '">' + mapSVG(c.lmap) + '</div>' : '') + '<p class="fcask"><span class="cfk">' + esc(c.f === "日本と" ? "日本との関係" : c.f) + '</span>' +
       (c.f === "日本と" ? 'を言う（日本の輸入先など）' : 'の特徴を言う') + nAsk + '</p>' +
       '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT[0] + '</p>';
   } else if (c.t === "country") {
@@ -1083,6 +1091,8 @@ function render(){
 function flip(){
   const a = cardEl.querySelector(".fcans"); if (!a) return;
   flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped; drawUndo();
+  const fm = cardEl.querySelector(".cfmap[data-a]");
+  if (fm && fm.dataset.a !== fm.dataset.q) fm.innerHTML = mapSVG(flipped ? fm.dataset.a : fm.dataset.q);
   cardEl.querySelector(".fchint").textContent = HINT[flipped ? 1 : 0];
 }
 cardEl.onclick = e => {
