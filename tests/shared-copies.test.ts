@@ -16,7 +16,7 @@ const SHARED = {
   kke1Magic: [0x4b, 0x4b, 0x45, 0x31],
   suhyoSha256: '8d3a729c82506d8b909a9b34374c869269f6fdafca65784d65da7f5191a7fba2',
   // 共通の部品（ボタン・チップ・切り替え・窓・今日やることなど。2026-12-26 ボタンと部品の統一）。中身を変えたら両方の値を直す
-  partsSha256: 'a1938d01cd655b4ae8e43c1df1795b8abeda627f8583206a28cfa136b27815cd',
+  partsSha256: '6410d6ac2e8f3974e8bcb3da89c8f754e52fa740caf3527a76b49812c9bbfdd5',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);

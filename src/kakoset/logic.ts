@@ -509,9 +509,9 @@ export function validScore(p: number, full: number): boolean {
 /* ---------- 過去問 演習記録（汎用）と同じ表示（本人の希望・2026-12-06「点数画面は汎用テンプレートをそのまま流用」） ---------- */
 
 /** 得点率 → 色（10割｜9割台｜8割台｜7割台｜6割台｜5割台 は緑の濃淡、5割未満は要復習のピンク）。汎用テンプレートの shade と同じ */
-export function shade(r: number): 'g5' | 'g4' | 'g3' | 'g2' | 'g1' | 'g0' | 'pk' {
+export function shade(r: number): 'sc5' | 'sc4' | 'sc3' | 'sc2' | 'sc1' | 'sc0' | 'scpk' {
   r += 1e-9;
-  return r >= 1 ? 'g5' : r >= 0.9 ? 'g4' : r >= 0.8 ? 'g3' : r >= 0.7 ? 'g2' : r >= 0.6 ? 'g1' : r >= 0.5 ? 'g0' : 'pk';
+  return r >= 1 ? 'sc5' : r >= 0.9 ? 'sc4' : r >= 0.8 ? 'sc3' : r >= 0.7 ? 'sc2' : r >= 0.6 ? 'sc1' : r >= 0.5 ? 'sc0' : 'scpk';
 }
 
 export type Stats = {

@@ -182,9 +182,10 @@ body.has-mini{padding-bottom:84px}
 --wave:#2f2f2c;--red:#ef6b6b;--line:#2f2f2c;--soft:#15283f;--ink2:#c3c2b7;--seg:#232321;--hard:#e3a43a}
 body{font:15px/1.7 var(--sans);-webkit-text-size-adjust:100%}
 .num{font-family:inherit}
-.band{padding:24px 16px}
+.band{padding:24px 0}
 .band.top{padding-bottom:8px}
-.wrap{max-width:760px}
+/* 中身の幅と位置はほかのページと同じ（最大 760px の中に左右 16px のすき間。PC でもホームへ戻るボタン・題名の左端がそろう） */
+.wrap{max-width:760px;padding:0 16px;box-sizing:border-box}
 .head{margin-bottom:14px}
 h1{font-size:22px;font-weight:700;line-height:1.4;letter-spacing:.02em}
 .sub{color:var(--mute);font-size:13px;opacity:1}
@@ -221,8 +222,7 @@ button:focus-visible,.wave:focus-visible,input:focus-visible{outline:2px solid v
 /* 読み込み中・読み込めないときも「ホームへ戻る」と題名は出す（ほかのページと同じ。2026-12-17 見た目の統一） */
 body.wl .player,body.wl main,body.wl .mini{display:none}
 /* 保存の一言は中身と同じ幅の中に（左端をそろえる） */
-.sync{box-sizing:content-box;margin:0 auto;max-width:760px;padding:0 16px 24px;font-size:12px;color:var(--mute);text-align:center}
-.sync:empty{display:none}
+.sync{box-sizing:border-box;margin:0 auto;max-width:760px;padding:0 16px 24px;font-size:12px;color:var(--mute);text-align:center}
 .sync:empty{display:none}
 body.wl .sync{padding-top:24px;font-size:15px;text-align:left}
 /* キムタツ2冊は管理者だけ（管理者でないときは bridge.ts が body に nokt を付ける。docs/LISTEN.md） */

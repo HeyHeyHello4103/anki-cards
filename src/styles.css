@@ -521,16 +521,19 @@ label.field {
   color: var(--text-2);
 }
 
+/* 入れる所：高さ 44px・角丸 10・16px。入れた字は濃い字（項目名の灰色を受け継がない。共通テスト過去問演習と同じ） */
 input[type='text'],
 input[type='email'],
 input[type='password'],
 input[type='number'],
-input[type='date'] {
+input[type='date'],
+input[type='search'] {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+  color: var(--text);
   font-size: 16px;
   width: 100%;
 }
@@ -1503,17 +1506,6 @@ table.members tr.picked td {
 
 /* ---------- 一覧 ---------- */
 
-.chip-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-/* 見出し（.flab、src/lib/parts.css）をチップの1段目の字にそろえる */
-.chip-row > .flab {
-  padding-top: 6px;
-}
-
 .list-group {
   padding-top: 8px;
   padding-bottom: 8px;
@@ -1648,18 +1640,9 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+  color: var(--text);
   width: 100%;
   resize: vertical;
-}
-
-input[type='search'] {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 16px;
-  width: 100%;
 }
 
 .preview {

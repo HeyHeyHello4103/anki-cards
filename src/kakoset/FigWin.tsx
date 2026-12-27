@@ -196,7 +196,7 @@ function FigWin({
 
   /** つかんで動かす（6px 動いてからつかむので、軽いタップは中のボタンに届く） */
   const dragger = (onMove: (r: DOMRect, dx: number, dy: number) => void) => (e: RPointerEvent<HTMLElement>) => {
-    if (e.button > 0 || (e.target as HTMLElement).closest('.ks-fw-b')) return;
+    if (e.button > 0 || (e.target as HTMLElement).closest('.fw-b')) return;
     const el = e.currentTarget;
     const w = win.current;
     if (!w) return;
@@ -251,9 +251,9 @@ function FigWin({
   };
 
   return (
-    <div className="ks-figwin" id="ks-figwin" ref={win} role="dialog" aria-label="問題の図">
+    <div className="fw ks-figwin" id="ks-figwin" ref={win} role="dialog" aria-label="問題の図">
       <div
-        className="ks-fw-head"
+        className="fw-head"
         onPointerDown={dragger(moveTo)}
         onClickCapture={(e) => {
           if (noClick.current) {
@@ -264,33 +264,34 @@ function FigWin({
         }}
         title="ここをつかんで動かせます"
       >
-        <div className="ks-fw-tabs">
+        <span className="fw-grip" aria-hidden="true" />
+        <div className="fw-tabs">
           {items.length > 1 ? (
             items.map((_, i) => (
-              <button key={i} type="button" className="ks-fw-t" aria-pressed={i === sel} onClick={() => onSel(i)}>
+              <button key={i} type="button" className="fw-t" aria-pressed={i === sel} onClick={() => onSel(i)}>
                 図{i + 1}
               </button>
             ))
           ) : (
-            <span className="ks-fw-ttl">図</span>
+            <span className="fw-ttl">図</span>
           )}
         </div>
-        <button type="button" className="ks-fw-b" onClick={() => void zoomItems(uid, items, sel)} title="図を画面いっぱいに出して拡大する">
+        <button type="button" className="fw-b" onClick={() => void zoomItems(uid, items, sel)} title="図を画面いっぱいに出して拡大する">
           拡大
         </button>
         {onGo && (
-          <button type="button" className="ks-fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
+          <button type="button" className="fw-b" onClick={onGo} title="問題文の中の、この図の場所へ">
             元の場所へ
           </button>
         )}
-        <button type="button" className="ks-fw-b ks-fw-x" onClick={onClose} aria-label="小窓を閉じる" title="小窓を閉じる">
+        <button type="button" className="fw-b fw-x" onClick={onClose} aria-label="小窓を閉じる" title="小窓を閉じる">
           ×
         </button>
       </div>
-      <div className="ks-fw-body">
+      <div className="fw-body ks-fw-body">
         <FigImg uid={uid} it={items[sel]} onZoom={() => void zoomItems(uid, items, sel)} />
       </div>
-      <div className="ks-fw-rs" onPointerDown={dragger((r, dx) => resize(r, dx))} aria-hidden="true" title="幅を変える" />
+      <div className="fw-rs" onPointerDown={dragger((r, dx) => resize(r, dx))} aria-hidden="true" title="幅を変える" />
     </div>
   );
 }

@@ -426,109 +426,8 @@ a.ks-rg-h:hover .ks-name {
 .ks-cv .katex {
   white-space: normal;
 }
-.ks-ntbar {
-  margin-bottom: 6px;
-}
-/* 道具や表の中の小さな切り替え（ペンのモード・数表・表の点数・問題の見せ方）：共通の部品の .seg。
-   帯の中に置くので、スマホでも横いっぱいにせず字の長さのまま（はみ出すときは折り返す） */
-.ks-seg {
-  display: inline-flex;
-  flex-wrap: wrap;
-  width: fit-content;
-}
-.ks-seg > button {
-  flex: 0 0 auto;
-  padding: 0 12px;
-}
-.ks-ntwrap {
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 6px 8px 8px;
-}
-.ks-ntttl {
-  margin: 0 0 4px;
-  font-weight: 700;
-  text-align: center;
-}
-.ks-ntnote {
-  margin: 0 0 6px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.ks-ntblks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-start;
-}
-.ks-ntt {
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.35;
-}
-.ks-ntt th,
-.ks-ntt td {
-  border: 1px solid var(--border);
-  padding: 1px 6px;
-  text-align: right;
-  white-space: nowrap;
-}
-.ks-ntt thead th {
-  position: sticky;
-  top: -6px;
-  background: var(--surface-2);
-  font-weight: 600;
-  text-align: center;
-  z-index: 1;
-}
-.ks-ntt tbody th {
-  position: sticky;
-  left: -8px;
-  background: var(--surface-2);
-  font-weight: 600;
-  text-align: center;
-}
-.ks-ntt thead th:first-child {
-  left: -8px;
-  z-index: 2;
-}
-.ks-ntt tr:nth-child(5n) td,
-.ks-ntt tr:nth-child(5n) th {
-  border-bottom-color: var(--text-2);
-}
-.ks-ntt td {
-  cursor: pointer;
-}
-.ks-ntt tr.on td,
-.ks-ntt tr.on th {
-  background: var(--accent-soft);
-}
-.ks-ntt td.on {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  font-weight: 700;
-}
-.ks-ntt th.on,
-.ks-ntt tr.on th {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-/* 時間の表示：共通テスト過去問演習のタイマーと同じ形（17px 太字・高さ 36px の薄い灰色の札・「分:秒」） */
-.ks-clock {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  font-size: 17px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
+/* 道具や表の中の小さな切り替え（ペンのモード・数表・問題の見せ方）は共通の部品の .seg.fit（スマホでも字の長さのまま）。
+   数表は .ntbar・.ntwrap・.ntt、時間の札は .clock、ペンの色は .sw（どれも src/lib/parts.css。共通テスト過去問演習と同じ） */
 .ks-score .row {
   align-items: flex-end;
 }
@@ -1068,64 +967,14 @@ a.ks-rg-h:hover .ks-name {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-/* 得点の色：5 割以上は緑の濃淡（10 割｜9 割台｜8 割台｜7 割台｜6 割台｜5 割台）。5 割未満は「要復習」のピンク 1 色 */
-.kg-cell.g5,
-.kg-legend i.g5 {
-  background: #407c6f;
-}
-.kg-cell.g5 {
-  color: #ffffff;
-}
-.kg-cell.g4,
-.kg-legend i.g4 {
-  background: #7ca59c;
-}
-.kg-cell.g4 {
-  color: #1f2a3a;
-}
-.kg-cell.g3,
-.kg-legend i.g3 {
-  background: #9dbcb5;
-}
-.kg-cell.g3 {
-  color: #1f2a3a;
-}
-.kg-cell.g2,
-.kg-legend i.g2 {
-  background: #bbd1cc;
-}
-.kg-cell.g2 {
-  color: #2b6e5f;
-}
-.kg-cell.g1,
-.kg-legend i.g1 {
-  background: #d5e2df;
-}
-.kg-cell.g1 {
-  color: #2b6e5f;
-}
-.kg-cell.g0,
-.kg-legend i.g0 {
-  background: #eaf0ef;
-}
-.kg-cell.g0 {
-  color: #2b6e5f;
-}
-.kg-cell.pk,
-.kg-legend i.pk {
-  background: #fbdde9;
-}
-.kg-cell.pk {
-  color: #b0215e;
-}
-.kg-cell[class*=' g'] .s,
-.kg-cell.pk .s {
+/* 得点の色（.sc0〜.sc5・.scpk）と凡例（.legend）、表の上の段（.tblhead）は共通の部品（src/lib/parts.css。共通テスト過去問演習と同じ） */
+.kg-cell[class*=' sc'] .s {
   color: inherit;
 }
 /* 自分で付けた「要復習」の印（黄色）。点数の色より優先する */
 .kg-cell.yel,
 .kg-dash.yel,
-.kg-legend i.yel {
+.legend i.yel {
   background: #ffe58a !important;
 }
 .kg-cell.yel,
@@ -1140,61 +989,12 @@ a.ks-rg-h:hover .ks-name {
    :where() で囲んで、前の @media のときと同じ強さ〔詳細度〕のままにしている） */
 :where(:root[data-theme='dark']) .kg-cell.yel,
 :where(:root[data-theme='dark']) .kg-dash.yel,
-:where(:root[data-theme='dark']) .kg-legend i.yel {
+:where(:root[data-theme='dark']) .legend i.yel {
   background: #6b5714 !important;
 }
 :where(:root[data-theme='dark']) .kg-cell.yel,
 :where(:root[data-theme='dark']) .kg-dash.yel {
   color: #ffe58a !important;
-}
-:where(:root[data-theme='dark']) .kg-cell.g5,
-:where(:root[data-theme='dark']) .kg-legend i.g5 {
-  background: #5fab9a;
-}
-:where(:root[data-theme='dark']) .kg-cell.g5 {
-  color: #181e26;
-}
-:where(:root[data-theme='dark']) .kg-cell.g4,
-:where(:root[data-theme='dark']) .kg-legend i.g4 {
-  background: #4c857a;
-}
-:where(:root[data-theme='dark']) .kg-cell.g4 {
-  color: #181e26;
-}
-:where(:root[data-theme='dark']) .kg-cell.g3,
-:where(:root[data-theme='dark']) .kg-legend i.g3 {
-  background: #3f6a65;
-}
-:where(:root[data-theme='dark']) .kg-cell.g3 {
-  color: #e3e8ee;
-}
-:where(:root[data-theme='dark']) .kg-cell.g2,
-:where(:root[data-theme='dark']) .kg-legend i.g2 {
-  background: #335352;
-}
-:where(:root[data-theme='dark']) .kg-cell.g2 {
-  color: #6cc4ae;
-}
-:where(:root[data-theme='dark']) .kg-cell.g1,
-:where(:root[data-theme='dark']) .kg-legend i.g1 {
-  background: #293f41;
-}
-:where(:root[data-theme='dark']) .kg-cell.g1 {
-  color: #6cc4ae;
-}
-:where(:root[data-theme='dark']) .kg-cell.g0,
-:where(:root[data-theme='dark']) .kg-legend i.g0 {
-  background: #202f34;
-}
-:where(:root[data-theme='dark']) .kg-cell.g0 {
-  color: #6cc4ae;
-}
-:where(:root[data-theme='dark']) .kg-cell.pk,
-:where(:root[data-theme='dark']) .kg-legend i.pk {
-  background: #4e2438;
-}
-:where(:root[data-theme='dark']) .kg-cell.pk {
-  color: #ff8fbd;
 }
 .kg-grid .tot .tn {
   font-size: 16px;
@@ -1214,68 +1014,16 @@ a.ks-rg-h:hover .ks-name {
 .kg-grid td.kg-empty {
   background: var(--surface-2);
 }
-.kg-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0 0 -6px;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.kg-legend i {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: 5px;
-  vertical-align: -1px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-}
-.kg-legend .grad {
-  display: inline-flex;
-  vertical-align: -1px;
-  margin: 0 4px;
-}
-.kg-legend .grad i {
-  margin: 0;
-  border-radius: 0;
-  border-left-width: 0;
-}
-.kg-legend .grad i:first-child {
-  border-left-width: 1px;
-  border-radius: 3px 0 0 3px;
-}
-.kg-legend .grad i:last-child {
-  border-radius: 0 3px 3px 0;
-}
 
 /* 点数を記録する画面：過去問 演習記録（汎用）の「記録をつける」と同じ見た目（項目名は小さく太く、入れる所は高さ44px） */
-.kf .field > span:first-child,
 .kf .ks-marks > .row {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
   color: var(--text-2);
-}
-.kf input[type='number'],
-.kf input[type='date'],
-.kf textarea {
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 16px;
 }
 .kf textarea {
   min-height: 92px;
   line-height: 1.6;
   resize: vertical;
-}
-.kf input:focus,
-.kf textarea:focus {
-  border-color: var(--accent);
 }
 
 /* 記録を取り込む（#/sets/import）：コードを貼る欄 */
@@ -1319,53 +1067,6 @@ a.ks-rg-h:hover .ks-name {
   font-size: 14px;
   color: var(--warn-ink);
 }
-.ks-pens {
-  display: inline-flex;
-  gap: 4px;
-}
-.ks-sw {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-  padding: 0;
-  cursor: pointer;
-}
-.ks-sw i {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-}
-.ks-sw.k i {
-  background: var(--text);
-}
-.ks-sw.r i {
-  background: #c8352b;
-}
-.ks-sw.b i {
-  background: #2a56a6;
-}
-.ks-sw.y i {
-  background: rgba(255, 212, 0, 0.85);
-  border-radius: 3px;
-  width: 18px;
-  height: 10px;
-}
-.ks-sw.e i {
-  background: none;
-  border: 2px solid var(--text-3);
-  border-radius: 3px;
-  width: 16px;
-  height: 12px;
-}
-.ks-sw[aria-pressed='true'] {
-  border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text) inset;
-}
 .ks-inkst {
   min-width: 0;
 }
@@ -1380,67 +1081,9 @@ a.ks-rg-h:hover .ks-name {
   z-index: 20;
   left: 12px;
   top: 12px;
-  width: 360px;
-  max-width: calc(100vw - 8px);
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
-  overflow: hidden;
-}
-.ks-fw-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 6px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  cursor: move;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.ks-fw-tabs {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-.ks-fw-ttl {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 0 6px;
-  color: var(--text-2);
-}
-.ks-fw-t,
-.ks-fw-b {
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text-2);
-  padding: 2px 8px;
-  min-height: 26px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.ks-fw-t[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: var(--shadow);
-}
-.ks-fw-x {
-  font-size: 16px;
-  line-height: 1;
 }
 .ks-fw-body {
   padding: 6px;
-  background: #fff;
-  overflow: hidden;
 }
 .ks-fw-img {
   display: block;
@@ -1453,19 +1096,4 @@ a.ks-rg-h:hover .ks-name {
   height: 140px;
   background: var(--surface-2);
   border-radius: 7px;
-}
-.ks-fw-rs {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 18px;
-  height: 18px;
-  cursor: nwse-resize;
-  touch-action: none;
-  background: linear-gradient(135deg, transparent 50%, var(--text-3) 50%, var(--text-3) 58%, transparent 58%, transparent 70%, var(--text-3) 70%, var(--text-3) 78%, transparent 78%);
-}
-/* 得点表の上の「点数　初回の結果／最新の結果」（共通テスト過去問演習の得点表と同じ並び。2026-12-17） */
-.ks-lbrow {
-  gap: 10px;
-  margin-bottom: 8px;
 }

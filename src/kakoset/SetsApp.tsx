@@ -537,7 +537,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
         ← {base ? base.name : '一覧'}
       </a>
       <section className="panel stack ks-form">
-        <div className="chip-row">
+        <div className="frow">
           <span className="flab">大学</span>
           <Chips
             values={univs}
@@ -547,12 +547,12 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
           />
         </div>
         {us.length > 0 && !base && (
-          <div className="chip-row">
+          <div className="frow">
             <span className="flab">科目</span>
             <Chips values={subjects} selected={(x) => x === s} onToggle={setS} label={(x) => x} />
           </div>
         )}
-        <div className="chip-row">
+        <div className="frow">
           <span className="flab">年度</span>
           <div className="row ks-years">
             <input
@@ -591,7 +591,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
           <summary>細かく選ぶ</summary>
           <div className="stack ks-more-b">
             {dais.length > 0 && (
-              <div className="chip-row">
+              <div className="frow">
                 <span className="flab">大問</span>
                 <Chips
                   values={dais}
@@ -601,7 +601,7 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                 />
               </div>
             )}
-            <div className="chip-row ks-form">
+            <div className="frow ks-form">
               <span className="flab">言葉</span>
               <input
                 type="text"
@@ -816,45 +816,47 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const fulls = inGrid.length ? inGrid : [set.full];
   return (
     <>
-      {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
-      <div className="row ks-lbrow">
-        <span className="small muted">点数</span>
-        <div className="seg ks-seg" role="group" aria-label="表の点数">
-          {(
-            [
-              ['f', '初回の結果'],
-              ['l', '最新の結果'],
-            ] as const
-          ).map(([v, l]) => (
-            <button key={v} type="button" aria-pressed={lb === v} onClick={() => setLb(v)}>
-              {l}
-            </button>
-          ))}
+      {/* 表の上の段：左に凡例、右に「点数　初回の結果｜最新の結果」。並び・言葉・形は共通テスト過去問演習の得点表と同じ（共通の部品の .tblhead・.legend・.segrow。docs/DESIGN.md） */}
+      <div className="tblhead">
+        <ul className="legend" aria-label="表の見かた">
+          <li>
+            得点率 50%
+            <span className="grad" aria-hidden="true">
+              <i className="sc0" />
+              <i className="sc1" />
+              <i className="sc2" />
+              <i className="sc3" />
+              <i className="sc4" />
+              <i className="sc5" />
+            </span>
+            100%
+          </li>
+          <li>
+            <i className="scpk" aria-hidden="true" />
+            50%未満
+          </li>
+          <li>
+            <i className="yel" aria-hidden="true" />
+            「もう一度解く」の印を付けた大問
+          </li>
+          <li>{fulls.map((f) => `/${fmtScore(f)}`).join('・')} まだ記録がない（満点。押すと問題が開く）</li>
+        </ul>
+        <div className="segrow">
+          <span className="segrow-lb">点数</span>
+          <div className="seg" role="group" aria-label="表の点数">
+            {(
+              [
+                ['f', '初回の結果'],
+                ['l', '最新の結果'],
+              ] as const
+            ).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={lb === v} onClick={() => setLb(v)}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      <ul className="kg-legend" aria-label="表の見かた">
-        <li>
-          得点率 50%
-          <span className="grad" aria-hidden="true">
-            <i className="g0" />
-            <i className="g1" />
-            <i className="g2" />
-            <i className="g3" />
-            <i className="g4" />
-            <i className="g5" />
-          </span>
-          100%
-        </li>
-        <li>
-          <i className="pk" aria-hidden="true" />
-          50%未満
-        </li>
-        <li>
-          <i className="yel" aria-hidden="true" />
-          「もう一度解く」の印を付けた大問
-        </li>
-        <li>{fulls.map((f) => `/${fmtScore(f)}`).join('・')} まだ記録がない（満点。押すと問題が開く）</li>
-      </ul>
       <div className="kg-wrap">
         <table className="kg-grid">
           <caption className="ks-sr">{set.name}の得点表（年度×大問）</caption>
@@ -1434,7 +1436,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
 
       <div className="ks-timer">
         <div className="row" role="group" aria-label="タイマー">
-          <span className="ks-clock" aria-live="off">
+          <span className="clock" aria-live="off">
             {clock(timer.sec)}
           </span>
           {timer.running ? (
@@ -1586,7 +1588,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           tab === 'q' ? (
             <>
               {(two || only) && canBooklet && (
-                <div className="seg ks-seg ks-qv" role="group" aria-label="問題の見せ方">
+                <div className="seg fit ks-qv" role="group" aria-label="問題の見せ方">
                   {QVIEWS.map((v) => (
                     <button key={v.k} type="button" aria-pressed={shown === v.k} onClick={() => showQview(v.k)}>
                       {v.label}

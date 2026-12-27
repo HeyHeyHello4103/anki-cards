@@ -1,4 +1,5 @@
-/* 共通の部品：ホームへ戻る・ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・絞り込みの行・窓・一覧の窓・今日やること
+/* 共通の部品：ホームへ戻る・ボタン・チップ・切り替え・タブ・開け閉めの印・×・○×・数の札・字のボタン・絞り込みの行・窓・一覧の窓・今日やること・
+   得点の色と凡例・書き込みの道具・時間の札・数表・動かせる小窓
    勉強ホーム（anki-cards の src/lib/parts.css）と共通テスト過去問演習（kyotsu-kakomon の src/parts.css）で一字一句同じ。
    色は --ui-* の名前で書き、各ページ（サイト）の頭で自分の色の名前に1回だけ対応づける（docs/DESIGN.md「共通の部品」）。
    片方を変えたら、もう片方も同じに直し、両方の tests/shared-copies の値も直す（2026-12-26 ボタンと部品の統一） */
@@ -46,6 +47,15 @@ button, a, summary, label{-webkit-tap-highlight-color:transparent}
 @media (max-width:520px){
   .seg{display:flex; width:100%}
   .seg > button, .seg > a{flex:1 1 0; padding:0 8px}
+  /* 道具の帯・表の上の小さな切り替え（.fit）は、スマホでも字の長さのまま */
+  .seg.fit{display:inline-flex; width:fit-content}
+  .seg.fit > button, .seg.fit > a{flex:0 0 auto}
+}
+/* 見出しと切り替えの行（点数　初回の結果｜最新の結果 など）：見出しは小さな字。スマホは切り替えを見出しの右に横いっぱい */
+.segrow{display:flex; align-items:center; gap:10px; min-width:0}
+.segrow-lb{flex:none; font-size:13px; color:var(--ui-ink-2)}
+@media (max-width:520px){
+  .segrow > .seg{flex:1 1 auto; width:auto}
 }
 
 /* ページの中のタブ（問題／解答など）：青い下線 */
@@ -223,6 +233,87 @@ button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せ
   .today-plan-row > .ox{grid-column:3; grid-row:1 / span 2; align-self:center}
 }
 
+/* 得点の色：5割以上は緑の濃淡（.sc5 10割｜.sc4 9割台｜.sc3 8割台｜.sc2 7割台｜.sc1 6割台｜.sc0 5割台）、5割未満はピンク1色（.scpk）。得点表のマスと凡例で使う。
+   マスの土台（各ページの .cell・.kg-cell）の背景より強くするため、名前を2回重ねている（暗記カードの評価ボタンの .g0〜.g2 とぶつからない名前） */
+.sc5.sc5{background:#407C6F; color:#fff} .sc4.sc4{background:#7CA59C; color:#1F2A3A} .sc3.sc3{background:#9DBCB5; color:#1F2A3A}
+.sc2.sc2{background:#BBD1CC; color:#2B6E5F} .sc1.sc1{background:#D5E2DF; color:#2B6E5F} .sc0.sc0{background:#EAF0EF; color:#2B6E5F} .scpk.scpk{background:#FBDDE9; color:#B0215E}
+:root[data-theme="dark"] .sc5.sc5{background:#5FAB9A; color:#181E26} :root[data-theme="dark"] .sc4.sc4{background:#4C857A; color:#181E26}
+:root[data-theme="dark"] .sc3.sc3{background:#3F6A65; color:#E3E8EE} :root[data-theme="dark"] .sc2.sc2{background:#335352; color:#6CC4AE}
+:root[data-theme="dark"] .sc1.sc1{background:#293F41; color:#6CC4AE} :root[data-theme="dark"] .sc0.sc0{background:#202F34; color:#6CC4AE}
+:root[data-theme="dark"] .scpk.scpk{background:#4E2438; color:#FF8FBD}
+/* 得点表の凡例：得点率 50% ▭▭▭▭▭▭ 100%、50%未満 */
+.legend{display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:0; padding:0; list-style:none; font-size:12px; color:var(--ui-ink-2)}
+.legend i{display:inline-block; width:12px; height:12px; margin-right:5px; vertical-align:-1px; border:1px solid var(--ui-line); border-radius:3px}
+.legend .grad{display:inline-flex; vertical-align:-1px; margin:0 4px}
+.legend .grad i{margin:0; border-radius:0; border-left-width:0}
+.legend .grad i:first-child{border-left-width:1px; border-radius:3px 0 0 3px}
+.legend .grad i:last-child{border-radius:0 3px 3px 0}
+
+/* 得点表の上の段：左に凡例、右に「点数　初回の結果｜最新の結果」（.segrow）。狭いと2段で、スマホでは切り替えの行が段いっぱい */
+.tblhead{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px}
+.tblhead > .segrow{margin-left:auto}   /* 凡例が長くて2段になっても、切り替えは右 */
+@media (max-width:520px){
+  .tblhead > .segrow{flex:1 1 100%}
+}
+
+/* 書き込みの道具（.inkbar）：読む｜書く（.seg.fit）・ペンの色（.pens の .sw）・全部消す・↶↷。
+   タブレットとスマホでは少し小さくして、1段目に「全部消す」まで入るようにする */
+.pens{display:inline-flex; align-items:center; gap:4px}
+.sw{display:grid; place-items:center; width:30px; height:30px; margin:0; padding:0; box-sizing:border-box; border:1px solid var(--ui-line); border-radius:50%; background:var(--ui-surface); cursor:pointer}
+.sw i{display:block; width:14px; height:14px; border-radius:50%}
+.sw.k i{background:var(--ui-ink)} .sw.r i{background:#C8352B} .sw.b i{background:#2A56A6}
+.sw.y i{width:18px; height:10px; border-radius:3px; background:rgba(255,212,0,.85)}
+.sw.e i{width:16px; height:12px; box-sizing:border-box; border:2px solid var(--ui-ink-2); border-radius:3px; background:none}
+.sw[aria-pressed="true"]{border-color:var(--ui-ink); box-shadow:0 0 0 1px var(--ui-ink) inset}
+@media (max-width:859px){
+  .inkbar{gap:4px 6px}
+  .inkbar .seg > button{padding:0 8px; font-size:13px}
+  .inkbar .btn{padding:0 8px; font-size:13px}
+  .inkbar .sw{width:28px; height:28px}
+}
+/* 時間の札：17px 太字・高さ 36px の薄い灰色の札（分:秒） */
+.clock{display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px; box-sizing:border-box; border-radius:10px; background:var(--ui-surface-2);
+  font-size:17px; font-weight:700; font-variant-numeric:tabular-nums}
+
+/* 数表（数学の正規分布表・三角比の表など）：上に種類と大きさの切り替え（.ntbar）。見出しの行・列は面2で止まる。値を押すとその行と列に色 */
+.ntbar{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px}
+.ntwrap{overflow:auto; overscroll-behavior:contain; padding:6px 8px 8px; border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-surface)}
+.ntttl{margin:0 0 4px; font-size:14px; font-weight:700; text-align:center}
+.ntnote{display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:12px; color:var(--ui-ink-2)}
+.ntblks{display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px}
+.ntt{border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; line-height:1.35}
+.ntt th, .ntt td{padding:1px 6px; border:1px solid var(--ui-line); text-align:right; white-space:nowrap}
+.ntt thead th{position:sticky; top:-6px; z-index:1; background:var(--ui-surface-2); font-weight:600; text-align:center}
+.ntt tbody th{position:sticky; left:-8px; background:var(--ui-surface-2); font-weight:600; text-align:center}
+.ntt thead th:first-child{left:-8px; z-index:2}
+.ntt tr:nth-child(5n) td, .ntt tr:nth-child(5n) th{border-bottom-color:var(--ui-ink-2)}
+.ntt td{cursor:pointer}
+.ntt tr.on td, .ntt tr.on th{background:var(--ui-accent-soft)}
+.ntt td.on{outline:2px solid var(--ui-accent); outline-offset:-2px; font-weight:700}
+.ntt th.on, .ntt tr.on th{background:var(--ui-accent-soft); color:var(--ui-accent)}
+
+/* 動かせる小窓（図・資料）：上の帯（.fw-head）をつかんで動かし、右下の角（.fw-rs）で大きさを変える。置き場所と大きさは各ページ */
+.fw{display:flex; flex-direction:column; width:360px; max-width:calc(100vw - 8px); overflow:hidden;
+  border:1px solid var(--ui-line); border-radius:14px; background:var(--ui-surface); box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.fw-head{position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:4px 40px 4px 2px; border-bottom:1px solid var(--ui-line); background:var(--ui-surface-2);
+  cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none}
+.fw-head:active{cursor:grabbing}
+.fw-grip{flex:none; align-self:stretch; width:16px; min-height:24px; margin-left:2px; background:radial-gradient(circle, var(--ui-ink-3) 1.1px, transparent 1.4px) 3px 3px/5px 5px}
+.fw-tabs{display:flex; flex:1 1 auto; flex-wrap:wrap; gap:4px; min-width:0}
+.fw-ttl{padding:0 4px; font-size:13px; font-weight:600; color:var(--ui-ink-2)}
+.fw-t, .fw-b{flex:none; min-height:26px; margin:0; padding:2px 8px; box-sizing:border-box; border:1px solid var(--ui-line); background:var(--ui-surface); color:var(--ui-ink);
+  font:inherit; font-size:13px; line-height:1.4; white-space:nowrap; cursor:pointer}
+.fw-t{border-radius:999px}
+.fw-t small{margin-left:4px; font-size:11px; color:var(--ui-ink-2)}
+.fw-b{border-radius:7px}
+.fw-t[aria-pressed="true"], .fw-b[aria-pressed="true"]{border-color:var(--ui-accent); background:var(--ui-accent-soft); color:var(--ui-accent)}
+.fw-t[aria-pressed="true"] small{color:inherit}
+.fw-b.warn{border-color:var(--ui-danger); color:var(--ui-danger)}
+.fw-x{position:absolute; top:4px; right:4px; padding:2px 9px; font-size:15px; line-height:1}
+.fw-body{background:#fff}
+.fw-rs{position:absolute; right:0; bottom:0; width:26px; height:26px; cursor:nwse-resize; touch-action:none;
+  background:linear-gradient(135deg, transparent 0 55%, var(--ui-ink-3) 55% 60%, transparent 60% 70%, var(--ui-ink-3) 70% 75%, transparent 75%)}
+
 /* マウスを乗せたとき（マウスのある端末だけ。指で押したあとに色が残らないように） */
 @media (hover:hover) and (pointer:fine){
   .home:hover{background:var(--ui-accent-soft)}
@@ -238,4 +329,5 @@ button.today-mark{cursor:pointer; box-shadow:0 0 0 10px transparent}   /* 押せ
   .ox > button:not([aria-pressed="true"]):hover{background:var(--ui-surface-2)}
   .pickrow:hover{background:var(--ui-surface-2)}
   .today-year:not(:disabled):hover{border-color:var(--ui-accent); background:var(--ui-accent-soft)}
+  .fw-t:not([aria-pressed="true"]):hover, .fw-b:not([aria-pressed="true"]):not(:disabled):hover{background:var(--ui-surface-2)}
 }

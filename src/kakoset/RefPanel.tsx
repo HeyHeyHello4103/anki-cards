@@ -137,8 +137,8 @@ function SuhyoView({ k, onK, size, onSize }: { k: SuhyoKey; onK: (k: SuhyoKey) =
   const tables = suhyoTables(k);
   return (
     <div className="ks-ref ks-suhyo" id="ks-ref" role="region" aria-label={SUHYO_NAME[k]}>
-      <div className="row ks-ntbar">
-        <div className="seg ks-seg" role="group" aria-label="数表の種類">
+      <div className="ntbar">
+        <div className="seg fit" role="group" aria-label="数表の種類">
           {SUHYO_KEYS.map((x) => (
             <button key={x} type="button" aria-pressed={x === k} title={SUHYO_NAME[x]} onClick={() => onK(x)}>
               {SUHYO_SHORT[x]}
@@ -146,7 +146,7 @@ function SuhyoView({ k, onK, size, onSize }: { k: SuhyoKey; onK: (k: SuhyoKey) =
           ))}
         </div>
         <span className="spacer" />
-        <div className="seg ks-seg" role="group" aria-label="表の大きさ">
+        <div className="seg fit" role="group" aria-label="表の大きさ">
           {SIZES.map((s) => (
             <button key={s.k} type="button" aria-pressed={s.k === size} onClick={() => onSize(s.k)}>
               {s.label}
@@ -154,12 +154,12 @@ function SuhyoView({ k, onK, size, onSize }: { k: SuhyoKey; onK: (k: SuhyoKey) =
           ))}
         </div>
       </div>
-      <div className="ks-ntwrap" style={{ maxHeight: SIZE_VH[size] + 'vh' }}>
-        <p className="ks-ntttl">{SUHYO_NAME[k]}</p>
-        {k === 'norm' && <p className="ks-ntnote">標準正規分布で、0 から z₀ までの面積（確率 P(0 ≦ Z ≦ z₀)）の値です。</p>}
-        <div className="ks-ntblks">
+      <div className="ntwrap" style={{ maxHeight: SIZE_VH[size] + 'vh' }}>
+        <p className="ntttl">{SUHYO_NAME[k]}</p>
+        {k === 'norm' && <p className="ntnote">標準正規分布で、0 から z₀ までの面積（確率 P(0 ≦ Z ≦ z₀)）の値です。</p>}
+        <div className="ntblks">
           {tables.map((tb, ti) => (
-            <table key={ti} className="ks-ntt">
+            <table key={ti} className="ntt">
               <thead>
                 <tr>
                   {tb.head.map((h, ci) => (
