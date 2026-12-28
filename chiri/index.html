@@ -357,7 +357,7 @@ const CC = window.CardCore, DAY = CC.DAY, LSKEY = "chiri-cards-v1", NPKEY = "chi
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 const deckOf = dk => DECKS.find(d => d.key === dk);
-const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 「地図から答える」は一問一答のデッキの一部として扱う
+const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 親のデッキ。名前（deckTitle「鉄壁 和英」など）だけに使う。ボタンは子のデッキも1つずつ（2026-12-28）
 const kidsOf = dk => DECKS.filter(d => d.parent === dk);
 /* 1日の上限（「上限設定」の窓。src/lib/cardLimits.ts・docs/DESIGN.md。本人の希望・2026-12-21。どの暗記カードのページも同じ決め方）：
    新規/日はデッキ全体で1つ（初期 10。本の順に出す）、復習/日は区分ごと（区分が1つのデッキは1つ。空欄＝上限なし、初期はすべて空欄）。

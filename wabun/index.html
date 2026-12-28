@@ -587,7 +587,7 @@ const blank = s => esc(s).replace(/\{([^}]*)\}/g, (m, g) => '<em class="bl">' + 
 const cloze = s => esc(s).replace(/\{([^}]*)\}/g, (m, g) => '<em class="bl">' + g.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, w => w[0] + w.slice(1).replace(/[A-Za-z]/g, "_")) + '</em>');
 
 /* 鉄壁 #1〜#5 の絵（覚え方のイメージを描いたオリジナル。本の挿絵ではない） */
-const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 鉄壁の和英（例文）は鉄壁の一部として扱う
+const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 親のデッキ。名前（deckTitle「鉄壁 和英」など）だけに使う。ボタンは子のデッキも1つずつ（2026-12-28）
 const PIC = (() => {
   const I = "#2a2b2f", R = "#8a4b2a", G = "#bdb8ad", L = "#e9e1cc";
   return {
