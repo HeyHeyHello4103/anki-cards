@@ -414,7 +414,7 @@ function firstSolid(c, now){
 /* 復習の日を分散する（日ならし）。英単語（鉄壁）で始め（本人の希望・2026-12-10「負担分散させながらできんかな」）、
    2026-12-15 に和文英訳・英熟語にも広げた（本人の希望「暗記カード全てならす機能つけれん？」。古文・漢文・地理のページも同じ仕組み）。
    次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
-   同じ組（和文英訳・英熟語・英単語。上のデッキの分け方。隠しているデッキは数えない）で期限が来るカードがいちばん少ない日に置く。
+   同じ組（和文英訳・英熟語・英単語。デッキの kind。隠しているデッキは数えない）で期限が来るカードがいちばん少ない日に置く。
    同じ枚数なら予定日に近い日、さらに同じなら早い日。翌日・3日後（4日未満）の間隔は動かさない。
    間隔（iv）は置いた日までの日数にそろえる。ただし定着済み（定着の日数以上）だった記録は、早めに置いても定着の日数を下回らないようにする
    （早めに出しただけで定着済みが学習中に戻らないように。2026-12-15。前は初見○の7日後を3日前に置くと間隔4日＝学習中になっていた）。
@@ -1150,23 +1150,36 @@ function drawLimNow(){
   document.getElementById("limNow").innerHTML = CL.nowHtml({ newDone, newLim: CL.newOf(d), revDone: revToday(deckKey, today), revLim: CL.revTotal(d, limSecs(deckKey)) });
 }
 
-const GROUPS = [["wabun", "和文英訳"], ["juku", "英熟語"], ["tango", "英単語"]];
+/* 上のデッキの列（本人の希望・2026-12-28「もともとの区分わけ？英熟語だとか英文和訳だとかいろいろまざったからなんかいい感じに配置変えといて」）。
+   英熟語が 和訳表現・英訳表現 に分かれ、自由英作文も入ったので、教材の種類ではなく向き（英→日・日→英）で分け、短いもの（語・表現）から文・過去問の順に並べる。
+   日ならし・一覧の形・読み込みの組は、今までどおりデッキの kind で決める。ここに書いていないデッキは、和文英訳なら英作文、ほかは単語・和訳の列の後ろに出す */
+const DECK_ROWS = [["単語・和訳（英→日）", ["tp", "v"]], ["英作文（日→英）", ["v_je", "tetsu", "todai", "block2a"]]];
+const LATE_DECKS = { tp: ["鉄壁", "tango"], v: ["和訳表現", "juku"], v_je: ["英訳表現", "juku"] };   // あとから読み込むデッキ：[名前, kind]。読み込むまで場所を空けておく（ほかのボタンが動かないように）
+function deckRows(decks){
+  const rowOf = d => { const i = DECK_ROWS.findIndex(r => r[1].includes(d.key)); return i < 0 ? (d.kind === "wabun" ? 1 : 0) : i; };
+  return DECK_ROWS.map(([label, keys], i) => {
+    const ds = decks.filter(d => rowOf(d) === i), byKey = k => ds.find(d => d.key === k);
+    return { label, items: keys.map(k => byKey(k) || (LATE_DECKS[k] ? { late: k } : null)).filter(Boolean).concat(ds.filter(d => !keys.includes(d.key))) };
+  });
+}
 const loadState = kind => kind === "juku" ? jukuState : (kind === "tango" ? tangoState : "ok");
 function drawDecks(){
   const box = document.getElementById("decks"); box.innerHTML = "";
-  GROUPS.forEach(([kind, label]) => {
-    const ds = DECKS.filter(d => d.kind === kind && !HIDDEN_DECKS.has(d.key) && !d.parent);
-    if (!ds.length && loadState(kind) === "ok") return;
+  deckRows(DECKS.filter(d => !HIDDEN_DECKS.has(d.key) && !d.parent)).forEach(({ label, items }) => {
     const g = document.createElement("div");
     g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
-    if (!ds.length) {
-      const p = document.createElement("p"); p.className = "dload";
-      p.textContent = loadState(kind) === "loading" ? "読み込み中…" : "カードを読み込めませんでした。ページを開き直してください。";
-      g.appendChild(p); box.appendChild(g); return;
-    }
     const grid = document.createElement("div"); grid.className = "decks";
-    ds.forEach(d => {
+    let failed = false;
+    items.forEach(d => {
       const b = document.createElement("button"); b.className = "deck";
+      if (d.late) {
+        const [name, kind] = LATE_DECKS[d.late], st = loadState(kind);
+        if (st === "ok") return;
+        if (st === "error") failed = true;
+        b.disabled = true;
+        b.innerHTML = '<span class="dn">' + esc(name) + '</span><span class="dc">' + (st === "error" ? "読み込み失敗" : "読み込み中…") + '</span>';
+        grid.appendChild(b); return;
+      }
       const kids = DECKS.filter(x => x.parent === d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
       b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
       const n = dueIds(d.key, true).length + kids.reduce((s, x) => s + dueIds(x.key, true).length, 0), pp = progressOf(fcs);   // デッキ全体（絞り込みにかかわらず）
@@ -1174,7 +1187,14 @@ function drawDecks(){
       b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });
-    g.appendChild(grid); box.appendChild(g);
+    if (!grid.children.length) return;
+    g.appendChild(grid);
+    if (failed) {
+      const p = document.createElement("p"); p.className = "dload";
+      p.textContent = "読み込めなかったカードがあります。ページを開き直してください。";
+      g.appendChild(p);
+    }
+    box.appendChild(g);
   });
   if (window.DeckSlide) window.DeckSlide.slideDecks(box);   // 同じ幅のボタンを横にスライド（src/lib/deckSlide.ts）。ボタンの3行目が今日の枚数
 }
