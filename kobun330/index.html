@@ -295,9 +295,9 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 
   <div id="decks"></div>
 
-  <!-- 絞り込みの行の順は、どの暗記カードのページも 種類・形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ） -->
+  <!-- 絞り込みの行の順は、どの暗記カードのページも 形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ。
+       「種類」の行（単語・例文・付録など）は 2026-12-28 になくし、それぞれ上の列のデッキにした） -->
   <div class="filters">
-    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="secs" id="tks"></div></div>
     <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
     <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
   </div>
@@ -1273,19 +1273,6 @@ document.addEventListener("keydown", viewDrop, true);
 
 function drawFilters(){
   const all = deckAll().cards, t = isT(deckKey);
-  /* 種類：単語・例文・付録（句形・重要語…）を切りかえる */
-  const fam = DECKS.filter(d => d.key === famOf(deckKey) || d.parent === famOf(deckKey));
-  const tkRow = document.getElementById("tkRow");
-  tkRow.hidden = fam.length < 2;
-  if (!tkRow.hidden) {
-    const box = document.getElementById("tks"); box.innerHTML = "";
-    fam.forEach(d => {
-      const b = document.createElement("button"); b.textContent = (d.label || "単語") + "（" + d.cards.length + "）";
-      b.setAttribute("aria-pressed", d.key === deckKey);
-      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
-      box.appendChild(b);
-    });
-  }
   const secs = [...new Set(all.map(c => c.sec).filter(Boolean))];
   document.getElementById("secRow").hidden = !secs.length;
   /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
@@ -1308,10 +1295,13 @@ function drawLimNow(){
 /* 古文（古文単語330）と漢文（精選漢文）を、英語のページのように分けて並べる（本人の希望・2026-12-13） */
 const GROUPS = [["tango", "古文"], ["kanbun", "漢文"]];
 const loadState = kind => kind === "tango" ? tangoState : (kind === "kanbun" ? kanbunState : "ok");
+/* 上のデッキの列：古文・漢文の2列。単語・例文・付録、句形・重要語・語句・例文・基礎は、それぞれ1つのデッキのボタン
+   （2026-12-28。前は1つのデッキ（古文単語330・精選漢文）の中を「種類」の行で切りかえていた。本人の相談「区分だとか種類だとか…バラバラ」で案A。
+   どのページも、上で選ぶのはデッキ、下で絞るのは区分・定着度）。ボタンの名前は窓の題名・勉強ホームの今日やることと同じ（deckTitle） */
 function drawDecks(){
   const box = document.getElementById("decks"); box.innerHTML = "";
   GROUPS.forEach(([kind, label]) => {
-    const ds = DECKS.filter(d => d.kind === kind && !d.parent);
+    const ds = DECKS.filter(d => d.kind === kind);
     if (!ds.length && loadState(kind) === "ok") return;
     const g = document.createElement("div");
     g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
@@ -1323,11 +1313,10 @@ function drawDecks(){
     const grid = document.createElement("div"); grid.className = "decks";
     ds.forEach(d => {
       const b = document.createElement("button"); b.className = "deck";
-      const kids = DECKS.filter(x => x.parent === d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
-      b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
-      const n = dueIds(d.key, true).length + kids.reduce((s, x) => s + dueIds(x.key, true).length, 0), pp = progressOf(fcs);   // デッキ全体（絞り込みにかかわらず）
-      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 ' + (kids.length ? [d].concat(kids).map(x => [x === d ? d.label : x.label, dueIds(x.key, true).length]).filter(a => a[1]).map(a => esc(a[0]) + '<b>' + a[1] + '</b>').join('・') : '<b>' + n + '</b>') + '</span>' : '');
-      b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      b.setAttribute("aria-pressed", deckKey === d.key);
+      const n = dueIds(d.key, true).length, pp = progressOf(d.cards);   // デッキ全体（絞り込みにかかわらず）
+      b.innerHTML = '<span class="dn">' + esc(deckTitle(d.key)) + '</span><span class="dc">全' + d.cards.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 <b>' + n + '</b></span>' : '');
+      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });
     g.appendChild(grid); box.appendChild(g);
