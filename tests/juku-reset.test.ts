@@ -17,14 +17,15 @@ const CODE = [
 ].join('\n');
 
 type Rec = { iv: number; first?: number; last?: number };
-type Card = { id: string; _j?: boolean; _t?: boolean };
+type Card = { id: string; _j?: boolean; _je?: boolean; _t?: boolean };
 type Out = { sk: (c: Card) => string; isJukuKey: (k: string) => boolean; JUKU_RESET_AT: number; JUKU_SOLID_AT: number };
-const setup = (SRS: Record<string, Rec>, DIR = 'ej') =>
-  new Function('SRS', 'DIR', 'czOn', CODE + '\nreturn { sk, isJukuKey, JUKU_RESET_AT, JUKU_SOLID_AT };')(SRS, DIR, () => false) as Out;
+const setup = (SRS: Record<string, Rec>) =>
+  new Function('SRS', 'czOn', CODE + '\nreturn { sk, isJukuKey, JUKU_RESET_AT, JUKU_SOLID_AT };')(SRS, () => false) as Out;
 
 const { JUKU_RESET_AT: RESET, JUKU_SOLID_AT: SOLID } = setup({});
 const DAY = 86400000;
 const j = (id: string): Card => ({ id, _j: true });
+const je = (id: string): Card => ({ id, _j: true, _je: true });   // 英訳表現（日→英）のデッキの写し
 
 describe('英熟語の定着済みを未学習に戻す（JUKU_RESET_AT）', () => {
   it('時刻は 2026-12-28 15:27（日本時間）', () => {
@@ -50,8 +51,9 @@ describe('英熟語の定着済みを未学習に戻す（JUKU_RESET_AT）', () 
 
   it('英→日と日→英は別々に見る', () => {
     const SRS = { get_by: { iv: 1, first: SOLID, last: RESET - DAY }, 'get_by>je': { iv: 7, first: SOLID, last: SOLID } };
-    expect(setup(SRS, 'ej').sk(j('get_by'))).toBe('get_by');
-    expect(setup(SRS, 'je').sk(j('get_by'))).toBe('get_by~r1>je');
+    expect(setup(SRS).sk(j('get_by'))).toBe('get_by');
+    expect(setup(SRS).sk(je('get_by'))).toBe('get_by~r1>je');
+    expect(setup({}).sk(je('get_by'))).toBe('get_by>je');
   });
 
   it('戻したあとに覚え直して定着済みになった記録は、もう戻さない', () => {
