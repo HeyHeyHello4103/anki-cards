@@ -1,7 +1,7 @@
 import katex from 'katex';
 import 'katex/contrib/mhchem';
 import { kanbun, ruby } from '../lib/kanbun';
-import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
+import { descHead, descIndexes, descSummary, figAnchor, isFigMark } from '../lib/figAnchor';
 
 /**
  * 羅針盤の本文（sections の text）を HTML にする。書き方は羅針盤のページ（rashinban/index.html の esc・inline・paras・fmt）と同じ：
@@ -175,6 +175,7 @@ function placeFigure(problem: { raw: string; html: string }[], blocks: Block[], 
   const out: Block[] = [];
   problem.forEach((_, i) => {
     for (const f of inserts.get(i) ?? []) out.push({ fig: f });
+    if (inserts.has(i) && isFigMark(raws[i])) return; // 印だけの段落（［図1］）は、図を置いたら出さない
     out.push(blocks[i]);
   });
   for (const f of inserts.get(problem.length) ?? []) out.push({ fig: f });

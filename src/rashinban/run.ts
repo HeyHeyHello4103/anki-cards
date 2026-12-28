@@ -1,5 +1,5 @@
 import { decrypt } from './kke1';
-import { descHead, descIndexes, descSummary, figAnchor } from '../lib/figAnchor';
+import { descHead, descIndexes, descSummary, figAnchor, isFigMark } from '../lib/figAnchor';
 import { addKanbunCss, kanbun } from '../lib/kanbun';
 import { openZoomFrom } from '../lib/zoom';
 
@@ -61,6 +61,10 @@ export function relocateFigures(root: Element) {
         if (imgs.length > 1 && descs.length >= imgs.length) paras[descs[k]].before(img);
         else if (at.before) paras[at.index].before(img);
         else (k === 0 ? paras[at.index] : imgs[k - 1]).after(img);
+      });
+      // 印だけの段落（［図1］）は、図を置いたら消す
+      paras.forEach((el, i) => {
+        if (isFigMark(raws[i]) && el.previousElementSibling?.matches('img.fig')) el.remove();
       });
       if (!sec.querySelector('img.fig')) sec.remove();
       break; // 図の区切りは1つ目だけ移す（2つ目からは今までどおり下）
