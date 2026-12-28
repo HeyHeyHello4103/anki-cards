@@ -128,7 +128,7 @@ describe('意味ごとの△の記録', () => {
       const graded: number[] = [];
       const queue = ['c1', 'c2', 'c3'];
       const env = {
-        msCard: ms, curCard: () => c, SRS, senseKey: (cc: { id: string }, i: number) => cc.id + '~s' + i,
+        msCard: ms, curCard: () => c, SRS, sk: (cc: { id: string }) => cc.id, senseKey: (cc: { id: string }, i: number) => cc.id + '~s' + i,
         fixRec: () => ({ due: 9, iv: 9, ef: 2.5, reps: 9 }),
         gradeRec: (_c: unknown, _r: unknown, g: number) => { graded.push(g); return { due: 100 + g, iv: 1 + g, ef: 2.5, reps: 1 }; },
         solidIv: () => 7, SOLID_IV: 7, saveAll: () => {}, mode: 'due', queue, qpos: 0, deck: () => ({ cards: [] }), allPos: 0, render: () => {}, undoPush: () => {},
