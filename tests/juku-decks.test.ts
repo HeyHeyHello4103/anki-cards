@@ -8,17 +8,18 @@ const pick = (re: RegExp) => {
   if (!m) throw new Error('ページの中に見つかりません: ' + re);
   return m[0];
 };
-type Card = { id: string; sec: string; imp: string; h: string; m: string; e: string; j: string; n?: string; q?: string; only?: string; _j?: boolean; _je?: boolean };
+type Sense = { m: string; e?: string; j?: string };
+type Card = { id: string; sec: string; imp: string; h: string; m: string; e: string; j: string; n?: string; q?: string; only?: string; _j?: boolean; _je?: boolean; ss?: Sense[] };
 type Add = { cards: Card[]; je: { id: string; imp: string; q?: string }[] };
 type Deck = { key: string; name: string; kind: string; cards: Card[] };
 const { jukuDecks, npKey } = new Function(
   'isJ',
   'isT',
-  pick(/const JUKU_EJ = [^\n]*/) + '\n' + pick(/const npKey = [^\n]*/) + '\n' + pick(/function jukuDecks\(old, add, now\)\{[\s\S]*?\n\}/) + '\nreturn { jukuDecks, npKey };',
+  pick(/const JUKU_EJ = [^\n]*/) + '\n' + pick(/const npKey = [^\n]*/) + '\n' + pick(/function jukuDecks\(old, add, now, sense = \{\}\)\{[\s\S]*?\n\}/) + '\nreturn { jukuDecks, npKey };',
 )(
   (k: string) => k === 'v' || k === 'v_je',
   (k: string) => k === 'tep',
-) as { jukuDecks: (old: { key: string; cards: Card[] }[], add: Add, now: Record<string, Partial<Card>>) => Deck[]; npKey: (k: string) => string };
+) as { jukuDecks: (old: { key: string; cards: Card[] }[], add: Add, now: Record<string, Partial<Card>>, sense?: Record<string, Sense[]>) => Deck[]; npKey: (k: string) => string };
 
 const add = JSON.parse(readFileSync(new URL('../public/wabun/juku-add.json', import.meta.url), 'utf8')) as Add;
 const c = (id: string, imp: string, more: Partial<Card> = {}): Card => ({ id, sec: '句動詞', imp, h: id, m: 'm', e: '{e}', j: '{j}', ...more });
@@ -55,6 +56,16 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
     ]);
     // 英訳表現は、区分だけ今のもので、重要度と回数は和文英訳のもの
     expect(je.cards[0]).toMatchObject({ id: 'x2', sec: '時・頻度', imp: 'B', q: '和文英訳6回' });
+  });
+
+  it('意味ごとの例文は、和訳表現のカードだけに付ける。例文を書いていない意味は、カードの今の例文と訳', () => {
+    const [ej, je] = jukuDecks([{ key: 'v', cards: [c('x1', 'A', { e: '{old}', j: '{今の訳}' }), c('x2', 'A')] }], { cards: [], je: [{ id: 'x1', imp: 'A' }] }, {}, {
+      x1: [{ m: '意味1', e: '{new}', j: '{新しい訳}' }, { m: '意味2' }],
+    });
+    expect(ej.cards[0].ss).toEqual([{ m: '意味1', e: '{new}', j: '{新しい訳}' }, { m: '意味2', e: '{old}', j: '{今の訳}' }]);
+    expect(ej.cards[0]).toMatchObject({ id: 'x1', e: '{old}', j: '{今の訳}' });
+    expect(ej.cards[1].ss).toBeUndefined();
+    expect(je.cards[0].ss).toBeUndefined();
   });
 
   it('上限は、前のデッキの英→日・日→英の設定を引き継ぐ', () => {
@@ -135,6 +146,37 @@ describe('juku-old.json（data.bin の中のカードの、今の区分・重要
       if (t >= 3 || n >= 20) expect(x.imp, id).toBe('A');
       else if (t >= 1 || n >= 5) expect(x.imp, id).toBe('B');
       else expect(['B', 'C'], id).toContain(x.imp);
+    }
+  });
+});
+
+describe('juku-sense.json（和訳表現の、意味ごとの例文）', () => {
+  const sense = JSON.parse(readFileSync(new URL('../public/wabun/juku-sense.json', import.meta.url), 'utf8')) as Record<string, Sense[]>;
+  const now = JSON.parse(readFileSync(new URL('../public/wabun/juku-old.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+
+  it('id は和訳表現のカードにある。意味は2つ以上で、今の例文を使う意味はちょうど1つ', () => {
+    const ids = new Set([...Object.keys(now), ...add.cards.filter((x) => x.only !== 'je').map((x) => x.id)]);
+    for (const [id, ss] of Object.entries(sense)) {
+      expect(ids.has(id), id).toBe(true);
+      expect(ss.length, id).toBeGreaterThanOrEqual(2);
+      expect(ss.filter((x) => !x.e && !x.j).length, id).toBe(1);
+      expect(new Set(ss.map((x) => x.m)).size, id).toBe(ss.length);
+    }
+  });
+
+  it('例文と訳がそろっていて、色のつく部分がある', () => {
+    for (const [id, ss] of Object.entries(sense)) {
+      for (const x of ss) {
+        expect(Object.keys(x).filter((k) => !['m', 'e', 'j'].includes(k)), id).toEqual([]);
+        expect(x.m, id).toBeTruthy();
+        expect(!!x.e, id).toBe(!!x.j);
+        if (!x.e || !x.j) continue;
+        for (const s of [x.e, x.j]) {
+          expect(s, id).toMatch(/\{[^{}]+\}/);
+          expect(s.replace(/\{[^{}]+\}/g, ''), id).not.toMatch(/[{}]/);
+        }
+        expect(x.e, id).not.toMatch(/[ぁ-ん一-龠]/);
+      }
     }
   });
 });

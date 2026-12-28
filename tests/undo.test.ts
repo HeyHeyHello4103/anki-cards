@@ -113,7 +113,7 @@ describe('4ページの1つ戻る（undoPush・undoLast）', () => {
     const page = read(p + '/index.html');
     expect(page).toContain('  const g = +b.dataset.g, c = curCard(); if (!c) return;\n  undoPush(c, null);\n');
     expect(page).toContain('  const k = sk(c), prev = SRS[k];\n  undoPush(c, null);\n  SRS[k] = fixRec(c, prev, Date.now());');
-    expect(fnSrc(page, 'submitSenses')).toMatch(/\n {2}undoPush\(c, ms\);\n {2}const now = Date\.now\(\), prev = SRS\[c\.id\];/);
+    expect(fnSrc(page, 'submitSenses')).toMatch(/\n {2}undoPush\(c, ms\);\n {2}const now = Date\.now\(\), (prev = SRS\[c\.id\]|ck = sk\(c\), prev = SRS\[ck\]);/);   // 英語は、やり直す英熟語（id~r1）があるので sk(c)
   });
 
   it.each(PAGES)('%s：ボタンは問題の面と終わった画面だけ。Backspace も同じところで1つ戻る', (p) => {
