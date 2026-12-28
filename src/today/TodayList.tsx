@@ -62,6 +62,7 @@ import {
   KY_LINE_LABEL,
   CARD_SOURCES,
   deckLabel,
+  shownName,
   kakoPickNames,
   kakoCells,
   kakoYearOk,
@@ -838,7 +839,7 @@ export function TodayList({ uid }: { uid: string }) {
         {shown.map((r) => (
           <li key={r.key} className={'today-row' + (r.done ? ' is-done' : '')}>
             {r.toggle ? (
-              <button type="button" className="today-mark" aria-pressed={r.done} aria-label={r.done ? `${r.label}を済みから戻す` : `${r.label}を済みにする`} onClick={r.toggle}>
+              <button type="button" className="today-mark" aria-pressed={r.done} aria-label={r.done ? `${shownName(r.label)}を済みから戻す` : `${shownName(r.label)}を済みにする`} onClick={r.toggle}>
                 {r.done && CHECK}
               </button>
             ) : (
@@ -853,7 +854,7 @@ export function TodayList({ uid }: { uid: string }) {
                     {r.p}
                   </span>
                 )}
-                {r.label}
+                {shownName(r.label)}
               </span>
               {!r.quiet && <span className="today-sub">{r.sub}</span>}
             </span>
@@ -868,7 +869,7 @@ export function TodayList({ uid }: { uid: string }) {
               </a>
             )}
             {r.remove ? (
-              <button type="button" className="today-x" aria-label={`${r.label}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
+              <button type="button" className="today-x" aria-label={`${shownName(r.label)}を${r.removeLabel}`} title={r.removeLabel} onClick={r.remove}>
                 ×
               </button>
             ) : (
@@ -936,7 +937,7 @@ export function TodayList({ uid }: { uid: string }) {
                     <li key={t} className={'today-plan-row' + (v === false ? ' is-off' : '')}>
                       <span className="today-num">{i + 1}</span>
                       <span className="today-plan-text">
-                        {t}
+                        {shownName(t)}
                         {ky && v !== false && (
                           <span className="today-plan-ky">
                             <input
@@ -947,7 +948,7 @@ export function TodayList({ uid }: { uid: string }) {
                               value={kyMins[t] ?? ''}
                               onChange={(ev) => setKyMins({ ...kyMins, [t]: digits(ev.target.value) })}
                               placeholder="分"
-                              aria-label={`${t}に使う時間（分）`}
+                              aria-label={`${shownName(t)}に使う時間（分）`}
                             />
                             <span className="today-plan-quota">
                               {!km ? '時間を入れるとノルマが出ます' : quota ? `今日のノルマ ${quota}` : kit ? '共通テスト過去問演習を一度開くとノルマが出ます' : `${fmtMins(km)}（時間で区切ります）`}
@@ -956,7 +957,7 @@ export function TodayList({ uid }: { uid: string }) {
                         )}
                       </span>
                       {m ? <span className="today-mins">{fmtMins(m)}</span> : null}
-                      <span className="today-ox" role="group" aria-label={t}>
+                      <span className="today-ox" role="group" aria-label={shownName(t)}>
                         <button type="button" className={'today-o' + (v === true ? ' on' : '')} aria-pressed={v === true} aria-label="やる" onClick={() => setPick({ ...pick, [t]: true })}>
                           ○
                         </button>
@@ -1361,7 +1362,7 @@ export function TodayList({ uid }: { uid: string }) {
                     <PickGroup key={g.group} title={groupName(g.group)} count={g.items.filter((x) => isAllowed(x.key)).length} open={pickOpen.includes(g.group)} onToggle={() => flipGroup(g.group)}>
                       <div className="today-chips">
                         {g.items.map((x) => (
-                          <PickPill key={x.key} label={x.label} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
+                          <PickPill key={x.key} label={shownName(x.label)} on={isAllowed(x.key)} onClick={() => flipPick(x.key)} />
                         ))}
                       </div>
                     </PickGroup>

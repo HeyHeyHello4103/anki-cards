@@ -56,6 +56,11 @@ const OWN_NAMES: Partial<Record<string, readonly string[]>> = { kobun330: ['精�
 /** 今日やることに出すデッキの名前。名前に教材名が入っていなければ頭に付ける（「日本語訳」→「古文単語330 日本語訳」） */
 export const deckLabel = (src: string, short: string, n: string) =>
   n.includes(short) || (OWN_NAMES[src] ?? []).some((s) => n.includes(s)) ? n : `${short} ${n}`;
+/**
+ * 画面に出すときの名前。英語 復習カードのデッキは deckLabel で全部「和文英訳」が頭に付くが、和文英訳の問題ではない鉄壁・和訳表現・英訳表現・自由英作文は
+ * 「英語 鉄壁 英和」のように出す（2026-12-28）。元の名前は「AI案に入れてよいもの」や毎朝の案のキーとして保存されているので変えず、見せるときだけ直す
+ */
+export const shownName = (t: string) => t.replace(/^和文英訳 (?=鉄壁|和訳表現|英訳表現|自由英作文)/, '英語 ');
 /** 残りを数えない勉強ホームの教材。「＋ 追加」のその他から、手で済みにする項目として足す（本人の希望・2026-12-11） */
 export const APPS = [{ key: 'listen', label: '東大リスニング', href: './listen/' }] as const;
 export const appHref = (a?: string) => APPS.find((x) => x.key === a)?.href;
