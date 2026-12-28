@@ -53,7 +53,7 @@ const SAME = [
   // 開き直しても続きから・×で待っているカード（2026-12-25。戻す絞り込み VIEW_F だけはページごと）
   'relearnIds', 'VIEWKEY', 'viewWait', 'viewKeep', 'viewBack', 'viewDrop',
   // 画面の部品
-  'chips', 'drawLimNow', 'cardEl', 'KB', 'curCard', 'row', 'setMode',
+  'drawLimNow', 'cardEl', 'KB', 'curCard', 'row', 'setMode',
   // 記録を取り込む（tests/rec-import.test.ts でも確かめる）
   'REC_PAGES', 'readRecs', 'mergeRecs', 'setupRecIn',
   // 1つ戻る（2026-12-25。tests/undo.test.ts でも確かめる）

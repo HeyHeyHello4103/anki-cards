@@ -22,7 +22,7 @@ const NOW = new Date(2026, 11, 21, 20, 0).getTime();
 const TODAY = startOfDay(NOW);
 
 type Rec = { due: number; iv: number; first?: number; last?: number; lapses?: number };
-type Card = { id: string; sec?: string };
+type Card = { id: string; sec?: string; imp?: string };
 type Deck = { key: string; kind: string; cards: Card[] };
 
 for (const P of PAGES) {
@@ -64,7 +64,7 @@ for (const P of PAGES) {
     let n = 0;
     const add = (sec: string, st?: Rec) => {
       const id = 'c' + n++;
-      deck.cards.push({ id, sec });
+      deck.cards.push(kind === 'juku' ? { id, sec: '句動詞', imp: sec } : { id, sec }); // 英熟語（英語のページ）は重要度で分ける
       if (st) SRS[id] = st;
       return id;
     };
@@ -140,6 +140,21 @@ for (const P of PAGES) {
       t.set({ r: { A: 2, B: 0 } });
       expect(t.dueInfo('d1').ids).toEqual([old, weak, x]);
     });
+
+    if (P.dir === 'wabun')
+      it('英熟語は重要度ごと。前のデッキ全体で1つの復習/日が残っていたら、重要度に同じくらいずつ分ける（本人の希望・2026-12-28）', () => {
+        const t = setup('juku');
+        const a = [4, 3, 2].map((ago) => t.due('A', ago));
+        const b = [4, 3].map((ago) => t.due('B', ago));
+        const c = [4, 3].map((ago) => t.due('C', ago));
+        expect(t.limSecs('d1')).toEqual(['A', 'B', 'C']);
+        expect(t.dueInfo('d1')).toEqual({ ids: [a[0], b[0], c[0], a[1], b[1], c[1], a[2]], held: 0 });
+        t.set({ r: { A: 1, C: 0 } });
+        expect(t.dueInfo('d1')).toEqual({ ids: [a[0], b[0], b[1]], held: 4 });
+        t.set({ n: 7, r: { [CardLimits.ALL]: 4 } });
+        expect(t.dueInfo('d1')).toEqual({ ids: [a[0], b[0], c[0], a[1]], held: 3 });
+        expect(t.newLimit('d1')).toBe(7);
+      });
 
     it('新規/日はデッキ全体で1つ。今日はじめて解いた分を引く。空欄は上限なし', () => {
       const t = setup();

@@ -80,7 +80,7 @@ describe('4ページとも開き直しても続きから', () => {
 
   it('戻す絞り込みはページの絞り込みと同じ（デッキごとの区分・定着度など）', () => {
     const f: Record<string, string> = {
-      wabun: '{SEC, IMP, SRC, STA}',
+      wabun: '{SEC, IMP, STA}',
       kobun330: '{SEC, STA}',
       chiri: '{SEC, STA, IMPS}',
       ichimon: '{SEC, STA, IMPS}',
