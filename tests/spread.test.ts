@@ -289,7 +289,7 @@ const LEVEL = pick(/const LEVEL_AT = [^\n]*\nconst LEVEL_ATS = [^\n]*\nconst lev
 function setupLevel(SRS: Record<string, Rec>, cards: Card[], more: Deck[] = []) {
   const env = {
     CC, DECKS: [{ kind: 'tango', cards }, { kind: 'wabun', cards: [{ id: 'w-1' }] } as Deck, ...more],
-    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']), JUKU_RESTART: new Set(),
+    SRS, sk: (c: { id: string }) => c.id, startOfDay, DAY, HIDDEN_DECKS: new Set(['kyodai', 'new2b']), jukuKey: (id: string, dir: string) => id + dir,
     solidIv: (c: { _t?: boolean; _j?: boolean }) => (c._t || c._j ? 7 : 21),
     sensesOf: (c: { ss?: string[] }) => c.ss || [], senseKey: (c: { id: string }, i: number) => c.id + '~s' + i,
   };

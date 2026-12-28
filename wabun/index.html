@@ -383,8 +383,15 @@ const newLimit = dk => CL.newOf(limDeck(dk));
 const revToday = (dk, today) => deckOf(dk).cards.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
 /* 英熟語：わからなかった熟語は1回目からやり直す。ここに入れた熟語は、前の記録を使わず新規カードとして出題する */
 const JUKU_RESTART = new Set([]);
+/* 英熟語：定着済みを未学習に戻す（本人の希望・2026-12-28「定着済になっとるやつ未学習にリセット」。日→英で覚え直すため）。
+   この時刻に定着済み（間隔7日以上）だった熟語は、上の「やり直す熟語」と同じく別のキー（〜r1）で新しく始める。英→日・日→英は別々に見る。
+   前の記録は書きかえずに残すので、JUKU_RESET_AT を 0 にすれば元の定着済みに戻る。別の端末に古い記録が残っていても結果は同じ。
+   対象は 2026-11-18 にまとめて定着済みにした人（本人）の記録だけ（first がその時刻まで）。サイト版から始めた人（2026-12-03 から）の記録は変えない */
+const JUKU_RESET_AT = 1798439256000;   // 2026-12-28 15:27（日本時間）
+function jukuReset(k){ const st = SRS[k]; return !!st && st.iv >= 7 && (st.last || 0) < JUKU_RESET_AT && (st.first || Infinity) <= JUKU_SOLID_AT; }
+const jukuKey = (id, dir) => id + (JUKU_RESTART.has(id) || jukuReset(id + dir) ? "~r1" : "") + dir;   // dir は ""（英→日）か ">je"（日→英）
 /* 記録のキー：英熟語は形式（英→日／日→英）ごとに別の記録。やり直す熟語は別のキーで新しく始める */
-const sk = c => c._t ? c.id : (!c._j ? (c.cz && czOn(c._dk) ? c.id + "~cz" : c.id) : c.id + (JUKU_RESTART.has(c.id) ? "~r1" : "") + (DIR === "je" ? ">je" : ""));
+const sk = c => c._t ? c.id : (!c._j ? (c.cz && czOn(c._dk) ? c.id + "~cz" : c.id) : jukuKey(c.id, DIR === "je" ? ">je" : ""));
 const SEC = {}, IMP = {}, SRC = {}, STA = {};
 const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
 const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
@@ -498,7 +505,7 @@ const LEVEL_AT = new Date(2026, 11, 14).getTime(), LEVEL2_AT = new Date(2026, 11
 const LEVEL_ATS = { tango: LEVEL_AT, wabun: LEVEL2_AT, juku: LEVEL2_AT };
 const levelKeys = c => {
   if (c._t) return [c.id];
-  if (c._j) { const b = c.id + (JUKU_RESTART.has(c.id) ? "~r1" : ""); return [b, b + ">je"]; }
+  if (c._j) return [jukuKey(c.id, ""), jukuKey(c.id, ">je")];
   return c.cz ? [c.id, c.id + "~cz"] : [c.id];
 };
 const levelGroup = k => k.endsWith(">je") ? ">je" : "";
