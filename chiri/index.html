@@ -638,7 +638,7 @@ let mode = "due", queue = [], qpos = 0, allPos = 0;
 const deckAll = () => deckOf(deckKey);
 function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => CL.inPick(s, c.sec)); }
 /* 区分と重要度で絞ったカード（定着度の絞り込みの前） */
-function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => !m || impOf(c) === m); }
+function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => CL.inPick(m, impOf(c))); }
 /* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
 function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
 function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }
@@ -707,8 +707,8 @@ function viewBack(){
   deckKey = v.deckKey;
   if (["due", "all", "list"].includes(v.mode)) mode = v.mode;
   const f = v.f && typeof v.f === "object" ? v.f : {};
-  const okF = (n, x) => n === "SEC" || n === "STA" ? Array.isArray(x) && x.every(y => typeof y === "string") : typeof x === "string";   // 区分・定着度は複数選べる
-  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(n, o[k])) VIEW_F[n][k] = o[k]; }
+  const okF = x => Array.isArray(x) && x.every(y => typeof y === "string");   // どの絞り込みも複数選べる
+  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(o[k])) VIEW_F[n][k] = o[k]; }
   const n = deck().cards.length;
   allPos = n && Number.isInteger(v.allPos) && v.allPos > 0 ? v.allPos % n : 0;
   buildQueue(); render(); return true;
@@ -717,15 +717,6 @@ function viewDrop(){ viewWait = null; }
 document.addEventListener("pointerdown", viewDrop, true);
 document.addEventListener("keydown", viewDrop, true);
 
-function chips(boxId, items, state){
-  const box = document.getElementById(boxId); box.innerHTML = "";
-  [["すべて", ""]].concat(items).forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.textContent = lb;
-    b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
-    b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
-    box.appendChild(b);
-  });
-}
 function drawFilters(){
   const all = deckAll().cards;
   /* 種類：一問一答と地図から答えるを切りかえる（鉄壁の英和・和英と同じ） */
@@ -750,7 +741,9 @@ function drawFilters(){
   /* 重要度（地理プリント一問一答だけ）：数は区分で絞ったあとの枚数 */
   const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
   document.getElementById("impRow").hidden = !hasImp;
-  if (hasImp) chips("imps", IMP_ITEMS.map(([k, lb]) => [k + " " + lb + "（" + sp.filter(c => impOf(c) === k).length + "）", k]), IMPS);
+  if (hasImp) CL.choiceButton(document.getElementById("imps"), { name: "重要度", title: deckTitle(deckKey), values: IMPS[deckKey] || [],
+    items: [{ label: "すべて", count: sp.length, value: "" }].concat(IMP_ITEMS.map(([k, lb]) => ({ label: k + " " + lb, count: sp.filter(c => impOf(c) === k).length, value: k }))),
+    onPick: v => { IMPS[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   const base = basePool(deckKey);
   CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
     items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
@@ -802,7 +795,7 @@ function drawProgress(){
   const box = document.getElementById("prog"), cs = deck().cards;
   if (!cs.length || mode === "list") { box.hidden = true; return; }
   box.hidden = false;
-  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
+  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), (IMPS[deckKey] || []).length ? "重要度" + IMPS[deckKey].join("・") : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
   const left = dueIds(deckKey).length;
   const todayTotal = p.doneToday + left;
   const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
