@@ -88,6 +88,13 @@ describe('4ページとも開き直しても続きから', () => {
     for (const p of PAGES) expect(read(p), p).toContain('const VIEW_F = ' + f[p] + ';');
   });
 
+  it('和文英訳：覚えていたデッキを隠していたら（HIDDEN_DECKS）、戻す前に忘れる', () => {
+    const s = read('wabun');
+    const drop = s.indexOf('if (viewWait && HIDDEN_DECKS.has(viewWait.deckKey)) viewWait = null;');
+    expect(drop).toBeGreaterThan(0);
+    expect(drop).toBeLessThan(s.indexOf('if (!viewBack()) { buildQueue(); render(); }'));
+  });
+
   it('あとから読み込むデッキ（英熟語・英単語・古文単語330と漢文）でも戻す', () => {
     expect(read('wabun').match(/ {2}if \(viewBack\(\)\) return;/g)).toHaveLength(2);
     expect(read('kobun330').match(/ {2}if \(viewBack\(\)\) return;/g)).toHaveLength(1);

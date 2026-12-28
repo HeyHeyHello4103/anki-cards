@@ -332,8 +332,8 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 /* 和文英訳のデッキ（添削した問題はここに追加する）。英熟語のデッキは juku-decks.json から読み込む */
 const DECKS = WABUN.decks;   // カードの中身は data.bin（暗号化）から読み込む。docs/WABUN.md を参照
 DECKS.forEach(d => { d.kind = d.kind || "wabun"; });
-/* 一時的に隠しているデッキ（本人の希望・2026-11-29）。カードと学習記録はそのまま残っている。ここから外せば元どおり表示される */
-const HIDDEN_DECKS = new Set(["kyodai", "new2b"]);
+/* 一時的に隠しているデッキ（本人の希望・2026-11-29、自由英作文 jiyu2a は 2026-12-28 から）。カードと学習記録はそのまま残っている。ここから外せば元どおり表示される */
+const HIDDEN_DECKS = new Set(["kyodai", "new2b", "jiyu2a"]);
 /* 東大過去問・自由英作文は「全文」と「穴埋め」を選べる（本人の希望・2026-11-30）。穴埋めは採点で効く構文・語法・語彙を
    頭文字つきの空所にし、接続詞・つなぎの語句などは見せる（隠す割合は多め）。記録はモードごとに別（穴埋めのキーは「~cz」つき） */
 const CZ_DECKS = new Set(["todai", "jiyu2a"]);
@@ -1566,6 +1566,8 @@ document.addEventListener("keydown", e => {
   if (mode === "all" && k === "a") document.getElementById("prev").click();
   if (mode === "all" && k === "d") document.getElementById("next").click();
 });
+/* 覚えていたデッキが、そのあと隠したデッキ（HIDDEN_DECKS）なら戻さず、最初のデッキから（2026-12-28） */
+if (viewWait && HIDDEN_DECKS.has(viewWait.deckKey)) viewWait = null;
 if (!viewBack()) { buildQueue(); render(); }
 
 /* 英熟語のデッキを読み込む。
