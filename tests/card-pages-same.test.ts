@@ -43,7 +43,7 @@ const SAME = [
   // 定着度・日ならし・Fの確認
   'STA_ITEMS', 'STA_NAME', 'SPREAD_MIN_IV', 'spreadWin', 'fixDue', 'idHash', 'moveRec',
   // 日付・表示の小さな処理（src/lib/cardCore.ts を指すだけ）
-  'startOfDay', 'fmtIv', 'mdOf', 'esc', 'listHide', 'lTap',
+  'startOfDay', 'fmtIv', 'goodIv', 'mdOf', 'esc', 'listHide', 'lTap',
   // 記録の保存と同期（記録の行き先・送り直し）
   'SRS', 'shardOf', 'canon', 'shardRefs', 'shardCards', 'dirtyShards', 'showSync', 'PUSH_EVERY', 'pushT', 'pushNow', 'saveAll', 'pickRec',
   // 答えが2つ以上のカードの ✓×△
@@ -66,6 +66,7 @@ const FROM_CORE: Record<string, RegExp> = {
   mdOf: /^const mdOf = CC\.mdOf;/,
   idHash: /^const idHash = CC\.idHash;/,
   fmtIv: /^const fmtIv = CC\.fmtIv;/,
+  goodIv: /^const goodIv = CC\.goodIv;/,
   esc: /^const esc = CC\.esc;/,
   SPREAD_MIN_IV: /^const SPREAD_MIN_IV = CC\.SPREAD_MIN_IV;/,
   spreadWin: /^const spreadWin = CC\.spreadWin;/,
@@ -87,6 +88,30 @@ describe('暗記カードの4ページで同じ処理', () => {
 
   it.each(Object.keys(FROM_CORE))('%s は src/lib/cardCore.ts のものを使う（ページで書き直していない）', (name) => {
     for (const [p, d] of defs) expect(d.get(name), p).toMatch(FROM_CORE[name]);
+  });
+
+  it('「できた」の次の間隔は4ページとも goodIv（前より1日以上のばす。2026-12-28）', () => {
+    // 本人の報告「これ昨日丸にしたはずだけどなんかバグってないか」：精選漢文 重要語「已」（忘れた回数5・前回の間隔 明日）が、
+    // 「できた」を押しても「明日」のままで毎日出続けていた。易しさ 1.4999… × 1日 を四捨五入して1日になっていたため
+    const CC = { goodIv: (iv: number, ef: number) => { const v = iv || 0, m = Math.round(v * ef); return m > v ? m : v + 1; } };
+    for (const [p, d] of defs) {
+      const src = d.get('schedule');
+      expect(src, p).toBeTruthy();
+      expect(src, p).toContain('goodIv(s.iv, s.ef)');
+      expect(src, p).not.toContain('Math.round(s.iv * s.ef)');
+      // ページの schedule をそのまま動かす（wabun は熟語の4つ目の引数があるだけで、熟語でなければ同じ）
+      const schedule = new Function('goodIv', 'startOfDay', 'DAY', 'JUKU_KNOWN_IV', src + '\nreturn schedule;')(CC.goodIv, (t: number) => t, 86400000, 30) as
+        (st: Record<string, number>, g: number, now: number) => Record<string, number>;
+      let st: Record<string, number> = { ef: 1.4999999999999998, iv: 1, reps: 3, due: 0, lapses: 5, first: 0, last: 0 };
+      const ivs: number[] = [];
+      for (let i = 0; i < 5; i++) { st = schedule(st, 2, 0); ivs.push(st.iv); }
+      expect(ivs, p).toEqual([2, 3, 4, 6, 9]);
+      // 1回目・2回目の「できた」（1日→3日）と、「あやしい」「できなかった」は前のまま
+      expect(schedule({ ef: 2.5, iv: 0, reps: 0, due: 0, lapses: 1, first: 0, last: 0 }, 2, 0).iv, p).toBe(1);
+      expect(schedule({ ef: 2.5, iv: 1, reps: 1, due: 0, lapses: 1, first: 0, last: 0 }, 2, 0).iv, p).toBe(3);
+      expect(schedule({ ef: 1.35, iv: 1, reps: 2, due: 0, lapses: 5, first: 0, last: 0 }, 1, 0).iv, p).toBe(1);
+      expect(schedule({ ef: 1.35, iv: 6, reps: 4, due: 0, lapses: 5, first: 0, last: 0 }, 0, 0).iv, p).toBe(0);
+    }
   });
 
   it('src/lib/cardCore.ts は4ページとも bridge.ts より前に読む', () => {

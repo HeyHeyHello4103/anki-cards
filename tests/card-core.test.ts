@@ -192,6 +192,26 @@ describe('cardCore：前は4ページに写しがあった小さな処理', () =
     for (let iv = 1; iv <= 400; iv++) expect(CC.spreadWin(iv)).toEqual([Math.max(1, Math.round(iv * 0.4)), Math.max(1, Math.round(iv * 0.15))]);
   });
 
+  it('goodIv：「できた」の次の間隔は前の間隔×易しさ、ただし前より1日以上（2026-12-28。易しさ1.5未満の1日のカードが毎日出続けていた）', () => {
+    // 5回忘れると易しさは 2.5 − 0.2×5 が計算の誤差で 1.4999…（1 × 1.49… を四捨五入すると1日のままだった）
+    let ef = 2.5;
+    for (let i = 0; i < 5; i++) ef = Math.max(1.3, ef - 0.2);
+    expect(ef).toBeLessThan(1.5);
+    expect(Math.round(1 * ef)).toBe(1);
+    expect(CC.goodIv(1, ef)).toBe(2);
+    expect(CC.goodIv(1, 1.3)).toBe(2);
+    expect(CC.goodIv(2, 1.3)).toBe(3);
+    // 易しさで十分に伸びるときは前と同じ（3→8→20→50）
+    expect([3, 8, 20].map((iv) => CC.goodIv(iv, 2.5))).toEqual([8, 20, 50]);
+    expect(CC.goodIv(4, 1.3)).toBe(5);
+    // 記録が欠けていても前より1日のばす
+    expect(CC.goodIv(0, 2.5)).toBe(1);
+    expect(CC.goodIv(5, NaN)).toBe(6);
+    expect(CC.goodIv(undefined as unknown as number, 2.5)).toBe(1);
+    // どの間隔・易しさでも、前の間隔より必ず長い
+    for (let iv = 1; iv <= 400; iv++) for (const e of [1.3, 1.35, 1.4999999999999998, 1.5, 2, 2.5]) expect(CC.goodIv(iv, e)).toBeGreaterThan(iv);
+  });
+
   it('fmtIv・esc・canon・pickRec', () => {
     expect([0, 1, 2, 30].map(CC.fmtIv)).toEqual(['10分後', '明日', '2日後', '30日後']);
     expect(CC.esc(`<a href="x">Tom's & "B"</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;Tom&#39;s &amp; &quot;B&quot;&lt;/a&gt;');
