@@ -395,6 +395,11 @@ describe('scheduler', () => {
     // 初めて見て思い出せなかったカード
     expect(run([A, A, G, G, G]).out).toEqual(['1分', '1分', 1, 3, 7]);
   });
+  it('覚えたは前の間隔より必ず1日以上のばす（易しさが1.5未満でも1日のままにならない。2026-12-28）', () => {
+    const s = state(now, State.Review, { sd: 1, r: 2, e: 1.35, l: 5 });
+    expect(previewNext(sch, s, now)[G].sd).toBe(2);
+    expect(run([G, G, G, G], s).out).toEqual([2, 3, 4, 5]);
+  });
   it('忘れたあとの再開日数', () => {
     expect([1, 3, 8, 9, 20, 50, 125, 313].map(afterLapse)).toEqual([1, 1, 1, 2, 2, 4, 6, 9]);
   });
