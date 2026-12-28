@@ -8,6 +8,9 @@ describe('本文の下線部・斜体（英語の過去問の文字版）', () =
     expect(inline('(a)<u>The air was a zoo.</u> And')).toBe('(a)<u>The air was a zoo.</u> And');
     expect(inline('the journal <i>Aerobiologia</i>, Paul')).toBe('the journal <i>Aerobiologia</i>, Paul');
   });
+  it('下線部の中の斜体も斜体になる', () => {
+    expect(inline('<u>Harriot <i>sees,</i> but <i>I</i> do not</u>')).toBe('<u>Harriot <i>sees,</i> but <i>I</i> do not</u>');
+  });
   it('下線部の中の改行・太字もそのまま', () => {
     expect(inline('<u>one\ntwo **b**</u>')).toBe('<u>one<br>two <strong>b</strong></u>');
   });
