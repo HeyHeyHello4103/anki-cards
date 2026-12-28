@@ -17,12 +17,15 @@ export function esc(s: unknown): string {
   );
 }
 
+const TAG_RE = /&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g;
+
 const plain = (t: string) =>
   ruby(
     esc(t)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    // 英語の過去問の文字版の下線部 <u>…</u> と斜体 <i>…</i>（羅針盤のページと同じ）
-    .replace(/&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>'),
+    // 英語の過去問の文字版の下線部 <u>…</u> と斜体 <i>…</i>（羅針盤のページと同じ）。下線の中に斜体があるので2回かける
+    .replace(TAG_RE, '<$1>$2</$1>')
+    .replace(TAG_RE, '<$1>$2</$1>'),
   ).replace(/\n/g, '<br>');
 
 const MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
