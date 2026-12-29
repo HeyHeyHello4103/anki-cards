@@ -11,6 +11,7 @@ import { runPage, SAMPLE, type Sample } from './page';
 const w = (id: string, more: object = {}) => ({ id, jp: '和文 <' + id + '>', model: 'Model ' + id, sec: '1〜10', ...more });
 const juku = (id: string, more: object = {}) => ({ id, h: 'phrase ' + id, m: '意味 ' + id, e: 'I {gave it up}.', j: '私は{それをやめた}。', imp: 'B', sec: '句動詞', q: '', ...more });
 const tango = (id: string, more: object = {}) => ({ id: 'tp-' + id, h: 'word' + id, m: '名 意味' + id, ...more });
+const bun = (e: string, i: number) => ({ i, e, d: '書き下し' + e, j: '訳' + i, s: '出典' + i });
 const DATA: { [P in PageName]: Partial<Sample[P]> } = {
   wabun: {
     decks: [
@@ -54,7 +55,24 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
       { n: 2, c: 3, w: 'たまふ', p: '動詞・四段・尊敬語', k: '給ふ', m: ['お与えになる', 'お〜になる'], e: [['2', '{たまふ}人', '源氏物語', 'なさる人'], ['1・2', '物{たまへ}', '', '']], r: [['類', 'たぶ', '動四', [], 0], ['対', 'まうす', '動四', ['申し上げる', 'お〜する'], 0], ['', 'おもて', '名', [], 1]], x: [[1, '{申す}こと', '枕草子', '申すこと']] },
     ],
     furoku: SAMPLE.kobun330.furoku,
-    kanbun: { k: SAMPLE.kobun330.kanbun.k.slice(0, 2), y: SAMPLE.kobun330.kanbun.y.slice(0, 2), g: SAMPLE.kobun330.kanbun.g.slice(0, 2), f: SAMPLE.kobun330.kanbun.f.slice(0, 1) },
+    kanbun: {
+      k: [
+        { n: '1', sec: '否定形', p: '{不}[レ]〜', y: '〜ず', k: '〜ず', m: '〜しない', memo: 'ポイント1', q: '（打消）', x: [bun('{不}[レ]知ラ', 1), bun('{不}[レ]見', 2)] },
+        { n: '90', sec: '抑揚形', p: '況ンヤ〜{乎}', y: 'いはンヤ〜ヲや', k: '況んや〜をや', m: 'まして〜は', q: '（例文のない句形）', x: [] },
+      ],
+      y: [
+        { n: '1', sec: '基本重要語', ch: '以', r: [['もつテ', 'それで']], memo: 'ポイントy', x: [bun('{以}ツテ[レ]之ヲ', 1)] },
+        { n: '2', sec: '名詞', ch: '自', r: [['みづかラ', '自分で'], ['おのづかラ', '自然に'], ['より', '〜から']], x: [bun('{自}ラ知ル', 1), bun('{自}リ[レ]此', 3)] },
+      ],
+      g: [
+        { id: 'fk01', sec: '複合語', w: '所以', q: '読みと意味は？', ss: ['読み　ゆゑん', '意味　理由'], ex: bun('{所以}ナリ', 0), memo: 'ポイントg' },
+        { id: 'fk02', sec: '常識語・人', w: '八文字は大きい字', q: '意味は？', ss: ['漢文での意味　A', '日本語での意味　B'] },
+        { id: 'fk04', sec: '常識語・人', w: '九文字だと小さい字', q: '意味は？', ss: ['読み　く', '意味　小さい字'] },
+        { id: 'fk03a', sec: '複合語', w: '為人（ひととなり）', q: '意味は？', ss: ['読み　ひととなり', '意味　人柄'], ex: bun('{為人}', 0) },
+        { id: 'fk03b', sec: '複合語', w: '為人（ひとのために）', q: '意味は？', ss: ['読み　ひとのためニ', '意味　人のために'], ex: bun('{為}[レ]人ノ', 0) },
+      ],
+      f: [{ id: 'sai-1', sec: '再読文字', p: '未ダ〈ズ〉[レ]', q: '読みは？', a: 'いまダ〜ず', ex: [bun('{未}ダ[レ]知ラ', 0)] }],
+    },
   } as unknown as Partial<Sample['kobun330']>,
   chiri: {
     data: {
@@ -80,6 +98,27 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
 };
 
 afterEach(closeCards);
+
+describe('一覧の検索は、メモ・例文・訳・根拠の文でも見つかる', () => {
+  it.each([
+    ['wabun', 'tp', { '語源': ['tp-0001'], '前からの': ['tp-0060'], '意味2000': ['tp-2000'], undefined: [] }],
+    ['wabun', 'tp_ex', { '今<何時': ['tp-e1'], "o'clock now": ['tp-e1'], '区分なし': ['tp-e2'], undefined: [] }],
+    ['wabun', 'tetsu', { 'model 鉄緑 no.2': ['鉄緑 No.2'], '和文': ['鉄緑 No.1', '鉄緑 No.2'], undefined: [] }],
+    ['wabun', 'v', { 'three two': ['two'], '意味 add': ['add_1'], undefined: [] }],
+    ['kobun330', 'k330', { '【給ふ】': ['k330-002'], '〔対〕まうす': ['k330-002'], undefined: [] }],
+    ['kobun330', 'k330ex', { '面に出づ': ['k330-e001-1'], '枕草子': [], '申すこと': ['k330-x002-1'], undefined: [] }],
+    ['kobun330', 'kb', { 'no.1': ['kb-e001-1', 'kb-e001-2'], '出典2': ['kb-e001-2'], '〜しない': ['kb-e001-1', 'kb-e001-2'], 'まして': ['kb-090'], undefined: [] }],
+    ['kobun330', 'kbg', { '人柄': ['kb-g-fk03'], '書き下し所以': ['kb-g-fk01'], undefined: [] }],
+    ['chiri', 'print', { 'メモ &': ['c1'], 'プリント2': ['c3', 'c4'], undefined: [] }],
+    ['chiri', 'map', { '銅が': ['m2'], undefined: [] }],
+    ['ichimon', 'bio', { 'メモ': ['b1'], '根拠の文': ['b1'], '2025 本試': ['b2'], undefined: [] }],
+  ] as [PageName, string, Record<string, string[]>][])('%s %s', async (p, dk, want) => {
+    const c = await runPage(p, { data: DATA[p] as never });
+    c.st.deckKey = dk;
+    const got = Object.fromEntries(Object.keys(want).map((q) => { c.st.listQ = q; return [q, c.mod.page.list().cards.map((x) => x.id)]; }));
+    expect(got).toEqual(want);
+  });
+});
 
 describe('カードの面と一覧の形', () => {
   it.each(Object.keys(SAMPLE) as PageName[])('%s', async (p) => {
