@@ -98,7 +98,7 @@ describe('画面（Ink.tsx）', () => {
     expect(f).toContain('saveInkWait(uid, myId, S.strokes, upd)');
   });
   it('読めるまでは「白紙から解き直す」でしまわない', () => {
-    const f = part('const archive = (n: number)', 'const view = (n: number');
+    const f = part('const archive = (n: number', 'const view = (n: number');
     expect(f.indexOf('if (!S.ready) {')).toBeGreaterThan(0);
     expect(f.indexOf('if (!S.ready) {')).toBeLessThan(f.indexOf('archiveInk('));
   });

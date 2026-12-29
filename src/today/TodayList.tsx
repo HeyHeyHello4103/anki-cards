@@ -359,6 +359,17 @@ export function TodayList({ uid }: { uid: string }) {
       box.close();
     };
   }, [uid, day]);
+  // 窓は Esc でも閉じる（ほかの窓と同じ。日本語を変換している途中の Esc は除く）
+  useEffect(() => {
+    if (!adding && !wish) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      setAdding(false);
+      setWish(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [adding, wish]);
   useEffect(() => setLoaded({}), [uid]);
   useEffect(
     () =>

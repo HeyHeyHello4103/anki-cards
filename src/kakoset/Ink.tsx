@@ -595,8 +595,8 @@ export function useInk(uid: string, setId: string, pid: string) {
   );
 
   /* ---------- 前の回の書き込み ---------- */
-  /** 今の書き込みを n 回目としてしまい、白紙にする */
-  const archive = (n: number) => {
+  /** 今の書き込みを n 番としてしまい、白紙にする。turn は画面に出す回数（記録を消していると n とは違う。logic.ts の inkNo） */
+  const archive = (n: number, turn = n) => {
     const S = st.current;
     if (S.view) return;
     if (!S.ready) {
@@ -616,7 +616,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.redo = [];
     S.dirty = false;
     setArch((a) => [...new Set([...a, n])].sort((x, y) => x - y));
-    setStatus(`${n}回目の書き込みをしまいました`);
+    setStatus(`${turn}回目の書き込みをしまいました`);
     bump();
     redraw();
     const myId = S.id;
@@ -745,8 +745,8 @@ export function InkArea({ ink, children }: { ink: InkCtl; children: ReactNode })
   );
 }
 
-/** 書き込みの道具（タイマーの帯の中、問題タブのときだけ） */
-export function InkTools({ ink }: { ink: InkCtl }) {
+/** 書き込みの道具（タイマーの帯の中、問題タブのときだけ）。turn は、しまった番号 → 画面に出す回数 */
+export function InkTools({ ink, turn = (n) => n }: { ink: InkCtl; turn?: (n: number) => number }) {
   const [arm, setArm] = useState(false);
   useEffect(() => {
     if (!arm) return;
@@ -756,7 +756,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
   if (ink.viewN != null)
     return (
       <div className="row ks-inkbar ks-archbar" role="status">
-        <span>{ink.viewN}回目の書き込みを表示中（読むだけ）</span>
+        <span>{turn(ink.viewN)}回目の書き込みを表示中（読むだけ）</span>
         <span className="spacer" />
         <button type="button" className="btn small" onClick={() => ink.view(null)}>
           今の書き込みに戻る

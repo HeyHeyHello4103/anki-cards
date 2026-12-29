@@ -12,7 +12,9 @@ import { doc, setDoc } from 'firebase/firestore';
 import { useState, type FormEvent } from 'react';
 import { emailOf } from '../lib/auth';
 import { auth, db } from '../lib/firebase';
+import { errText } from '../lib/errText';
 import { normalizeInvite } from '../lib/invite';
+import { withTimeout } from '../lib/withTimeout';
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'メールアドレスかパスワードが違います',
@@ -151,9 +153,15 @@ export function VerifyEmail({ user, onRecheck }: { user: User; onRecheck: () => 
   const [busy, setBusy] = useState(false);
   const check = async () => {
     setBusy(true);
-    await onRecheck();
-    setBusy(false);
-    setMsg({ kind: 'warn', text: 'まだ確認が済んでいないようです。メール内のリンクを開いてから、もう一度押してください' });
+    setMsg(null);
+    try {
+      await withTimeout(onRecheck());
+      setMsg({ kind: 'warn', text: 'まだ確認が済んでいないようです。メール内のリンクを開いてから、もう一度押してください' });
+    } catch (e) {
+      setMsg({ kind: 'error', text: errText(e) });
+    } finally {
+      setBusy(false);
+    }
   };
   const resend = async () => {
     try {
@@ -193,6 +201,7 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   // 招待コードで自分を利用者として登録する（firestore.rules の members の create）
   const join = async (e: FormEvent) => {
@@ -205,19 +214,37 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
     setBusy(true);
     setError(null);
     try {
-      await setDoc(doc(db, 'members', emailOf(user)), {
-        role: 'member',
-        name: (user.displayName ?? '').slice(0, 40),
-        addedAt: Date.now(),
-        invite,
-      });
-      await onRecheck();
-    } catch (err) {
-      setError(
-        (err as { code?: string }).code === 'permission-denied'
-          ? '招待コードが違うか、使えなくなっています'
-          : `登録できませんでした（${(err as Error).message}）`,
+      await withTimeout(
+        setDoc(doc(db, 'members', emailOf(user)), {
+          role: 'member',
+          name: (user.displayName ?? '').slice(0, 40),
+          addedAt: Date.now(),
+          invite,
+        }),
       );
+    } catch (err) {
+      setError((err as { code?: string }).code === 'permission-denied' ? '招待コードが違うか、使えなくなっています' : `登録できませんでした：${errText(err)}`);
+      setBusy(false);
+      return;
+    }
+    // 登録はできている。このあとの確認に失敗しても「登録できませんでした」とは出さない
+    try {
+      await withTimeout(onRecheck());
+    } catch {
+      setInfo('登録できました。ページを開き直してください');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const again = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await withTimeout(onRecheck());
+      setError('まだ登録されていません。管理者に確かめてください'); // 登録されていれば、この画面は閉じている
+    } catch (err) {
+      setError(errText(err));
     } finally {
       setBusy(false);
     }
@@ -246,11 +273,12 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
         </button>
       </form>
       {error && <div className="notice error">{error}</div>}
+      {info && <div className="notice ok">{info}</div>}
       <p className="small muted" style={{ margin: 0 }}>
         招待コードがない場合は、管理者にこのメールアドレスを伝えて登録してもらってください。
       </p>
       <div className="row">
-        <button className="btn" onClick={onRecheck}>
+        <button className="btn" onClick={() => void again()} disabled={busy}>
           登録されたので再確認
         </button>
         <span className="spacer" />
