@@ -127,9 +127,22 @@ describe('同じ端末で別の人がログインしたとき', () => {
     const b = open(d, '', T);
     expect(b.srs).toEqual({ a: rec(1), k: rec(2) });
     b.srs.k = rec(T + 1);
+    b.srs.n = rec(T + 2);
+    b.st.save(b.srs, b.undone);   // 分かるまでは、はじめの人の控えに書かれる
     expect(b.link(B, {})).toBe(true);
-    expect(b.srs).toEqual({ k: rec(T + 1) });
-    expect(d.json(X + '-v1')).toEqual({ a: rec(1), k: rec(2) });
+    expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2) });
+    expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2) });
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1), k: rec(2) });   // はじめの人の控えは、開く前のとおり
+  });
+  it('分かる前に解いた分を移せない（端末がいっぱい）ときは、前の控えにも残しておく', () => {
+    const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: { uid: A, at: 5 } });
+    const b = open(d, '', T);
+    b.srs.n = rec(T + 2);
+    b.st.save(b.srs, b.undone);
+    d.full = true;
+    expect(b.link(B, {})).toBe(true);
+    expect(b.srs).toEqual({ n: rec(T + 2) });
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1), n: rec(T + 2) });
   });
   it('前の版で混ざっていた人は、混ざっていたときまでの控えを1回だけ引き継ぐ（送っていない分を失わない）', () => {
     // A と B が前の版で同じ端末を使っていて、端末の控えには2人の記録が混ざっている。b2 は B がまだ送っていない分

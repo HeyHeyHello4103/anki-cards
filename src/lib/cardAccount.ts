@@ -98,7 +98,7 @@ export interface DeviceStore {
   isMine: (key: string | null) => boolean;
   /**
    * アカウントを読んだあとに、端末の控えがその人のものかを決める（recs はアカウントの記録）。
-   * 別の人の控えだったら、その人の控えに入れかえる（前の控えは端末に残す）。入れかえたら true
+   * 別の人の控えだったら、その人の控えに入れかえる（前の控えは端末に残す。この画面で解いた分は、前の控えから外して新しい控えに移す）。入れかえたら true
    */
   settle: (uid: string, recs: Recs, srs: Recs, undone: Undone) => boolean;
 }
@@ -148,6 +148,18 @@ export function deviceStore(app: string, who: string, ls: Ls | null, at: number)
 
   let sl = slotOf(who);
   let last: string | null = null, lastUndone: string | null = null;   // この画面が最後に読んだ・書いた控え（違っていたら、ほかのタブが書いた）
+  let opened: string | null = null;   // 開いたときの控え
+  /** ほかの人の控え from に入った、この画面で解いた分（mine）を、開いたときの記録に戻す（なかったカードなら外す）。ほかの記録には触らない */
+  const giveBack = (from: string, mine: Recs): void => {
+    const d = read(from).srs, was = (parse(opened) || {}) as Recs;
+    const wrong = Object.keys(mine).filter((k) => d[k] && d[k].last === mine[k].last);
+    if (!wrong.length) return;
+    for (const k of wrong) {
+      if (was[k]) d[k] = was[k];
+      else delete d[k];
+    }
+    put(REC + from, JSON.stringify(d));
+  };
   const pull = (srs: Recs, undone: Undone): boolean => {
     const raw = get(REC + sl);
     if (raw === last || raw === null) return false;
@@ -158,7 +170,7 @@ export function deviceStore(app: string, who: string, ls: Ls | null, at: number)
   return {
     load: () => {
       const d = read(sl);
-      last = d.raw;
+      last = opened = d.raw;
       lastUndone = get(UND + sl);
       return { srs: d.srs, undone: d.undone };
     },
@@ -202,7 +214,9 @@ export function deviceStore(app: string, who: string, ls: Ls | null, at: number)
         if (overlaps(old, recs)) Object.assign(add, old);
       }
       // だれか分からないうちに、この画面で解いた分
-      if (next !== sl) for (const k in srs) if ((srs[k].last || 0) >= at) add[k] = srs[k];
+      const mine: Recs = {}, from = sl;
+      if (next !== sl) for (const k in srs) if ((srs[k].last || 0) >= at) mine[k] = srs[k];
+      Object.assign(add, mine);
       const keep = next === sl ? { ...srs } : {};
       for (const k in srs) delete srs[k];
       Object.assign(srs, d.srs);
@@ -213,7 +227,10 @@ export function deviceStore(app: string, who: string, ls: Ls | null, at: number)
       sl = next;
       last = d.raw;
       const raw = JSON.stringify(srs);
-      if (put(REC + sl, raw)) last = raw;
+      if (put(REC + sl, raw)) {
+        last = raw;
+        if (from !== sl) giveBack(from, mine);   // その人の控えに書けてから
+      }
       lastUndone = JSON.stringify(undone);
       if (put(UND + sl, lastUndone) && last === raw && first) put(OWN + sl, JSON.stringify({ uid, at }));
       return true;
