@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
 import { check } from '../tools/ichimon-data.mjs';
 import { portalGroups } from '../src/pages/Portal';
+import { closeCards } from './cards/harness';
+import { runPage } from './cards/page';
 
 // 共通テスト 一問一答カード（ichimon/。docs/ICHIMON.md）
 const read = (p: string) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+afterEach(closeCards);
 const page = read('ichimon/index.html');
 const bridge = read('src/ichimon/bridge.ts');
 const kke1 = read('src/lib/kke1CardPage.ts');
@@ -16,12 +20,11 @@ describe('共通テスト 一問一答カード：ページ', () => {
     expect(page).toContain('<script type="text/x-ichimon" id="app">');
     expect(page).toContain('src="/src/ichimon/bridge.ts"');
     expect(page).toContain('window.__ichimonReady = r;');
-    expect(page).toContain('Promise.resolve(window.ICHIMON.data)');
+    expect(page).toContain('window.ICHIMON.data.decks');
   });
   it('記録は地理と別の場所に置く（この端末・アカウントとも）', () => {
-    expect(page).toContain('LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper"');
-    expect(page).toContain('db.doc("data/users/" + uid + "/ichimon-srs-" + i)');
-    expect(page).not.toMatch(/chiri-srs|chiri-cards-v1|window\.CHIRI/);
+    expect(page).toContain('app: "ichimon-cards", docs: "ichimon-", shards: 4,');   // 置き場所は tests/cards/pages.test.ts
+    expect(page).not.toMatch(/chiri-srs|\/chiri-|chiri-cards-v1|window\.CHIRI/);
     expect(bridge).toContain("sub: 'ichimon',");
     expect(bridge).toContain('drop: /^ichimon-/,');
     expect(kke1).toContain('pageDocRef(uid, page.sub, docName(path, page.drop))');
@@ -38,9 +41,20 @@ describe('共通テスト 一問一答カード：ページ', () => {
     expect(page).toContain('<a class="home" href="../">');
     expect(page).toContain('id="sync"');
   });
-  it('一覧にカードにしなかった根拠を出す', () => {
-    expect(page).toContain('カードにしなかった根拠（');
-    expect(page).toContain("(deckAll().skips || [])");
+  it('一覧の下に、カードにしなかった根拠を出す。区分・検索で絞れる', async () => {
+    const c = await runPage('ichimon');
+    c.$('#mList').click();
+    expect(c.text$('.lskip')).toMatch(/カードにしなかった根拠（1）.*2026 本試 第1問.*読み取り.*根拠/s);
+    c.st.listQ = '読み取り';
+    c.screen.drawList();
+    expect(c.text$('.lskip')).toContain('（1）');
+    c.st.listQ = 'b3の問題';
+    c.screen.drawList();
+    expect(document.querySelector('.lskip')).toBeNull();
+    c.st.listQ = '';
+    c.SEC.bio = ['進化'];
+    c.screen.drawList();
+    expect(document.querySelector('.lskip')).toBeNull();
   });
 });
 

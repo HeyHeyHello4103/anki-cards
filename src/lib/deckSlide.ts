@@ -8,7 +8,7 @@
  * - ページは押すたびに drawDecks で列を作り直すので、列ごとのスライドの位置をここで覚えて戻す。
  *   はじめて描いたときと、選んでいるデッキが変わったときだけ、選んでいるデッキが見えるところまで送る。
  *
- * ページの本体は drawDecks の最後で slideDecks(document.getElementById("decks")) を呼ぶだけ。
+ * src/cards/screen.ts の drawDecks が、最後に slideDecks(document.getElementById("decks")) を呼ぶ。
  * 列の形は「<div><p class="dglab">名前</p><div class="decks"><button class="deck">…</button>…</div></div>」が並んだもの。
  */
 
