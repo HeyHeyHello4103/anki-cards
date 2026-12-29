@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
 import { AUDIO_NAME, check } from '../tools/listen-data.mjs';
-import { changed, fromDocs, isRecordKey, LS_KEYS, merge, toDocs } from '../src/listen/sync';
+import { baseOf, fromDocs, isRecordKey, lastUser, LS_KEYS, merge, merge3, sameDoc, toDocs, type Base } from '../src/listen/sync';
 
 // 東大リスニング（listen/。docs/LISTEN.md）
 const page = fs.readFileSync(new URL('../listen/index.html', import.meta.url), 'utf8');
@@ -122,33 +122,96 @@ describe('東大リスニング：記録をこの端末とアカウントで合�
     expect(toDocs(ls({ [LS_KEYS.ink]: '{' }))).toEqual({});
     expect(fromDocs({ 'ink~2007-3A': '', 'ink~2008-3A': 'x' })).toEqual({ state: null, marks: null, ink: null });
   });
-  it('文書ごとに新しいほうを残し、この端末のほうが新しいものを送る', () => {
-    const { merged, push } = merge(
-      { state: { v: 'L', at: 5 }, marks: { v: 'Lm', at: 1 }, 'ink~a': { v: 'Li', at: 9 } },
-      { state: { v: 'R', at: 7 }, marks: { v: 'Rm', at: 3 }, 'ink~b': { v: 'Rb', at: 2 } },
-      100,
-    );
-    expect(merged).toEqual({
-      state: { v: 'R', at: 7 },
-      marks: { v: 'Rm', at: 3 },
-      'ink~a': { v: 'Li', at: 9 },
-      'ink~b': { v: 'Rb', at: 2 },
-    });
-    expect(push).toEqual(['ink~a']);
-  });
-  it('この端末で初めて合わせる記録（at が 0）は、アカウントになければ送る', () => {
-    const { merged, push } = merge({ state: { v: 'L', at: 0 } }, {}, 100);
-    expect(merged).toEqual({ state: { v: 'L', at: 100 } });
+  const none: Base = { old: false, v: {} };
+  const state = (done: string[], more: object = {}) => JSON.stringify({ done: Object.fromEntries(done.map((k) => [k, true])), pos: {}, last: 'x', ...more });
+  const doneOf = (v: string) => Object.keys((JSON.parse(v) as { done: object }).done).sort();
+  const base = (v: Record<string, string>): Base => ({ old: false, v: Object.fromEntries(Object.entries(v).map(([n, x]) => [n, baseOf(n, x)])) });
+  const newer = { mineNewer: true };
+  const older = { mineNewer: false };
+
+  it('この端末で初めて合わせる記録は、アカウントになければ送る', () => {
+    const { merged, push } = merge(none, { state: { v: state(['a']), at: 0 } }, {}, 100);
+    expect(merged).toEqual({ state: { v: state(['a']), at: 100 } });
     expect(push).toEqual(['state']);
   });
+  it('空のまま開いて保存しても、アカウントの記録は減らない（6秒で読めなかった端末。A1）', () => {
+    const { merged, push } = merge(none, { state: { v: state([], { last: 'new' }), at: 500 } }, { state: { v: state(['a', 'b'], { last: 'old', speed: 1.25 }), at: 7 } }, 600);
+    expect(doneOf(merged.state.v)).toEqual(['a', 'b']);
+    expect(JSON.parse(merged.state.v)).toMatchObject({ last: 'old', speed: 1.25 });
+    expect(push).toEqual([]); // 変わらないので送らない
+    expect(merged.state.at).toBe(7);
+  });
+  it('2台で別々に変えた回は両方残り、外したものは戻らない（A2）', () => {
+    const b = base({ state: state(['a', 'b', 'c']) });
+    const { merged, push } = merge(b, { state: { v: state(['a', 'b', 'c', 'mine']), at: 9 } }, { state: { v: state(['b', 'c', 'theirs']), at: 8 } }, 100);
+    expect(doneOf(merged.state.v)).toEqual(['b', 'c', 'mine', 'theirs']);
+    expect(push).toEqual(['state']);
+    // 逆に、この端末で外してアカウントに残っている分は外したまま
+    const r = merge(b, { state: { v: state(['a']), at: 9 } }, { state: { v: state(['a', 'b', 'c', 'theirs']), at: 8 } }, 100);
+    expect(doneOf(r.merged.state.v)).toEqual(['a', 'theirs']);
+  });
+  it('位置・答えも回ごとに合わせ、両方が変えた回はあとのほう。片方が消していたら残っているほう', () => {
+    const b = state(['a'], { pos: { a: 1, b: 1 }, ans: { q: { s: { 1: 'a' }, g: 0 } } });
+    const m = state(['a'], { pos: { a: 5, b: 1 }, ans: {} });
+    const t = state(['a'], { pos: { a: 9, b: 7 }, ans: { q: { s: { 1: 'b' }, g: 1 } } });
+    expect(JSON.parse(merge3('state', b, m, t, newer))).toMatchObject({ pos: { a: 5, b: 7 }, ans: { q: { s: { 1: 'b' }, g: 1 } } });
+    expect(JSON.parse(merge3('state', b, m, t, older))).toMatchObject({ pos: { a: 9, b: 7 } });
+  });
+  it('マークは回ごと。解き直しで消した回は戻らず、別の端末の回は残る', () => {
+    const b = JSON.stringify({ x: { 1: 'a', _g: 1 }, y: { 1: 'b' } });
+    const m = JSON.stringify({ y: { 1: 'b' } });
+    const t = JSON.stringify({ x: { 1: 'a', _g: 1 }, y: { 1: 'b' }, z: { 1: 'c' } });
+    expect(JSON.parse(merge3('marks', b, m, t, newer))).toEqual({ y: { 1: 'b' }, z: { 1: 'c' } });
+  });
+  it('控えがない端末（前の版から）では、どちらかにある回を全部残す', () => {
+    const old: Base = { old: true, v: {} };
+    const { merged } = merge(old, { marks: { v: '{"x":{"1":"a"},"y":{"1":"a"}}', at: 5 } }, { marks: { v: '{"y":{"1":"b"},"z":{"1":"c"}}', at: 9 } }, 100);
+    expect(JSON.parse(merged.marks.v)).toEqual({ x: { 1: 'a' }, y: { 1: 'b' }, z: { 1: 'c' } });
+  });
+  it('前の版の画面が空で上書きした state は、「全部消した」とみなさない', () => {
+    const v = state(['a', 'b', 'c']);
+    expect(doneOf(merge3('state', v, v, state([]), older))).toEqual(['a', 'b', 'c']);
+    // 1つだけ付けて外したときは、外したまま
+    expect(doneOf(merge3('state', state(['a']), state([]), state(['a']), newer))).toEqual([]);
+  });
+  it('書き込みは線ごと。足した線は両方残り、消した線は戻らない', () => {
+    const b = baseOf('ink~a', '[[1,1],[2,2],[3,3]]');
+    expect(b.startsWith('#')).toBe(true);
+    expect(JSON.parse(merge3('ink~a', b, '[[1,1],[3,3],[9,9]]', '[[1,1],[2,2],[8,8]]', newer))).toEqual([[1, 1], [8, 8], [9, 9]]);
+    expect(merge3('ink~a', b, '', '[[1,1],[2,2],[3,3]]', newer)).toBe('');
+    // 全部消したあとに、別の端末で足した線は残る
+    expect(merge3('ink~a', b, '', '[[1,1],[2,2],[3,3],[8,8]]', newer)).toBe('[[8,8]]');
+  });
+  it('控えがないときは、この端末に線がないだけではアカウントの線を消さない', () => {
+    expect(merge3('ink~a', undefined, '', '[[1,1]]', newer)).toBe('[[1,1]]');
+    expect(merge3('ink~a', undefined, undefined, '[[1,1]]', newer)).toBe('[[1,1]]');
+    expect(merge3('ink~a', undefined, '[[2,2]]', '[[1,1]]', newer)).toBe('[[1,1],[2,2]]');
+    // アカウントで全部消したあとの古い端末は、それに合わせる。初めて合わせる端末の線は残す
+    expect(merge3('ink~a', undefined, '[[2,2]]', '', older)).toBe('');
+    expect(merge3('ink~a', undefined, '[[2,2]]', '', { mineNewer: false, first: true })).toBe('[[2,2]]');
+  });
   it('消した書き込みは v を空にして送る', () => {
-    const { merged, push } = merge({ 'ink~a': { v: '', at: 9 } }, { 'ink~a': { v: 'R', at: 2 } }, 100);
-    expect(merged['ink~a']).toEqual({ v: '', at: 9 });
+    const { merged, push } = merge(base({ 'ink~a': '[[1,1]]' }), { 'ink~a': { v: '', at: 9 } }, { 'ink~a': { v: '[[1,1]]', at: 2 } }, 100);
+    expect(merged['ink~a']).toEqual({ v: '', at: 100 });
     expect(push).toEqual(['ink~a']);
   });
-  it('変わった文書の名前（消えたものも）', () => {
-    expect(changed({ state: 'a', 'ink~x': 'b' }, { state: 'a2', marks: 'm' }).sort()).toEqual(['ink~x', 'marks', 'state']);
-    expect(changed({ state: 'a' }, { state: 'a' })).toEqual([]);
+  it('同じ中身なら何もしない（並びの違いは同じとみなす）', () => {
+    expect(sameDoc('{"a":1,"b":{"c":1,"d":2}}', '{"b":{"d":2,"c":1},"a":1}')).toBe(true);
+    expect(sameDoc('{"a":1}', '{"a":2}')).toBe(false);
+    expect(sameDoc(undefined, '')).toBe(true);
+    const v = state(['a']);
+    const r = merge(base({ state: v }), { state: { v, at: 3 } }, { state: { v, at: 3 } }, 100);
+    expect(r).toEqual({ merged: { state: { v, at: 3 } }, push: [] });
+  });
+  it('壊れた中身は、読めるほうを残す', () => {
+    expect(merge3('state', undefined, '{', state(['a']), newer)).toBe(state(['a']));
+    expect(merge3('state', undefined, state(['a']), 'x', older)).toBe(state(['a']));
+    expect(merge3('marks', undefined, undefined, undefined, newer)).toBe('');
+  });
+  it('持ち主を覚えていない端末では、最後に記録を変えた人のものとみなす（A6）', () => {
+    expect(lastUser({ a: { state: 5 }, b: { state: 9, marks: 1 } }, 'c')).toBe('b');
+    expect(lastUser({ a: { state: 9 }, b: { state: 9 } }, 'b')).toBe('b');
+    expect(lastUser({}, 'c')).toBe(null);
   });
   it('見張るのは記録の3つのキーだけ', () => {
     expect(isRecordKey(LS_KEYS.state)).toBe(true);
@@ -169,5 +232,17 @@ describe('東大リスニング：音声の置き場', () => {
     expect(isAdminAudio('audio/kb/1-A.mp3')).toBe(true);
     expect(isAdminAudio('audio/ks/1-A.mp3')).toBe(true);
     expect(isAdminAudio('audio/2001-3A.mp3')).toBe(false);
+  });
+});
+
+describe('合わせた結果を端末に書くとき（bridge.ts）', () => {
+  const src = fs.readFileSync('src/listen/bridge.ts', 'utf8');
+  it('画面で変えた分とみなさない（別の端末で外した回が戻り、画面にも出なかった。2026-12-29）', () => {
+    expect(src).toContain('if (merging || this !== localStorage || !isRecordKey(k))');
+    expect(src).toMatch(/merging = true;\s+try \{[\s\S]+?\} finally \{\s+merging = false;/);
+  });
+  it('端末に書けなかった分は、控えも時刻も変えない', () => {
+    expect(src.match(/if \(!bad\.has\(kindOf\(n\)\)\)/g)).toHaveLength(2);
+    expect(src).toContain('.has(kindOf(name))) return;');
   });
 });

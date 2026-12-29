@@ -162,8 +162,8 @@ export function UserDetail({ uid, today }: { uid: string; today: string }) {
         <p className="small muted">記録はありません。</p>
       ) : (
         <ul className="detail-list">
-          {data.kako.map((k) => (
-            <li key={k.name}>
+          {data.kako.map((k, i) => (
+            <li key={i}>
               {k.name}　記録 {k.count}回{k.last ? `・最後 ${k.last}` : ''}
             </li>
           ))}
