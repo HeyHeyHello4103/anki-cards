@@ -28,6 +28,8 @@ describe('記録の置き場所（変えると前の記録が読めなくなる�
     expect(JSON.parse(localStorage.getItem(s.local + '-v1') ?? '{}')).toHaveProperty([k]);
     expect(c.acc?.docs.get(s.docs + 'srs-' + shardOf(k, s.shards))?.cards).toHaveProperty([k]);
     expect(c.limits.limitsKey()).toBe(s.local + '-limits');
+    await c.limits.limits.set('d', { n: 5 });
+    expect(c.acc?.docs.has(s.docs + 'limits')).toBe(true);
     expect(JSON.parse(c.backup.exportText())).toMatchObject({ app: s.local, v: 1 });
   });
   it.each(PAGES)('%s：端末の記録を消す・直接書きかえる処理はない', (p) => {
@@ -73,6 +75,36 @@ const solve = (c: { st: { sense: { ss: unknown[] } | null }; key: (k: string) =>
   c.st.sense?.ss.forEach(() => c.key('d'));
   c.key('Enter');
 };
+
+describe('画面の決まり', () => {
+  it.each(PAGES)('%s：前の形の部品（折り返すデッキの表・種類の行・前の上限の欄）が残っていない', (p) => {
+    const s = htmlOf(p);
+    expect(s).not.toMatch(/\.decks\{display:grid|\.decks:has\(> :only-child\)/);
+    for (const id of ['tkRow', 'tks', 'secRow', 'impRow', 'dirRow', 'newper', 'revper', 'solidper', 'revSecRow', 'revSecs', 'revNow']) expect(s, id).not.toContain(`id="${id}"`);
+    expect(s).toContain('<div class="filters" id="filters"></div>');
+  });
+  it.each(PAGES)('%s：評価のボタンにキーを書く。案内のないときは、その行を空けない', (p) => {
+    const s = htmlOf(p);
+    expect([...s.matchAll(/<kbd class="kb">([^<]*)<\/kbd>/g)].map((m) => m[1])).toEqual(['A', 'S', 'D・Enter', 'D・→・Enter', 'F', 'A', 'D', 'Backspace']);
+    expect(s).toContain('.fchint:empty{display:none}');
+  });
+  it.each(PAGES)('%s：どのカードも、表・答え・一覧に「undefined」などが出ない', async (p) => {
+    const c = await runPage(p);
+    for (const d of c.mod.page.decks()) {
+      for (const card of d.cards) {
+        const f = c.mod.page.face(card, c.senses.senseCard(card)), html = f.left + f.front + f.ans.join('');
+        expect(html, card.id).not.toMatch(/undefined|NaN|null|\[object/);
+        expect(f.front.replace(/<[^>]*>/g, ''), card.id).not.toBe('');
+        expect(f.ans.join('').replace(/<[^>]*>/g, ''), card.id).not.toBe('');
+      }
+      c.st.deckKey = d.key;
+      c.st.mode = 'list';
+      const list = c.mod.page.list();
+      expect(list.html, d.key).not.toMatch(/undefined|NaN|null|\[object/);
+      expect(list.cards, d.key).toHaveLength(d.cards.length);
+    }
+  });
+});
 
 describe('どのページも、同じ動きをする', () => {
   it.each(PAGES)('%s：開く → 解く → 終わる → 1つ戻る → 開き直しても続きから', async (p) => {

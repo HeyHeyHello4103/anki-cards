@@ -358,24 +358,3 @@ describe('はじめて書く前の写し（copyOnce）', () => {
     await copyOnce(hang, snaps, 'g', d.ls, 5);
   });
 });
-
-describe('4つのページのつなぎ方', () => {
-  it.each(PAGES)('%s：cardAccountPage を bridge.ts より前に読み、控えは CardAccount を通して読み書きする', (p) => {
-    const s = read(p + '/index.html');
-    const i = s.indexOf('<script type="module" src="/src/lib/cardAccountPage.ts"></script>');
-    expect(i).toBeGreaterThan(0);
-    expect(i).toBeLessThan(s.indexOf(`src="/src/${p}/bridge.ts"`));
-    expect(s).toContain(`const CA = window.CardAccount, ST = CA.store("${p}-cards");`);
-    expect(s).not.toMatch(/ls[GS]et\((LSKEY|UDKEY)/);   // 記録を直接読み書きする所を残さない
-    expect(s).not.toMatch(/localStorage\.(removeItem|clear)/);
-  });
-  it.each(PAGES)('%s：読めるまで送らず、だれの控えかを決めてから取り込み、写しを作ってから書く', (p) => {
-    const s = read(p + '/index.html');
-    const body = s.slice(s.indexOf('const link = CA.retry(async () => {'));
-    const order = ['await Promise.all(refs.map(r => r.get()))', 'ST.settle(uid, ', 'mergeRemote(sn, true)', 'await CA.copyOnce(at, snaps, ', 'shardRefs = refs;', 'pushRemote();'].map((x) => body.indexOf(x));
-    expect(order.every((x) => x > 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(s.match(/shardRefs = /g)).toHaveLength(2);   // let shardRefs = null と、つながったとき
-    expect(s).toMatch(/\}, \(\) => \{ syncBad = true; showSync\(\); \}\);/);
-  });
-});

@@ -1,27 +1,26 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { closeCards } from './cards/harness';
+import { runPage } from './cards/page';
 
 // 英熟語を「和訳表現」（英→日）と「英訳表現」（日→英）の2つのデッキにする（本人の希望・2026-12-28。docs/WABUN.md）
-const page = readFileSync(new URL('../wabun/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('ページの中に見つかりません: ' + re);
-  return m[0];
-};
 type Sense = { m: string; e?: string; j?: string };
 type Card = { id: string; sec: string; imp: string; h: string; m: string; e: string; j: string; n?: string; q?: string; only?: string; _j?: boolean; _je?: boolean; ss?: Sense[] };
 type Add = { cards: Card[]; je: { id: string; imp: string; q?: string }[] };
 type Deck = { key: string; name: string; kind: string; cards: Card[] };
-const { jukuDecks, npKey } = new Function(
-  'isJ',
-  'isT',
-  pick(/const JUKU_EJ = [^\n]*/) + '\n' + pick(/const npKey = [^\n]*/) + '\n' + pick(/function jukuDecks\(old, add, now, sense = \{\}\)\{[\s\S]*?\n\}/) + '\nreturn { jukuDecks, npKey };',
-)(
-  (k: string) => k === 'v' || k === 'v_je',
-  (k: string) => k === 'tep',
-) as { jukuDecks: (old: { key: string; cards: Card[] }[], add: Add, now: Record<string, Partial<Card>>, sense?: Record<string, Sense[]>) => Deck[]; npKey: (k: string) => string };
+type Fns = {
+  jukuDecks: (old: { key: string; cards: Card[] }[], add: Add, now: Record<string, Partial<Card>>, sense?: Record<string, Sense[]>) => Deck[];
+  npKey: (k: string) => string;
+  qShort: (c: Partial<Card>) => string;
+  isJukuKey: (k: string) => boolean;
+  SEC_ORDER: string[];
+};
+const page = await runPage<Fns>('wabun', { names: ['jukuDecks', 'npKey', 'qShort', 'isJukuKey', 'SEC_ORDER'] });
+const { jukuDecks, npKey, qShort, isJukuKey, SEC_ORDER } = page.fns;
+afterAll(closeCards);
 
-const add = JSON.parse(readFileSync(new URL('../public/wabun/juku-add.json', import.meta.url), 'utf8')) as Add;
+const add = JSON.parse(readFileSync('public/wabun/juku-add.json', 'utf8')) as Add;
 const c = (id: string, imp: string, more: Partial<Card> = {}): Card => ({ id, sec: '句動詞', imp, h: id, m: 'm', e: '{e}', j: '{j}', ...more });
 
 describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
@@ -69,18 +68,18 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
   });
 
   it('上限は、前のデッキの英→日・日→英の設定を引き継ぐ', () => {
-    expect([npKey('v'), npKey('v_je'), npKey('tep'), npKey('todai')]).toEqual(['v:ej', 'v:je', 'tep:ej', 'todai']);
+    expect([npKey('v'), npKey('v_je'), npKey('tp'), npKey('todai')]).toEqual(['v:ej', 'v:je', 'tp:ej', 'todai']);
   });
 
-  it('画面に形式の切りかえはない', () => {
-    expect(page).not.toContain('英→日（意味）');
-    expect(page).not.toContain('wabun-cards-dir');
+  it('形式は「標準」だけ（前の英→日・日→英の切りかえはない）。重要度は、区分・定着度と同じ「すべて ▾」のボタンで選び、区分の行はすべてのまま', () => {
+    page.st.deckKey = 'v';
+    page.screen.restart();
+    const row = (label: string) => [...document.querySelectorAll('#filters .flab')].find((x) => x.textContent === label)?.nextElementSibling?.textContent;
+    expect(row('形式')).toBe('標準');
+    for (const x of ['区分', '重要度', '定着度']) expect(row(x), x).toContain('すべて');
   });
 
-  it('重要度は、区分・定着度と同じ「すべて ▾」のボタンで選ぶ。東大・京大だけの古い数え方は出さない', () => {
-    expect(page).toContain('imp: j ? { cards: all, of: c => c.imp, items: IMPS.map(k => [k, k])');
-    expect(page).not.toMatch(/n \+ '年度'|3年度以上出た|東大・京大で出た|esc\(c\.yg?\)/);
-    const qShort = new Function(pick(/const qShort = [^\n]*/) + '\nreturn qShort;')() as (x: Partial<Card>) => string;
+  it('出た回数は、8大学（和訳表現）か和文英訳（英訳表現）の回数を短く書く', () => {
     expect(qShort({ q: '8大学の過去問251回分のうち50回（東大は32回分のうち12回）' })).toBe('8大学で50回');
     expect(qShort({ q: '和文英訳の過去問185回分のうち37回', _je: true })).toBe('和文英訳で37回');
     expect(qShort({ q: '8大学の過去問251回分には出ていない' })).toBe('');
@@ -90,16 +89,14 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
 
 describe('juku-add.json', () => {
   it('id は記録のキーの形で、重なりがない', () => {
-    const isKey = new Function(pick(/const isJukuKey = [^\n]*/) + '\nreturn isJukuKey;')() as (k: string) => boolean;
     expect(new Set(add.cards.map((x) => x.id)).size).toBe(add.cards.length);
     expect(new Set(add.je.map((x) => x.id)).size).toBe(add.je.length);
-    for (const x of add.cards) expect(isKey(x.id) && isKey(x.id + '~r1>je'), x.id).toBe(true);
+    for (const x of add.cards) expect(isJukuKey(x.id) && isJukuKey(x.id + '~r1>je'), x.id).toBe(true);
   });
 
   it('カードの中身がそろっていて、例文と訳に色のつく部分がある', () => {
-    const secs = new Function(pick(/const SEC_ORDER = \[[\s\S]*?\];/) + '\nreturn SEC_ORDER;')() as string[];
     for (const x of add.cards) {
-      expect(secs, x.id).toContain(x.sec);
+      expect(SEC_ORDER, x.id).toContain(x.sec);
       expect(['A', 'B', 'C'], x.id).toContain(x.imp);
       expect(x.h && x.m, x.id).toBeTruthy();
       for (const s of [x.e, x.j]) {
@@ -118,14 +115,13 @@ describe('juku-add.json', () => {
 });
 
 describe('juku-old.json（data.bin の中のカードの、今の区分・重要度・回数）', () => {
-  const now = JSON.parse(readFileSync(new URL('../public/wabun/juku-old.json', import.meta.url), 'utf8')) as Record<string, { sec: string; imp: string; q: string; n?: string }>;
-  const secs = new Function(pick(/const SEC_ORDER = \[[\s\S]*?\];/) + '\nreturn SEC_ORDER;')() as string[];
+  const now = JSON.parse(readFileSync('public/wabun/juku-old.json', 'utf8')) as Record<string, { sec: string; imp: string; q: string; n?: string }>;
 
   it('805枚ぶんあり、足したカードと id が重ならない。区分・重要度・回数がそろっている', () => {
     expect(Object.keys(now)).toHaveLength(805);
     for (const x of add.cards) expect(now[x.id], x.id).toBeUndefined();
     for (const [id, x] of Object.entries(now)) {
-      expect(secs, id).toContain(x.sec);
+      expect(SEC_ORDER, id).toContain(x.sec);
       expect(['A', 'B', 'C'], id).toContain(x.imp);
       expect(x.q, id).toMatch(/^8大学の過去問251回分(のうち\d+回(（東大は32回分のうち\d+回）)?|には出ていない)$/);
       expect(Object.keys(x).filter((k) => !['sec', 'imp', 'q', 'n'].includes(k)), id).toEqual([]);
@@ -151,8 +147,8 @@ describe('juku-old.json（data.bin の中のカードの、今の区分・重要
 });
 
 describe('juku-sense.json（和訳表現の、意味ごとの例文）', () => {
-  const sense = JSON.parse(readFileSync(new URL('../public/wabun/juku-sense.json', import.meta.url), 'utf8')) as Record<string, Sense[]>;
-  const now = JSON.parse(readFileSync(new URL('../public/wabun/juku-old.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+  const sense = JSON.parse(readFileSync('public/wabun/juku-sense.json', 'utf8')) as Record<string, Sense[]>;
+  const now = JSON.parse(readFileSync('public/wabun/juku-old.json', 'utf8')) as Record<string, unknown>;
 
   it('id は和訳表現のカードにある。意味は2つ以上で、今の例文を使う意味はちょうど1つ', () => {
     const ids = new Set([...Object.keys(now), ...add.cards.filter((x) => x.only !== 'je').map((x) => x.id)]);

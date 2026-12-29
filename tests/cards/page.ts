@@ -85,3 +85,15 @@ export async function runPage<T = Record<string, never>, P extends PageName = Pa
   return { ...all, ...dom(), fns, acc };
 }
 export { DAY };
+
+/** 記録 recs だけを入れて f を動かし、f が変えた記録を recs に戻す（ページの、前の記録を引き継ぐ処理を確かめる） */
+export function withRecs<R>(page: { SRS: Record<string, Rec> }, recs: Record<string, object | undefined>, f: () => R): R {
+  const put = (to: Record<string, object | undefined>, from: Record<string, object | undefined>) => {
+    for (const k of Object.keys(to)) delete to[k];
+    Object.assign(to, from);
+  };
+  put(page.SRS, recs);
+  const out = f();
+  put(recs, page.SRS);
+  return out;
+}

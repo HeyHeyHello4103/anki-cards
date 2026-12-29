@@ -1,10 +1,14 @@
-import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Card } from '../src/cards/types';
+import { closeCards, htmlOf } from './cards/harness';
+import { SAMPLE, runPage } from './cards/page';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
 import { check } from '../tools/chiri-data.mjs';
 
 // 地理 一問一答カード（chiri/。docs/CHIRI.md）
-const page = fs.readFileSync(new URL('../chiri/index.html', import.meta.url), 'utf8');
+const page = htmlOf('chiri');
+afterEach(closeCards);
 
 describe('地理 一問一答カード：ページ', () => {
   it('本体は鍵の用意ができてから動く（type="text/x-chiri"）', () => {
@@ -12,12 +16,21 @@ describe('地理 一問一答カード：ページ', () => {
     expect(page).toContain('src="/src/chiri/bridge.ts"');
   });
   it('カードの中身は平文のファイルから読まない（data.bin を bridge.ts が開く）', () => {
-    expect(page).not.toMatch(/getJSON\("chiri-data\.json"\)|fetch\("maps\.json"\)/);
-    expect(page).toContain('window.CHIRI.data');
+    expect(page).not.toMatch(/fetch\(|\.json"/);
+    expect(page).toContain('window.CHIRI.data.decks');
   });
-  it('国の特徴：表は国の位置の地図、答えを出すと同じ場所の地名入りの地図に差しかえる', () => {
-    expect(page).toContain('class="fcmap cfmap" data-q="');
-    expect(page).toContain('fm.innerHTML = mapSVG(flipped ? fm.dataset.a : fm.dataset.q)');
+  it('国の特徴：表は国の位置の地図、答えを出すと同じ場所の地名入りの地図に差しかえる', async () => {
+    const maps = { regions: { r1: { w: 100, h: 50, name: 'ヨーロッパ', land: 'M0 0', lakes: '', borders: '' } }, items: { l1: { r: 'r1', s: [{ t: 'pt', x: 1, y: 2 }] }, a1: { r: 'r1', b: 'l1', s: [], l: [{ s: '地名', x: 1, y: 1, w: 10 }] } } };
+    const cards = [{ id: 'c1', q: '国', a: '答え', name: 'ある国', sheet: '国', t: 'cf', f: '自然', lmap: 'l1', map: 'a1' }];
+    const c = await runPage('chiri', { data: { data: { decks: [{ key: 'koku', name: '国の特徴', group: '国', cards }] }, maps } as never });
+    const map = () => c.$('#card .cfmap');
+    expect(map().querySelectorAll('circle')).toHaveLength(1);
+    expect(map().textContent).not.toContain('地名');
+    c.key('w');
+    expect(map().querySelectorAll('circle')).toHaveLength(1);   // 国の位置の上に地名を重ねる
+    expect(map().textContent).toContain('地名');
+    c.key('w');
+    expect(map().textContent).not.toContain('地名');
   });
   it('取り込み欄と、勉強ホームへ戻るリンクがある', () => {
     for (const id of ['mig', 'migLead', 'migTx', 'migGo', 'migMsg', 'sync']) expect(page).toContain(`id="${id}"`);
@@ -45,17 +58,23 @@ describe('地理 一問一答カード：データの確かめ', () => {
 });
 
 describe('地理 一問一答カード：重要度（A・B・C）', () => {
-  const m = /const IMP_SRC = \{\s*A: "([^"]*)",\s*B: "([^"]*)"\s*\};/.exec(page);
-  it('ページに A・B のカードIDが書いてあり、重なっていない', () => {
-    expect(m).not.toBeNull();
-    const a = m![1].split(' '), b = m![2].split(' ');
+  type Fns = { IMP_SRC: { A: string; B: string }; impOf: (c: Card) => string };
+  it('ページに A・B のカードIDが書いてあり、重なっていない', async () => {
+    const { IMP_SRC } = (await runPage<Fns>('chiri', { names: ['IMP_SRC'] })).fns;
+    const a = IMP_SRC.A.split(' '), b = IMP_SRC.B.split(' ');
     expect(a).toHaveLength(135);
     expect(b).toHaveLength(340);
     expect(new Set([...a, ...b]).size).toBe(a.length + b.length);
     for (const x of [...a, ...b]) expect(x).toMatch(/^(\d\d-\d\d|map-[a-z]+)$/);
   });
-  it('絞り込みの行がある', () => {
-    expect(page).toContain('of: impOf, items: IMP_ITEMS.map(');
-    expect(page).toContain('function basePool(dk){ const m = IMPS[dk];');
+  it('A・B に書いていないカードは C。重要度のないデッキ（国の特徴）もある。絞り込みの行の枚数にも出る', async () => {
+    const c = await runPage<Fns>('chiri', { names: ['IMP_SRC', 'impOf'] }), [a, b] = [c.fns.IMP_SRC.A, c.fns.IMP_SRC.B].map((x) => x.split(' ').find((y) => /^\d/.test(y)));
+    const imp = (id: string) => c.fns.impOf({ id });
+    expect([imp('chiri-' + a), imp('chiri-' + b), imp('chiri-99-99')]).toEqual(['A', 'B', 'C']);
+    const count = (k: string) => SAMPLE.chiri.data.decks[0].cards.filter((x) => imp(x.id) === k).length;
+    c.IMP.print = ['A'];
+    expect(c.decks.pool('print')).toHaveLength(count('A'));
+    c.IMP.print = ['A', 'B', 'C'];
+    expect(c.decks.pool('print')).toHaveLength(12);
   });
 });

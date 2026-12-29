@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ALL, NOLIM, fromOld, makeStore, newOf, nowHtml, pickReviews, readDoc, readNum, revTotal } from '../src/lib/cardLimits';
+import { ALL, NOLIM, choiceLabel, fromOld, inPick, makeStore, newOf, nowHtml, pickReviews, readDoc, readNum, revTotal } from '../src/lib/cardLimits';
 
 // 暗記カードの「上限設定」（src/lib/cardLimits.ts。docs/DESIGN.md「1日の上限」。本人の希望・2026-12-21）
 const DAY = 86400000;
@@ -206,5 +206,41 @@ describe('保存（アカウントとこの端末）', () => {
     await st.set('d1', { n: 8 });
     expect(JSON.parse(ls.get('x-cards-limits')!).decks).toEqual({ d1: { n: 3 } });
     expect(JSON.parse(ls.get('x-cards-limits:u2')!).decks).toEqual({ d1: { n: 8 } });
+  });
+});
+
+describe('絞り込みのボタン（choiceLabel・inPick）', () => {
+  it('ボタンの文字は「すべて」か「区分（枚数）」。複数なら短ければつなぎ、長ければ「区分nつ」（数は合計）', () => {
+    const items = [
+      { label: 'すべて', count: 30, value: '' },
+      { label: '#1〜#10', count: 12, value: '#1〜#10' },
+      { label: '#11〜#20', count: 18, value: '#11〜#20' },
+    ];
+    expect(choiceLabel(items, [], '区分')).toBe('すべて');
+    expect(choiceLabel(items, ['#11〜#20'], '区分')).toBe('#11〜#20（18）');
+    // 並びは窓の順。つなぐと10字を超えるので「区分2つ」
+    expect(choiceLabel(items, ['#11〜#20', '#1〜#10'], '区分')).toBe('区分2つ（30）');
+    // 今のデッキにない区分（別のデッキで選んだまま等）は数えない
+    expect(choiceLabel(items, ['#41〜#50'], '区分')).toBe('すべて');
+    expect(choiceLabel(items, ['#41〜#50', '#1〜#10'], '区分')).toBe('#1〜#10（12）');
+    const sta = [
+      { label: 'すべて', count: 100, value: '' },
+      { label: '定着済み', count: 20, value: 'solid' },
+      { label: '学習中', count: 30, value: 'learn' },
+      { label: '未学習', count: 50, value: 'none' },
+    ];
+    expect(choiceLabel(sta, ['none', 'learn'], '定着度')).toBe('学習中・未学習（80）');
+    expect(choiceLabel(sta, ['none', 'learn', 'solid'], '定着度')).toBe('定着度3つ（100）');
+  });
+  it('絞り込みの当てはまり（inPick）：空は「すべて」、配列はどれか', () => {
+    expect(inPick([], 'a')).toBe(true);
+    expect(inPick(undefined, 'a')).toBe(true);
+    expect(inPick(['a', 'b'], 'b')).toBe(true);
+    expect(inPick(['a', 'b'], 'c')).toBe(false);
+    expect(inPick(['a'], undefined)).toBe(false);
+    // 前の形（1つの文字）でも同じに読む
+    expect(inPick('', 'a')).toBe(true);
+    expect(inPick('a', 'a')).toBe(true);
+    expect(inPick('a', 'b')).toBe(false);
   });
 });
