@@ -15,10 +15,12 @@ const SHARED = {
   dayStartHour: 4,
   kke1Magic: [0x4b, 0x4b, 0x45, 0x31],
   suhyoSha256: '8d3a729c82506d8b909a9b34374c869269f6fdafca65784d65da7f5191a7fba2',
-  // 一字一句同じファイル（2026-12-29 コードの共通化）。過去問演習の src/dates.ts・src/kyotsu-core.ts・src/ink-core.ts
+  // 一字一句同じファイル（2026-12-29 コードの共通化）。過去問演習の src/dates.ts・src/kyotsu-core.ts・src/ink-core.ts・src/zoom-core.ts・src/theme-core.ts
   datesSha256: 'd69b24a04c0646b003ff00b5b71acfa67f100c8ac1ac34d94b189c911ee52684',
   kyotsuCoreSha256: '65c6df063d3f65cd4af8ea72d83e115342f88cbe961c3e0b9fc1458fee3dc395',
   inkCoreSha256: '902bb2d632a33b7c938a0abeafad8de750c8fc9f2fda7ea60731385b801371ff',
+  zoomCoreSha256: '7d967a71a5b3a050d68627373a45adc25fa08d658ca0ca2e6ab13d894f04326f',
+  themeCoreSha256: '0fd699179dc3c83f4b51f5c8145e2a1a64573cdd10f155ab1782925cb3b95534',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);
@@ -33,8 +35,8 @@ describe('両サイトで写して持っているもの', () => {
     expect(list(s, 'PASS_PREFIX')).toEqual(SHARED.passPrefix);
   });
 
-  it('表示の明るさの置き場と上の帯の色（src/lib/theme.ts）', () => {
-    const s = read('src/lib/theme.ts');
+  it('表示の明るさの置き場と上の帯の色（src/lib/themeCore.ts）', () => {
+    const s = read('src/lib/themeCore.ts');
     expect(s).toContain(`export const THEME_KEY = '${SHARED.themeKey}';`);
     expect(s.toLowerCase()).toContain(`const colors = { light: '${SHARED.themeColors.light}', dark: '${SHARED.themeColors.dark}' };`);
   });
@@ -50,6 +52,14 @@ describe('両サイトで写して持っているもの', () => {
 
   it('書き込みの道具の決まり（src/lib/inkCore.ts。過去問演習の src/ink-core.ts と一字一句同じ）', () => {
     expect(createHash('sha256').update(readFileSync(new URL('../src/lib/inkCore.ts', import.meta.url))).digest('hex')).toBe(SHARED.inkCoreSha256);
+  });
+
+  it('図の拡大（src/lib/zoomCore.ts。過去問演習の src/zoom-core.ts と一字一句同じ）', () => {
+    expect(createHash('sha256').update(readFileSync(new URL('../src/lib/zoomCore.ts', import.meta.url))).digest('hex')).toBe(SHARED.zoomCoreSha256);
+  });
+
+  it('表示の明るさのしくみ（src/lib/themeCore.ts。過去問演習の src/theme-core.ts と一字一句同じ）', () => {
+    expect(createHash('sha256').update(readFileSync(new URL('../src/lib/themeCore.ts', import.meta.url))).digest('hex')).toBe(SHARED.themeCoreSha256);
   });
 
   it('暗号の形 KKE1（src/rashinban/kke1.ts）', () => {
