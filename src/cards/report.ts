@@ -41,19 +41,19 @@ export function leftByDeck(): Record<string, Left> {
 /** 終わったデッキの組（残りが0になったデッキ・増えたデッキがあれば変わる） */
 const doneSet = (r: Report): string => Object.keys(r.decks).sort().map((k) => k + ':' + (r.decks[k].left === 0)).join();
 
-/** 変わっていれば書く。前に書いてから1分は待つ（デッキが終わったとき・日が変わったとき・force のときはすぐ） */
-export function report(force = false): void {
+/** 変わっていれば書く（書き終わるまで待てる）。前に書いてから1分は待つ（デッキが終わったとき・日が変わったとき・force のときはすぐ） */
+export async function report(force = false): Promise<void> {
   clearTimeout(timer);
   if (!ref) return;
   const now = Date.now(), prev = sent, next: Report = { day: dayKey(now), decks: leftByDeck(), at: now };
   const sameDay = prev?.day === next.day;
   if (prev && sameDay && JSON.stringify(prev.decks) === JSON.stringify(next.decks)) return;
   if (prev && sameDay && !force && doneSet(prev) === doneSet(next) && now - prev.at < EVERY_MS) {
-    timer = setTimeout(report, EVERY_MS - (now - prev.at));
+    timer = setTimeout(() => void report(), EVERY_MS - (now - prev.at));
     return;
   }
   sent = next;
-  ref.set({ ...next }).catch(() => {
+  await ref.set({ ...next }).catch(() => {
     sent = prev;   // 書けなければ、次の機会にもう一度
   });
 }
@@ -61,7 +61,7 @@ export function report(force = false): void {
 export function reportSoon(): void {
   if (!ref) return;
   clearTimeout(timer);
-  timer = setTimeout(report, WAIT_MS);
+  timer = setTimeout(() => void report(), WAIT_MS);
 }
 /** 知らせる先（アカウントの today）をつなぐ */
 export function openReport(doc: AccountDoc): void {

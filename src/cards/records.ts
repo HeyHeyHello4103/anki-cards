@@ -26,7 +26,6 @@ export function loadRecords(): void {
   const { srs, undone } = store.load();
   Object.assign(SRS, srs);
   Object.assign(UNDONE, undone);
-  alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない）
   if (pruneUndone(UNDONE, SRS, Date.now())) saveUndone();
   state.ready = Object.keys(SRS).length > 0;   // 記録のない端末では、アカウントの記録が届くまでカードを出さない（account.ts）
 }
@@ -55,7 +54,7 @@ export function pullTab(): void {
 /** ほかのタブが、この控えに書いた知らせ（storage）か */
 export const isMyRecords = (key: string | null): boolean => store.isMine(key);
 
-/** 記録を読んだ・取り込んだ・デッキを読み込んだあとにかける処理（何度かけても同じ）。復習日を朝4時に置き直すのが、いちばん先。変えたら true */
+/** デッキを読み込んだあと・記録を取り込んだあとにかける処理（何度かけても同じ）。前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直すのが、いちばん先。変えたら true */
 export function fixRecs(): boolean {
   return [alignDues(SRS), page.fixRecs(), levelDues()].some(Boolean);
 }
@@ -94,9 +93,7 @@ export function setSyncBad(bad: boolean): void {
 }
 /** 保存がうまくいっていないときだけ知らせる（うまくいっていれば何も出さない） */
 function showSync(): void {
-  const el = document.getElementById('sync');
-  if (!el) return;
-  el.textContent = localBad
+  (document.getElementById('sync') as HTMLElement).textContent = localBad
     ? shards && !syncBad
       ? 'この端末の保存がいっぱいです。記録はアカウントに保存しています'
       : 'この端末の保存がいっぱいで、記録を保存できていません。ページを閉じずに、電波のよい所でお待ちください'

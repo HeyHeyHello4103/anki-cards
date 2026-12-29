@@ -55,6 +55,7 @@ describe('どのページも、共通の関数（src/cards/）だけで動く', 
   it('画面の部品（id）は4ページで同じ。押すところはどれも type="button" かカードのボタン', () => {
     const IDS = ['decks', 'filters', 'mDue', 'mAll', 'mList', 'limBtn', 'limNow', 'count', 'prog', 'stats', 'card', 'lsearch', 'q', 'list', 'grade', 'g0', 'g1', 'g2', 'gsub', 'gfix', 'nav', 'prev', 'next', 'undo', 'sync', 'exp', 'recIn', 'expBox', 'expTx', 'expCopy', 'expSave', 'expMsg', 'recInBox', 'recInTx', 'recInGo', 'recInPick', 'recInFile', 'recInMsg'];
     for (const p of PAGES) for (const id of IDS) expect(htmlOf(p).split(`id="${id}"`).length, p + ' ' + id).toBe(2);
+    for (const p of PAGES) expect(htmlOf(p).match(/<a class="home" href="[^"]*"/g), p).toEqual(['<a class="home" href="../"']);   // 記録を送ってから移る（src/cards/input.ts の wireHome）
   });
   it('カードの下のボタン・記録の欄の HTML は、4ページで同じ文字（カードの呼び方だけ違う）', () => {
     const part = (p: string, from: string, to: string) => {

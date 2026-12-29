@@ -2,7 +2,7 @@ import { esc, fmtIv, ivLen, nextJa } from '../lib/cardCore';
 import { newOf, nowHtml, pickText, revTotal } from '../lib/cardLimits';
 import { drawFilterRows } from '../lib/cardFilters';
 import { slideDecks } from '../lib/deckSlide';
-import { STAGES, STAGE_NAME, curCards, curDeck, deckTitle, dueOf, impPool, progressOf, recOf, secPool, secsOf, stageOf } from './decks';
+import { STAGES, STAGE_NAME, curCards, curDeck, deckTitle, dueAt, dueOf, impPool, progressOf, recOf, secPool, secsOf, stageOf } from './decks';
 import { canUndo, clearUndo } from './grade';
 import { gradeRec } from './intervals';
 import { limDeck, limSecs, newToday, revToday } from './limits';
@@ -216,7 +216,7 @@ export function refresh(): void {
 /** 今日の分が終わった画面の文 */
 function doneText(cs: Card[]): string {
   const now = Date.now(), held = dueInfo(state.deckKey).held;
-  const next = Math.min(...cs.map((c) => recOf(c)?.due ?? 0).filter((t) => t > now));
+  const next = Math.min(...cs.map(dueAt).filter((t) => t > now));
   const left = cs.filter((c) => !recOf(c)).length;
   return (held
     ? '今日の復習は上限に届きました。<br>残りの復習' + held + '枚は明日以降に回します（「上限設定」で変えられます）。'

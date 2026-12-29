@@ -97,6 +97,9 @@ describe('fixCard（定着済みにする）', () => {
     expect(c.SRS['a-0']).toMatchObject({ fx: 1, g: 2, fg: 2, iv: expect.any(Number) as number });
     expect(c.decks.stageOf({ id: 'a-0' })).toBe('solid');
     expect(c.today.curCard()?.id).toBe('a-1');
+    c.key('w');
+    c.$('#gfix').click();
+    expect(c.SRS['a-1'].fx).toBe(1);
   });
 });
 

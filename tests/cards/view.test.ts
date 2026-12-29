@@ -92,13 +92,13 @@ describe('decksLoaded（デッキを何回かに分けて読み込むページ�
     d.add();
     expect([d.st.deckKey, d.st.mode]).toEqual(['e', 'all']);
   });
-  it('待っているあいだに画面を触ったら、もう戻さない', async () => {
+  it.each(['pointerdown', 'keydown'])('待っているあいだに画面を触ったら（%s）、もう戻さない', async (type) => {
     const c = await late();
     c.add();
     c.st.deckKey = 'e';
     c.screen.restart();
     const d = await late();
-    document.dispatchEvent(new Event('pointerdown'));
+    document.dispatchEvent(new Event(type));
     d.add();
     expect(d.st.deckKey).toBe('d');
   });

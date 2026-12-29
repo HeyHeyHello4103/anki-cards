@@ -27,6 +27,7 @@ export function deckTitle(dk: string): string {
 export const recOf = (c: Card): Rec | undefined => SRS[page.recKey(c)];
 /** 復習の日（記録がなければ 0） */
 export const dueOf = (r: Rec | null | undefined): number => r?.due ?? 0;
+export const dueAt = (c: Card): number => dueOf(recOf(c));
 
 export type Stage = 'solid' | 'learn' | 'none';
 export const STAGES: readonly (readonly [Stage, string])[] = [['solid', '定着済み'], ['learn', '学習中'], ['none', '未学習']];

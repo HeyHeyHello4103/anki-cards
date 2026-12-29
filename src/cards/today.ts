@@ -1,6 +1,6 @@
 import { DAY, dayKey, startOfDay } from '../lib/cardCore';
 import { pickReviews } from '../lib/cardLimits';
-import { cardsOf, curDeck, dueOf, pool, recOf } from './decks';
+import { cardsOf, curDeck, dueAt, pool, recOf } from './decks';
 import { limDeck, limOf, newRoom } from './limits';
 import { page, state } from './state';
 import type { Card } from './types';
@@ -15,7 +15,6 @@ const ids = (cs: readonly Card[]): string[] => cs.map((c) => c.id);
  */
 export function dueInfo(dk: string, whole = false): { ids: string[]; held: number } {
   const cs = whole ? cardsOf(dk) : pool(dk), now = Date.now();
-  const dueAt = (c: Card) => dueOf(recOf(c));
   const due = cs.filter((c) => recOf(c) && dueAt(c) <= now).sort((a, b) => dueAt(a) - dueAt(b));
   const { keep, held } = pickReviews({ due, all: cardsOf(dk), rec: recOf, dueAt, sec: limOf(dk), r: limDeck(dk).r, today: startOfDay(now) });
   const fresh = cs.filter((c) => !recOf(c)).slice(0, newRoom(dk));
@@ -25,7 +24,6 @@ export function dueInfo(dk: string, whole = false): { ids: string[]; held: numbe
 /** 今日×をつけて、もう一度出るのを待っているカード（10分後）。開き直したときやデッキを切りかえたときも、今日の復習に入れる */
 export function relearnIds(dk: string, whole = false): string[] {
   const now = Date.now(), end = startOfDay(now) + DAY;
-  const dueAt = (c: Card) => recOf(c)?.due ?? 0;
   const waiting = (c: Card) => recOf(c)?.iv === 0 && dueAt(c) > now && dueAt(c) < end;
   return ids((whole ? cardsOf(dk) : pool(dk)).filter(waiting).sort((a, b) => dueAt(a) - dueAt(b)));
 }

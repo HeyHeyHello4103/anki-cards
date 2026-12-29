@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { spreadWin, startOfDay } from '../../src/lib/cardCore';
+import { idHash, spreadWin, startOfDay } from '../../src/lib/cardCore';
 import type { Card, Deck, Grade, PageDef, Rec } from '../../src/cards/types';
 import { DAY, at, cards, closeCards, deck, openCards, rec } from './harness';
 
@@ -45,6 +45,16 @@ describe('schedule（1枚の間隔）', () => {
     const ivs = [];
     for (let i = 0; i < 5; i++) ivs.push((r = schedule(r, 2, NOW)).iv);
     expect(ivs).toEqual([2, 3, 4, 6, 9]);
+  });
+  it('はじめてのカードの記録の、全部の項目', async () => {
+    const { schedule } = (await open()).intervals, base = { first: NOW, last: NOW };
+    expect(schedule(null, 0, NOW)).toEqual({ ...base, g: 0, ef: 2.3, iv: 0, reps: 0, lapses: 1, due: NOW + 600_000 });
+    expect(schedule(null, 1, NOW)).toEqual({ ...base, g: 1, ef: 2.35, iv: 1, reps: 1, lapses: 0, due: day(1) });
+    expect(schedule(undefined, 2, NOW)).toEqual({ ...base, g: 2, ef: 2.5, iv: 1, reps: 1, lapses: 0, due: day(1) });
+  });
+  it('あやしい：続けて覚えた回数が0なら1日、1回からは前の間隔の1.2倍', async () => {
+    const { schedule } = (await open()).intervals;
+    expect([0, 1, 2].map((reps) => schedule(rec({ iv: 20, reps }), 1, NOW).iv)).toEqual([1, 24, 24]);
   });
   it('minIv は「できた」のときだけ、いちばん短い間隔', async () => {
     const { schedule } = (await open()).intervals;
@@ -185,6 +195,11 @@ describe('日ならし（quietDay・spreadIv・spreadRec）', () => {
       expect(intervals.spreadRec({ id: 'x' }, r, NOW)).toBe(r);
     }
   });
+  it('4日ちょうどから動かす', async () => {
+    const { cs, srs } = loaded('a', { 2: 1, 3: 1, 4: 1 });
+    const { intervals } = await open([deck('d', cs)], {}, srs);
+    expect(intervals.spreadRec({ id: 'x' }, rec({ due: day(4), iv: 4 }), NOW)).toMatchObject({ due: day(5), iv: 5 });
+  });
   it('期限の少ない日に置き、間隔をその日までにそろえる。ほかの項目はそのまま', async () => {
     const { cs, srs } = loaded('a', flat(10, 25, 3, { 21: 1 }));
     const { intervals } = await open([deck('d', cs)], {}, srs);
@@ -236,6 +251,42 @@ describe('今の予定を1回だけならす（levelPass・levelDues）', () => 
     const done = JSON.stringify(c.SRS);
     expect(c.intervals.levelDues(NOW)).toBe(false);
     expect(JSON.stringify(c.SRS)).toBe(done);
+  });
+  it('1枚だけなら動かさない（自分は数えない）', async () => {
+    const { cs, srs } = pile(1);
+    const c = await open([deck('d', cs)], def, srs);
+    expect(c.intervals.levelDues(NOW)).toBe(false);
+    expect(c.SRS).toEqual(srs);
+  });
+  it('決まりをそのまま書いたもの（毎回はじめから数え直す）と、同じ結果になる', async () => {
+    let x = 3;
+    const rnd = (n: number) => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+    // 終わりの4つは、並べ方の番号（idHash）が同じになる id
+    const ids = [...cards('r', 120).map((c) => c.id), 'z-AaAa', 'z-AaBB', 'z-BBAa', 'z-BBBB'];
+    const start = Object.fromEntries(ids.map((id) => [id, rec({ due: day(id[0] === 'z' ? 9 : 1 + rnd(14)), iv: id[0] === 'z' ? 9 : 3 + rnd(12), last: BEFORE })]));
+    const want = JSON.parse(JSON.stringify(start)) as Record<string, Rec>;
+    const dayOf = (id: string) => startOfDay(want[id].due), count = (d: number, but: string) => ids.filter((id) => id !== but && dayOf(id) === d).length;
+    for (let moved = true; moved; ) {
+      moved = false;
+      const items = ids.filter((id) => !want[id].lv && want[id].iv >= 4 && dayOf(id) > TODAY).sort((a, b) => idHash(a) - idHash(b) || (a < b ? -1 : 1));
+      for (const id of items) {
+        const r = want[id], target = dayOf(id), [early, late] = spreadWin(r.iv);
+        const days = Array.from({ length: early + late + 1 }, (_, i) => target + (i - early) * DAY).filter((d) => d > TODAY);
+        const [best] = days.sort((a, b) => count(a, id) - count(b, id) || Math.abs(a - target) - Math.abs(b - target) || a - b);
+        if (best === target) continue;
+        const iv = r.iv + (best - target) / DAY;
+        want[id] = { ...r, due: best, iv: r.iv >= 7 ? Math.max(7, iv) : iv, lv: 1 };
+        moved = true;
+      }
+    }
+    expect(Object.values(want).filter((r) => r.lv).length).toBeGreaterThan(30);
+    const cs = ids.map((id) => ({ id }));
+    for (const decks of [[deck('d', cs)], [deck('d', [...cs].reverse()), deck('e', cs.slice(0, 40))]]) {   // 並びが逆でも、2つのデッキに同じカードがあっても
+      const c = await open(decks, def, start);
+      c.intervals.levelDues(NOW);
+      expect(c.SRS).toEqual(want);
+      closeCards();
+    }
   });
   it('「定着済みにする」・4日未満・今日までに来る分・1回ならした分・始めたあとに解いた分は動かさない', async () => {
     const { cs, srs } = pile(6, { iv: 2 });   // 7日後を混ませる

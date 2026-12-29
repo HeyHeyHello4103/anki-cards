@@ -162,11 +162,14 @@ export interface FakeAccount {
   offline: (off: boolean) => void;
   /** この名前の文書だけ書けない */
   deny: (name: string | null) => void;
+  /** このあとの書き込みを、返事のないままにする（つながりかけの電波） */
+  hang: () => void;
 }
 /** window.claude（ページの bridge.ts が渡す窓口）の代わり。docs は「data/users/{uid}/」を除いた名前 */
 export function connectTo(uid: string, docs: Map<string, Record<string, unknown>> = new Map()): FakeAccount {
   const wrote: string[] = [];
-  let off = false, denied: string | null = null, reads = 0;
+  let off = false, denied: string | null = null, reads = 0, hung = false;
+  const reply = () => (hung ? new Promise<void>(() => {}) : Promise.resolve());
   const fail = () => Object.assign(new Error('unavailable'), { code: 'unavailable' });
   const doc = (path: string): AccountDoc => {
     const name = path.replace('data/users/' + uid + '/', '');
@@ -188,12 +191,13 @@ export function connectTo(uid: string, docs: Map<string, Record<string, unknown>
       },
       set: async (d) => {
         if (off) throw fail();
+        if (hung) await reply();
         put(d);
       },
       merge: async (fn) => {
         if (off) throw fail();
         const d = fn(snap());
-        await Promise.resolve();
+        await reply();
         if (off) throw fail();
         put(d);
       },
@@ -207,6 +211,9 @@ export function connectTo(uid: string, docs: Map<string, Record<string, unknown>
     },
     deny: (n) => {
       denied = n;
+    },
+    hang: () => {
+      hung = true;
     },
   };
 }

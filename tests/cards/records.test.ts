@@ -62,6 +62,42 @@ describe('この端末の控え', () => {
     expect(c.text$('#sync')).toBe('');
     expect(Object.keys(c.disk())).toHaveLength(4);
   });
+  it('ログインしていない人の端末がいっぱいのときも知らせる', async () => {
+    const c = await open({ z: rec() });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    c.grade.gradeCard(2);
+    expect(c.text$('#sync')).toBe('この端末の保存がいっぱいで、記録を保存できていません。ページを閉じずに、電波のよい所でお待ちください');
+  });
+  it('勉強ホームで確かめたログインの人の控えを、はじめから出す', async () => {
+    const A = 'a'.repeat(28), B = 'b'.repeat(28);
+    localStorage.setItem('x-cards-owner', JSON.stringify({ uid: A, at: 1 }));
+    localStorage.setItem('x-cards-owner:' + B, JSON.stringify({ uid: B, at: 1 }));
+    localStorage.setItem('x-cards-v1:' + B, JSON.stringify({ b: rec() }));
+    login(B);
+    expect(Object.keys((await open({ a: rec() })).SRS)).toEqual(['b']);
+    login(A);
+    expect(Object.keys((await open()).SRS)).toEqual(['a']);
+  });
+  it('1つ戻るで取り消したことは、開き直しても覚えている（アカウントの古い記録を取り込まない）。30日たった覚えは消す', async () => {
+    const acc = connectTo('u1'), a = await open({ z: rec() });
+    a.app.connect();
+    await wait();
+    a.grade.gradeCard(2);
+    a.records.pushNow();
+    await wait();
+    a.grade.undoLast();
+    acc.offline(true);
+    localStorage.setItem('x-cards-undone', JSON.stringify({ ...(JSON.parse(localStorage.getItem('x-cards-undone') ?? '{}') as object), 昔: NOW - 31 * DAY }));
+    const b = await open(undefined, {}, NOW + HOUR);
+    expect(Object.keys(JSON.parse(localStorage.getItem('x-cards-undone') ?? '') as object)).toEqual(['a-0']);
+    acc.offline(false);
+    b.app.connect();
+    await wait();
+    expect(b.SRS['a-0']).toBeUndefined();
+    expect(inAccount(acc.docs)['a-0']).toBeUndefined();
+  });
   it('ほかのタブで先に解いた分を消さない（書く前に取り込む）', async () => {
     const c = await open({ 'a-0': rec() });
     localStorage.setItem('x-cards-v1', JSON.stringify({ ...c.disk(), 'a-9': rec({ last: NOW - 5, iv: 7 }) }));
@@ -196,6 +232,16 @@ describe('アカウントへ送る', () => {
     await wait(30_000);
     expect(Object.keys(inAccount(acc.docs))).toEqual(['z']);
     expect(c.records.hasUnsent()).toBe(false);
+    for (let i = 0; i < 4; i++) {   // どの文書に入っている記録でも
+      const k = cards('a', N).map((x) => x.id).find((id) => shardOf(id, 4) === i) as string;
+      c.SRS[k] = rec();
+      await c.records.pushRemote();
+      expect(inAccount(acc.docs)).toHaveProperty(k);
+      delete c.SRS[k];
+      expect(c.records.hasUnsent()).toBe(true);
+      await c.records.pushRemote();
+      expect(Object.keys(inAccount(acc.docs))).toEqual(['z']);
+    }
   });
   it('電波が切れたら知らせて、間をあけて送り直す。戻ったらすぐ送る', async () => {
     const acc = connectTo('u1');
@@ -300,6 +346,24 @@ describe('アカウントにつなぐ（connect）', () => {
     expect(c.SRS['a-0'].last).toBe(NOW + 100);
     expect(inAccount(acc.docs)['a-0'].last).toBe(NOW + 100);
     expect(c.text$('#sync')).toBe('');
+  });
+  it('送るものがなくても、つながったら知らせを消す', async () => {
+    const same = { 'a-0': rec({ last: 9 }) }, acc = connectTo('u1', account(same));
+    acc.offline(true);
+    const c = await open(same);
+    c.app.connect();
+    await wait(100);
+    expect(c.text$('#sync')).toContain('アカウントに保存できていません');
+    acc.offline(false);
+    await wait(60_000);
+    expect([c.text$('#sync'), acc.wrote.some((n) => n.startsWith('x-srs-'))]).toEqual(['', false]);
+  });
+  it('アカウントから取り込んだ夜0時の復習日も、朝4時に直して送り返す', async () => {
+    const acc = connectTo('u1', account({ 'a-0': rec({ last: 9, due: TODAY + 9 * DAY - 4 * HOUR }) }));
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait();
+    expect([c.SRS['a-0'].due, inAccount(acc.docs)['a-0'].due]).toEqual([TODAY + 9 * DAY, TODAY + 9 * DAY]);
   });
   it('読めるまでは、絶対に書かない', async () => {
     const acc = connectTo('u1', account({ 'a-0': rec({ last: 9 }) }));

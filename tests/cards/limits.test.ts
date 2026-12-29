@@ -68,6 +68,11 @@ describe('今日の枚数（newToday・revToday・newRoom）', () => {
     expect([c.limits.newToday('d'), c.limits.revToday('d'), c.limits.newRoom('d')]).toEqual([1, 2, 9]);
     c.set({ n: 1 });
     expect(c.limits.newRoom('d')).toBe(0);
+    b.cs.length = 0;   // 朝4時ちょうどに解いた分も、今日の分
+    c.SRS.x = rec({ first: TODAY, last: TODAY });
+    c.SRS.y = rec({ first: 1, last: TODAY });
+    b.cs.push({ id: 'x' }, { id: 'y' });
+    expect([c.limits.newToday('d'), c.limits.revToday('d')]).toEqual([1, 1]);
     c.set({ n: 0 });
     expect(c.limits.newRoom('d')).toBe(0);
   });

@@ -1,7 +1,7 @@
 import { fixCard, gradeCard, gradeSenses, canUndo, undoLast } from './grade';
 import { curCards } from './decks';
 import { editLimits } from './limits';
-import { isMyRecords, pullTab, pushFailed, pushRest } from './records';
+import { hasAccount, isMyRecords, pullTab, pushFailed, pushRest, sendAll } from './records';
 import { report, reportSoon } from './report';
 import { checkDay, drawList, flip, render, setMode } from './screen';
 import { backSense, judgeSense, passSense, toggleSense } from './senses';
@@ -131,7 +131,7 @@ function wireWindow(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       pushRest();
-      report(true);
+      void report(true);
       return;
     }
     pushFailed();
@@ -141,7 +141,7 @@ function wireWindow(): void {
   });
   window.addEventListener('pagehide', () => {
     pushRest();
-    report(true);
+    void report(true);
   });
   window.addEventListener('online', pushRest);
   window.addEventListener('storage', (e) => {
@@ -156,7 +156,29 @@ function wireWindow(): void {
   document.addEventListener('keydown', dropView, true);
 }
 
+const LEAVE_MS = 2_000;
+
+/**
+ * 「ホームへ戻る」：まだアカウントに送っていない分を送ってから移る。ページを離れると送っている途中でも止まるので、前は、解いてすぐ戻ると、
+ * 次にこのページを開くまで、最後の分がほかの端末とホームの「今日やること」に届かなかった（この端末には残る。2026-12-30）。
+ * 送れなければ LEAVE_MS で移る。電波がないとき・別のタブで開くとき（このページは残る）は、待たない
+ */
+function wireHome(): void {
+  const home = document.querySelector<HTMLAnchorElement>('a.home');
+  if (!home) return;
+  let sent = false;
+  home.onclick = async (e) => {
+    if (sent || e.ctrlKey || e.metaKey || e.shiftKey || !hasAccount() || !navigator.onLine) return;
+    e.preventDefault();
+    await Promise.race([Promise.all([sendAll(), report(true)]), new Promise((r) => setTimeout(r, LEAVE_MS))]);
+    sent = true;
+    home.click();
+    sent = false;   // 戻ってきたときは、また送ってから
+  };
+}
+
 export function wire(): void {
   wireButtons();
   wireWindow();
+  wireHome();
 }

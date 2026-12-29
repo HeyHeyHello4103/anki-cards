@@ -227,6 +227,50 @@ describe('画面を離れたとき・戻ったとき・日が変わったとき'
     expect(today()).toBe('今日 4');
     expect(c.$('#list').firstElementChild).toBe(box);
   });
+  it('離れるときには、今日の残りもすぐ知らせる。隠れたときは、日が変わっていても作り直さない', async () => {
+    const acc = connectTo('u1');
+    const c = await open();
+    c.app.connect();
+    await wait(3_000);
+    const left = () => (acc.docs.get('x-today') as { decks: { d: { left: number } } }).decks.d.left;
+    c.grade.gradeCard(2);
+    visible('hidden');
+    await wait();
+    expect(left()).toBe(3);
+    visible('visible');
+    c.grade.gradeCard(2);
+    window.dispatchEvent(new Event('pagehide'));
+    await wait();
+    expect([left(), c.records.hasUnsent()]).toEqual([2, false]);
+    const queue = c.st.queue;
+    vi.setSystemTime(TODAY + DAY + 1000);
+    visible('hidden');
+    expect(c.st.queue).toBe(queue);
+    window.dispatchEvent(new Event('pageshow'));   // 前の画面を残したまま戻ってきたとき（Safari の「戻る」など）
+    expect(c.st.queue).not.toBe(queue);
+  });
+  it('戻ってきたら、送れなかった分をすぐ送り直し、今日の残りも知らせる', async () => {
+    const acc = connectTo('u1');
+    const c = await open();
+    c.app.connect();
+    await wait(3_000);
+    c.grade.gradeCard(2);
+    acc.offline(true);
+    visible('hidden');
+    await wait();
+    acc.offline(false);
+    expect(c.records.hasUnsent()).toBe(true);
+    visible('visible');
+    await wait();
+    expect(c.records.hasUnsent()).toBe(false);
+    visible('hidden');
+    await wait(60_000);
+    acc.wrote.length = 0;
+    c.SRS['a-2'] = rec({ due: TODAY + 5 * DAY, iv: 5 });   // 隠れているあいだに、別の端末の分が入った
+    visible('visible');
+    await wait(3_000);
+    expect(acc.wrote).toContain('x-today');
+  });
   it('画面を離れるとき、まだ送っていない分をアカウントに送る', async () => {
     const acc = connectTo('u1');
     const c = await open();
@@ -243,6 +287,58 @@ describe('画面を離れたとき・戻ったとき・日が変わったとき'
     window.dispatchEvent(new Event('pagehide'));
     await wait();
     expect(acc.wrote).toEqual([]);   // 送るものがなければ書かない
+  });
+  describe('ホームへ戻る', () => {
+    /** 押したあと、ページを移ったか（作りもののページなので、移る代わりに記録する） */
+    const watch = () => {
+      const went: boolean[] = [];
+      document.addEventListener('click', (e) => {
+        if ((e.target as Element).closest('a.home')) went.push(!e.defaultPrevented);
+        e.preventDefault();
+      });
+      return went;
+    };
+    const solved = async () => {
+      const acc = connectTo('u1'), c = await open();
+      c.app.connect();
+      await wait();
+      c.grade.gradeCard(2);
+      return { acc, c, went: watch(), home: c.$('a.home'), srs: () => acc.wrote.filter((n) => n.startsWith('x-srs')).length };
+    };
+    it('まだ送っていない記録と、今日の残りを送ってから移る。戻ってきて解いたら、また送ってから', async () => {
+      const { acc, c, went, home, srs } = await solved();
+      for (const [n, left] of [[1, 3], [2, 2]]) {
+        home.click();
+        expect(went.splice(0)).toEqual([false]);
+        await wait();
+        expect([went.splice(0), srs(), c.records.hasUnsent()]).toEqual([[true], n, false]);
+        expect((acc.docs.get('x-today') as { decks: { d: { left: number } } }).decks.d.left).toBe(left);
+        c.grade.gradeCard(2);
+      }
+    });
+    it('送れなければ、2秒で移る（記録はこの端末に残る）', async () => {
+      const { acc, c, went, home } = await solved();
+      acc.hang();
+      home.click();
+      await wait(1_900);
+      expect(went.splice(0)).toEqual([false]);
+      await wait(100);
+      expect(went).toEqual([true]);
+      expect([c.records.hasUnsent(), 'a-0' in c.disk()]).toEqual([true, true]);
+    });
+    it('電波がないとき・別のタブで開くとき・ログインしていないときは、待たない', async () => {
+      const { c, went, home, srs } = await solved();
+      for (const k of ['ctrlKey', 'metaKey', 'shiftKey']) home.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [k]: true }));
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      home.click();
+      expect([went, srs()]).toEqual([[true, true, true, true], 0]);
+      expect(c.records.hasUnsent()).toBe(true);
+      closeCards();
+      const off = await open(), gone = watch();
+      off.grade.gradeCard(2);
+      off.$('a.home').click();
+      expect(gone).toEqual([true]);
+    });
   });
   it('同じページを開いているほかのタブで解いた分が、すぐ入る（知らせが来ない端末でも、戻ったときに）', async () => {
     const c = await open();
