@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, initializeFirestore, setDoc, type DocumentData } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, initializeFirestore, runTransaction, setDoc, type DocumentData } from 'firebase/firestore';
 import { firebaseConfig } from '../firebaseConfig';
 
 /**
@@ -70,7 +70,16 @@ export async function sharedKey(): Promise<string> {
 export const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 
 export type Snap = { exists: boolean; data: () => DocumentData | undefined };
-export type DocRef = { get: () => Promise<Snap>; set: (data: DocumentData) => Promise<void> };
+export type DocRef = {
+  /** アカウントから読む。つながらなければ例外（端末に残っている前の中身を、今の中身として返さない） */
+  get: () => Promise<Snap>;
+  set: (data: DocumentData) => Promise<void>;
+  /**
+   * 読んで、fn が返した中身を書く。読むのと書くのを1つにまとめるので、あいだに別の端末が書いたら読み直してからやり直し、つながらなければ例外にして何も書かない
+   * （前は「読む」「書く」が別々で、書く途中で電波が切れると、つながったときに古い中身で上書きすることがあった。2026-12-29）
+   */
+  merge: (fn: (s: Snap) => DocumentData) => Promise<void>;
+};
 export type Bridge = { use: (name: string) => Promise<unknown> };
 
 /**
@@ -83,14 +92,19 @@ export function docName(path: string, drop?: RegExp): string {
   return drop ? m[1].replace(drop, '') : m[1];
 }
 
-/** users/{uid}/{sub}/{名前} を、ページの本体が使う形（get・set）で渡す */
+/** users/{uid}/{sub}/{名前} を、ページの本体が使う形（get・set・merge）で渡す */
 export function pageDocRef(uid: string, sub: string, name: string): DocRef {
   const ref = doc(db, 'users', uid, sub, name);
   return {
     get: async () => {
-      const s = await getDoc(ref);
+      const s = await getDocFromServer(ref);
       return { exists: s.exists(), data: () => s.data() };
     },
     set: (data) => setDoc(ref, data),
+    merge: (fn) =>
+      runTransaction(db, async (tx) => {
+        const s = await tx.get(ref);
+        tx.set(ref, fn({ exists: s.exists(), data: () => s.data() }));
+      }),
   };
 }

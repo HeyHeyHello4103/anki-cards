@@ -1,25 +1,21 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { closeCards } from './cards/harness';
+import { runPage } from './cards/page';
 
 // 精選漢文の句形のデッキを例文のカードにする（本人の希望・2026-12-21。docs/KOBUN330.md）。
 // 「例文は重要語のやつだけにして句法はいまのやつ消して例文を入れ込む」
-const page = readFileSync(new URL('../kobun330/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('not found: ' + re);
-  return m[0];
-};
-
 type Card = { id: string; kind: string; sec: string; n: string; ref?: { id: string; memo?: string } };
 type Deck = { key: string; label: string; cards: Card[] };
-const CODE = [
-  pick(/const KNUM = [^\n]*/),
-  pick(/const KBY_OKU = \{[\s\S]*?\};/), pick(/const KBY_OKU_N = \{[^\n]*/), pick(/const kbyKata = [^\n]*/),
-  pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
-  pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
-  pick(/const KB_KX = \{[\s\S]*?\n\};/), pick(/const KB_HIDE = [^\n]*/), pick(/const KBG_MERGE = [^\n]*/), pick(/function kbgMerge\(cs\)\{[\s\S]*?\n\}/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
-].join('\n');
-const build = (KB: unknown) => new Function('KB', 'const DECKS = [];\n' + CODE + '\nbuildKanbun(KB);\nreturn DECKS;')(KB) as Deck[];
+type Order = { out: { ch: string; first?: boolean; re?: boolean }[]; errs: string[] };
+type Fns = {
+  buildKanbun: (KB: unknown) => Deck[];
+  kanbunFace: (c: Card, sense: null) => { left: string; ans: string[] };
+  KBN: { order: (s: string) => Order };
+  KB_KX: Record<string, { e: string; d: string; j: string; s: string }[]>;
+};
+const { buildKanbun: build, kanbunFace, KBN, KB_KX } = (await runPage<Fns>('kobun330', { names: ['buildKanbun', 'kanbunFace', 'KBN', 'KB_KX'] })).fns;
+afterAll(closeCards);
 
 // 本の中身はリポジトリに置かないので、形だけのデータで確かめる
 const ex = (e: string) => ({ e, d: '', j: '', s: '' });
@@ -66,21 +62,16 @@ describe('句形のデッキは例文のカード（buildKanbun）', () => {
 
 describe('句形の例文のカードの表と答え', () => {
   it('見出しは「句形」。答えの面に句形の読み・意味とポイントを出す', () => {
-    const body = pick(/\} else if \(c\.kind === "e"\) \{[\s\S]*?\} else if \(c\.kind === "y"\)/);
-    expect(body).toContain("head = '句形　'");
-    expect(body).toContain('row("ポイント", esc(c.ref.memo))');
-    expect(body).toContain('row("書き下し文"');
+    const f = kanbunFace(build(KB)[0].cards[0], null), ans = f.ans.join('');
+    expect(f.left).toBe('<span>句形　否定形　No.1</span>');
+    expect(ans).toContain('書き下し文');
+    expect(ans).toMatch(/句形 No\.1.*ず　／　/s);
+    expect(ans).toMatch(/ポイント.*ポイント1/s);
   });
 });
 
 // 本に例文のない句形に足した過去問（共テ・センター本試）の例文（2026-12-21）
 describe('過去問の例文（KB_KX）', () => {
-  const code = [pick(/const KBN = \(\(\) => \{[\s\S]*?\n\}\)\(\);/), pick(/const KB_KX = \{[\s\S]*?\n\};/)].join('\n');
-  type Order = { out: { ch: string; first?: boolean; re?: boolean }[]; errs: string[] };
-  const { KBN, KB_KX } = new Function(code + '\nreturn { KBN, KB_KX };')() as {
-    KBN: { order: (s: string) => Order };
-    KB_KX: Record<string, { e: string; d: string; j: string; s: string }[]>;
-  };
   const read = (e: string) => KBN.order(e).out.map((c) => c.ch + (c.first ? '(1)' : c.re ? '(2)' : '')).join('');
   it('本試に出た3つ（何必・似・猶〜ごとし）と、有名な8つ（論語・孟子・蘭亭序・左伝）。本に例文のない14のうち、外した3つ以外すべて', () => {
     expect(Object.keys(KB_KX)).toEqual(['20', '23r1', '42r1', '46r1', '52r1', '61r2', '62r1', '77r2', '89r1', '96r1', '96r2']);
