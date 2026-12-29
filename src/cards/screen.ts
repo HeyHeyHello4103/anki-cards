@@ -146,9 +146,9 @@ function drawModes(): void {
   if (page.searchHint) ($('q') as HTMLInputElement).placeholder = page.searchHint(state.deckKey);
 }
 
-/** 「1つ戻る」のボタン。問題の面と終わった画面だけに出す */
+/** 「1つ戻る」のボタン。問題の面と終わった画面だけに出す（一覧では評価しないので、戻れるものもない） */
 export function drawUndo(): void {
-  $('undo').hidden = state.flipped || state.mode === 'list' || !canUndo();
+  $('undo').hidden = state.flipped || !canUndo();
 }
 
 /* ---------- 画面の全体 ---------- */

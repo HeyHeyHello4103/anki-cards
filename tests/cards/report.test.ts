@@ -53,6 +53,17 @@ describe('知らせるとき', () => {
     await wait(3_000);
     expect([c.wrote(), c.today()?.decks.tp.left]).toEqual([3, 0]);
   });
+  it('1分たたないうちに解いた分は、前に書いてからちょうど1分で書く', async () => {
+    const c = await open();
+    await wait(3_000);
+    await wait(20_000);
+    c.grade.gradeCard(1);
+    await wait(39_999);
+    expect(c.wrote()).toBe(1);
+    await wait(1);
+    expect(c.wrote()).toBe(2);
+    expect(c.today()?.at).toBe(NOW + 63_000);
+  });
   it('画面を離れるときと、日が変わったときも、すぐ', async () => {
     const c = await open();
     await wait(3_000);

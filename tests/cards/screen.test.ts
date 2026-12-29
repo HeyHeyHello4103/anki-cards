@@ -17,11 +17,16 @@ describe('上のデッキの列（drawDecks）', () => {
   it('名前・全体の枚数・解いた割合・今日の残り。押すとそのデッキのはじめから', async () => {
     const c = await open({}, { 'a-0': rec({ iv: 7, due: TODAY + DAY }) });
     expect(all('.dglab').map((x) => x.textContent)).toEqual(['国語']);
+    expect(all('#decks .decks > .deck')).toHaveLength(2);
     expect(all('.deck').map((b) => [...b.children].map((x) => x.textContent))).toEqual([['古文<1>', '全6枚　17%', '今日 5'], ['漢文', '全2枚　0%', '今日 2']]);
     c.st.allPos = 3;
     all('.deck')[1].click();
     expect([c.st.deckKey, c.st.allPos, c.today.curCard()?.id]).toEqual(['e', 0, 'b-0']);
     expect(all('.deck').map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  });
+  it('横にスライドする形にする（名前は「・」のあとで折り返せる）', async () => {
+    await openCards({ decks: [deck('d', cards('a', 1), { name: '動詞句・副詞句' })], now: NOW });
+    expect(all('.deck .dn')[0].innerHTML).toBe('動詞句・<wbr>副詞句');
   });
   it('今日の残りは、絞り込んでもデッキ全体。0なら何も書かない', async () => {
     const c = await open();
@@ -61,6 +66,22 @@ describe('絞り込みの行（どのデッキでも同じ4つ）', () => {
     expect(cz).toBe(true);
     expect(chips()).toEqual([['標準', 'false'], ['穴埋め', 'true']]);
     expect(c.st.allPos).toBe(0);
+  });
+  it('窓で選ぶと、そのデッキだけ絞り込んで、はじめのカードから', async () => {
+    for (const [row, picked, ids] of [[1, 'SEC', ['a-1', 'a-3', 'a-5']], [2, 'IMP', ['a-1', 'a-3', 'a-5']], [3, 'STA', ['a-0']]] as const) {
+      const c = await open({ impOf: (x) => x.imp, imps: [['A', 'A'], ['B', 'B']] }, { 'a-0': rec({ due: TODAY, iv: 1 }) });
+      c.key('w');
+      c.key('d');
+      expect(c.st.qpos).toBe(1);
+      all('#filters .frow')[row].querySelector('button')?.click();
+      all('dialog.lim .pickrow')[2].click();
+      c.$('dialog.lim .limok').click();
+      expect(c[picked].d).toHaveLength(1);
+      expect(c[picked].e ?? []).toEqual([]);
+      expect(c.decks.curCards().map((x) => x.id)).toEqual(ids);
+      expect(c.st.qpos).toBe(0);
+      closeCards();
+    }
   });
   it('区分のないデッキ（英熟語）では、区分の絞り込みを外して「すべて」にする', async () => {
     const c = await open({ byImp: () => true, impOf: (x) => x.imp, imps: [['A', 'A'], ['B', 'B']] });
@@ -139,6 +160,22 @@ describe('カード（render・flip）', () => {
     c.screen.render();
     expect(c.text$('#gsub small')).toBe('×にした意味だけ早めにもう一度出ます');
   });
+  it('次のカードでは、答え・評価のボタン・前のカードで選んだ印を元に戻す', async () => {
+    const two = (id: string) => ({ id, q: 'q', a: 'a', ss: ['1', '2'] });
+    const c = await openCards({ decks: [deck('d', [two('m'), two('n')])], now: NOW });
+    c.key('w');
+    expect(c.$('#grade').hidden).toBe(false);
+    c.key('d');
+    c.key('d');
+    expect(c.$('#gsub').classList.contains('cur')).toBe(true);
+    c.key('Enter');
+    expect([c.today.curCard()?.id, c.st.sense?.c.id, c.st.flipped, c.$('#grade').hidden, c.$('#gsub').classList.contains('cur')]).toEqual(['n', 'n', false, true, false]);
+    c.key('w');
+    c.key('d');
+    c.key('d');
+    c.key('Enter');
+    expect([c.today.curCard(), c.st.sense, c.$('#grade').hidden]).toEqual([null, null, true]);
+  });
   it('flip は onFlip（地図の差しかえ）に伝える。カードがなければ何もしない', async () => {
     const seen: boolean[] = [];
     const c = await open({ onFlip: (o) => void seen.push(o) }, {}, 1);
@@ -190,6 +227,11 @@ describe('カードがないとき・終わったとき', () => {
     c.screen.restart();
     expect(c.$('#card').textContent).toBe('このデッキの今日の復習は終わりました。次の復習は 12月23日から。未学習があと5枚あります（「上限設定」で増やせます）。');
     expect([c.text$('#count'), c.$('#grade').hidden]).toEqual(['', true]);
+    closeCards();
+    const fresh = await open();   // どのカードもまだ解いていなければ、次の復習の日は書かない
+    await fresh.limits.limits.set('d', { n: 0 });
+    fresh.screen.restart();
+    expect(fresh.$('#card').textContent).toBe('このデッキの今日の復習は終わりました。未学習があと6枚あります（「上限設定」で増やせます）。');
   });
   it('上限に届いたとき：明日以降に回した枚数', async () => {
     const c = await open({}, Object.fromEntries(cards('a', 6).map((x) => [x.id, rec({ due: TODAY - DAY, iv: 1 })])));

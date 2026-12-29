@@ -54,8 +54,9 @@ export function gradeCard(g: Grade): void {
  * カードの記録はそのまとめ：復習の日はいちばん早いもの、間隔などはいちばん小さいもの。評価は全部✓＝できた、一部×か△＝あやしい、全部×＝できなかった
  */
 export function gradeSenses(fix = false): void {
-  const s = state.sense, c = s?.c;
-  if (!s || !c || c !== curCard()) return;
+  const s = state.sense;
+  if (!s || s.c !== curCard()) return;
+  const c = s.c;
   undoPush(c, s);
   const now = Date.now(), key = page.recKey(c), prev = SRS[key];
   const given: Mark[] = [];

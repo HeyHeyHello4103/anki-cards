@@ -171,6 +171,7 @@ describe('どのページも、同じ動きをする', () => {
     }
     const c = await runPage(p, { data: { chiri: { data: null }, ichimon: { data: null }, kobun330: { words: null, furoku: null } }[p] as never });
     expect(document.body.textContent).toContain('カードを読み込めませんでした。ページを開き直してください。');
+    expect(c.text$('#decks')).not.toContain('読み込み中');
     expect(c.SRS).toEqual({});
   });
 });
