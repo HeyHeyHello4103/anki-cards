@@ -1427,7 +1427,7 @@ export function TodayList({ uid }: { uid: string }) {
                 return (
                   <div key={d} className="today-kind">
                     <span>{i === 0 ? '今日' : shortDay(d)}</span>
-                    <span className="seg">
+                    <span className="seg fit">
                       {(['w', 'h'] as const).map((v) => (
                         <button
                           key={v}
