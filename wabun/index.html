@@ -296,7 +296,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
   <div class="stats" id="stats"></div>
 
-  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"></div>
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty">カードを読み込んでいます…</div></div>
   <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="熟語・意味・例文で検索" aria-label="一覧を検索"></div>
   <div id="list" hidden></div>
 
@@ -329,11 +329,10 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 <script type="text/x-wabun" id="app">
 /* 英語 復習カード（和文英訳・英熟語・英単語）。共通の関数（評価・今日の復習・記録の保存・画面・キー）は src/cards/、ここにあるのはこのページだけの違い（docs/DESIGN.md「単語帳の共通の関数」）。
    和文英訳のカードは data.bin（暗号化。bridge.ts が開いて window.WABUN に入れてから、この本体を動かす。docs/WABUN.md）、英熟語と英単語はあとから読み込む */
-const { openPage, decksLoaded, connect, openMigration, SRS, state, curDeck, kindOf, statusOf, row, answer, mark, splitSenses,
+const { openPage, decksLoaded, connect, openMigration, SRS, state, deckOf, curDeck, kindOf, statusOf, row, answer, mark, plain, splitSenses,
   findCards, groupBy, listBySec, listRow, readLocal, writeLocal } = window.Cards;
 const CC = window.Cards.core, { DAY, esc, startOfDay } = CC;
 const DECKS = WABUN.decks;
-const deckOf = dk => DECKS.find(d => d.key === dk);
 DECKS.forEach(d => { d.kind = d.kind || "wabun"; });
 
 /* ===== 和文英訳のデッキ ===== */
@@ -479,7 +478,7 @@ function applySpreadFix(now = Date.now()){
 
 /* ===== ページの違いを共通の関数に渡す ===== */
 
-const LEVEL2_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 日ならしを和文英訳・英熟語に広げて公開したころ
+const LEVEL2_AT = CC.jstTime(2026, 11, 15, 0, 30);   // 日ならしを和文英訳・英熟語に広げて公開したころ
 openPage({
   app: "wabun-cards", docs: "", legacyDoc: "srs", shards: 16,
   decks: () => DECKS, hidden,
@@ -493,7 +492,7 @@ openPage({
   fixWindows: FIX_WINDOWS,
   groupOf: c => c._t ? "tango" : c._j ? "juku" : "wabun",   // 日ならしの組
   groupDecks: kind => DECKS.filter(d => d.kind === kind && !hidden(d)),
-  levelAt: { tango: new Date(2026, 11, 14).getTime(), wabun: LEVEL2_AT, juku: LEVEL2_AT },
+  levelAt: { tango: CC.jstTime(2026, 11, 14, 0), wabun: LEVEL2_AT, juku: LEVEL2_AT },
   levelKeys, levelSplit: k => k.endsWith(">je") ? ">je" : "",   // 英熟語は、英→日・日→英それぞれの記録どうしで数える
   limKey: npKey, byImp: isJ, sortDue,
   report: "each",
@@ -526,7 +525,6 @@ function rows(){
 
 /* ===== カードの面 ===== */
 
-const plain = s => String(s).replace(/[{}]/g, "");
 /* 英文の { } を空所にする。cloze は頭文字だけ残す（日→英の問題文）、blank は頭文字も出さず、語の長さだけ下線で示す（穴埋め。本人の希望・2026-11-30） */
 const gaps = (s, hide) => esc(s).replace(/\{([^}]*)\}/g, (m, words) => '<em class="bl">' + hide(words) + '</em>');
 const blank = s => gaps(s, words => words.replace(/[A-Za-z]/g, "_"));

@@ -308,7 +308,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
   <div class="stats" id="stats"></div>
 
-  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty" id="loading">カードを読み込んでいます…</div></div>
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty">カードを読み込んでいます…</div></div>
   <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="問題・答えで検索" aria-label="一覧を検索"></div>
   <div id="list" hidden></div>
 
@@ -345,7 +345,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
    カードの中身は chiri-data.json（サイト版では public/chiri/data.bin に暗号化して置き、bridge.ts が開く。docs/CHIRI.md）。地理プリントは31枚の文字起こし（誤りは直したもの）。デッキは1つで、区分は3分野（地図・自然環境／資源・産業／人口・都市）。
    種類は「一問一答」と「地図から答える」（場所が問われるカード。白地図と印は maps.json） */
 const { openPage, decksLoaded, connect, inheritOld, openMigration, statusOf, row, answer, findCards, listBySec } = window.Cards;
-const { esc } = window.Cards.core;
+const { esc, jstTime } = window.Cards.core;
 let DECKS = [], MAPS = null;
 
 /* 地理プリント一問一答の重要度（本人の希望・2026-12-06。docs/CHIRI.md）：共通テスト2021〜2026年（本試・追試の12回・360問）の解説で
@@ -367,7 +367,7 @@ openPage({
   decks: () => DECKS,
   fixRecs: inheritOld,   // 国の特徴を分野ごとに分ける前（1か国1枚）に解いた記録を、分けたカードに引き継ぐ
   fixWindows: [[0, 4, 10, 1]],   // 「定着済みにする」は、共通テストの前の1月4日から10日間（1/4〜1/13）。期間の中で押したら翌日〜1/14
-  levelAt: { "": new Date(2026, 11, 15, 0, 30).getTime() },
+  levelAt: { "": jstTime(2026, 11, 15, 0, 30) },
   report: "joined",   // 勉強ホームの「今日やること」には、「地図から答える」も親のデッキにまとめて知らせる
   impOf, imps: IMPS,
   face, list, onFlip: flipMap,
@@ -486,11 +486,8 @@ function list(){
 }
 
 /* カードの中身は bridge.ts が data.bin を開いて window.CHIRI に入れてから、この本体を動かす */
-Promise.resolve([window.CHIRI.data, window.CHIRI.maps]).then(([data, maps]) => {
-  MAPS = maps; injectMaps();
-  DECKS = data.decks;
-  decksLoaded();
-}).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
+try { MAPS = window.CHIRI.maps; injectMaps(); DECKS = window.CHIRI.data.decks; } catch (e) {}   // 読めなければ、decksLoaded が知らせる
+decksLoaded();
 connect();
 </script>
 </body>

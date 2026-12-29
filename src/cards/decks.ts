@@ -47,8 +47,10 @@ export function statusOf(c: Card, now: number): string {
 
 /* ---------- 絞り込み ---------- */
 
+/** 選んでいる区分（空＝すべて）。区分ではなく重要度で分けるデッキ（page.byImp）では、いつもすべて */
+export const secsOf = (dk: string): string[] => (page.byImp(dk) ? [] : (SEC[dk] ?? []));
 /** 区分で絞ったカード（重要度の枚数は、この中で数える） */
-export const secPool = (dk: string): Card[] => cardsOf(dk).filter((c) => inPick(SEC[dk], c.sec));
+export const secPool = (dk: string): Card[] => cardsOf(dk).filter((c) => inPick(secsOf(dk), c.sec));
 /** 区分・重要度で絞ったカード（定着度の枚数は、この中で数える） */
 export const impPool = (dk: string): Card[] => secPool(dk).filter((c) => inPick(IMP[dk], page.impOf(c)));
 /** 区分・重要度・定着度で絞ったカード */

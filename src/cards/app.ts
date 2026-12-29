@@ -4,7 +4,7 @@ import { curDeck } from './decks';
 import { wire } from './input';
 import { openLimitStore } from './limits';
 import { fixRecs, loadRecords, recordSlot, saveAll } from './records';
-import { drawDecks, render } from './screen';
+import { drawDecks, drawFailed, render } from './screen';
 import { decks, definePage, page, state } from './state';
 import { buildQueue } from './today';
 import type { PageDef } from './types';
@@ -41,13 +41,17 @@ export function openPage(def: PageDef): void {
 }
 
 /**
- * デッキを読み込んだあとに呼ぶ（何回かに分けて読み込むページは、そのたびに）。記録を合わせて、画面を作り直す。
+ * デッキを読み込んだあとに呼ぶ（何回かに分けて読み込むページは、そのたびに）。記録を合わせて、画面を作り直す。1つも読み込めなければ、そう知らせる。
  * 開き直す前のデッキがあれば、その画面に戻す。答えを出しているとき・一覧を見ているとき・今日の復習を解いている途中なら、今の画面のまま
  */
 export function decksLoaded(): void {
+  if (!decks().length) {
+    drawFailed();
+    return;
+  }
   if (fixRecs()) saveAll();
   if (restoreView()) return;
-  if (!curDeck()) state.deckKey = (decks().find((d) => d.cards.length > 0 && !page.hidden(d)) ?? decks()[0])?.key ?? '';
+  if (!curDeck()) state.deckKey = (decks().find((d) => d.cards.length > 0 && !page.hidden(d)) ?? decks()[0]).key;
   if (state.flipped || state.mode === 'list') {
     drawDecks();
     return;

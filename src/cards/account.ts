@@ -42,7 +42,7 @@ async function openDocs(): Promise<{ uid: string; at: (name: string) => AccountD
 
 async function link(): Promise<void> {
   const account = await openDocs();
-  if (!account) return;
+  if (!account) return;   // 案内は bridge.ts が出す
   const { uid, at } = account;
   const own = (name: string) => at(page.docs + name);
   const docs = Array.from({ length: page.shards }, (_, i) => own('srs-' + i));

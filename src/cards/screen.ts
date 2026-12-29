@@ -2,7 +2,7 @@ import { esc, fmtIv, ivLen, nextJa } from '../lib/cardCore';
 import { newOf, nowHtml, pickText, revTotal } from '../lib/cardLimits';
 import { drawFilterRows } from '../lib/cardFilters';
 import { slideDecks } from '../lib/deckSlide';
-import { STAGES, STAGE_NAME, curCards, curDeck, deckTitle, dueOf, impPool, progressOf, recOf, secPool, stageOf } from './decks';
+import { STAGES, STAGE_NAME, curCards, curDeck, deckTitle, dueOf, impPool, progressOf, recOf, secPool, secsOf, stageOf } from './decks';
 import { canUndo, clearUndo } from './grade';
 import { gradeRec } from './intervals';
 import { limDeck, limSecs, newToday, revToday } from './limits';
@@ -76,7 +76,6 @@ export function restart(): void {
 
 function drawFilters(): void {
   const dk = state.deckKey, all = curDeck()?.cards ?? [], byImp = page.byImp(dk), form = page.form(dk);
-  if (byImp) SEC[dk] = [];
   const pick = (into: Record<string, string[]>) => (v: string[]) => {
     into[dk] = v;
     restart();
@@ -106,7 +105,7 @@ export function drawLimNow(): void {
 /** 絞り込みの名前（「#1〜#10・重要度A の」など。絞っていなければ空） */
 function filterText(): string {
   const dk = state.deckKey, imp = IMP[dk] ?? [];
-  return [pickText(SEC[dk] ?? [], '区分'), imp.length ? '重要度' + imp.join('・') : '', pickText((STA[dk] ?? []).map((k) => STAGE_NAME[k]), '定着度')].filter(Boolean).join('・');
+  return [pickText(secsOf(dk), '区分'), imp.length ? '重要度' + imp.join('・') : '', pickText((STA[dk] ?? []).map((k) => STAGE_NAME[k]), '定着度')].filter(Boolean).join('・');
 }
 
 /** 絞り込んだカードの進み具合と、今日の分 */
@@ -154,13 +153,19 @@ export function drawUndo(): void {
 
 /* ---------- 画面の全体 ---------- */
 
+/** カードの場所に、カードの代わりの文を出す */
+function say(html: string): void {
+  $('card').innerHTML = '<div class="empty">' + html + '</div>';
+  $('count').textContent = '';
+}
+/** デッキを1つも読み込めなかったとき */
+export function drawFailed(): void {
+  drawDecks();
+  say('カードを読み込めませんでした。ページを開き直してください。');
+}
 /** 画面を作り直す（答えは隠す） */
 export function render(): void {
   const card = $('card'), list = $('list'), count = $('count');
-  const say = (html: string) => {
-    card.innerHTML = '<div class="empty">' + html + '</div>';
-    count.textContent = '';
-  };
   if (!state.ready) {
     say('記録を読み込んでいます…');
     return;

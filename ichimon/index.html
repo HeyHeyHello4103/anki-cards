@@ -266,7 +266,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
   <div class="stats" id="stats"></div>
 
-  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty" id="loading">カードを読み込んでいます…</div></div>
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty">カードを読み込んでいます…</div></div>
   <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="問題・答え・根拠で検索" aria-label="一覧を検索"></div>
   <div id="list" hidden></div>
 
@@ -303,7 +303,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
    カードの中身は public/ichimon/data.bin（暗号化。bridge.ts が開いて window.ICHIMON に入れてから、この本体を動かす。docs/ICHIMON.md）。
    共通テスト過去問演習の「判断の根拠」から作った一問一答で、デッキは教科ごと（今は生物だけ）、区分は分野（過去問演習の分野の大きな分け方） */
 const { openPage, decksLoaded, connect, inheritOld, state, SEC, curDeck, statusOf, row, answer, findCards, searchText, listBySec } = window.Cards;
-const { esc } = window.Cards.core, { inPick } = window.Cards.limits;
+const { esc, jstTime } = window.Cards.core, { inPick } = window.Cards.limits;
 let DECKS = [];
 
 openPage({
@@ -311,7 +311,7 @@ openPage({
   decks: () => DECKS,
   fixRecs: inheritOld,   // カードを作り直して ID が変わったときに、前の ID の記録を引き継ぐ
   fixWindows: [[0, 4, 10, 1]],   // 「定着済みにする」は、共通テストの前の1月4日から10日間（1/4〜1/13）。期間の中で押したら翌日〜1/14
-  levelAt: { "": new Date(2026, 11, 15, 0, 30).getTime() },
+  levelAt: { "": jstTime(2026, 11, 15, 0, 30) },
   report: "none",
   face, list,
 });
@@ -340,10 +340,8 @@ function list(){
   return { cards, html: listBySec(cards, line, c => c.ex) + skipped };
 }
 
-Promise.resolve(window.ICHIMON.data).then(o => {
-  DECKS = o.decks;
-  decksLoaded();
-}).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
+try { DECKS = window.ICHIMON.data.decks; } catch (e) {}   // 読めなければ、decksLoaded が知らせる
+decksLoaded();
 connect();
 </script>
 </body>

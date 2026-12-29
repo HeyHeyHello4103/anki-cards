@@ -308,7 +308,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
   <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
   <div class="stats" id="stats"></div>
 
-  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"></div>
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty">カードを読み込んでいます…</div></div>
   <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="熟語・意味・例文で検索" aria-label="一覧を検索"></div>
   <div id="list" hidden></div>
 
@@ -341,15 +341,14 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 <script type="text/x-kobun330" id="app">
 /* 古文・漢文 復習カード（古文単語330・精選漢文）。共通の関数（評価・今日の復習・記録の保存・画面・キー）は src/cards/、ここにあるのはこのページだけの違い（docs/DESIGN.md「単語帳の共通の関数」）。
    カードの中身は public/kobun330/data.bin（暗号化。bridge.ts が開いて window.K330 に入れてから、この本体を動かす。docs/KOBUN330.md） */
-const { openPage, decksLoaded, connect, SRS, state, statusOf, kindOf, row, answer, mark, splitSenses, findCards, listBySec, listRow } = window.Cards;
+const { openPage, decksLoaded, connect, SRS, state, deckOf, statusOf, kindOf, row, answer, mark, plain, splitSenses, findCards, listBySec, listRow } = window.Cards;
 const CC = window.Cards.core, { esc, canon, pickRec } = CC;
 const DECKS = [];
-const deckOf = dk => DECKS.find(d => d.key === dk);
 const isKb = dk => kindOf(dk) === "kanbun";
 
 /* 「定着済みにする」のカードをもう一度出す期間：共通テストの前の1月4日から10日間（1/4〜1/13）。そのあとに押したら二次試験の前の2月1日から20日間（2/1〜2/20） */
 const FIX_WINDOWS = [[0, 4, 10], [1, 1, 20]];
-const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 日ならしを付けて公開したころ
+const LEVEL_AT = CC.jstTime(2026, 11, 15, 0, 30);   // 日ならしを付けて公開したころ
 
 openPage({
   app: "kobun330-cards", docs: "k330-", shards: 16,
@@ -406,7 +405,6 @@ function applyFixMove(now = Date.now()){
 
 /* ===== 古文単語330（単語・例文・付録・文法）===== */
 
-const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
 /* ルビ（漢字《よみ》）をふりがなにし、見出し語（{ }）に色をつける */
 const kmark = s => mark(s).replace(/([\u3005\u3400-\u4dbf\u4e00-\u9fff]+)《([^》]+)》/g, "<ruby>$1<rt>$2</rt></ruby>");
 
@@ -422,7 +420,7 @@ function tangoFace(c, sense){
   return { left: '<span>古文単語330　' + esc(c.sec) + '</span>', ...f };
 }
 function tangoList(){
-  const now = Date.now(), cards = findCards(c => [c.h, c.m, c.n || "", plain(c.e || ""), c.j || ""].join(" "));
+  const now = Date.now(), cards = findCards(c => [c.h, c.m, c.n || "", plain((c.e || "").replace(/《[^》]*》/g, "")), c.j || ""].join(" "));
   return { cards, html: listBySec(cards, c => c.t === "ex"
     ? listRow(kmark(c.e), [esc(c.h), esc(c.src), statusOf(c, now)].join("　"), '<p class="lm">' + esc(c.m) + '</p><p>' + esc(c.j) + '</p>', "k")
     : listRow(esc(c.h), statusOf(c, now), '<p class="lm">' + esc(c.m) + '</p>' + (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : ''), "k")) };

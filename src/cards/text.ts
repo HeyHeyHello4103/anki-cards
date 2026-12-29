@@ -4,6 +4,8 @@ import { esc } from '../lib/cardCore';
 
 /** { } で囲んだところに色をつける */
 export const mark = (s: string): string => esc(s).replace(/\{([^}]*)\}/g, '<em>$1</em>');
+/** 色をつける印（{ }）を外した文字（検索・一覧の訳）。書いていなければ空 */
+export const plain = (s?: string | null): string => (s ?? '').replace(/[{}]/g, '');
 
 /** 品詞のラベル（「名」「自・他」など） */
 const POS = '(?:自・他|名|形|他|自|句|副|前|接|代|助)';
