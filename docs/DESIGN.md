@@ -177,12 +177,13 @@
 下は勉強ホームと過去問演習の両方に同じものを置いている。片方を変えたら、もう片方も同じに直す。値は両方の tests/shared-copies.test が同じ値で確かめる（2026-12-25 コードの点検の13。前は過去問演習の側だけ一問一答の鍵 ichimon-key: が抜けていた）。
 
 - 見るだけモードで端末の保存をそのまま通す名前（PASS_EXACT・PASS_PREFIX）：勉強ホーム `src/lib/spectate.ts`、過去問演習 `src/spectate.js`。
-- 表示の明るさの置き場（kk:theme）と上の帯の色（#F6F5F2・#121211）：勉強ホーム `src/lib/theme.ts`・`index.html` と暗記カードなどのページの先頭、過去問演習 `src/theme.js`・`index.html` の先頭。
+- 表示の明るさの置き場（kk:theme）と上の帯の色（#F6F5F2・#121211）：しくみは一字一句同じファイル。勉強ホーム `src/lib/themeCore.ts`（`src/lib/theme.ts` から）、過去問演習 `src/theme-core.ts`（`src/theme.js` から）。両方の tests/shared-copies がファイルの sha256 で確かめる（2026-12-29 コードの共通化）。開いた直後の切り替えは、勉強ホームの `index.html` と暗記カードなどのページの先頭、過去問演習の `index.html` の先頭（同じ値）。
 - 学習日の区切り（日本時間の朝4時、DAY_START_HOUR）と日付の計算：一字一句同じファイル。勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/dates.ts`（`src/today.js` の studyDay と `src/app.js` の today() から。2026-12-29 から、解いた記録の日付も日本時間の学習日）。両方の tests/shared-copies がファイルの sha256 で確かめる。
 - 今日やることの共通テストの決まり（まとめの読み方・時間に見合う大問・済み・「＋ 追加」の並び・毎朝の案の読み方）：一字一句同じファイル。勉強ホーム `src/today/kyotsuCore.ts`（`src/today/logic.ts` から）、過去問演習 `src/kyotsu-core.ts`（`src/today.js` から）。両方の tests/shared-copies がファイルの sha256 で確かめる（2026-12-29 コードの共通化）。
 - 書き込みの道具の決まり（ペンの色と名前・読む／書く・ペンを使う端末で指をスクロールにする決まりと覚える名前 ks:pencil・ks:finger・ペンの離しの取りこぼし・線の道筋・UTF-8 のバイト数）：一字一句同じファイル。勉強ホーム `src/lib/inkCore.ts`（`src/kakoset/ink.ts`・`Ink.tsx` から）、過去問演習 `src/ink-core.ts`（`src/pen.js`・`src/ink-size.js`・`src/app.js` から）。線の覚え方・太さ・消しゴム・保存先に送れる大きさの測り方は、保存の形や紙が違うのでそれぞれのサイトに置く。両方の tests/shared-copies がファイルの sha256 で確かめる（2026-12-29 コードの共通化）。
+- 図の拡大（指・ホイールでの拡大、下の帯、← →、Esc）：一字一句同じファイル。勉強ホーム `src/lib/zoomCore.ts`（`src/lib/zoom.ts` から。見た目は `src/lib/zoom.css`）、過去問演習 `src/zoom-core.ts`（`src/zoom.js` から。見た目は `src/app.css` の「図の拡大」）。両方の tests/shared-copies がファイルの sha256 で確かめる（2026-12-29 コードの共通化）。
 - 暗号の形（KKE1）：勉強ホーム `src/rashinban/kke1.ts`・`tools/kke1.mjs`、過去問演習 `src/crypto.js`・`tools/enc-lib.mjs`。
-- 数表（正規分布・三角比・常用対数・平方根）：勉強ホーム `src/kakoset/suhyo.ts`、過去問演習 `src/suhyo.js`。
+- 数表（正規分布・三角比・常用対数・平方根）の値と名前：一字一句同じファイル。勉強ホーム `src/lib/suhyoCore.ts`（`src/kakoset/suhyo.ts` から）、過去問演習 `src/suhyo-core.ts`（`src/suhyo.js` から）。どの回にどの表を出すか（過去問演習の `suhyoFor`）と表の組み方（勉強ホームの `suhyoTables`）はそれぞれのサイトに置く。
 - この文書（docs/DESIGN.md）。
 
 ## 言葉
