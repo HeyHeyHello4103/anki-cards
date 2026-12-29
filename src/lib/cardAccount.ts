@@ -34,10 +34,11 @@ export const localStore = (): Ls | null => {
 };
 
 const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
+/** 端末の控えの中身（なければ {}、読めない・形が違うなら null） */
 const parse = (raw: string | null): Record<string, unknown> | null => {
   try {
     const o: unknown = JSON.parse(raw || '{}');
-    return isObj(o) ? o : {};
+    return isObj(o) ? o : null;
   } catch {
     return null;
   }

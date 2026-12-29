@@ -66,10 +66,13 @@ describe('端末の控え：1人で使っている端末は、前と同じ名前
     expect(n).toEqual({ srs: {}, undone: {} });
     expect(none.save(n.srs, n.undone)).toBe(false);
     expect(none.settle(A, {}, n.srs, n.undone)).toBe(false);
-    const d = device({ [X + '-v1']: '{"a":{"last":1' });
-    const p = open(d, A);
-    expect(p.srs).toEqual({});
-    expect(d.m.get(X + '-v1-broken-' + T)).toBe('{"a":{"last":1');
+    for (const raw of ['{"a":{"last":1', '[{"last":1}]', '"a"', 'null']) {
+      const d = device({ [X + '-v1']: raw, [X + '-undone']: raw });
+      const p = open(d, A);
+      expect(p.srs).toEqual({});
+      expect(p.undone).toEqual({});
+      expect(d.m.get(X + '-v1-broken-' + T)).toBe(raw);
+    }
   });
   it('いっぱいで書けなければ false（前の控えはそのまま）', () => {
     const d = device({ [X + '-v1']: { a: rec(1) } });
@@ -133,6 +136,24 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2) });
     expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2) });
     expect(d.json(X + '-v1')).toEqual({ a: rec(1), k: rec(2) });   // はじめの人の控えは、開く前のとおり
+  });
+  it('持ち主の覚えがこわれていたら、まだ決まっていないものとして決め直す（控えは減らない）', () => {
+    for (const own of ['{', '[]', '{"uid":5}', '{"uid":""}', '{"at":5}']) {
+      const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: own, ['anki-member:' + A]: {} });
+      const p = open(d, A);
+      expect(p.srs).toEqual({ a: rec(1) });
+      expect(p.link(A)).toBe(false);
+      expect(d.json(X + '-owner')).toEqual({ uid: A, at: T });
+      expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
+    }
+  });
+  it('解いた分をまだ端末に書いていないときに、別の人だと分かった：その人の控えにだけ書く', () => {
+    const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: { uid: A, at: 5 } });
+    const b = open(d, '', T);
+    b.srs.n = rec(T + 2);
+    expect(b.link(B, {})).toBe(true);
+    expect(d.json(X + '-v1:' + B)).toEqual({ n: rec(T + 2) });
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
   });
   it('分かる前に解いた分を移せない（端末がいっぱい）ときは、前の控えにも残しておく', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: { uid: A, at: 5 } });
@@ -248,6 +269,13 @@ describe('同じページを2つのタブで開いたとき', () => {
     expect(mergeTab(srs, undone, {}, { a: 10, b: 10 })).toBe(false);
     expect(srs).toEqual({ a: rec(30), b: rec(5) });
     expect(undone).toEqual({ a: 10, b: 10 });
+  });
+  it('mergeTab：この画面で取り消した記録は、ほかのタブの控えに残っていても足さない。解いた時刻のない古い記録は足す', () => {
+    const srs: Recs = {}, undone = { a: 10 };
+    expect(mergeTab(srs, undone, { a: rec(10) }, {})).toBe(false);
+    expect(srs).toEqual({});
+    expect(mergeTab(srs, undone, { a: rec(11), old: { iv: 3 } }, {})).toBe(true);
+    expect(srs).toEqual({ a: rec(11), old: { iv: 3 } });
   });
 });
 

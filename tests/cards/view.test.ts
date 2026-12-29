@@ -61,6 +61,10 @@ describe('開き直しても続きから', () => {
     await open();
     viewSave('x-cards-view', { deckKey: 'e', mode: 'ない', allPos: 'x', f: { SEC: { e: 'S1', d: [1] }, IMP: null } });
     expect(screen(await open())).toEqual(['e', 'due', 0, [], 'b-0']);
+    for (const allPos of [1.5, -9, NaN]) {
+      viewSave('x-cards-view', { deckKey: 'e', mode: 'all', allPos, f: {} });
+      expect(screen(await open())).toEqual(['e', 'all', 0, [], 'b-0']);
+    }
     viewSave('x-cards-view', { deckKey: 'e', mode: 'all', allPos: 1, f: null });
     expect(screen(await open())).toEqual(['e', 'all', 1, [], 'b-1']);
     sessionStorage.setItem('x-cards-view', '{');
