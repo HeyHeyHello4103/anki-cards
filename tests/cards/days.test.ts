@@ -155,7 +155,7 @@ describe('前の期間に入っている確認の日を、今の期間に置き�
 
   it('古文・漢文（applyFixMove）：2/1〜2/20 の、忘れたことのない記録を 1/4〜1/13 へ。意味ごとの記録も。2回目は何もしない', async () => {
     const c = await runPage<Fns>('kobun330', { names: ['applyFixMove'] });
-    Object.assign(c.decks.deckOf('k330') as object, { cards: ['a', 'b', 'c', 'd'].map((id) => ({ id })).concat([{ id: 'e', ss: ['い', 'ろ'], m: 'い ろ' } as Card]) });
+    Object.assign(c.decks.deckOf('k330') as object, { cards: ['a', 'b', 'c', 'd', 'はじめ', '終わり', '次の日', '次の月'].map((id) => ({ id })).concat([{ id: 'e', ss: ['い', 'ろ'], m: 'い ろ' } as Card]) });
     const recs: Record<string, Rec> = {
       a: f(at(2, 10, 4)),
       b: f(at(2, 10, 4), { lapses: 1 }),          // 忘れたことがある
@@ -164,6 +164,10 @@ describe('前の期間に入っている確認の日を、今の期間に置き�
       'e~s0': f(at(2, 3, 4)),
       'e~s1': rec({ due: at(1, 2, 4), iv: 5 }),
       もうないカード: f(at(2, 10, 4)),
+      はじめ: f(at(2, 1, 0)),
+      終わり: f(at(2, 20, 4)),
+      次の日: f(at(2, 21, 0)),
+      次の月: f(at(3, 1, 4)),
     };
     const before = structuredClone(recs), now = at(12, 25, 12), run = (t: number) => withRecs(c, recs, () => c.fns.applyFixMove(t));
     expect(run(now)).toBe(true);
@@ -171,7 +175,8 @@ describe('前の期間に入っている確認の日を、今の期間に置き�
     expect(recs.a).toEqual({ ...before.a, due: to('a'), iv: 50 + Math.round((to('a') - at(2, 10, 4)) / DAY) });
     expect(md(recs.a.due)[1]).toBe(1);
     expect(recs['e~s0'].due).toBe(to('e'));   // 意味ごとの記録も、カードの日
-    for (const k of ['b', 'c', 'd', 'e~s1', 'もうないカード']) expect(recs[k], k).toEqual(before[k]);
+    for (const k of ['はじめ', '終わり']) expect(recs[k].due, k).toBe(to(k));
+    for (const k of ['b', 'c', 'd', 'e~s1', 'もうないカード', '次の日', '次の月']) expect(recs[k], k).toEqual(before[k]);
     expect(Object.keys(recs).sort()).toEqual(Object.keys(before).sort());
     expect(run(now)).toBe(false);
   });

@@ -22,7 +22,7 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
     cz: { '東大 2000 第2問': "I {don't know} the {man}." },
     files: {
       'juku-decks.json': [
-        { key: 'v', cards: [juku('give_up'), juku('no_info'), juku('two')] },
+        { key: 'v', cards: [juku('give_up'), juku('no_info'), juku('two'), juku('mid', { imp: 'A', sec: '比較' })] },
         { key: 'k', cards: [juku('give_up', { h: '2つ目のデッキの同じカード' }), juku('last', { imp: 'C' })] },
       ],
       'juku-old.json': { no_info: { sec: '取り違え注意', imp: 'A', q: '東大 2回・8大学 9回', n: 'ポイント & 注意' }, two: { sec: '並びにない区分', imp: 'A' } },
@@ -59,10 +59,13 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
       k: [
         { n: '1', sec: '否定形', p: '{不}[レ]〜', y: '〜ず', k: '〜ず', m: '〜しない', memo: 'ポイント1', q: '（打消）', x: [bun('{不}[レ]知ラ', 1), bun('{不}[レ]見', 2)] },
         { n: '90', sec: '抑揚形', p: '況ンヤ〜{乎}', y: 'いはンヤ〜ヲや', k: '況んや〜をや', m: 'まして〜は', q: '（例文のない句形）', x: [] },
+        { n: '91', sec: '疑問形', p: '一二三四五六七八九十甲乙丙', y: '長い句形', k: '', m: '1列に収まらない', x: [] },
+        { n: '92', sec: '使役形', p: '使', y: '長い例文', k: '', m: '1列に収まらない', x: [bun('一二三四五六七八九十甲乙丙丁', 1)] },
       ],
       y: [
         { n: '1', sec: '基本重要語', ch: '以', r: [['もつテ', 'それで']], memo: 'ポイントy', x: [bun('{以}ツテ[レ]之ヲ', 1)] },
         { n: '2', sec: '名詞', ch: '自', r: [['みづかラ', '自分で'], ['おのづかラ', '自然に'], ['より', '〜から']], x: [bun('{自}ラ知ル', 1), bun('{自}リ[レ]此', 3)] },
+        { n: '3', sec: '名詞', ch: '見', r: [['みル・みユ', '見る'], ['あらはル', '現れる']], x: [bun('{見}一二三四五六七八九十甲乙丙', 2)] },
       ],
       g: [
         { id: 'fk01', sec: '複合語', w: '所以', q: '読みと意味は？', ss: ['読み　ゆゑん', '意味　理由'], ex: bun('{所以}ナリ', 0), memo: 'ポイントg' },
@@ -71,7 +74,7 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
         { id: 'fk03a', sec: '複合語', w: '為人（ひととなり）', q: '意味は？', ss: ['読み　ひととなり', '意味　人柄'], ex: bun('{為人}', 0) },
         { id: 'fk03b', sec: '複合語', w: '為人（ひとのために）', q: '意味は？', ss: ['読み　ひとのためニ', '意味　人のために'], ex: bun('{為}[レ]人ノ', 0) },
       ],
-      f: [{ id: 'sai-1', sec: '再読文字', p: '未ダ〈ズ〉[レ]', q: '読みは？', a: 'いまダ〜ず', ex: [bun('{未}ダ[レ]知ラ', 0)] }],
+      f: [{ id: 'sai-1', sec: '再読文字', p: '未ダ〈ズ〉[レ]', q: '読みは？', a: 'いまダ〜ず', ex: [bun('{未}ダ[レ]知ラ', 0)] }, { id: 'n1', sec: '漢数字', p: '一二三四五六七', q: '長い字は？', a: '1列に収まらない' }],
     },
   } as unknown as Partial<Sample['kobun330']>,
   chiri: {
@@ -103,11 +106,12 @@ describe('一覧の検索は、メモ・例文・訳・根拠の文でも見つ�
   it.each([
     ['wabun', 'tp', { '語源': ['tp-0001'], '前からの': ['tp-0060'], '意味2000': ['tp-2000'], undefined: [] }],
     ['wabun', 'tp_ex', { '今<何時': ['tp-e1'], "o'clock now": ['tp-e1'], '区分なし': ['tp-e2'], undefined: [] }],
-    ['wabun', 'tetsu', { 'model 鉄緑 no.2': ['鉄緑 No.2'], '和文': ['鉄緑 No.1', '鉄緑 No.2'], undefined: [] }],
+    ['wabun', 'tetsu', { 'model 鉄緑 no.2': ['鉄緑 No.2'], '和文': ['鉄緑 No.1', '鉄緑 No.2'], 'no.1 1 鉄緑': ['鉄緑 No.1'], undefined: [] }],
     ['wabun', 'v', { 'three two': ['two'], '意味 add': ['add_1'], undefined: [] }],
     ['kobun330', 'k330', { '【給ふ】': ['k330-002'], '〔対〕まうす': ['k330-002'], undefined: [] }],
-    ['kobun330', 'k330ex', { '面に出づ': ['k330-e001-1'], '枕草子': [], '申すこと': ['k330-x002-1'], undefined: [] }],
+    ['kobun330', 'k330ex', { '面に出づ': ['k330-e001-1'], '枕草子': [], '申すこと': ['k330-x002-1'], '顔色に': ['k330-e001-1'], undefined: [] }],
     ['kobun330', 'kb', { 'no.1': ['kb-e001-1', 'kb-e001-2'], '出典2': ['kb-e001-2'], '〜しない': ['kb-e001-1', 'kb-e001-2'], 'まして': ['kb-090'], undefined: [] }],
+    ['kobun330', 'kby', { '以': ['kb-y01'], '自然に': ['kb-y02~g0'], undefined: [] }],
     ['kobun330', 'kbg', { '人柄': ['kb-g-fk03'], '書き下し所以': ['kb-g-fk01'], undefined: [] }],
     ['chiri', 'print', { 'メモ &': ['c1'], 'プリント2': ['c3', 'c4'], undefined: [] }],
     ['chiri', 'map', { '銅が': ['m2'], undefined: [] }],
@@ -117,6 +121,28 @@ describe('一覧の検索は、メモ・例文・訳・根拠の文でも見つ�
     c.st.deckKey = dk;
     const got = Object.fromEntries(Object.keys(want).map((q) => { c.st.listQ = q; return [q, c.mod.page.list().cards.map((x) => x.id)]; }));
     expect(got).toEqual(want);
+  });
+});
+
+describe('ページごとの決まり（openPage に渡すもの）', () => {
+  it.each(Object.keys(SAMPLE) as PageName[])('%s', async (p) => {
+    const c = await runPage(p, { data: DATA[p] as never }), g = c.mod.page, ds = g.decks(), all = ds.flatMap((d) => d.cards);
+    const byCard = (f: (x: (typeof all)[number]) => unknown) => Object.fromEntries(c.screen.groupBy(all, (x) => String(f(x))).map(([k, xs]) => [k, xs.map((x) => x.id).join('、')]));
+    expect({
+      app: g.app, docs: g.docs, shards: g.shards, solidMark: g.solidMark, fixWindows: g.fixWindows, levelAt: g.levelAt, report: g.report, imps: g.imps, mainLabel: g.mainLabel, emptyNote: g.emptyNote,
+      デッキごと: ds.map((d) => [d.key, g.hidden(d), g.limKey(d.key), g.byImp(d.key), g.searchHint?.(d.key)]),
+      定着の日数: byCard(g.solidIv), 続けて覚えたときの最低の日数: byCard(g.keepIv), 日ならしの組: byCard(g.groupOf), 重要度: byCard(g.impOf), 答えの呼び名: byCard(g.partName),
+      日ならしのキー: all.map((x) => g.levelKeys(x).map((k) => k + ' → ' + g.levelSplit(k)).join('、')),
+      記録のキー: all.map((x) => [g.recKey(x), ...g.senses(x).map((_, i) => g.senseKey(x, i))].join('、')),
+      上のデッキの列: g.rows().map((r) => [r.label, r.note, ...r.items.map((x) => ('key' in x ? x.key : x))]),
+    }).toMatchSnapshot();
+    if (p === 'chiri') expect(document.querySelector('#rg-r')?.outerHTML).toMatchSnapshot('地図の下絵');
+  });
+  it('英語：単語のデータを待つあいだも、はじめからあるデッキは使える。届いたらボタンが使えるようになる', async () => {
+    const c = await runPage('wabun', { data: DATA.wabun as never });
+    const names = () => [...document.querySelectorAll<HTMLButtonElement>('#decks button')].filter((b) => /[^‹›\s]/.test(b.textContent ?? '')).map((b) => (b.disabled ? '×' : '○') + b.textContent!.replace(/全.*/, '').trim());
+    expect(names()).toEqual(['○鉄壁 英和', '○和訳表現', '○鉄壁 和英', '○英訳表現', '○鉄緑', '○東大過去問']);
+    expect(c.mod.page.decks().map((d) => d.key)).toEqual(['tetsu', 'todai', 'kyodai', 'v', 'v_je', 'tp', 'tp_ex']);
   });
 });
 

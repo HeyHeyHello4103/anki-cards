@@ -1656,6 +1656,86 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-090 0 1`] = `
 <p class="fchint">上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ</p>"
 `;
 
+exports[`カードの面と一覧の形 > kobun330 > kb kb-091 0 1`] = `
+"<p class="fcid">
+<span>句形　疑問形　No.91</span>
+<span class="st">新規</span>
+</p>
+<div class="kvwrap">
+<div class="kv">
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">一</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">二</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">三</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">四</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">五</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">六</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">七</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">八</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">九</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">十</span>
+</span>
+</div>
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">甲</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">乙</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">丙</span>
+</span>
+</div>
+</div>
+</div>
+<p class="fcask">読みと意味は？</p>
+<div class="fcans">
+<div>
+<p class="fclab">答え</p>
+<div class="ss">
+<button type="button" class="sn cur" data-i="0" aria-pressed="false">
+<span class="mk" aria-hidden="true">○</span>
+<span class="sx">読み　長い句形</span>
+<span class="sd nx">7日後</span>
+<kbd class="kb">1</kbd>
+</button>
+<button type="button" class="sn" data-i="1" aria-pressed="false">
+<span class="mk" aria-hidden="true">○</span>
+<span class="sx">意味　1列に収まらない</span>
+<span class="sd nx">7日後</span>
+<kbd class="kb">2</kbd>
+</button>
+</div>
+</div>
+<div>
+<p class="fclab">書き下し</p>
+<p class="fctx kd">
+</p>
+</div>
+</div>
+<p class="fchint">上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ</p>"
+`;
+
 exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-1 0 1`] = `
 "<p class="fcid">
 <span>句形　否定形　No.1</span>
@@ -1759,6 +1839,88 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-2 0 1`] = `
 <div>
 <p class="fclab">出典</p>
 <p class="fctx freq">出典2</p>
+</div>
+</div>
+<p class="fchint">
+</p>"
+`;
+
+exports[`カードの面と一覧の形 > kobun330 > kb kb-e092-1 0 1`] = `
+"<p class="fcid">
+<span>句形　使役形　No.92</span>
+<span class="st">新規</span>
+</p>
+<div class="kvwrap">
+<div class="kv">
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">一</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">二</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">三</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">四</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">五</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">六</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">七</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">八</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">九</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">十</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">甲</span>
+</span>
+</div>
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">乙</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">丙</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">丁</span>
+</span>
+</div>
+</div>
+</div>
+<p class="fcask">書き下し文と訳は？</p>
+<div class="fcans">
+<div>
+<p class="fclab">書き下し文</p>
+<p class="fctx kd">書き下し一二三四五六七八九十甲乙丙丁</p>
+</div>
+<div>
+<p class="fclab">訳</p>
+<p class="fctx">訳1</p>
+</div>
+<div>
+<p class="fclab">句形 No.92</p>
+<p class="fctx">
+<span class="kh">
+<span class="hc">使</span>
+</span>
+<br>長い例文　／　1列に収まらない</p>
+</div>
+<div>
+<p class="fclab">出典</p>
+<p class="fctx freq">出典1</p>
 </div>
 </div>
 <p class="fchint">
@@ -1882,6 +2044,66 @@ exports[`カードの面と一覧の形 > kobun330 > kb のデッキ 1`] = `
       "sub": "抑揚形",
       "y": "いはンヤ〜ヲや",
     },
+    {
+      "_kb": true,
+      "al": "答え",
+      "ex": [],
+      "id": "kb-091",
+      "k": "",
+      "kind": "k",
+      "m": "1列に収まらない",
+      "memo": undefined,
+      "n": "91",
+      "p": "一二三四五六七八九十甲乙丙",
+      "q": "",
+      "sec": "疑問・反語・詠嘆",
+      "ss": [
+        "読み　長い句形",
+        "意味　1列に収まらない",
+      ],
+      "sub": "疑問形",
+      "y": "長い句形",
+    },
+    {
+      "_kb": true,
+      "al": "答え",
+      "d": "書き下し一二三四五六七八九十甲乙丙丁",
+      "e": "一二三四五六七八九十甲乙丙丁",
+      "id": "kb-e092-1",
+      "j": "訳1",
+      "kind": "e",
+      "n": "92",
+      "ref": {
+        "_kb": true,
+        "ex": [
+          {
+            "d": "書き下し一二三四五六七八九十甲乙丙丁",
+            "e": "一二三四五六七八九十甲乙丙丁",
+            "i": 1,
+            "j": "訳1",
+            "s": "出典1",
+          },
+        ],
+        "id": "kb-092",
+        "k": "",
+        "kind": "k",
+        "m": "1列に収まらない",
+        "memo": undefined,
+        "n": "92",
+        "p": "使",
+        "q": "",
+        "sec": "願望・受身・使役・仮定",
+        "ss": [
+          "読み　長い例文",
+          "意味　1列に収まらない",
+        ],
+        "sub": "使役形",
+        "y": "長い例文",
+      },
+      "s": "出典1",
+      "sec": "願望・受身・使役・仮定",
+      "sub": "使役形",
+    },
   ],
   "key": "kb",
   "kind": "kanbun",
@@ -1952,6 +2174,67 @@ exports[`カードの面と一覧の形 > kobun330 > kb 一覧 0 1`] = `
 <span class="lk">読み</span>いはンヤ〜ヲや</p>
 <p>
 <span class="lk">意味</span>まして〜は</p>
+</div>
+</div>
+</section>
+<section class="ltier">
+<h2>疑問・反語・詠嘆 <small>1枚</small>
+</h2>
+<div class="lrow">
+<div>
+<p class="lq">
+<span class="hc">一</span>
+<span class="hc">二</span>
+<span class="hc">三</span>
+<span class="hc">四</span>
+<span class="hc">五</span>
+<span class="hc">六</span>
+<span class="hc">七</span>
+<span class="hc">八</span>
+<span class="hc">九</span>
+<span class="hc">十</span>
+<span class="hc">甲</span>
+<span class="hc">乙</span>
+<span class="hc">丙</span>
+</p>
+<p class="lmeta">No.91　疑問形　未学習</p>
+</div>
+<div class="la">
+<p class="lm">
+<span class="lk">読み</span>長い句形</p>
+<p>
+<span class="lk">意味</span>1列に収まらない</p>
+</div>
+</div>
+</section>
+<section class="ltier">
+<h2>願望・受身・使役・仮定 <small>1枚</small>
+</h2>
+<div class="lrow">
+<div>
+<p class="lq">
+<span class="hc">一</span>
+<span class="hc">二</span>
+<span class="hc">三</span>
+<span class="hc">四</span>
+<span class="hc">五</span>
+<span class="hc">六</span>
+<span class="hc">七</span>
+<span class="hc">八</span>
+<span class="hc">九</span>
+<span class="hc">十</span>
+<span class="hc">甲</span>
+<span class="hc">乙</span>
+<span class="hc">丙</span>
+<span class="hc">丁</span>
+</p>
+<p class="lmeta">No.92　使役形　出典1　未学習</p>
+</div>
+<div class="la">
+<p class="lkd">書き下し一二三四五六七八九十甲乙丙丁</p>
+<p>訳1</p>
+<p>
+<span class="lk">句形</span>長い例文　1列に収まらない</p>
 </div>
 </div>
 </section>"
@@ -2093,6 +2376,84 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-3 0 1`] = `
 <div>
 <p class="fclab">出典</p>
 <p class="fctx freq">出典3</p>
+</div>
+</div>
+<p class="fchint">
+</p>"
+`;
+
+exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey03-2 0 1`] = `
+"<p class="fcid">
+<span>例文　重要語　No.3「見」</span>
+<span class="st">新規</span>
+</p>
+<div class="kvwrap">
+<div class="kv">
+<div class="kcol">
+<span class="kc hl" style="height:1.08em">
+<span class="kbs">見</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">一</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">二</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">三</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">四</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">五</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">六</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">七</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">八</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">九</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">十</span>
+</span>
+</div>
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">甲</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">乙</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">丙</span>
+</span>
+</div>
+</div>
+</div>
+<p class="fcask">色のついた「見」の読みと意味は？</p>
+<div class="fcans">
+<div>
+<p class="fclab">読みと意味</p>
+<p class="fctx">②あらはル　現れる</p>
+</div>
+<div>
+<p class="fclab">書き下し文</p>
+<p class="fctx kd">書き下し<em>見</em>一二三四五六七八九十甲乙丙</p>
+</div>
+<div>
+<p class="fclab">訳</p>
+<p class="fctx">訳2</p>
+</div>
+<div>
+<p class="fclab">出典</p>
+<p class="fctx freq">出典2</p>
 </div>
 </div>
 <p class="fchint">
@@ -2243,6 +2604,47 @@ exports[`カードの面と一覧の形 > kobun330 > kbex のデッキ 1`] = `
       "s": "出典3",
       "sec": "重要語",
     },
+    {
+      "_kb": true,
+      "d": "書き下し{見}一二三四五六七八九十甲乙丙",
+      "e": "{見}一二三四五六七八九十甲乙丙",
+      "i": 2,
+      "id": "kb-ey03-2",
+      "j": "訳2",
+      "kind": "ye",
+      "n": "3",
+      "ref": {
+        "_kb": true,
+        "ch": "見",
+        "ex": [
+          {
+            "d": "書き下し{見}一二三四五六七八九十甲乙丙",
+            "e": "{見}一二三四五六七八九十甲乙丙",
+            "i": 2,
+            "j": "訳2",
+            "s": "出典2",
+          },
+        ],
+        "id": "kb-y03",
+        "kind": "y",
+        "memo": undefined,
+        "n": "3",
+        "r": [
+          [
+            "みル・みユ",
+            "見る",
+          ],
+          [
+            "あらはル",
+            "現れる",
+          ],
+        ],
+        "sec": "品詞別の語",
+        "sub": "名詞",
+      },
+      "s": "出典2",
+      "sec": "重要語",
+    },
   ],
   "key": "kbex",
   "kind": "kanbun",
@@ -2259,7 +2661,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 <button id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
-<h2>重要語 <small>3枚</small>
+<h2>重要語 <small>4枚</small>
 </h2>
 <div class="lrow">
 <div>
@@ -2310,7 +2712,78 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 <p>訳3</p>
 </div>
 </div>
+<div class="lrow">
+<div>
+<p class="lq">
+<span class="hc hl">見</span>
+<span class="hc">一</span>
+<span class="hc">二</span>
+<span class="hc">三</span>
+<span class="hc">四</span>
+<span class="hc">五</span>
+<span class="hc">六</span>
+<span class="hc">七</span>
+<span class="hc">八</span>
+<span class="hc">九</span>
+<span class="hc">十</span>
+<span class="hc">甲</span>
+<span class="hc">乙</span>
+<span class="hc">丙</span>
+</p>
+<p class="lmeta">No.3「見」　出典2　未学習</p>
+</div>
+<div class="la">
+<p class="lm">②あらはル　現れる</p>
+<p class="lkd">書き下し<em>見</em>一二三四五六七八九十甲乙丙</p>
+<p>訳2</p>
+</div>
+</div>
 </section>"
+`;
+
+exports[`カードの面と一覧の形 > kobun330 > kbfu kb-f-n1 0 1`] = `
+"<p class="fcid">
+<span>基礎　漢数字</span>
+<span class="st">新規</span>
+</p>
+<div class="kvwrap big">
+<div class="kv">
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">一</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">二</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">三</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">四</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">五</span>
+</span>
+</div>
+<div class="kcol">
+<span class="kc" style="height:1.08em">
+<span class="kbs">六</span>
+</span>
+<span class="kc" style="height:1.08em">
+<span class="kbs">七</span>
+</span>
+</div>
+</div>
+</div>
+<p class="fcask">長い字は？</p>
+<div class="fcans">
+<div>
+<p class="fclab">答え</p>
+<p class="fctx">1列に収まらない</p>
+</div>
+</div>
+<p class="fchint">
+</p>"
 `;
 
 exports[`カードの面と一覧の形 > kobun330 > kbfu kb-f-sai-1 0 1`] = `
@@ -2382,6 +2855,16 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu のデッキ 1`] = `
       "q": "読みは？",
       "sec": "再読文字",
     },
+    {
+      "_kb": true,
+      "a": "1列に収まらない",
+      "al": "答え",
+      "id": "kb-f-n1",
+      "kind": "f",
+      "p": "一二三四五六七",
+      "q": "長い字は？",
+      "sec": "漢数字",
+    },
   ],
   "key": "kbfu",
   "kind": "kanbun",
@@ -2412,6 +2895,27 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu 一覧 0 1`] = `
 </div>
 <div class="la">
 <p class="lm">いまダ〜ず</p>
+</div>
+</div>
+</section>
+<section class="ltier">
+<h2>漢数字 <small>1枚</small>
+</h2>
+<div class="lrow">
+<div>
+<p class="lq">
+<span class="hc">一</span>
+<span class="hc">二</span>
+<span class="hc">三</span>
+<span class="hc">四</span>
+<span class="hc">五</span>
+<span class="hc">六</span>
+<span class="hc">七</span>
+</p>
+<p class="lmeta">長い字は？　未学習</p>
+</div>
+<div class="la">
+<p class="lm">1列に収まらない</p>
 </div>
 </div>
 </section>"
@@ -2819,6 +3323,60 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~s2 0 1`] = `
 </p>"
 `;
 
+exports[`カードの面と一覧の形 > kobun330 > kby kb-y03~g0 0 1`] = `
+"<p class="fcid">
+<span>重要語　名詞　No.3「見」</span>
+<span class="st">新規</span>
+</p>
+<div class="kvwrap big">
+<div class="kv">
+<div class="kcol">
+<span class="kc hl" style="height:1.13em">
+<span class="kbs">見</span>
+<span class="ko" style="top:1.100em">
+<b>ル</b>
+</span>
+</span>
+</div>
+<div class="kcol">
+<span class="kc hl" style="height:1.13em">
+<span class="kbs">見</span>
+<span class="ko" style="top:1.100em">
+<b>ユ</b>
+</span>
+</span>
+</div>
+</div>
+</div>
+<p class="fcask">読みと意味は？（2つ）</p>
+<div class="fcans">
+<div>
+<p class="fclab">読みと意味</p>
+<div class="ss">
+<button type="button" class="sn cur" data-i="0" aria-pressed="false">
+<span class="mk" aria-hidden="true">○</span>
+<span class="sx">①みル・みユ　見る</span>
+<span class="sd nx">7日後</span>
+<kbd class="kb">1</kbd>
+</button>
+<button type="button" class="sn" data-i="1" aria-pressed="false">
+<span class="mk" aria-hidden="true">○</span>
+<span class="sx">②あらはル　現れる</span>
+<span class="sd nx">7日後</span>
+<kbd class="kb">2</kbd>
+</button>
+</div>
+</div>
+<div>
+<p class="fclab">例文</p>
+<p class="fctx kd">
+<span class="hk">②</span>書き下し<em>見</em>一二三四五六七八九十甲乙丙<span class="hk">（出典2）</span>
+</p>
+</div>
+</div>
+<p class="fchint">上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ</p>"
+`;
+
 exports[`カードの面と一覧の形 > kobun330 > kby のデッキ 1`] = `
 {
   "cards": [
@@ -2967,6 +3525,65 @@ exports[`カードの面と一覧の形 > kobun330 > kby のデッキ 1`] = `
       "sub": "名詞",
       "yb": "kb-y02",
     },
+    {
+      "_kb": true,
+      "al": "読みと意味",
+      "ch": "見",
+      "ex": [
+        {
+          "d": "書き下し{見}一二三四五六七八九十甲乙丙",
+          "e": "{見}一二三四五六七八九十甲乙丙",
+          "i": 2,
+          "j": "訳2",
+          "s": "出典2",
+        },
+      ],
+      "fr": "{見}ル、{見}ユ",
+      "id": "kb-y03~g0",
+      "idx": [
+        0,
+        1,
+      ],
+      "kind": "y",
+      "memo": undefined,
+      "mg": [
+        {
+          "id": "kb-y03~s0",
+          "idx": [
+            0,
+          ],
+        },
+        {
+          "id": "kb-y03~s1",
+          "idx": [
+            1,
+          ],
+        },
+      ],
+      "n": "3",
+      "r": [
+        [
+          "みル・みユ",
+          "見る",
+        ],
+        [
+          "あらはル",
+          "現れる",
+        ],
+      ],
+      "sb": "kb-y03",
+      "sec": "品詞別の語",
+      "sk": [
+        0,
+        1,
+      ],
+      "ss": [
+        "①みル・みユ　見る",
+        "②あらはル　現れる",
+      ],
+      "sub": "名詞",
+      "yb": "kb-y03",
+    },
   ],
   "key": "kby",
   "kind": "kanbun",
@@ -2999,7 +3616,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 </div>
 </section>
 <section class="ltier">
-<h2>品詞別の語 <small>2枚</small>
+<h2>品詞別の語 <small>3枚</small>
 </h2>
 <div class="lrow">
 <div>
@@ -3024,6 +3641,22 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 </div>
 <div class="la">
 <p>③より　〜から</p>
+</div>
+</div>
+<div class="lrow">
+<div>
+<p class="lq lbig">
+<span class="hc hl">見<span class="ho">ル</span>
+</span>
+<span class="hc">、</span>
+<span class="hc hl">見<span class="ho">ユ</span>
+</span>
+</p>
+<p class="lmeta">No.3　名詞　未学習</p>
+</div>
+<div class="la">
+<p>①みル・みユ　見る</p>
+<p>②あらはル　現れる</p>
 </div>
 </div>
 </section>"
@@ -4140,6 +4773,32 @@ exports[`カードの面と一覧の形 > wabun > v last 0 1`] = `
 </p>"
 `;
 
+exports[`カードの面と一覧の形 > wabun > v mid 0 1`] = `
+"<p class="fcid">
+<span class="imp A">重要度A</span>
+<span>比較</span>
+<span class="st">新規</span>
+</p>
+<p class="fcq en" lang="en">I <em>gave it up</em>.</p>
+<p class="fcask">色のついた部分の意味は？</p>
+<div class="fcans">
+<div>
+<p class="fclab">熟語</p>
+<p class="fctx head">phrase mid</p>
+</div>
+<div>
+<p class="fclab">意味</p>
+<p class="fctx">意味 mid</p>
+</div>
+<div>
+<p class="fclab">例文の訳</p>
+<p class="fctx">私は<em>それをやめた</em>。</p>
+</div>
+</div>
+<p class="fchint">
+</p>"
+`;
+
 exports[`カードの面と一覧の形 > wabun > v no_info 0 1`] = `
 "<p class="fcid">
 <span class="imp A">重要度A</span>
@@ -4307,6 +4966,17 @@ exports[`カードの面と一覧の形 > wabun > v のデッキ 1`] = `
     {
       "_j": true,
       "e": "I {gave it up}.",
+      "h": "phrase mid",
+      "id": "mid",
+      "imp": "A",
+      "j": "私は{それをやめた}。",
+      "m": "意味 mid",
+      "q": "",
+      "sec": "比較",
+    },
+    {
+      "_j": true,
+      "e": "I {gave it up}.",
       "h": "phrase add_1",
       "id": "add_1",
       "imp": "A",
@@ -4373,7 +5043,7 @@ exports[`カードの面と一覧の形 > wabun > v 一覧 0 1`] = `
 <button id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
-<h2>重要度A <small>東大で3回以上か、8大学で20回以上　3枚</small>
+<h2>重要度A <small>東大で3回以上か、8大学で20回以上　4枚</small>
 </h2>
 <h3>句動詞（1）</h3>
 <div class="lrow">
@@ -4384,6 +5054,19 @@ exports[`カードの面と一覧の形 > wabun > v 一覧 0 1`] = `
 </div>
 <div class="la">
 <p class="lm">意味 add_1</p>
+<p>
+<span class="lk">訳</span>私はそれをやめた。</p>
+</div>
+</div>
+<h3>比較（1）</h3>
+<div class="lrow">
+<div>
+<p class="lq">phrase mid</p>
+<p class="lex">I <em>gave it up</em>.</p>
+<p class="lmeta">未学習</p>
+</div>
+<div class="la">
+<p class="lm">意味 mid</p>
 <p>
 <span class="lk">訳</span>私はそれをやめた。</p>
 </div>
@@ -4599,4 +5282,560 @@ exports[`カードの面と一覧の形 > wabun > v_je 一覧 0 1`] = `
 </div>
 </div>
 </section>"
+`;
+
+exports[`ページごとの決まり（openPage に渡すもの） > chiri > 地図の下絵 1`] = `"<g id="rg-r"><rect width="100" height="60" class="m-sea"></rect><path d="M0 0L9 9Z" class="m-land"></path><path d="" class="m-lake"></path><path d="" class="m-bord"></path></g>"`;
+
+exports[`ページごとの決まり（openPage に渡すもの） > chiri 1`] = `
+{
+  "app": "chiri-cards",
+  "docs": "chiri-",
+  "emptyNote": "",
+  "fixWindows": [
+    [
+      0,
+      4,
+      10,
+      1,
+    ],
+  ],
+  "imps": [
+    [
+      "A",
+      "A よく使う",
+    ],
+    [
+      "B",
+      "B ときどき",
+    ],
+    [
+      "C",
+      "C ほぼ出ない",
+    ],
+  ],
+  "levelAt": {
+    "": 1797262200000,
+  },
+  "mainLabel": "",
+  "report": "joined",
+  "shards": 4,
+  "solidMark": false,
+  "デッキごと": [
+    [
+      "print",
+      false,
+      "print",
+      false,
+      undefined,
+    ],
+    [
+      "map",
+      false,
+      "map",
+      false,
+      undefined,
+    ],
+    [
+      "koku",
+      false,
+      "koku",
+      false,
+      undefined,
+    ],
+  ],
+  "上のデッキの列": [
+    [
+      "地理プリント",
+      undefined,
+      "print",
+      "map",
+    ],
+    [
+      "国",
+      undefined,
+      "koku",
+    ],
+  ],
+  "定着の日数": {
+    "7": "c1、c2、c3、c4、m1、m2、k1、k2、k3",
+  },
+  "日ならしのキー": [
+    "c1 → ",
+    "c2 → ",
+    "c3 → ",
+    "c4 → ",
+    "m1 → ",
+    "m2 → ",
+    "k1 → ",
+    "k2 → ",
+    "k3 → ",
+  ],
+  "日ならしの組": {
+    "": "c1、c2、c3、c4、m1、m2、k1、k2、k3",
+  },
+  "答えの呼び名": {
+    "答え": "c1、c2、c3、c4、m1、m2、k1、k2、k3",
+  },
+  "続けて覚えたときの最低の日数": {
+    "0": "c1、c2、c3、c4、m1、m2、k1、k2、k3",
+  },
+  "記録のキー": [
+    "c1",
+    "c2、c2~s0、c2~s1",
+    "c3",
+    "c4",
+    "m1",
+    "m2",
+    "k1、k1~s0、k1~s1",
+    "k2",
+    "k3",
+  ],
+  "重要度": {
+    "": "c1、c2、c3、c4、m1、m2、k1、k2、k3",
+  },
+}
+`;
+
+exports[`ページごとの決まり（openPage に渡すもの） > ichimon 1`] = `
+{
+  "app": "ichimon-cards",
+  "docs": "ichimon-",
+  "emptyNote": "",
+  "fixWindows": [
+    [
+      0,
+      4,
+      10,
+      1,
+    ],
+  ],
+  "imps": [],
+  "levelAt": {
+    "": 1797262200000,
+  },
+  "mainLabel": "",
+  "report": "none",
+  "shards": 4,
+  "solidMark": false,
+  "デッキごと": [
+    [
+      "bio",
+      false,
+      "bio",
+      false,
+      undefined,
+    ],
+  ],
+  "上のデッキの列": [
+    [
+      "理科",
+      undefined,
+      "bio",
+    ],
+  ],
+  "定着の日数": {
+    "7": "b1、b2",
+  },
+  "日ならしのキー": [
+    "b1 → ",
+    "b2 → ",
+  ],
+  "日ならしの組": {
+    "": "b1、b2",
+  },
+  "答えの呼び名": {
+    "答え": "b1、b2",
+  },
+  "続けて覚えたときの最低の日数": {
+    "0": "b1、b2",
+  },
+  "記録のキー": [
+    "b1",
+    "b2、b2~s0、b2~s1",
+  ],
+  "重要度": {
+    "": "b1、b2",
+  },
+}
+`;
+
+exports[`ページごとの決まり（openPage に渡すもの） > kobun330 1`] = `
+{
+  "app": "kobun330-cards",
+  "docs": "k330-",
+  "emptyNote": "",
+  "fixWindows": [
+    [
+      0,
+      4,
+      10,
+    ],
+    [
+      1,
+      1,
+      20,
+    ],
+  ],
+  "imps": [],
+  "levelAt": {
+    "kanbun": 1797262200000,
+    "tango": 1797262200000,
+  },
+  "mainLabel": "",
+  "report": "each",
+  "shards": 16,
+  "solidMark": true,
+  "デッキごと": [
+    [
+      "k330",
+      false,
+      "k330:ej",
+      false,
+      "単語・意味で検索",
+    ],
+    [
+      "k330ex",
+      false,
+      "k330ex:ej",
+      false,
+      "単語・意味で検索",
+    ],
+    [
+      "k330fu",
+      false,
+      "k330fu:ej",
+      false,
+      "単語・意味で検索",
+    ],
+    [
+      "k330bp",
+      false,
+      "k330bp:ej",
+      false,
+      "単語・意味で検索",
+    ],
+    [
+      "kb",
+      false,
+      "kb:ej",
+      false,
+      "漢字・句形・意味・例文で検索",
+    ],
+    [
+      "kby",
+      false,
+      "kby:ej",
+      false,
+      "漢字・句形・意味・例文で検索",
+    ],
+    [
+      "kbg",
+      false,
+      "kbg:ej",
+      false,
+      "漢字・句形・意味・例文で検索",
+    ],
+    [
+      "kbex",
+      false,
+      "kbex:ej",
+      false,
+      "漢字・句形・意味・例文で検索",
+    ],
+    [
+      "kbfu",
+      false,
+      "kbfu:ej",
+      false,
+      "漢字・句形・意味・例文で検索",
+    ],
+  ],
+  "上のデッキの列": [
+    [
+      "古文",
+      "",
+      "k330",
+      "k330ex",
+      "k330fu",
+      "k330bp",
+    ],
+    [
+      "漢文",
+      "",
+      "kb",
+      "kby",
+      "kbg",
+      "kbex",
+      "kbfu",
+    ],
+  ],
+  "定着の日数": {
+    "7": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1、kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+  },
+  "日ならしのキー": [
+    "k330-001 → ",
+    "k330-002 → ",
+    "k330-002r1 → ",
+    "k330-002r2 → ",
+    "k330-e001-1 → ",
+    "k330-e002-1 → ",
+    "k330-e002-2 → ",
+    "k330-x002-1 → ",
+    "k330-fu-1 → ",
+    "k330-fu-bp-1 → ",
+    "kb-e001-1 → ",
+    "kb-e001-2 → ",
+    "kb-090 → ",
+    "kb-091 → ",
+    "kb-e092-1 → ",
+    "kb-y01 → ",
+    "kb-y02~g0 → ",
+    "kb-y02~s2 → ",
+    "kb-y03~g0 → ",
+    "kb-g-fk01 → ",
+    "kb-g-fk02 → ",
+    "kb-g-fk04 → ",
+    "kb-g-fk03 → ",
+    "kb-ey01-1 → ",
+    "kb-ey02-1 → ",
+    "kb-ey02-3 → ",
+    "kb-ey03-2 → ",
+    "kb-f-sai-1 → ",
+    "kb-f-n1 → ",
+  ],
+  "日ならしの組": {
+    "kanbun": "kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+    "tango": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1",
+  },
+  "答えの呼び名": {
+    "意味": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1",
+    "答え": "kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+  },
+  "続けて覚えたときの最低の日数": {
+    "0": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1、kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+  },
+  "記録のキー": [
+    "k330-001、k330-001~s0",
+    "k330-002、k330-002~s0、k330-002~s1",
+    "k330-002r1、k330-002r1~s0、k330-002r1~s1",
+    "k330-002r2、k330-002r2~s0、k330-002r2~s1",
+    "k330-e001-1",
+    "k330-e002-1",
+    "k330-e002-2",
+    "k330-x002-1",
+    "k330-fu-1、k330-fu-1~s0",
+    "k330-fu-bp-1、k330-fu-bp-1~s0",
+    "kb-e001-1",
+    "kb-e001-2",
+    "kb-090、kb-090~s0、kb-090~s1",
+    "kb-091、kb-091~s0、kb-091~s1",
+    "kb-e092-1",
+    "kb-y01",
+    "kb-y02~g0、kb-y02~s0、kb-y02~s1",
+    "kb-y02~s2",
+    "kb-y03~g0、kb-y03~s0、kb-y03~s1",
+    "kb-g-fk01",
+    "kb-g-fk02、kb-g-fk02~s0、kb-g-fk02~s1",
+    "kb-g-fk04",
+    "kb-g-fk03、kb-g-fk03a、kb-g-fk03b",
+    "kb-ey01-1",
+    "kb-ey02-1",
+    "kb-ey02-3",
+    "kb-ey03-2",
+    "kb-f-sai-1",
+    "kb-f-n1",
+  ],
+  "重要度": {
+    "": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1、kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+  },
+}
+`;
+
+exports[`ページごとの決まり（openPage に渡すもの） > wabun 1`] = `
+{
+  "app": "wabun-cards",
+  "docs": "",
+  "emptyNote": "<br>このデッキの問題を添削すると、ここに追加されます。",
+  "fixWindows": [
+    [
+      1,
+      1,
+      20,
+    ],
+  ],
+  "imps": [
+    [
+      "A",
+      "A",
+    ],
+    [
+      "B",
+      "B",
+    ],
+    [
+      "C",
+      "C",
+    ],
+  ],
+  "levelAt": {
+    "juku": 1797262200000,
+    "tango": 1797174000000,
+    "wabun": 1797262200000,
+  },
+  "mainLabel": "英和",
+  "report": "each",
+  "shards": 16,
+  "solidMark": true,
+  "デッキごと": [
+    [
+      "tetsu",
+      false,
+      "tetsu",
+      false,
+      "日本語・英文で検索",
+    ],
+    [
+      "todai",
+      false,
+      "todai",
+      false,
+      "日本語・英文で検索",
+    ],
+    [
+      "kyodai",
+      true,
+      "kyodai",
+      false,
+      "日本語・英文で検索",
+    ],
+    [
+      "v",
+      false,
+      "v:ej",
+      true,
+      "熟語・意味・例文で検索",
+    ],
+    [
+      "v_je",
+      false,
+      "v:je",
+      true,
+      "熟語・意味・例文で検索",
+    ],
+    [
+      "tp",
+      false,
+      "tp:ej",
+      false,
+      "単語・意味で検索",
+    ],
+    [
+      "tp_ex",
+      false,
+      "tp_ex:ej",
+      false,
+      "単語・意味で検索",
+    ],
+  ],
+  "上のデッキの列": [
+    [
+      "単語・和訳（英→日）",
+      "",
+      "tp",
+      "v",
+    ],
+    [
+      "英作文（日→英）",
+      "",
+      "tp_ex",
+      "v_je",
+      "tetsu",
+      "todai",
+    ],
+  ],
+  "定着の日数": {
+    "21": "鉄緑 No.1、鉄緑 No.2、東大 2000 第2問、東大 2001 第2問、京大 1",
+    "7": "no_info、two、mid、add_1、give_up、last、z、give_up、je_only、tp-0001、tp-0001a、tp-0059、tp-0060、tp-0060a、tp-0513、tp-1813、tp-1814、tp-1999、tp-2000、tp-2001、tp-2300、tp-2300a、tp-e1、tp-e2",
+  },
+  "日ならしのキー": [
+    "鉄緑 No.1 → ",
+    "鉄緑 No.2 → ",
+    "東大 2000 第2問 → 、東大 2000 第2問~cz → ",
+    "東大 2001 第2問 → ",
+    "京大 1 → ",
+    "no_info → 、no_info>je → >je",
+    "two → 、two>je → >je",
+    "mid → 、mid>je → >je",
+    "add_1 → 、add_1>je → >je",
+    "give_up → 、give_up>je → >je",
+    "last → 、last>je → >je",
+    "z → 、z>je → >je",
+    "give_up → 、give_up>je → >je",
+    "je_only → 、je_only>je → >je",
+    "tp-0001 → ",
+    "tp-0001a → ",
+    "tp-0059 → ",
+    "tp-0060 → ",
+    "tp-0060a → ",
+    "tp-0513 → ",
+    "tp-1813 → ",
+    "tp-1814 → ",
+    "tp-1999 → ",
+    "tp-2000 → ",
+    "tp-2001 → ",
+    "tp-2300 → ",
+    "tp-2300a → ",
+    "tp-e1 → ",
+    "tp-e2 → ",
+  ],
+  "日ならしの組": {
+    "juku": "no_info、two、mid、add_1、give_up、last、z、give_up、je_only",
+    "tango": "tp-0001、tp-0001a、tp-0059、tp-0060、tp-0060a、tp-0513、tp-1813、tp-1814、tp-1999、tp-2000、tp-2001、tp-2300、tp-2300a、tp-e1、tp-e2",
+    "wabun": "鉄緑 No.1、鉄緑 No.2、東大 2000 第2問、東大 2001 第2問、京大 1",
+  },
+  "答えの呼び名": {
+    "意味": "鉄緑 No.1、鉄緑 No.2、東大 2000 第2問、東大 2001 第2問、京大 1、no_info、two、mid、add_1、give_up、last、z、give_up、je_only、tp-0001、tp-0001a、tp-0059、tp-0060、tp-0060a、tp-0513、tp-1813、tp-1814、tp-1999、tp-2000、tp-2001、tp-2300、tp-2300a、tp-e1、tp-e2",
+  },
+  "続けて覚えたときの最低の日数": {
+    "0": "鉄緑 No.1、鉄緑 No.2、東大 2000 第2問、東大 2001 第2問、京大 1、tp-0001、tp-0001a、tp-0059、tp-0060、tp-0060a、tp-0513、tp-1813、tp-1814、tp-1999、tp-2000、tp-2001、tp-2300、tp-2300a、tp-e1、tp-e2",
+    "30": "no_info、two、mid、add_1、give_up、last、z、give_up、je_only",
+  },
+  "記録のキー": [
+    "鉄緑 No.1",
+    "鉄緑 No.2",
+    "東大 2000 第2問",
+    "東大 2001 第2問",
+    "京大 1",
+    "no_info",
+    "two、two~s0、two~s1、two~s2",
+    "mid",
+    "add_1",
+    "give_up",
+    "last",
+    "z",
+    "give_up>je",
+    "je_only>je",
+    "tp-0001、tp-0001~s0、tp-0001~s1",
+    "tp-0001a、tp-0001a~s0",
+    "tp-0059、tp-0059~s0",
+    "tp-0060、tp-0060~s0、tp-0060~s1",
+    "tp-0060a、tp-0060a~s0、tp-0060a~s1",
+    "tp-0513、tp-0513~s0",
+    "tp-1813、tp-1813~s0",
+    "tp-1814、tp-1814~s0",
+    "tp-1999、tp-1999~s0",
+    "tp-2000、tp-2000~s0",
+    "tp-2001、tp-2001~s0",
+    "tp-2300、tp-2300~s0",
+    "tp-2300a、tp-2300a~s0",
+    "tp-e1",
+    "tp-e2",
+  ],
+  "重要度": {
+    "": "鉄緑 No.1、鉄緑 No.2、東大 2000 第2問、東大 2001 第2問、京大 1、z、tp-0001、tp-0001a、tp-0059、tp-0060、tp-0060a、tp-0513、tp-1813、tp-1814、tp-1999、tp-2000、tp-2001、tp-2300、tp-2300a、tp-e1、tp-e2",
+    "A": "no_info、two、mid、add_1、give_up",
+    "B": "give_up、je_only",
+    "C": "last",
+  },
+}
 `;
