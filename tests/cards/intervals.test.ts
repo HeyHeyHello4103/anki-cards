@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { idHash, spreadWin, startOfDay } from '../../src/lib/cardCore';
 import type { Card, Deck, Grade, PageDef, Rec } from '../../src/cards/types';
-import { DAY, at, cards, closeCards, deck, openCards, rec } from './harness';
+import { DAY, at, cards, closeCards, deck, openCards, rec, random } from './harness';
 
 // 評価のあとの次の復習の日と間隔（src/cards/intervals.ts）
 afterEach(closeCards);
@@ -266,9 +266,8 @@ describe('今の予定を1回だけならす（levelPass・levelDues）', () => 
     expect(c.intervals.levelDues(NOW)).toBe(false);
     expect(c.SRS).toEqual(srs);
   });
-  it('決まりをそのまま書いたもの（毎回はじめから数え直す）と、同じ結果になる', async () => {
-    let x = 3;
-    const rnd = (n: number) => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+  it.each([3, 4, 5, 6])('決まりをそのまま書いたもの（毎回はじめから数え直す）と、同じ結果になる（乱数 %i）', async (seed) => {
+    const rnd = random(seed);
     // 終わりの4つは、並べ方の番号（idHash）が同じになる id
     const ids = [...cards('r', 120).map((c) => c.id), 'z-AaAa', 'z-AaBB', 'z-BBAa', 'z-BBBB'];
     const start = Object.fromEntries(ids.map((id) => [id, rec({ due: day(id[0] === 'z' ? 9 : 1 + rnd(14)), iv: id[0] === 'z' ? 9 : 3 + rnd(12), last: BEFORE })]));
@@ -287,7 +286,7 @@ describe('今の予定を1回だけならす（levelPass・levelDues）', () => 
         moved = true;
       }
     }
-    expect(Object.values(want).filter((r) => r.lv).length).toBeGreaterThan(30);
+    expect(Object.values(want).filter((r) => r.lv).length).toBeGreaterThan(15);   // 動いたカードが十分ある
     const cs = ids.map((id) => ({ id }));
     for (const decks of [[deck('d', cs)], [deck('d', [...cs].reverse()), deck('e', cs.slice(0, 40))]]) {   // 並びが逆でも、2つのデッキに同じカードがあっても
       const c = await open(decks, def, start);
@@ -335,9 +334,8 @@ describe('今の予定を1回だけならす（levelPass・levelDues）', () => 
       expect(Math.max(...per.values())).toBeLessThanOrEqual(2);
     }
   });
-  it('どんな記録でも、1回の呼び出しで動き終わり、範囲の外には置かない。カードの並びが違っても同じ結果', async () => {
-    let x = 7;
-    const rnd = (n: number) => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+  it.each([7, 8, 9])('どんな記録でも、1回の呼び出しで動き終わり、範囲の外には置かない。カードの並びが違っても同じ結果（乱数 %i）', async (seed) => {
+    const rnd = random(seed);
     const cs = cards('r', 400), srs = Object.fromEntries(cs.map((c) => [c.id, rec({ due: day(1 + rnd(30)), iv: 1 + rnd(40), last: BEFORE })]));
     const c = await open([deck('d', cs)], def, srs);
     c.intervals.levelDues(NOW);

@@ -98,6 +98,9 @@ export async function loadCards() {
 }
 export type Cards = Awaited<ReturnType<typeof loadCards>>;
 
+/** 決まった並びの乱数（0〜n-1）。同じ seed なら毎回同じ並び。約21億回で一回り（かけ算が 2^53 を超えると桁が落ちて、すぐ同じ並びに戻るので、小さい 48271 をかける） */
+export const random = (seed: number) => (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+
 /** 見本のカード n 枚（pre-0 から） */
 export const cards = (pre: string, n: number, more: Partial<Card> | ((i: number) => Partial<Card>) = {}): Card[] =>
   Array.from({ length: n }, (_, i) => ({ id: pre + '-' + i, q: '問' + i, a: '答' + i, ...(typeof more === 'function' ? more(i) : more) }));
