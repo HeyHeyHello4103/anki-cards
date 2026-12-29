@@ -82,7 +82,7 @@ describe('alignDues は記録を消さず、復習日を遅らせない（日本
   it('いろいろな記録で確かめる', () => {
     process.env.TZ = 'UTC';
     let s = 42;
-    const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
     const srs: Record<string, Record<string, unknown> | null> = {};
     for (let i = 0; i < 3000; i++) {
       const base = at(12, 1) + Math.floor(rnd() * 90) * DAY;

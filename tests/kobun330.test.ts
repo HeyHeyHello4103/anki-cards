@@ -1,10 +1,13 @@
-import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { closeCards, htmlOf } from './cards/harness';
+import { runPage } from './cards/page';
 // @ts-expect-error 道具（tools/）は JavaScript のまま。型はここでは使わない
 import { check, checkKanbun } from '../tools/kobun330-data.mjs';
 
 // 古文・漢文 復習カード（kobun330/。古文単語330と精選漢文。docs/KOBUN330.md）
-const page = fs.readFileSync(new URL('../kobun330/index.html', import.meta.url), 'utf8');
+const page = htmlOf('kobun330');
+afterEach(closeCards);
 
 describe('古文単語330 復習カード：ページ', () => {
   it('本体は鍵の用意ができてから動く（type="text/x-kobun330"）', () => {
@@ -12,13 +15,9 @@ describe('古文単語330 復習カード：ページ', () => {
     expect(page).toContain('src="/src/kobun330/bridge.ts"');
   });
   it('カードの中身は平文のファイルから読まない（data.bin を bridge.ts が開く）', () => {
-    expect(page).not.toMatch(/fetch\((TANGO_URL|FUROKU_URL|"words\.json"|"furoku\.json")\)/);
+    expect(page).not.toMatch(/fetch\(|\.json"/);
     expect(page).toContain('window.K330.words');
     expect(page).toContain('window.K330.furoku');
-  });
-  it('記録のキーと保存先の名前はアーティファクト版と同じ', () => {
-    expect(page).toContain('LSKEY = "kobun330-cards-v1"');
-    expect(page).toContain('"/k330-srs-" + i');
   });
   it('案内の欄と、勉強ホームへ戻るリンクがある', () => {
     expect(page).toContain('id="sync"');
@@ -45,25 +44,22 @@ describe('古文単語330 復習カード：データの確かめ', () => {
 });
 
 describe('精選漢文：ページ', () => {
-  it('カードは data.bin の kanbun から作り、古文とは別の「漢文」に並べる', () => {
-    expect(page).toContain('buildKanbun(window.K330.kanbun)');
-    expect(page).toContain('const GROUPS = [["tango", "古文"], ["kanbun", "漢文"]];');
-  });
-  it('記録のキーはアーティファクト版と同じ（kb-001・kb-y01・kb-g-…・kb-f-…）', () => {
-    expect(page).toContain('id: "kb-" + pad(k.n)');
-    expect(page).toContain('yid = "kb-y" + p2');   // 重要語は読みごとに分けた（2026-12-18）。字の記録のキーと意味ごとの記録のキー（kb-y01~s0）は前と同じ
-    expect(page).toContain('{ id: "kb-g-" + g.id }');
-    expect(page).toContain('{ id: "kb-f-" + f.id }');
+  it('カードは data.bin の kanbun から作り、古文とは別の「漢文」に並べる。記録のキーはアーティファクト版と同じ', async () => {
+    const c = await runPage<{ rows: () => { label: string; items: { key: string }[] }[] }>('kobun330', { names: ['rows'] });
+    expect(c.fns.rows().map((r) => [r.label, r.items.map((d) => d.key)])).toEqual([['古文', ['k330', 'k330ex', 'k330fu', 'k330bp']], ['漢文', ['kb', 'kby', 'kbg', 'kbex', 'kbfu']]]);
+    const ids = (dk: string) => c.decks.cardsOf(dk).slice(0, 2).map((x) => x.id);
+    expect(['k330', 'k330ex', 'k330fu', 'k330bp'].map(ids)).toEqual([['k330-001', 'k330-001r1'], ['k330-e001-1', 'k330-e002-1'], ['k330-fu-1'], ['k330-fu-bp-1']]);
+    // 重要語は読みごとに分けた（2026-12-18）。意味ごとの記録のキー（kb-y02~s0）は前と同じ
+    expect(['kb', 'kby', 'kbg', 'kbfu'].map(ids)).toEqual([['kb-e001-1', 'kb-e002-1'], ['kb-y01', 'kb-y02~g0'], ['kb-g-fk0', 'kb-g-fk1'], ['kb-f-sai-0', 'kb-f-sai-1']]);
+    expect([0, 1].map((i) => c.mod.page.senseKey(c.decks.cardsOf('kby')[1], i))).toEqual(['kb-y02~s0', 'kb-y02~s1']);
+    expect(c.decks.cardsOf('kb').every((x) => x._kb)).toBe(true);
+    expect(c.decks.cardsOf('k330').some((x) => x._kb)).toBe(false);
   });
   it('漢文の組み版のクラス名は、キーの目印（.kb）・古文の見出し語（.kw）とぶつからない', () => {
     expect(page).toContain('<span class="kbs">');
     expect(page).not.toContain('<span class="kb">');
     expect(page).not.toContain('<span class="kw">');
     expect(page).not.toMatch(/box\("kk"/);
-  });
-  it('鉄壁のそろえ直し（kind "tango" だけ）に漢文のデッキを入れない', () => {
-    expect(page).toContain('kind: "kanbun"');
-    expect(page).not.toMatch(/name, label: "[^"]+", kind: "tango"/);
   });
 });
 

@@ -1,26 +1,20 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { closeCards } from './cards/harness';
+import { runPage } from './cards/page';
 
 // 英熟語の定着済みを未学習に戻す（本人の希望・2026-12-28。docs/WABUN.md）。記録は書きかえず、別のキー（〜r1）で新しく始める
-const page = readFileSync(new URL('../wabun/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('ページの中に見つかりません: ' + re);
-  return m[0];
-};
-const CODE = [
-  pick(/const JUKU_SOLID_AT = \d+;/),
-  pick(/const JUKU_RESTART = [^\n]*/),
-  pick(/const JUKU_RESET_AT = [^\n]*\nfunction jukuReset\(k\)[^\n]*\nconst jukuKey = [^\n]*/),
-  pick(/const sk = [^\n]*/),
-  pick(/const isJukuKey = [^\n]*/),
-].join('\n');
-
 type Rec = { iv: number; first?: number; last?: number };
 type Card = { id: string; _j?: boolean; _je?: boolean; _t?: boolean };
-type Out = { sk: (c: Card) => string; isJukuKey: (k: string) => boolean; JUKU_RESET_AT: number; JUKU_SOLID_AT: number };
-const setup = (SRS: Record<string, Rec>) =>
-  new Function('SRS', 'czOn', CODE + '\nreturn { sk, isJukuKey, JUKU_RESET_AT, JUKU_SOLID_AT };')(SRS, () => false) as Out;
+type Fns = { sk: (c: Card) => string; isJukuKey: (k: string) => boolean; JUKU_RESET_AT: number; JUKU_SOLID_AT: number };
+const page = await runPage<Fns>('wabun', { names: ['sk', 'isJukuKey', 'JUKU_RESET_AT', 'JUKU_SOLID_AT'] });
+afterAll(closeCards);
+/** 記録を SRS だけにして、ページの関数を返す */
+const setup = (SRS: Record<string, Rec>): Fns => {
+  for (const k of Object.keys(page.SRS)) delete page.SRS[k];
+  Object.assign(page.SRS, SRS);
+  return page.fns;
+};
 
 const { JUKU_RESET_AT: RESET, JUKU_SOLID_AT: SOLID } = setup({});
 const DAY = 86400000;
@@ -42,11 +36,11 @@ describe('英熟語の定着済みを未学習に戻す（JUKU_RESET_AT）', () 
     const { sk, isJukuKey } = setup(SRS);
     expect(sk(j('make_friends'))).toBe('make_friends~r1');
     expect(sk(j('take_off'))).toBe('take_off~r1');
-    expect(SRS[sk(j('take_off'))]).toBeUndefined();   // 記録がない＝未学習
+    expect(page.SRS[sk(j('take_off'))]).toBeUndefined();   // 記録がない＝未学習
     expect(sk(j('give_up'))).toBe('give_up');
     expect(sk(j('never_seen'))).toBe('never_seen');
     expect(isJukuKey('make_friends~r1')).toBe(true);
-    expect(JSON.stringify(SRS)).toBe(before);
+    expect(JSON.stringify(page.SRS)).toBe(before);
   });
 
   it('英→日と日→英は別々に見る', () => {
