@@ -17,8 +17,7 @@
  *   ログインしていなければこの端末だけ。前の「新規/日」「復習/日」の欄（この端末だけ）に入れた数字は、
  *   アカウントにまだそのデッキの設定がなければ引き継ぐ（ページの legacy。保存を押すとアカウントに入る）。
  *
- * ページの本体（<script id="app">）はふつうの script なので、window.CardLimits から使う（src/lib/cardLimitsPage.ts。
- * ページの index.html で bridge.ts より前に読む）。見た目は src/lib/cardLimits.css。
+ * 4ページの共通の関数（src/cards/limits.ts・decks.ts）とまちがいカードが使う。見た目は src/lib/cardLimits.css。
  * ここはテストでも読むので、読んだだけでは画面に触らない（窓は openLimits を呼んだときに作る）。
  */
 
