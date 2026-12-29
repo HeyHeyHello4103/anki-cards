@@ -45,6 +45,8 @@ describe('数の読み方', () => {
       decks: { a: { n: 5, r: { x: 3 } }, c: {} },
     });
     expect(readDoc(null)).toEqual({ decks: {} });
+    expect(readDoc({ decks: { a: { r: null }, b: { r: 'x', n: 0 }, c: null } })).toEqual({ decks: { a: {}, b: { n: 0 } } });
+    for (const x of [5, 'x', { decks: null }, { decks: 'x' }]) expect(readDoc(x)).toEqual({ decks: {} });
   });
 });
 
@@ -105,13 +107,32 @@ describe('区分ごとの復習/日で今日出す復習を選ぶ', () => {
     const old = due('A', 5);
     const weak = due('A', 1, { lapses: 2 });
     expect(pick({ A: 1 })).toEqual({ ids: [weak.id], held: 1 });
-    expect(pick({ A: 2 }).ids).toEqual([old.id, weak.id]);
+    expect(pick({ A: 2 })).toEqual({ ids: [old.id, weak.id], held: 0 });
+    const once = due('B', 1, { lapses: 1 });
+    due('B', 5, { lapses: 0 });
+    due('B', 4);
+    expect(pick({ A: 0, B: 1 }).ids).toEqual([once.id]);
+  });
+  it('渡す順にかかわらず、期限の古い順に選ぶ', () => {
+    const cs = [2, 5, 1, 4, 3].map((ago) => due('A', ago));
+    const p = pickReviews({ due: cs, all: cs, rec: (c) => c.st, dueAt: (c) => c.st!.due, sec: () => 'A', r: { A: 2 }, today: TODAY });
+    expect([...p.keep].map((c) => (TODAY - c.st!.due) / DAY)).toEqual([5, 4]);
   });
   it('今日いちど見て「できなかった」カードのやり直しは、上限に届いても出す', () => {
     done('A');
     const x = again('A');
     due('A', 2);
     expect(pick({ A: 1 })).toEqual({ ids: [x.id], held: 1 });
+  });
+  it('今日の復習に数えるのは、今日より前に解き始めたカードを、今日の始まりちょうどから後に解いた分', () => {
+    const later = { due: TODAY + 3 * DAY };
+    add('A', { ...later, first: TODAY - 1, last: TODAY });
+    add('A', { ...later, last: TODAY + 1 });              // はじめて解いた時刻のない、古い記録
+    add('A', { ...later, first: TODAY, last: TODAY + 1 });   // 今日はじめて解いた分は、新規
+    const a = [5, 4, 3].map((ago) => due('A', ago));
+    expect(pick({ A: 3 })).toEqual({ ids: [a[0].id], held: 2 });
+    const x = add('A', { due: TODAY + 1, first: TODAY - 1, last: TODAY });
+    expect(pick({ A: 0 })).toEqual({ ids: [x.id], held: 3 });
   });
   it('数えるのはデッキ全体（区分で絞って解いていても、その区分の今日の枚数で数える）', () => {
     done('A');
@@ -172,6 +193,18 @@ describe('保存（アカウントとこの端末）', () => {
     await st.set('d1', { n: 3, r: { A: 1 } });
     expect(box.data).toMatchObject({ decks: { d1: { n: 3, r: { A: 1 } }, d2: { n: 7 } } });
   });
+  it('この端末の控えがこわれていても動く。送れていないデッキの覚えは、設定のあるものだけ使う', async () => {
+    for (const raw of ['null', '5', '{', '[]', '{"wait":{"a":1}}']) {
+      ls.set('x-cards-limits', raw);
+      expect(makeStore('x-cards-limits').get('d1')).toEqual({});
+    }
+    ls.set('x-cards-limits', JSON.stringify({ decks: { d1: { n: 7 }, d2: { n: 1 } }, wait: ['d1', 'ない', 5, null] }));
+    const { ref, box } = fakeRef({ decks: { d1: { n: 5 }, d2: { n: 2 } } });
+    await makeStore('x-cards-limits').attach(ref, () => {});
+    expect(box.data).toMatchObject({ decks: { d1: { n: 7 }, d2: { n: 2 } } });
+    expect(Object.keys((box.data as { decks: object }).decks)).toEqual(['d1', 'd2']);
+    expect(JSON.parse(ls.get('x-cards-limits') ?? '')).toEqual({ decks: { d1: { n: 7 }, d2: { n: 2 } } });
+  });
   it('ログインしていなければこの端末だけに保存する', async () => {
     const st = makeStore('x-cards-limits');
     await st.set('d1', { n: 0 });
@@ -198,11 +231,34 @@ describe('保存（アカウントとこの端末）', () => {
     expect(JSON.parse(ls.get('x-cards-limits')!).wait).toBeUndefined();
     // 開いたままでも、電波が戻ったら送る
     off = true;
-    await again.set('d2', {});
+    await again.set('d2', { n: 3 });
     off = false;
     online();
     await new Promise((r) => setTimeout(r));
-    expect(box.data).toMatchObject({ decks: { d1: { n: 25 }, d2: {} } });
+    expect(box.data).toMatchObject({ decks: { d1: { n: 25 }, d2: { n: 3 } } });
+    const sets = box.sets;
+    online();   // 送るものがなければ、書かない
+    await new Promise((r) => setTimeout(r));
+    expect(box.sets).toBe(sets);
+  });
+  it('つなぎ直しても、画面に戻ったときの読み直しは1回だけ', async () => {
+    const back: (() => void)[] = [];
+    g.document = { addEventListener: (_: string, f: () => void) => back.push(f), visibilityState: 'visible' };
+    const { ref } = fakeRef({ decks: { d1: { n: 10 } } }), st = makeStore('x-cards-limits');
+    let reads = 0;
+    const counted = { ...ref, get: () => (reads++, ref.get()) };
+    await st.attach(counted, () => {});
+    await st.attach(counted, () => {});
+    reads = 0;
+    back.forEach((f) => f());
+    expect(reads).toBe(1);
+  });
+  it('同じ名前に切りかえても（use）、端末に書けなかった数字を忘れない', async () => {
+    const st = makeStore('x-cards-limits');
+    g.localStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+    await st.set('d1', { n: 3 });
+    st.use('x-cards-limits');
+    expect(st.get('d1')).toEqual({ n: 3 });
   });
   it('ほかの人の控えに切りかえる（use）：前の人の数字は残す', async () => {
     const st = makeStore('x-cards-limits');

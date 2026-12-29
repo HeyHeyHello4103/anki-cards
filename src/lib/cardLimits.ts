@@ -265,7 +265,6 @@ export function makeStore(lsKey: string): LimStore {
       doc = { decks: { ...doc.decks, [key]: v } };
       wait.add(key);
       lsWrite();
-      if (!ref) return;
       try {
         await pull(); // 別の端末で変えたほかのデッキを消さないように、読んでから書く
       } catch {
@@ -315,7 +314,6 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 const field = (id: string, v: number | undefined, label: string) =>
   `<input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-label="${esc(label)}" value="${isLim(v) ? v : ''}">`;
 
-/** 「上限設定」の窓を開く */
 /** 窓（上限設定・区分を選ぶ窓で同じものを使う） */
 function theDialog(): HTMLDialogElement {
   if (!dlg) {
@@ -348,6 +346,7 @@ function show(d: HTMLDialogElement): void {
   if (!d.contains(document.activeElement)) d.focus();
 }
 
+/** 「上限設定」の窓を開く */
 export function openLimits(o: OpenOpts): void {
   const d = theDialog();
   const per = o.secs.length > 1;
