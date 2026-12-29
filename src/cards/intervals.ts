@@ -148,7 +148,7 @@ export function levelPass(group: string, now: number): boolean {
       }
     }
   }
-  items.sort((a, b) => idHash(a.key) - idHash(b.key) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));   // どの端末でも同じ順に
+  items.sort((a, b) => idHash(a.key) - idHash(b.key) || (a.key < b.key ? -1 : 1));   // どの端末でも同じ順に
   let changed = false;
   for (const { c, key } of items) {
     const target = startOfDay(SRS[key].due);

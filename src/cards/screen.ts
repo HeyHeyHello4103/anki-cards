@@ -170,7 +170,6 @@ export function render(): void {
     say('記録を読み込んでいます…');
     return;
   }
-  keepView();
   newDay();
   state.sense = null;
   state.flipped = false;
@@ -179,6 +178,8 @@ export function render(): void {
   const deck = curDeck();
   if (!deck) return;
   const cs = curCards(), listing = state.mode === 'list' && cs.length > 0;
+  if (state.mode === 'all') state.allPos = cs.length && (state.allPos + cs.length) % cs.length;   // 最後の次は、はじめ。枚数が減って位置がはみ出たときも
+  keepView();
   drawModes();
   drawFilters();
   drawProgress(cs);

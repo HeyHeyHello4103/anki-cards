@@ -1,5 +1,5 @@
 import { viewLoad, viewSave } from '../lib/cardCore';
-import { curCards, curDeck, deckOf } from './decks';
+import { curDeck, deckOf } from './decks';
 import { render } from './screen';
 import { IMP, SEC, STA, page, state } from './state';
 import { buildQueue } from './today';
@@ -44,8 +44,8 @@ export function restoreView(): boolean {
     const saved = f[name];
     if (isObj(saved)) for (const dk in saved) if (isPick(saved[dk])) picks[dk] = saved[dk] as string[];
   }
-  const n = curCards().length, at = Number(v.allPos);
-  state.allPos = n && Number.isInteger(at) && at > 0 ? at % n : 0;
+  const at = Number(v.allPos);
+  state.allPos = Number.isInteger(at) && at > 0 ? at : 0;
   buildQueue();
   render();
   return true;

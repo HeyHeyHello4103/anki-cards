@@ -170,6 +170,27 @@ describe('1つ戻る（undoLast・canUndo・clearUndo）', () => {
     c.key('Backspace');
     expect([c.today.curCard()?.id, c.st.allPos, c.st.flipped]).toEqual(['a-2', 2, true]);
   });
+  it('全カード：前から何枚目でも、解いたカードに戻る', async () => {
+    const c = await open(4);
+    c.screen.setMode('all');
+    for (let i = 0; i < 3; i++) c.grade.gradeCard(2);
+    for (const [i, id] of [[2, 'a-2'], [1, 'a-1'], [0, 'a-0']] as const) {
+      c.grade.undoLast();
+      expect([c.today.curCard()?.id, c.st.allPos, c.st.flipped]).toEqual([id, i, true]);
+    }
+  });
+  it('全カード：解いたあとに絞り込みを変えて、そのカードが出ないとき：記録だけ戻し、ほかのカードの答えは開かない', async () => {
+    const c = await open(4, { 'a-1': rec({ last: 5 }), 'a-3': rec({ last: 5 }) });
+    c.screen.setMode('all');
+    c.st.allPos = 2;
+    c.grade.gradeCard(2);
+    c.STA.d = ['learn'];
+    c.screen.restart();
+    expect(c.today.curCard()?.id).toBe('a-1');
+    c.grade.undoLast();
+    expect(c.SRS['a-2']).toBeUndefined();
+    expect([c.today.curCard()?.id, c.st.flipped]).toEqual(['a-1', false]);
+  });
   it('20回分まで', async () => {
     const c = await open(40);
     c.limits.limits.set('d', { n: 40 }).catch(() => {});

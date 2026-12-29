@@ -2,7 +2,7 @@ import { restoreRecs, snapRecs } from '../lib/cardCore';
 import { pool } from './decks';
 import { fixRec, gradeRec } from './intervals';
 import { saveAll, saveUndone } from './records';
-import { drawUndo, flip, render } from './screen';
+import { flip, render } from './screen';
 import { markOf, paintSense, pickSense, setMark, type Mark } from './senses';
 import { SRS, UNDONE, page, state, type Mode } from './state';
 import { curCard } from './today';
@@ -22,6 +22,9 @@ function withMarks(c: Card, prev: Rec | undefined, r: Rec, g: Grade): Rec {
   return r;
 }
 
+/** 全カードの今の並びで、何番目か（絞り込みから外れていれば -1） */
+const indexNow = (id: string): number => pool(state.deckKey).findIndex((c) => c.id === id);
+
 /** 保存して次のカードへ。again（×がある）なら、今日の復習では3枚あとにもう一度出す */
 function goOn(c: Card, again: boolean): void {
   saveAll();
@@ -30,8 +33,8 @@ function goOn(c: Card, again: boolean): void {
     state.qpos++;
   } else {
     // 評価すると定着度が変わって、絞り込みから外れることがある。外れたら、同じ位置に来たカードを出す
-    const cs = pool(state.deckKey), i = cs.findIndex((x) => x.id === c.id);
-    state.allPos = cs.length ? (i >= 0 ? i + 1 : state.allPos) % cs.length : 0;
+    const i = indexNow(c.id);
+    if (i >= 0) state.allPos = i + 1;
   }
   render();
 }
@@ -52,8 +55,7 @@ export function gradeCard(g: Grade): void {
  */
 export function gradeSenses(fix = false): void {
   const s = state.sense, c = s?.c;
-  if (!s || !c || s.done || c !== curCard()) return;
-  s.done = true;
+  if (!s || !c || c !== curCard()) return;
   undoPush(c, s);
   const now = Date.now(), key = page.recKey(c), prev = SRS[key];
   const given: Mark[] = [];
@@ -105,7 +107,6 @@ interface Step {
   mode: Mode;
   queue: string[];
   qpos: number;
-  allPos: number;
   /** 評価する前の記録（なければ null） */
   recs: Record<string, Rec | null>;
   marks: Mark[] | null;
@@ -115,8 +116,8 @@ const MAX_STEPS = 20;
 
 function undoPush(c: Card, s: SenseCard | null): void {
   const keys = [page.recKey(c), c.id, ...(s ? s.ss.map((_, i) => page.senseKey(c, i)) : [])];
-  const { deckKey, mode, queue, qpos, allPos } = state;
-  steps.push({ id: c.id, deckKey, mode, queue: queue.slice(), qpos, allPos, recs: snapRecs(SRS, [...new Set(keys)]) as Step['recs'], marks: s && s.ss.map((_, i) => markOf(s, i)) });
+  const { deckKey, mode, queue, qpos } = state;
+  steps.push({ id: c.id, deckKey, mode, queue: queue.slice(), qpos, recs: snapRecs(SRS, [...new Set(keys)]) as Step['recs'], marks: s && s.ss.map((_, i) => markOf(s, i)) });
   if (steps.length > MAX_STEPS) steps.shift();
 }
 /** 戻れるか */
@@ -132,7 +133,6 @@ export function undoLast(): void {
   const u = canUndo() ? steps.pop() : undefined;
   if (!u) {
     clearUndo();
-    drawUndo();
     return;
   }
   if (restoreRecs(SRS, u.recs, UNDONE)) {
@@ -143,8 +143,8 @@ export function undoLast(): void {
     state.queue = u.queue;
     state.qpos = u.qpos;
   } else {
-    const i = pool(state.deckKey).findIndex((c) => c.id === u.id);
-    state.allPos = i >= 0 ? i : u.allPos;
+    const i = indexNow(u.id);
+    if (i >= 0) state.allPos = i;
   }
   render();
   if (curCard()?.id !== u.id) return;

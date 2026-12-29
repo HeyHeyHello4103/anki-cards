@@ -157,6 +157,23 @@ describe('カード（render・flip）', () => {
   });
 });
 
+describe('全カードの位置', () => {
+  it('枚数が減って位置がはみ出たら、はじめのカードから出す（別の端末や、もう一方の画面で解いたとき）', async () => {
+    const c = await openCards({ decks: [deck('d', cards('a', 3))], now: NOW });
+    c.STA.d = ['none'];
+    c.screen.setMode('all');
+    c.st.allPos = 2;
+    c.screen.render();
+    expect([c.today.curCard()?.id, c.text$('#count')]).toEqual(['a-2', '3 / 3']);
+    c.records.mergeCards({ 'a-1': rec({ last: NOW }) });
+    c.screen.refresh();
+    expect([c.today.curCard()?.id, c.text$('#count')]).toEqual(['a-0', '1 / 2']);
+    c.records.mergeCards({ 'a-0': rec({ last: NOW }), 'a-2': rec({ last: NOW }) });
+    c.screen.refresh();
+    expect([c.st.allPos, c.text$('#card')]).toEqual([0, 'この条件に合うカードはありません。']);
+  });
+});
+
 describe('カードがないとき・終わったとき', () => {
   it('記録が届くまでは「記録を読み込んでいます…」。カードは出さない', async () => {
     const c = await openCards({ decks: [deck('d', cards('a', 1))], now: NOW, loaded: false });

@@ -78,8 +78,6 @@ export interface SenseCard {
   x: Set<number>;
   /** いま選んでいる意味（ss.length なら「記録して次へ」） */
   cur: number;
-  /** もう記録したか */
-  done: boolean;
 }
 
 /** カードの面。left＝いちばん上の行の左、front＝問題、ans＝答え（ふせておく）。どれも HTML */

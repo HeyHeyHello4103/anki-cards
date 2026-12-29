@@ -21,7 +21,7 @@ describe('senseCard（出すカードの状態）', () => {
   });
   it('はじめてのカードは全部の意味を評価する。押した場合の次の復習を出す', async () => {
     const { senses } = await open();
-    expect(senses.senseCard(C3)).toMatchObject({ recs: [null, null, null], open: [true, true, true], cur: 0, done: false, nx: Array(3).fill(['7日後', '10分後', '明日']) });
+    expect(senses.senseCard(C3)).toMatchObject({ recs: [null, null, null], open: [true, true, true], cur: 0, nx: Array(3).fill(['7日後', '10分後', '明日']) });
   });
   it('意味ごとの記録があれば、期限の来た意味だけ。まだの意味は評価しない（予定がずれないように。2026-12-09）', async () => {
     const { senses, SRS, st } = await open(split([TODAY + 5 * DAY, TODAY, TODAY - DAY]));
@@ -115,7 +115,7 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     c.key('Backspace');
     expect(c.st.sense?.cur).toBe(0);
   });
-  it('意味が2つ以上のカードを出していないとき・もう記録したあとは、何もしない', async () => {
+  it('意味が2つ以上のカードを出していないときは、何もしない', async () => {
     const { senses, st } = await open();
     const submit = vi.fn();
     st.sense = null;
@@ -125,13 +125,7 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     senses.backSense();
     senses.judgeSense('ok', submit);
     senses.passSense(submit);
-    st.sense = { ...senses.senseCard(C3)!, done: true, cur: 3 };
-    senses.toggleSense(0);
-    senses.backSense();
-    senses.judgeSense('ok', submit);
-    senses.passSense(submit);
     expect(submit).not.toHaveBeenCalled();
-    expect(st.sense.ok.size).toBe(0);
   });
   it('gradeSenses は、いま出しているカードの意味だけ記録する（ほかのカードに替わっていたら何もしない）', async () => {
     const c = await openCards({ decks: [deck('d', [C3, ...cards('a', 2)])], now: NOW });
@@ -141,11 +135,7 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     c.grade.gradeSenses();
     c.st.sense = null;
     c.grade.gradeSenses();
-    expect([c.SRS, old.done, c.st.qpos]).toEqual([{}, false, 1]);
-    c.st.qpos = 0;
-    c.st.sense = { ...old, done: true };
-    c.grade.gradeSenses();
-    expect([c.SRS, c.st.qpos]).toEqual([{}, 0]);
+    expect([c.SRS, c.st.qpos]).toEqual([{}, 1]);
   });
 });
 

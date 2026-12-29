@@ -27,7 +27,7 @@ export function senseCard(c: Card): SenseCard | null {
   const open = recs.map((r) => dueOf(r) <= until);
   const next = (r: Rec | null, g: 0 | 1 | 2) => fmtIv(gradeRec(c, r, g, now).iv);
   const nx = recs.map((r, i): SenseCard['nx'][number] => (open[i] ? [next(r, 2), next(r, 0), next(r, 1)] : null));
-  return { c, ss, recs, open, nx, ok: new Set(), h: new Set(), x: new Set(), cur: open.indexOf(true), done: false };
+  return { c, ss, recs, open, nx, ok: new Set(), h: new Set(), x: new Set(), cur: open.indexOf(true) };
 }
 
 /* ---------- 印（✓・△・×） ---------- */
@@ -82,7 +82,7 @@ export function pickSense(i: number): void {
 }
 export function toggleSense(i: number): void {
   const s = state.sense;
-  if (!s || s.done || !s.open[i]) return;
+  if (!s || !s.open[i]) return;
   const m = markOf(s, i);
   setMark(s, i, m === 'ok' ? 'x' : m === 'x' ? 'h' : 'ok');
   paintSense(i);
@@ -91,7 +91,7 @@ export function toggleSense(i: number): void {
 /** 選んでいる意味に m を付けて、次の意味へ。もう全部つけたあとなら、✓ のときだけ submit */
 export function judgeSense(m: 'ok' | 'h' | 'x', submit: () => void): void {
   const s = state.sense;
-  if (!s || s.done || s.cur < 0) return;
+  if (!s || s.cur < 0) return;
   if (s.cur >= s.ss.length) {
     if (m === 'ok') submit();
     return;
@@ -103,7 +103,7 @@ export function judgeSense(m: 'ok' | 'h' | 'x', submit: () => void): void {
 /** 次の意味へ（印がなければ✓を付ける）。もう全部つけたあとなら submit */
 export function passSense(submit: () => void): void {
   const s = state.sense;
-  if (!s || s.done || s.cur < 0) return;
+  if (!s || s.cur < 0) return;
   if (s.cur >= s.ss.length) {
     submit();
     return;
@@ -117,7 +117,7 @@ export function passSense(submit: () => void): void {
 /** 1つ前の意味へ（印は残す。いちばん上では何もしない） */
 export function backSense(): void {
   const s = state.sense;
-  if (!s || s.done) return;
+  if (!s) return;
   const before = s.open.map((o, i) => (o && i < s.cur ? i : -1)).filter((i) => i >= 0);
   if (before.length) pickSense(before[before.length - 1]);
 }

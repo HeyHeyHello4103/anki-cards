@@ -1,5 +1,4 @@
 import { fixCard, gradeCard, gradeSenses, canUndo, undoLast } from './grade';
-import { curCards } from './decks';
 import { editLimits } from './limits';
 import { hasAccount, isMyRecords, pullTab, pushFailed, pushRest, sendAll } from './records';
 import { report, reportSoon } from './report';
@@ -20,9 +19,7 @@ const inside = (e: Event, selector: string): HTMLElement | null => (e.target ins
 
 /** 全カードで、前・次のカードへ */
 function step(by: 1 | -1): void {
-  const n = curCards().length;
-  if (!n) return;
-  state.allPos = (state.allPos + by + n) % n;
+  state.allPos += by;
   render();
 }
 

@@ -69,6 +69,9 @@ describe('この端末の控え', () => {
     });
     c.grade.gradeCard(2);
     expect(c.text$('#sync')).toBe('この端末の保存がいっぱいで、記録を保存できていません。ページを閉じずに、電波のよい所でお待ちください');
+    vi.restoreAllMocks();
+    c.grade.gradeCard(2);
+    expect(c.text$('#sync')).toBe('');
   });
   it('勉強ホームで確かめたログインの人の控えを、はじめから出す', async () => {
     const A = 'a'.repeat(28), B = 'b'.repeat(28);
@@ -319,6 +322,50 @@ describe('アカウントへ送る', () => {
     await wait(1000);
     expect(await failed).toBe(false);
   });
+  it('送る途中で取り込んだ記録から、ほかの文書の記録もできたら、それも送る（id が変わったカードの引き継ぎ）', async () => {
+    const pick = (pre: string, i: number) => Array.from({ length: 99 }, (_, n) => pre + n).find((id) => shardOf(id, 4) === i) as string;
+    const oldId = pick('o', 3), newId = pick('n', 0), mine = pick('m', 3);
+    for (const all of [false, true]) {
+      const acc = connectTo('u1');
+      let inherit = () => false;
+      const c = await open({ z: rec() }, { fixRecs: () => inherit() }, NOW, [{ id: newId, old: oldId }, { id: mine }]);
+      inherit = c.records.inheritOld;
+      c.app.connect();
+      await wait();
+      for (const [k, d] of account({ [oldId]: rec({ last: 9 }) })) acc.docs.set(k, d);   // 別の端末で解いた分
+      c.SRS[mine] = rec({ last: NOW });
+      if (all) expect(await c.records.sendAll()).toBe(true);
+      else {
+        await c.records.pushRemote();
+        expect(c.records.hasUnsent()).toBe(true);
+        await wait(30_000);
+      }
+      expect(inAccount(acc.docs)).toHaveProperty(newId);
+      expect(c.records.hasUnsent()).toBe(false);
+      closeCards();
+    }
+  });
+  it('送っている途中にもう一度送ることになっても、同じ文書を同時に書かない。終わってから、残りだけを1回送る', async () => {
+    const acc = connectTo('u1');
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait();
+    acc.wrote.length = 0;
+    c.SRS['a-0'] = rec({ last: NOW });
+    void c.records.pushRemote();
+    void c.records.pushRemote();
+    void c.records.pushRemote();
+    await wait();
+    const doc = 'x-srs-' + shardOf('a-0', 4);
+    expect(acc.wrote).toEqual([doc]);
+    void c.records.pushRemote();
+    c.SRS['a-0'] = rec({ last: NOW + 1 });
+    void c.records.pushRemote();
+    await wait();
+    expect(acc.wrote).toEqual([doc, doc]);
+    expect(inAccount(acc.docs)['a-0'].last).toBe(NOW + 1);
+    expect(c.records.isWriting()).toBe(false);
+  });
 });
 
 describe('アカウントにつなぐ（connect）', () => {
@@ -347,6 +394,27 @@ describe('アカウントにつなぐ（connect）', () => {
     expect(c.SRS['a-0'].last).toBe(NOW + 100);
     expect(inAccount(acc.docs)['a-0'].last).toBe(NOW + 100);
     expect(c.text$('#sync')).toBe('');
+  });
+  it('記録のない端末で、読み込みの返事が来ないままなら、10秒で出す', async () => {
+    const acc = connectTo('u1', account({ 'a-0': rec({ last: 9, iv: 7, due: TODAY + DAY }) }));
+    acc.hang('read');
+    const c = await openCards({ decks: [deck('d', cards('a', 3))], now: NOW, loaded: false });
+    c.app.decksLoaded();
+    c.app.connect();
+    await wait(9_999);
+    expect(c.text$('#card')).toBe('記録を読み込んでいます…');
+    await wait(1);
+    expect(c.today.curCard()?.id).toBe('a-0');
+    expect(c.text$('#card')).toContain('問0');
+  });
+  it('記録が届いたら、写しを作り終わるのを待たずに出す', async () => {
+    const acc = connectTo('u1', account({ 'a-0': rec({ last: 9, iv: 7, due: TODAY + DAY }) }));
+    acc.hang();
+    const c = await openCards({ decks: [deck('d', cards('a', 3))], now: NOW, loaded: false });
+    c.app.decksLoaded();
+    c.app.connect();
+    await wait();
+    expect(c.text$('#card')).toContain('問1');
   });
   it('送るものがなくても、つながったら知らせを消す', async () => {
     const same = { 'a-0': rec({ last: 9 }) }, acc = connectTo('u1', account(same));
@@ -451,6 +519,27 @@ describe('アカウントにつなぐ（connect）', () => {
     visible('visible');
     await wait();
     expect(c.today.curCard()?.id).toBe('a-1');
+  });
+  it('アカウントを読み直すのは、画面に戻ったときだけ。離れるとき・送っている途中は読まない', async () => {
+    const acc = connectTo('u1');
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait();
+    const n = acc.reads();
+    visible('hidden');
+    await wait();
+    expect(acc.reads()).toBe(n);
+    visible('visible');
+    await wait();
+    expect(acc.reads()).toBe(n + 5);   // 記録の4つと、上限の設定
+    visible('hidden');
+    acc.hang();
+    c.SRS['a-0'] = rec({ last: NOW });
+    void c.records.pushRemote();
+    expect(c.records.isWriting()).toBe(true);
+    visible('visible');
+    await wait();
+    expect(acc.reads()).toBe(n + 6);   // 上限の設定だけ
   });
   it('ページの onAccount に、その人の文書を開く関数を渡す', async () => {
     connectTo('u1', new Map([['imported', { at: 1 }]]) as Docs);

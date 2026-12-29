@@ -4,7 +4,7 @@ import { limits, limitsKey } from './limits';
 import { cardsIn, fixRecs, hasUnsent, isWriting, mergeCards, mergeShard, openAccount, pushRemote, setSyncBad, settleRecords } from './records';
 import { openReport } from './report';
 import { drawLimNow, refresh, render } from './screen';
-import { decks, page, state } from './state';
+import { page, state } from './state';
 import { buildQueue } from './today';
 import type { AccountDoc } from './types';
 
@@ -25,7 +25,6 @@ interface Bridge {
 function start(): void {
   if (state.ready) return;
   state.ready = true;
-  if (!decks().length) return;   // まだカードを読み込んでいなければ、読み込んだときに出る
   buildQueue();
   render();
 }
