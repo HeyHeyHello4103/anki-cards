@@ -47,6 +47,12 @@ describe('前の版の復習日（夜0時）を同じ日の朝4時に置き直�
     expect(CC.alignDues(srs)).toBe(false);
   });
 
+  it('日単位の復習（間隔1日から）が朝4時でなければ、同じ学習日の朝4時に早める。10分後（間隔0）はそのまま', () => {
+    const srs = { a: { due: at(1, 10, 9), iv: 1 }, b: { due: at(1, 10, 13), iv: 5 }, c: { due: at(1, 10, 9), iv: 0 }, d: { due: at(1, 10, 3), iv: 1 }, e: { due: at(1, 10, 9) } };
+    expect(CC.alignDues(srs)).toBe(true);
+    expect(Object.values(srs).map((r) => r.due)).toEqual([at(1, 10, 4), at(1, 10, 4), at(1, 10, 9), at(1, 9, 4), at(1, 10, 9)]);
+  });
+
   it('置き直した復習日は、新しい区切りでも同じ日に数える', () => {
     const srs = { a: { due: at(1, 10) } };
     CC.alignDues(srs);

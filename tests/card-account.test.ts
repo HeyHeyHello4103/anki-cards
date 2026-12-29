@@ -193,6 +193,7 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.link(B, { a: rec(1), b: rec(2) })).toBe(true);
     expect(b.srs).toEqual({ ...mixed, n: rec(T + 11) });
     expect(b.undone).toEqual({ u: 7 });
+    expect(d.json(X + '-undone:' + B)).toEqual({ u: 7 });
     expect(d.json(X + '-owner:' + B)).toEqual({ uid: B, at: T + 10 });
     // そのあと A が解いた分は、B には入らない
     const a = open(d, A, T + 20);

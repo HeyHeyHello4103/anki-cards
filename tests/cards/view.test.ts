@@ -87,6 +87,14 @@ describe('decksLoaded（デッキを何回かに分けて読み込むページ�
     expect((await open(NOW, {}, [deck('z', [])])).st.deckKey).toBe('z');
     expect((await open(NOW, {}, [])).st.deckKey).toBe('');
   });
+  it('どのデッキも読み込めなければ、そう書き、場所を空けていたデッキも「読み込み失敗」にする', async () => {
+    let bad = false;
+    const c = await openCards({ decks: [], now: NOW, def: { rows: () => [{ label: '英単語', items: [{ wait: '鉄壁', bad }] }] } });
+    bad = true;
+    c.app.decksLoaded();
+    expect(c.text$('#decks')).toContain('英単語鉄壁読み込み失敗');
+    expect(c.text$('#card')).toBe('カードを読み込めませんでした。ページを開き直してください。');
+  });
   it('あとから読み込んだデッキにも戻る。それまでの画面は覚え直さない', async () => {
     const c = await late();
     c.add();
