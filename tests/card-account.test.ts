@@ -10,16 +10,16 @@ const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'u
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaa', B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const T = 1_798_000_000_000;
 
-/** 端末の保存の代わり。full にすると、いっぱいで書けない */
+/** 端末の保存の代わり。full にすると、いっぱいで書けない（文字なら、その名前だけ書けない） */
 function device(init: Record<string, unknown> = {}) {
   const m = new Map(Object.entries(init).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
   const d = {
-    full: false,
+    full: false as boolean | string,
     m,
     ls: {
       getItem: (k: string) => m.get(k) ?? null,
       setItem: (k: string, v: string) => {
-        if (d.full) throw new Error('QuotaExceededError');
+        if (d.full === true || (d.full && k.includes(d.full))) throw new Error('QuotaExceededError');
         m.set(k, String(v));
       },
       key: (i: number) => [...m.keys()][i] ?? null,
@@ -176,6 +176,9 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.link(B, {})).toBe(true);
     expect(b.srs).toEqual({ n: rec(T + 2) });
     expect(d.json(X + '-v1')).toEqual({ a: rec(1), n: rec(T + 2) });
+    d.full = false;
+    b.st.save(b.srs, b.undone);   // 空きができたら、その人の控えに書く
+    expect(d.json(X + '-v1:' + B)).toEqual({ n: rec(T + 2) });
   });
   it('前の版で混ざっていた人は、混ざっていたときまでの控えを1回だけ引き継ぐ（送っていない分を失わない）', () => {
     // A と B が前の版で同じ端末を使っていて、端末の控えには2人の記録が混ざっている。b2 は B がまだ送っていない分
@@ -190,6 +193,7 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.link(B, { a: rec(1), b: rec(2) })).toBe(true);
     expect(b.srs).toEqual({ ...mixed, n: rec(T + 11) });
     expect(b.undone).toEqual({ u: 7 });
+    expect(d.json(X + '-owner:' + B)).toEqual({ uid: B, at: T + 10 });
     // そのあと A が解いた分は、B には入らない
     const a = open(d, A, T + 20);
     a.srs.a = rec(T + 21);
@@ -207,6 +211,18 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.link(B, { b: rec(2) })).toBe(true);
     expect(b.srs).toEqual({ b: rec(T + 12), b2: rec(3) });
     expect(d.json(X + '-v1')).toEqual({ b: rec(2), b2: rec(3) });
+  });
+  it.each(['-v1:', '-undone:'])('引き継いだ分を端末に書けなければ（%s）、しるしを付けず、次に開いたときにもう一度引き継ぐ', (name) => {
+    const d = device({ [X + '-v1']: { b: rec(2), b2: rec(3) }, [X + '-owner']: { uid: A, at: 5 } });
+    d.full = name;
+    const b = open(d, B, T + 10);
+    expect(b.link(B, { b: rec(2) })).toBe(true);
+    expect(d.json(X + '-owner:' + B)).toBeNull();
+    d.full = false;
+    const again = open(d, B, T + 20);
+    expect(again.link(B, { b: rec(2) })).toBe(true);
+    expect(again.srs).toEqual({ b: rec(2), b2: rec(3) });
+    expect(d.json(X + '-owner:' + B)).toEqual({ uid: B, at: T + 20 });
   });
   it('控えを入れかえても、消える記録は端末のどこにもない', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, ...two });
@@ -393,7 +409,9 @@ describe('はじめて書く前の写し（copyOnce）', () => {
     expect(ac.store[COPY]).toMatchObject({ n: 1 });
     expect(ac.wrote).toEqual([COPY + '-srs-0', COPY]);
     // 同じ端末ではもう見ない。別の端末でも、しるしがあれば写し直さない
-    await copyOnce(ac.of, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, d.ls);
+    const seen = vi.fn(ac.of);
+    await copyOnce(seen, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, d.ls);
+    expect(seen).not.toHaveBeenCalled();
     await copyOnce(ac.of, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, device().ls);
     expect(ac.wrote).toHaveLength(2);
     expect(ac.store[COPY + '-srs-0']).toEqual({ cards: { a: rec(1) }, updated: 5 });

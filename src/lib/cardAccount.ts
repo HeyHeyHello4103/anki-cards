@@ -289,7 +289,7 @@ export function retry(fn: () => Promise<void>, onFail: () => void): Retry {
     return busy;
   };
   const again = () => {
-    if (!done && n && !busy) void now();
+    if (n) void now();   // うまくいったあと・動いている途中は、now が何もしない
   };
   window.addEventListener('online', again);
   document.addEventListener('visibilitychange', () => {

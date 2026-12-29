@@ -31,6 +31,9 @@ describe('前の版の復習日（夜0時）を同じ日の朝4時に置き直�
       d: { due: 0, iv: 0 },
       e: null,
       's~s1': { due: at(2, 3), iv: 40 },              // 意味ごとの記録
+      z: { due: 0, iv: 3 },
+      y: { iv: 3 },                                   // 復習の日がない・違う形の記録には触らない
+      x: { due: '1/10' as never, iv: 3 },
     };
     expect(CC.alignDues(srs)).toBe(true);
     expect(srs.a).toEqual({ due: at(1, 10, 4), iv: 20, last: at(12, 20, 21), fx: 1 });
@@ -39,7 +42,8 @@ describe('前の版の復習日（夜0時）を同じ日の朝4時に置き直�
     expect(srs.d!.due).toBe(0);
     expect(srs.e).toBeNull();
     expect(srs['s~s1']!.due).toBe(at(2, 3, 4));
-    expect(Object.keys(srs)).toEqual(['a', 'b', 'c', 'd', 'e', 's~s1']);   // 記録は消さない
+    expect(Object.keys(srs)).toEqual(['a', 'b', 'c', 'd', 'e', 's~s1', 'z', 'y', 'x']);   // 記録は消さない
+    expect([srs.z, srs.y, srs.x]).toEqual([{ due: 0, iv: 3 }, { iv: 3 }, { due: '1/10', iv: 3 }]);
     expect(CC.alignDues(srs)).toBe(false);
   });
 
@@ -113,6 +117,11 @@ describe('「定着済みにする」：地理・一問一答は 1/4〜1/13 に�
     for (const id of ids) expect(md(CC.fixDue(id, jst(2027, 1, 14, 4), W)).y).toBe(2028);
   });
 
+  it('期間を書く順は関係ない', () => {
+    for (const id of ids) expect(CC.fixDue(id, jst(2027, 1, 15), [[5, 1, 5], [1, 1, 20]])).toBe(CC.fixDue(id, jst(2027, 1, 15), [[1, 1, 20], [5, 1, 5]]));
+    expect(md(CC.fixDue(ids[0], jst(2027, 1, 15), [[5, 1, 5], [1, 1, 20]])).m).toBe(1);
+  });
+
   it('4つ目のない期間（英語・古文漢文）は前と同じ', () => {
     const K: CC.FixWindow[] = [[0, 4, 10], [1, 1, 20]];
     for (const id of ids) expect(md(CC.fixDue(id, jst(2027, 1, 5), K)).m).toBe(1);
@@ -135,6 +144,9 @@ describe('cardCore：前は4ページに写しがあった小さな処理', () =
     expect(CC.shardOf('a', 16)).toBe(12);   // FNV-1a("a") = 0xe40c292c
   });
 
+  it('idHash：前のページと同じ数（変わると、日ならしと確認の日が端末や版で食い違う）', () => {
+    expect(['', 'a-0', 'chiri-タイ-農業', '😀a', 'tetsu-1234'].map(CC.idHash)).toEqual([0, 94660, 2834401425, 1716164, 3488885578]);
+  });
   it('moveRec：日を動かし、間隔も同じ日数だけ。1日より短くしない。ほかの項目はそのまま', () => {
     const due = new Date(2027, 0, 10, 4).getTime();
     const st = { ef: 2.5, iv: 10, reps: 3, due, lapses: 0, fx: 1, lv: 1 };

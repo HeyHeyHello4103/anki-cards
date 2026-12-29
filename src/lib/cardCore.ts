@@ -111,7 +111,7 @@ export function fixDue(id: string, now: number, windows: readonly FixWindow[]): 
   const starts: [number, number][] = [];
   for (const yy of [y, y + 1]) for (const [m, d, n] of windows) starts.push([jstTime(yy, m, d, DAY_START_HOUR), n]);
   starts.sort((a, b) => a[0] - b[0]);
-  const [start, days] = starts.find(([s]) => now < s) ?? starts[starts.length - 1];
+  const [start, days] = starts.find(([s]) => now < s) as [number, number];   // 来年の分があるので、必ず見つかる
   return pick(start, days);
 }
 
