@@ -171,6 +171,13 @@ export function fsSize(v: unknown): number {
 /** 書き込みを保存先に送れる大きさか */
 export const inkFits = (s: Stroke[]) => fsSize(s) + INK_EXTRA <= INK_MAX_BYTES;
 
+/** a に、b にだけある線を足す（どちらの線も消さない） */
+export function mergeStrokes(a: Stroke[], b: Stroke[]): Stroke[] {
+  const sig = (s: Stroke) => [s.c, s.w, s.a, s.t, ...s.p].join();
+  const have = new Set(a.map(sig));
+  return [...a, ...b.filter((s) => !have.has(sig(s)))];
+}
+
 /** 前の回の書き込みのしるし（記録の回数）を読む */
 export function cleanArch(v: unknown): number[] {
   if (!Array.isArray(v)) return [];

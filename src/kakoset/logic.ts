@@ -1,6 +1,7 @@
 /**
  * 過去問セット（#/sets。docs/KAKOSET.md）の計算。画面とデータの保存からは切り離して、テストできるようにしている。
  */
+import { dayKey } from '../lib/dates';
 
 /** 羅針盤の1題（public/kakoset/sets.json の items。tools/kakoset-lib.mjs が作る） */
 export type Item = {
@@ -81,6 +82,8 @@ export type KSet = {
    * （覚えないと、記録したあとに別の大問の下へ動いてしまう。2026-12-21）。前からの記録で覚えていないものは ruiHomes が推す
    */
   ruiFrom?: Record<string, string>;
+  /** 問題 → 消した記録が何回目だったか（消す前の数え方で）。しまった書き込みの番号と記録を合わせるため（inkNo） */
+  cut?: Record<string, number[]>;
   createdAt: number;
   updatedAt: number;
 };
@@ -495,10 +498,17 @@ export function fmtTime(sec: number | null): string {
   return `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ''}`;
 }
 
-/** 今日の日付（端末の時刻で YYYY-MM-DD） */
-export function today(now = new Date()): string {
-  const p = (x: number) => String(x).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+/** 今日の日付（YYYY-MM-DD）。ほかの記録と同じく日本時間の朝4時で区切る（夜中に解いた分が「今日やること」で済みになるように） */
+export const today = (now = Date.now()): string => dayKey(now);
+
+/**
+ * i 番目（0から）の記録の書き込みが、何番としてしまってあるか。しまった書き込みは記録の回数を番号にしているので、
+ * 記録を消すと後ろの記録の番号とずれ、消した回の書き込みが出ていた（2026-12-29 の点検の B1）。消した番号（cut）を飛ばして数える
+ */
+export function inkNo(cut: number[] | undefined, i: number): number {
+  let n = i + 1;
+  for (const c of [...new Set(cut ?? [])].sort((a, b) => a - b)) if (c <= n) n++;
+  return n;
 }
 
 /** 点数として正しいか（0〜満点、0.5刻みまで） */
@@ -589,6 +599,19 @@ export function mergeCond(a: Cond, b: Cond): Cond {
     n: [...new Set([...a.n, ...b.n])].sort((x, y) => x - y),
     kw: a.kw,
   };
+}
+
+/**
+ * あとから問題を足したとき（条件は merged に広がる）、入れないことにする問題。広がった条件に合うが、選んでいないもの。
+ * 覚えないと、離れた年度を足したときに間の年度が「新しい問題」として出る（2026-12-29 の点検の B5）。
+ * 足す前から「新しい問題」として出ていたものは、足す画面で外したもの（off）だけ入れる
+ */
+export function skipAfterAdd(set: KSet, items: Item[], merged: Cond, chosen: string[], off: string[]): string[] {
+  const known = new Set([...set.ids, ...set.skip, ...chosen]);
+  const fresh = new Set(newMatches(set, items).map((it) => it.id));
+  return matches(items, merged)
+    .map((it) => it.id)
+    .filter((id) => !known.has(id) && (!fresh.has(id) || off.includes(id)));
 }
 
 /** 条件に合うか（matches と同じ決め方） */

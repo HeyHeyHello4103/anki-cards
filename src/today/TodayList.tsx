@@ -95,7 +95,9 @@ import {
   type Offer,
   type RowMeta,
 } from './logic';
-import { ensureOfferCode, loadDays, resetPick, saveDay, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, savePick, watchDay, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { ensureOfferCode, loadDays, resetPick, saveDigest, saveGoal, saveKinds, saveOfferAuto, saveOfferCode, savePick, watchGoal, watchKinds, watchKyotsuSum, watchOffer, watchOfferCode, watchReports } from './store';
+import { openDay, type DayBox } from './dayBox';
+import { beforeDecide } from './decide';
 import './today.css';
 
 /**
@@ -237,6 +239,8 @@ function PickPill({ label, title, on, onClick }: { label: string; title?: string
   );
 }
 
+const saveErr = (e: unknown) => '今日やることを保存できませんでした：' + errText(e);
+
 /** 前の日までの記録を要約に入れる日数 */
 const HISTORY_DAYS = 7;
 
@@ -289,7 +293,7 @@ export function TodayList({ uid }: { uid: string }) {
   const dayStart = studyDayStart(now);
 
   const [list, setList] = useState<DayList>(EMPTY_DAY);
-  /** その日の文書を一度でも読んだか（読む前に写しを書いて上書きしないため） */
+  /** その日の文書を保存先から読めたか（読めるまでは、行の写しを自動で書かない） */
   const [dayLoaded, setDayLoaded] = useState(false);
   const listRef = useRef(list);
   listRef.current = list;
@@ -297,6 +301,7 @@ export function TodayList({ uid }: { uid: string }) {
   const [sets, setSets] = useState<KSet[]>([]);
   const [byId, setById] = useState<Map<string, Item> | null>(null);
   const [mdoc, setMdoc] = useState<MDoc | null>(null);
+  const boxRef = useRef<DayBox | null>(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   // 「＋ AI案の要望」：長期の目標・平日休日・Claudeの案の決まり（本人の希望・2026-12-16「＋追加の横に一個、＋AI案の要望って書いてつけてそっちに目標だとかかけるようにして」）
@@ -330,6 +335,8 @@ export function TodayList({ uid }: { uid: string }) {
   const [kyMins, setKyMins] = useState<Record<string, string>>({});
   const [goal, setGoal] = useState<string | undefined>(undefined);
   const [goalText, setGoalText] = useState('');
+  /** 最後に読んだ要望（書きかけかどうかを見分ける） */
+  const goalRef = useRef('');
   const [goalSaved, setGoalSaved] = useState(false);
   const [kinds, setKinds] = useState<Record<string, DayKind> | undefined>(undefined);
   const [history, setHistory] = useState<{ day: string; rows: DigestRow[] }[]>([]);
@@ -337,16 +344,32 @@ export function TodayList({ uid }: { uid: string }) {
   useEffect(() => {
     setList(EMPTY_DAY);
     setDayLoaded(false);
-    return watchDay(
-      uid,
-      day,
-      (d) => {
+    const box = openDay(uid, day, {
+      list: (d, sure) => {
         setList(d);
-        setDayLoaded(true);
+        setDayLoaded(sure);
       },
-      (e) => setError(errText(e)),
-    );
+      readError: (e) => setError('今日やることを読み込めませんでした：' + errText(e)),
+      saveError: (e) => setError(saveErr(e)),
+      saved: () => setError(''),
+    });
+    boxRef.current = box;
+    return () => {
+      boxRef.current = null;
+      box.close();
+    };
   }, [uid, day]);
+  // 窓は Esc でも閉じる（ほかの窓と同じ。日本語を変換している途中の Esc は除く）
+  useEffect(() => {
+    if (!adding && !wish) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      setAdding(false);
+      setWish(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [adding, wish]);
   useEffect(() => setLoaded({}), [uid]);
   useEffect(
     () =>
@@ -411,8 +434,11 @@ export function TodayList({ uid }: { uid: string }) {
   useEffect(
     () =>
       watchGoal(uid, (t) => {
+        // 書きかけがあれば、ほかの端末の保存が届いても消さない
+        const was = goalRef.current.trim();
+        goalRef.current = t;
         setGoal(t);
-        setGoalText(t);
+        setGoalText((cur) => (cur.trim() === was || cur.trim() === t.trim() ? t : cur));
       }),
     [uid],
   );
@@ -447,13 +473,8 @@ export function TodayList({ uid }: { uid: string }) {
     };
   }, [uid, hasSets, byId]);
 
-  const save = (next: DayList) => {
-    setList(next);
-    saveDay(uid, day, next).then(
-      () => setError(''),
-      (e) => setError(errText(e)),
-    );
-  };
+  /** from（ふだんは今の画面のリスト）から next へ、変えた所だけを保存する。画面にはすぐ出る（src/today/dayBox.ts） */
+  const save = (next: DayList, from: DayList = list) => boxRef.current?.save(from, next);
   const removeEntry = (id: string) => {
     const meta = { ...list.meta };
     delete meta[id];
@@ -491,7 +512,7 @@ export function TodayList({ uid }: { uid: string }) {
   const toggleAuto = (on: boolean) => {
     (code ? saveOfferAuto(uid, on) : on ? saveOfferCode(uid, newOfferCode(), true) : saveOfferAuto(uid, false)).then(
       () => setError(''),
-      (e) => setError(errText(e)),
+      (e) => setError(saveErr(e)),
     );
   };
   const unhide = (key: string) => save({ ...list, hide: list.hide.filter((h) => h !== key) });
@@ -541,7 +562,7 @@ export function TodayList({ uid }: { uid: string }) {
   const keepPick = (next: Partial<OfferPick>) =>
     savePick(uid, { ...allowCfg, ...next }).then(
       () => setError(''),
-      (e) => setError(errText(e)),
+      (e) => setError(saveErr(e)),
     );
   const flipPick = (key: string) => keepPick({ allow: togglePick(allowCfg, usedKeys, key) });
   const putKeys = (keys: string[], on: boolean) => keepPick({ allow: setPickKeys(allowCfg, usedKeys, keys, on) });
@@ -560,7 +581,7 @@ export function TodayList({ uid }: { uid: string }) {
   const pickBack = () =>
     resetPick(uid).then(
       () => setError(''),
-      (e) => setError(errText(e)),
+      (e) => setError(saveErr(e)),
     );
   const isAllowed = (key: string) => pickIsOn(allowCfg, usedKeys, key);
   const kyAdded = choices.ky.filter((sj) => sj.cells.some((c) => isAllowed(c.key)));
@@ -695,14 +716,31 @@ export function TodayList({ uid }: { uid: string }) {
   const decideOffer = () => {
     if (!offer) return;
     // 共通テスト側で先に答えた案の○×も残し、順番は○にした案全部を案の順に 1, 2, 3…
-    const dec = decidedOff(offer, list.off, picked, offerItems.filter((t) => pick[t] === false));
+    const declined = offerItems.filter((t) => pick[t] === false);
+    const dec = decidedOff(offer, list.off, picked, declined);
     const pOf = (t: string) => dec.order.indexOf(t) + 1;
-    const have = new Set(list.items.map((e) => e.id));
+    // 選び直しで○から×にした案は、前に入れた項目を外す（同じ行になる別の案を○にしていれば残す）
+    const rowKey = (t: string) => {
+      const card = matchCardKey(t, allCards);
+      if (card) return card;
+      const in0 = list.items.find((x) => (x.k === 'free' ? x.t : x.label) === t);
+      if (in0) return in0.id;
+      const k = byId ? matchKako(t, sets, byId) : null;
+      if (k) return kakoId(k.set, k.u, k.y);
+      const kt = kyItemOf(t);
+      return kt ? kyotsuEntry(kt).id : '';
+    };
+    const keep = picked.map(rowKey);
+    const from = beforeDecide(
+      list,
+      declined.filter((t) => list.off.took.includes(t)).map(rowKey).filter((k) => k && !keep.includes(k)),
+    );
+    const have = new Set(from.items.map((e) => e.id));
     const fresh: Entry[] = [];
-    const meta: Record<string, RowMeta> = { ...list.meta };
-    let hideList = list.hide;
-    let showList = list.show;
-    let items = list.items;
+    const meta: Record<string, RowMeta> = { ...from.meta };
+    let hideList = from.hide;
+    let showList = from.show;
+    let items = from.items;
     picked.forEach((t, i) => {
       const p = pOf(t);
       const km = isKyOffer(t) ? kyIn(t) : undefined;
@@ -718,7 +756,7 @@ export function TodayList({ uid }: { uid: string }) {
         const kt = k ? null : kyItemOf(t);
         isKy = !!kt;
         // 選び直したときは、同じ文の「自分で書く」項目をもう一度入れない
-        const sameFree = !k && !kt ? list.items.find((x) => x.k === 'free' && x.t === t) : undefined;
+        const sameFree = !k && !kt ? from.items.find((x) => x.k === 'free' && x.t === t) : undefined;
         const e: Entry = k
           ? { id: kakoId(k.set, k.u, k.y), k: 'kako', set: k.set, u: k.u, y: k.y, label: k.label }
           : kt
@@ -747,7 +785,7 @@ export function TodayList({ uid }: { uid: string }) {
     for (const t of dec.before) {
       const kt = kyItemOf(t);
       const id = kt ? kyotsuEntry(kt).id : list.items.find((x) => x.k === 'free' && x.t === t)?.id;
-      if (id && meta[id]) meta[id] = { ...meta[id], p: pOf(t) };
+      if (id && list.meta[id]) meta[id] = { ...meta[id], p: pOf(t) };
     }
     save({ ...list, items: [...items, ...fresh], hide: hideList, show: showList, meta, off: dec.off });
     setPick({});
@@ -758,7 +796,7 @@ export function TodayList({ uid }: { uid: string }) {
   const reopenOffer = () => {
     save({ ...list, off: { ...list.off, sig: '', fix: false, skip: false } });
     setPick({});
-    setAdding(false);
+    setWish(false);
   };
 
   // その日の行の写し（次の日からの要約で使う）。中身が変わったときだけ書く
@@ -770,10 +808,10 @@ export function TodayList({ uid }: { uid: string }) {
     const id = window.setTimeout(() => {
       // 待つ間にほかの変更が入っていても、最新の中身に写しだけを足す
       const cur = listRef.current;
-      if (JSON.stringify(cur.snap) !== snapKey) save({ ...cur, snap: JSON.parse(snapKey) });
+      if (JSON.stringify(cur.snap) !== snapKey) save({ ...cur, snap: JSON.parse(snapKey) }, cur);
     }, 3000);
     return () => clearTimeout(id);
-    // save は毎回作り直されるが、中身は uid と day だけで決まる
+    // save は毎回作り直されるが、from を渡しているので中身は変わらない
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayLoaded, snapKey, savedSnapKey]);
 
@@ -919,7 +957,7 @@ export function TodayList({ uid }: { uid: string }) {
           </span>
         )}
       </div>
-      {error && <div className="notice error">今日やることを保存できませんでした：{error}</div>}
+      {error && <div className="notice error">{error}</div>}
       {open && (
         <div id="today-body" className="today-body">
           {offerItems.length > 0 && (
@@ -1262,7 +1300,7 @@ export function TodayList({ uid }: { uid: string }) {
                     setError('');
                     setGoalSaved(true);
                   },
-                  (err) => setError(errText(err)),
+                  (err) => setError(saveErr(err)),
                 );
               }}
             >
@@ -1437,9 +1475,9 @@ export function TodayList({ uid }: { uid: string }) {
                           disabled={kinds === undefined}
                           onClick={() =>
                             k !== v &&
-                            saveKinds(uid, setKind(kinds ?? {}, d, v, day)).then(
+                            saveKinds(uid, kinds ?? {}, setKind(kinds ?? {}, d, v, day)).then(
                               () => setError(''),
-                              (err) => setError(errText(err)),
+                              (err) => setError(saveErr(err)),
                             )
                           }
                         >

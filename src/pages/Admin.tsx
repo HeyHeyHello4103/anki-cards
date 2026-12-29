@@ -1,4 +1,4 @@
-import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, writeBatch } from 'firebase/firestore';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
 import { dayKey } from '../lib/dates';
@@ -102,8 +102,23 @@ function Members({ me }: { me: AdminMe }) {
       return;
     }
     try {
-      await setDoc(doc(db, 'members', key), { role, name: name.trim(), addedAt: Date.now() });
-      setMsg({ kind: 'ok', text: `${key} を登録しました。このメールアドレスでログインすると使えるようになります。` });
+      if (key === me.email && role !== 'admin') {
+        setMsg({ kind: 'error', text: '自分を利用者にすると管理を開けなくなるので、変えられません' });
+        return;
+      }
+      // もう登録してあれば、入れた所だけを変える（登録した日・招待コード・同じ人のまとめは残す）
+      const nm = name.trim();
+      const had = await runTransaction(db, async (tx) => {
+        const at = doc(db, 'members', key);
+        const s = await tx.get(at);
+        if (s.exists()) tx.update(at, { role, ...(nm ? { name: nm } : {}) });
+        else tx.set(at, { role, name: nm, addedAt: Date.now() });
+        return s.exists();
+      });
+      setMsg({
+        kind: 'ok',
+        text: had ? `${key} はもう登録してあります。${nm ? '表示名と権限' : '権限'}を変えました。` : `${key} を登録しました。このメールアドレスでログインすると使えるようになります。`,
+      });
       setEmail('');
       setName('');
       setRole('member');

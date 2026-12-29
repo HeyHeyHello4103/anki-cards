@@ -1,6 +1,6 @@
 import { arrayUnion, doc, getDoc, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { cleanArch, cleanStrokes, type Stroke } from './ink';
+import { cleanArch, cleanStrokes, inkFits, mergeStrokes, type Stroke } from './ink';
 
 /**
  * 書き込みの保存先：Firestore の users/{uid}/kakoset_ink/{セットの id}~{問題の id}（本人が読み書き。ルールは users/{uid}/** のまま）。
@@ -61,6 +61,72 @@ export function dropInkLocal(uid: string, id: string, upd: number) {
     localStorage.removeItem(bkKey(uid, id));
   } catch {
     // 消せなくても、次に読むとき古いとわかる
+  }
+}
+
+/* ---------- 保存先の書き込みを読めていないあいだに書いた分の、この端末の控え ----------
+   localStorage の ks:inkw:{uid}:{ドキュメントの id} に { s, upd }（電波がないとき・読み込みが終わる前。2026-12-29）。
+   前の書き込みがあるかわからないまま保存先に書くと、前の書き込みを消してしまう。読めたら mergeStrokes で合わせてから送り、送れたら消す。
+   localStorage に書けないときは、ページを開いているあいだだけ waitMem に覚えておく */
+const waitPre = (uid: string) => `ks:inkw:${uid}:`;
+const waitMem = new Map<string, { s: Stroke[]; upd: number }>();
+
+/** 控える（線がなければ控えを消す）。この端末に残せたら true */
+export function saveInkWait(uid: string, id: string, s: Stroke[], upd: number): boolean {
+  const k = waitPre(uid) + id;
+  waitMem.delete(k);
+  try {
+    if (s.length) localStorage.setItem(k, JSON.stringify({ s, upd }));
+    else localStorage.removeItem(k);
+    return true;
+  } catch {
+    waitMem.set(k, { s, upd });
+    return false;
+  }
+}
+
+export function readInkWait(uid: string, id: string): { s: Stroke[]; upd: number } | null {
+  const k = waitPre(uid) + id;
+  const m = waitMem.get(k);
+  if (m) return m;
+  try {
+    const v = JSON.parse(localStorage.getItem(k) ?? 'null') as { s?: unknown; upd?: unknown } | null;
+    const s = cleanStrokes(v?.s);
+    return s.length ? { s, upd: typeof v?.upd === 'number' ? v.upd : 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** upd の時刻までの控えを消す（あとから書いた控えは残す） */
+export function dropInkWait(uid: string, id: string, upd = Infinity) {
+  const b = readInkWait(uid, id);
+  if (b && b.upd <= upd) saveInkWait(uid, id, [], 0);
+}
+
+/** ほかの問題に残っている控えを、保存先の書き込みと合わせて送る（open は開いている問題。そちらは画面で合わせる） */
+export async function syncInkWait(uid: string, open: string) {
+  const pre = waitPre(uid);
+  let keys = [...waitMem.keys()];
+  try {
+    keys = [...new Set([...keys, ...Object.keys(localStorage)])];
+  } catch {
+    // 端末の控えを見られなければ、覚えている分だけ
+  }
+  for (const id of keys.filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length))) {
+    const w = id === open ? null : readInkWait(uid, id);
+    if (!w) continue;
+    try {
+      const s = mergeStrokes((await loadInk(uid, id)).s, w.s);
+      const upd = Date.now();
+      if (inkFits(s)) {
+        await saveInk(uid, id, s, upd);
+        dropInkLocal(uid, id, upd);
+      } else if (!saveInkLocal(uid, id, s, upd)) continue;
+      dropInkWait(uid, id, w.upd);
+    } catch {
+      return; // 電波がない：控えは残っているので、次に読めたときに
+    }
   }
 }
 

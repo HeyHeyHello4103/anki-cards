@@ -5,6 +5,7 @@ import {
   fingerScrolls,
   fitOf,
   inkFits,
+  mergeStrokes,
   offsetOf,
   PEN_COLOR,
   PEN_NAME,
@@ -23,7 +24,7 @@ import {
 } from './ink';
 import { FINGER_KEY, PENCIL_KEY } from '../lib/inkCore';
 import type { PageFit, PageInk } from './pageFit';
-import { archiveInk, dropInkLocal, inkId, loadArchive, loadInk, readInkLocal, saveInk, saveInkLocal } from './inkStore';
+import { archiveInk, dropInkLocal, dropInkWait, inkId, loadArchive, loadInk, readInkLocal, readInkWait, saveInk, saveInkLocal, saveInkWait, syncInkWait } from './inkStore';
 import { errText } from '../lib/errText';
 
 /**
@@ -33,7 +34,7 @@ import { errText } from '../lib/errText';
  *   ただし、ペンを1回でも使った端末では、指はスクロール・2本指の拡大になり、書けるのはペンとマウスだけ
  *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
  * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
- * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。保存先に入りきらないほど多いときは、この端末に残す。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
+ * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。保存先に入りきらないほど多いときと、電波がなくて前の書き込みを読めていないあいだは、この端末に残す。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
  * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。ペンの色・指の決まり・線の道筋は共通テスト過去問演習と同じ src/lib/inkCore.ts。
  * 読む・書くと選んだペン、ペンを使ったことがあるか、「指でも書く」は、この端末だけに覚える
  * （localStorage の ks:pmode・ks:pen・ks:pencil・ks:finger）。
@@ -43,6 +44,9 @@ const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: PENCIL_KEY, finger: FINGER
 /** 保存先に入りきらず、この端末に残したとき（共通テスト過去問演習と同じ文） */
 const BIG_LOCAL = '書き込みが多いので、この端末だけに保存しました。少し消すとアカウントにも保存できます';
 const BIG_FAIL = '書き込みが多すぎて保存できません。一部を消してください';
+/** 保存先の書き込みを読めていないあいだに書いた分を、この端末に残したとき（共通テスト過去問演習と同じ文） */
+const WAIT_LOCAL = '書き込みはこの端末に保存しました。電波が戻ったらアカウントにも保存します';
+const WAIT_FAIL = '書き込みをまだ保存できていません。電波を確かめてください';
 const TOOLS: Tool[] = [...PENS, 'e'];
 
 /** 書き込みを段落に結びつけるときの段落（見出し・段落・図）。上から順に並ぶ */
@@ -122,6 +126,10 @@ export function useInk(uid: string, setId: string, pid: string) {
     undo: [] as Stroke[][],
     redo: [] as Stroke[][],
     dirty: false,
+    /** 保存先の書き込みを読めたか。読めるまでは保存先に書かない（前の書き込みを消さないため。inkStore.ts の saveInkWait） */
+    ready: false,
+    /** 読み込みに失敗した（電波がないなど）。電波が戻ったら読み直す */
+    failed: false,
     timer: 0 as ReturnType<typeof setTimeout> | 0,
     wrap: null as HTMLDivElement | null,
     canvas: null as HTMLCanvasElement | null,
@@ -229,11 +237,19 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (!S.dirty) return;
     const myId = S.id;
     const upd = Date.now();
+    if (!S.ready) {
+      const ok = saveInkWait(uid, myId, S.strokes, upd);
+      S.dirty = false;
+      if (!ok) setStatus(WAIT_FAIL);
+      else if (S.failed) setStatus(S.strokes.length ? WAIT_LOCAL : '');
+      return;
+    }
     // 保存先の1つのドキュメントに入りきらない（ink.ts の inkFits）：消えないようにこの端末に残す。
     // 開き直したときは loadInk がこの端末の分（新しいほう）を出し、少し消して入るようになれば保存先へ送る
     if (!inkFits(S.strokes)) {
       if (saveInkLocal(uid, myId, S.strokes, upd)) {
         S.dirty = false;
+        dropInkWait(uid, myId, upd);
         setStatus(BIG_LOCAL);
       } else setStatus(BIG_FAIL);
       return;
@@ -243,6 +259,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     saveInk(uid, myId, S.strokes, upd).then(
       () => {
         dropInkLocal(uid, myId, upd);
+        dropInkWait(uid, myId, upd);
         if (st.current.id === myId && !st.current.dirty) setStatus('');
       },
       (e: Error) => st.current.id === myId && setStatus('書き込みを保存できませんでした：' + errText(e)),
@@ -300,7 +317,9 @@ export function useInk(uid: string, setId: string, pid: string) {
   useEffect(() => {
     const S = st.current;
     S.id = id;
-    S.strokes = [];
+    S.ready = false;
+    S.failed = false;
+    S.strokes = readInkWait(uid, id)?.s ?? []; // 前に、保存先を読めないあいだに書いた分
     S.view = null;
     S.undo = [];
     S.redo = [];
@@ -308,40 +327,65 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.live = null;
     setViewN(null);
     setArch([]);
-    setBase([]);
+    setBase(S.strokes);
     setStatus('');
     bump();
     redraw();
     let alive = true;
-    loadInk(uid, id).then(
-      (d) => {
-        if (!alive || st.current.dirty || st.current.undo.length) return; // 読み込む前に書き始めていたら、そちらを残す
-        st.current.strokes = d.s;
-        setBase(d.s);
-        setArch(d.arch);
-        if (d.local) {
-          // この端末だけの書き込みを出した：保存先へ送ってみる（まだ入りきらなければ、この端末に残したままと知らせる）
-          st.current.dirty = true;
-          if (st.current.timer) clearTimeout(st.current.timer);
-          st.current.timer = setTimeout(flush, 900);
-        }
-        bump();
-        redraw();
-      },
-      (e: Error) => {
-        if (!alive) return;
-        setStatus('書き込みを読み込めませんでした：' + errText(e));
-        // 保存先を読めなくても、この端末の控えがあれば出す（このあと書いた分といっしょに保存される）
-        const b = readInkLocal(uid, id);
-        if (!b || st.current.dirty || st.current.undo.length) return;
-        st.current.strokes = b.s;
-        setBase(b.s);
-        bump();
-        redraw();
-      },
-    );
+    let retry: ReturnType<typeof setTimeout> | 0 = 0;
+    let wait = 5000;
+    const load = () => {
+      if (retry) clearTimeout(retry);
+      retry = 0;
+      loadInk(uid, id).then(
+        (d) => {
+          if (!alive || S.ready) return;
+          S.ready = true;
+          // 読み込む前に書いた分があれば、前の書き込みと合わせる（「元に戻す」で前の書き込みまで消えないように、戻す先にも足す）
+          const mine = S.strokes;
+          S.strokes = mergeStrokes(d.s, mine);
+          S.undo = S.undo.map((u) => mergeStrokes(d.s, u));
+          S.redo = S.redo.map((u) => mergeStrokes(d.s, u));
+          if (S.live?.erase) S.live.before = mergeStrokes(d.s, S.live.before);
+          if (!S.view) setBase(S.strokes);
+          setArch(d.arch);
+          if (S.failed) setStatus('');
+          if (S.timer) clearTimeout(S.timer);
+          S.timer = 0;
+          // 保存先にない分（いま書いた分・この端末だけの書き込み）を送る。まだ入りきらなければ、この端末に残したままと知らせる
+          S.dirty = mine.length > 0 || !!d.local;
+          if (S.dirty) S.timer = setTimeout(flush, 900);
+          else dropInkWait(uid, id);
+          bump();
+          redraw();
+          void syncInkWait(uid, id);
+        },
+        (e: Error) => {
+          if (!alive || S.ready) return;
+          // 書いた分をこの端末に残したことをもう知らせていれば、そのまま
+          if (!S.failed) setStatus('書き込みを読み込めませんでした：' + errText(e));
+          S.failed = true;
+          retry = setTimeout(load, wait);
+          wait = Math.min(wait * 2, 60000);
+          // 保存先を読めなくても、この端末の控えがあれば出す（このあと書いた分といっしょに保存される）
+          const b = readInkLocal(uid, id);
+          if (!b || S.strokes.length || S.undo.length) return;
+          S.strokes = b.s;
+          setBase(b.s);
+          bump();
+          redraw();
+        },
+      );
+    };
+    load();
+    const online = () => {
+      if (S.failed && !S.ready) load();
+    };
+    window.addEventListener('online', online);
     return () => {
       alive = false;
+      if (retry) clearTimeout(retry);
+      window.removeEventListener('online', online);
       flush();
     };
   }, [uid, id, flush, redraw]);
@@ -541,10 +585,15 @@ export function useInk(uid: string, setId: string, pid: string) {
   );
 
   /* ---------- 前の回の書き込み ---------- */
-  /** 今の書き込みを n 回目としてしまい、白紙にする */
-  const archive = (n: number) => {
+  /** 今の書き込みを n 番としてしまい、白紙にする。turn は画面に出す回数（記録を消していると n とは違う。logic.ts の inkNo） */
+  const archive = (n: number, turn = n) => {
     const S = st.current;
     if (S.view) return;
+    if (!S.ready) {
+      // 前の書き込みを読めていないまましまうと、前の書き込みが消える
+      setStatus('前の書き込みを読み込めていないので、まだしまえません。電波のある所で、もう一度押してください');
+      return;
+    }
     if (!inkFits(S.strokes)) {
       setStatus('書き込みが多すぎてしまえません。少し消してから、もう一度押してください');
       return;
@@ -557,10 +606,11 @@ export function useInk(uid: string, setId: string, pid: string) {
     S.redo = [];
     S.dirty = false;
     setArch((a) => [...new Set([...a, n])].sort((x, y) => x - y));
-    setStatus(`${n}回目の書き込みをしまいました`);
+    setStatus(`${turn}回目の書き込みをしまいました`);
     bump();
     redraw();
     const myId = S.id;
+    dropInkWait(uid, myId);
     archiveInk(uid, myId, n, s).catch((e: Error) => {
       if (st.current.id === myId) setStatus('書き込みをしまえませんでした：' + errText(e));
     });
@@ -685,8 +735,8 @@ export function InkArea({ ink, children }: { ink: InkCtl; children: ReactNode })
   );
 }
 
-/** 書き込みの道具（タイマーの帯の中、問題タブのときだけ） */
-export function InkTools({ ink }: { ink: InkCtl }) {
+/** 書き込みの道具（タイマーの帯の中、問題タブのときだけ）。turn は、しまった番号 → 画面に出す回数 */
+export function InkTools({ ink, turn = (n) => n }: { ink: InkCtl; turn?: (n: number) => number }) {
   const [arm, setArm] = useState(false);
   useEffect(() => {
     if (!arm) return;
@@ -696,7 +746,7 @@ export function InkTools({ ink }: { ink: InkCtl }) {
   if (ink.viewN != null)
     return (
       <div className="row ks-inkbar ks-archbar" role="status">
-        <span>{ink.viewN}回目の書き込みを表示中（読むだけ）</span>
+        <span>{turn(ink.viewN)}回目の書き込みを表示中（読むだけ）</span>
         <span className="spacer" />
         <button type="button" className="btn small" onClick={() => ink.view(null)}>
           今の書き込みに戻る
