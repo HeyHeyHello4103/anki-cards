@@ -172,7 +172,7 @@ function readBase(uid: string): Base {
     // 読めなければ最初から（控えがなければ、合わせるときに何も消さない）
   }
   const b: Base = { old: Object.keys(readMeta(uid).at).length > 0, v: {} };
-  lsSet(baseKey(uid), JSON.stringify(b));
+  writeBase(uid, b);
   return b;
 }
 
@@ -186,7 +186,7 @@ function checkBase(uid: string) {
   const raw = readRaw();
   for (const n of Object.keys(b.v)) if ((raw as Record<string, string | null>)[kindOf(n)] === null) delete b.v[n];
   if (raw.state === null) b.old = false;
-  lsSet(baseKey(uid), JSON.stringify(b));
+  writeBase(uid, b);
 }
 
 /**
@@ -204,13 +204,32 @@ function localDocs(raw: Raw, meta: Meta, base: Base): Docs {
   return out;
 }
 
-/** 端末の記録を書き直す（中身が同じなら書かない） */
-function writeDocs(before: Raw, docs: Record<string, string>) {
+/** 合わせた結果を端末に書いているあいだ true。watch の見張りが、画面で変えた分と取り違えないため */
+let merging = false;
+
+/** 端末の記録を書き直す（中身が同じなら書かない）。返すのは、空きがなくて書けなかったもの（前の中身のまま残る） */
+function writeDocs(before: Raw, docs: Record<string, string>): Set<string> {
   const next = fromDocs(docs);
   if (next.ink === null && before.ink !== null) next.ink = '{}';
-  for (const k of KINDS) {
-    if (next[k] !== null && next[k] !== before[k]) lsSet(LS_KEYS[k], next[k]);
+  const bad = new Set<string>();
+  merging = true;
+  try {
+    for (const k of KINDS) {
+      if (next[k] === null || next[k] === before[k]) continue;
+      lsSet(LS_KEYS[k], next[k]);
+      if (lsGet(LS_KEYS[k]) !== next[k]) bad.add(k);
+    }
+  } finally {
+    merging = false;
   }
+  return bad;
+}
+
+/** 控えを書く。書けなければ控えごと消す（古い控えと比べると、消していない回を「消した」とみなすため。控えがなければ何も消さない） */
+function writeBase(uid: string, base: Base) {
+  const put = JSON.stringify(base);
+  lsSet(baseKey(uid), put);
+  if (lsGet(baseKey(uid)) !== put) lsSet(baseKey(uid), null);
 }
 
 const recOf = (d: DocumentSnapshot): Rec | undefined => {
@@ -285,15 +304,12 @@ function takeAll(uid: string, remote: Docs): string[] {
   const meta = readMeta(uid);
   const base = readBase(uid);
   const { merged, push } = merge(base, localDocs(raw, meta, base), remote, Date.now());
-  const docs: Record<string, string> = {};
-  for (const [n, r] of Object.entries(merged)) {
-    meta.at[n] = r.at;
-    docs[n] = r.v;
-  }
-  writeDocs(raw, docs);
-  for (const [n, r] of Object.entries(remote)) base.v[n] = baseOf(n, r.v);
+  const bad = writeDocs(raw, Object.fromEntries(Object.entries(merged).map(([n, r]) => [n, r.v])));
+  // 端末に書けなかった分は、そろえたことにしない（控えだけ新しいと、次に「この端末で消した」とみなしてしまう）
+  for (const [n, r] of Object.entries(merged)) if (!bad.has(kindOf(n))) meta.at[n] = r.at;
+  for (const [n, r] of Object.entries(remote)) if (!bad.has(kindOf(n))) base.v[n] = baseOf(n, r.v);
   lsSet(metaKey(uid), JSON.stringify(meta));
-  lsSet(baseKey(uid), JSON.stringify(base));
+  writeBase(uid, base);
   return push;
 }
 
@@ -355,12 +371,13 @@ function watch(uid: string, first: string[] | null, late: () => Promise<Docs>) {
     const docs = rawDocs(raw);
     const now = localDocs(raw, meta, base)[name]?.v;
     const v = merge3(name, baseOf(name, sent?.v), now, done.v, { mineNewer: true });
+    if (!sameDoc(v, done.v)) dirty.add(name);
+    // 端末に書けなかったら、そろえたことにしない（takeAll と同じ）
+    if (writeDocs(raw, { ...docs, [name]: v }).has(kindOf(name))) return;
     base.v[name] = baseOf(name, done.v);
     if (sameDoc(v, done.v)) meta.at[name] = done.at;
-    else dirty.add(name);
-    writeDocs(raw, { ...docs, [name]: v });
     lsSet(metaKey(uid), JSON.stringify(meta));
-    lsSet(baseKey(uid), JSON.stringify(base));
+    writeBase(uid, base);
   };
 
   const flush = async () => {
@@ -403,7 +420,7 @@ function watch(uid: string, first: string[] | null, late: () => Promise<Docs>) {
   // 画面で変えた所を端末の記録（ほかのタブの分も入っている）に足して書く
   const orig = Storage.prototype.setItem;
   Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
-    if (this !== localStorage || !isRecordKey(k)) {
+    if (merging || this !== localStorage || !isRecordKey(k)) {
       orig.call(this, k, v);
       return;
     }

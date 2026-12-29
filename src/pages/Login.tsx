@@ -223,7 +223,10 @@ export function NotMember({ user, onRecheck }: { user: User; onRecheck: () => Pr
         }),
       );
     } catch (err) {
-      setError((err as { code?: string }).code === 'permission-denied' ? '招待コードが違うか、使えなくなっています' : `登録できませんでした：${errText(err)}`);
+      const no = (err as { code?: string }).code === 'permission-denied';
+      // 前に電波がなくて送れなかった登録が、あとで届いていることがある（2回目は断られる）。登録されていれば、この確認で画面が替わる
+      if (no) await withTimeout(onRecheck()).catch(() => {});
+      setError(no ? '招待コードが違うか、使えなくなっています' : `登録できませんでした：${errText(err)}`);
       setBusy(false);
       return;
     }
