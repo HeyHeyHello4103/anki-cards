@@ -973,6 +973,15 @@ const KB_KX = {
    常不〜（No.9 の「不常」との区別で覚える）・無A無B（No.18 の仲間）・疑問のいづくんぞ（過去問は反語ばかり。No.42）。
    データと記録は消さずに残し、ここから外せば元どおり出る */
 const KB_HIDE = new Set(["13", "18r1", "29"]);
+/* 語句の「読み　…」と「意味　…」を、重要語と同じ「読み　意味」の1つの答え（○×1つ）にする（本人の希望・2026-12-29
+   「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」。docs/KOBUN330.md）。
+   データ（data.bin）は「読み」「意味」の2つのまま、ここでまとめる。同訓異字（字ごとの違い）と和漢異義語（漢文での読みと意味・日本語での意味）は、
+   もともと1つの答えに読み（字）と意味が並んでいるので、そのまま（答えごとに○×）。
+   記録：カードの記録（kb-g-fk01。読みと意味の記録のまとめ＝復習日は早いほう、間隔は短いほう）がそのまま続く。
+   読み・意味ごとの記録（kb-g-fk01~s0・~s1）は使わなくなるが、消さずに残す */
+function kbgOne(ss){
+  return ss.length === 2 && ss[0].startsWith("読み　") && ss[1].startsWith("意味　") ? { ss: [ss[0].slice(3) + "　" + ss[1].slice(3)], al: "読みと意味" } : {};
+}
 /* デッキを作る。句形（例文つき。本の番号順）・重要語（用字編）・語句・例文（重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
 function buildKanbun(KB){
   if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
@@ -1015,11 +1024,11 @@ function buildKanbun(KB){
     });
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
-  /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す） */
-  const G = KB.g.map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id },
+  /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne） */
+  const G = KB.g.map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
     g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base));
   const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
-  /* 答えごとの○×の見出し（重要語は「読みと意味」、ほかは「答え」） */
+  /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
   const name = "精選漢文";
   DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K });
@@ -1063,7 +1072,7 @@ function kanbunCard(c){
   } else if (c.kind === "g") {
     head = '語句　' + (c.sub || c.sec);
     front = '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p><p class="fcask">' + esc(c.q) + '</p>';
-    ans.push(msCard ? senseHTML(msCard) : row("答え", c.ss.map(esc).join("<br>")));
+    ans.push(msCard ? senseHTML(msCard) : row(c.al, c.ss.map(esc).join("<br>")));
     if (c.memo) ans.push(row("ポイント", esc(c.memo)));
     if (c.ex) ans.push(row("例文", kbmark(c.ex.d) + '<span class="hk">（' + esc(c.ex.s) + '）</span>', "kd"), row("訳", esc(c.ex.j)));
   } else {
