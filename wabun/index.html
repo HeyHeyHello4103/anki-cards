@@ -471,11 +471,11 @@ function fixDue(id, now){
   return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
 }
 function fixRec(c, prev, now){
-  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
-  const due = lapses ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
+  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now), far = lapses && !CC.fixLast(now, FIX_WINDOWS);   // 忘れたことのあるカードは20日後。ただし、期間の中で押しても同じ期間に確認する地理・一問一答では、その期間のうちに出す
+  const due = far ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
   const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
-  return lapses ? spreadRec(c, rec, now) : rec;
+  return far ? spreadRec(c, rec, now) : rec;
 }
 /* すでに決まっている復習の日をならす（1回だけ。本人の希望・2026-12-11「すでにきまってるやつはならせんの？」）。
    (1) Fを押した、忘れたことのない記録で、前の確認期間（2/11〜2/21）に入っているものを、今の確認期間（fixDue。2/1〜2/20）に置き直す。

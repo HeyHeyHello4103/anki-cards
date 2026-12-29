@@ -20,7 +20,7 @@ describe('暗記カードのデッキの列', () => {
     const body = s.slice(i, s.indexOf('\n}\n', i));
     expect(body).toMatch(/\n {2}if \(window\.DeckSlide\) window\.DeckSlide\.slideDecks\(box\);/);
     // ボタンの中は「名前／全n枚　n%／今日 n」の3行
-    expect(body).toContain(`'%</span>' + (n ? '<span class="dc">今日 `);
+    expect(body).toContain(`'%</span>' + '<span class="dc">' + (n ? '今日 <b>' + n + '</b>' : '&nbsp;')`);
   });
 
   it.each(PAGES)('%s に前の並べ方（折り返す表・1つだけの列は全幅）が残っていない', (p) => {

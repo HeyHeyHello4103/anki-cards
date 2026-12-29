@@ -80,20 +80,39 @@ export const idHash = (id: string): number => {
   return h;
 };
 
-/** 「定着済みにする」の確認の期間：[月（1月が0）, 日, 日数] */
-export type FixWindow = readonly [number, number, number];
+/**
+ * 「定着済みにする」の確認の期間：[月（1月が0）, 日, 日数, 期間の中で押したときに延ばす日数]。
+ * 4つ目があれば、期間の中で押したカードも同じ期間のうち（押した翌日〜期間の終わりから延ばした日）に確認する。なければ次の期間に回す。
+ */
+export type FixWindow = readonly [number, number, number, number?];
+
+/** 今が、期間の中で押しても同じ期間に確認する期間（4つ目のある期間）の中なら、その最後の日。違えば 0 */
+export function fixLast(now: number, windows: readonly FixWindow[]): number {
+  for (const [m, d, n, more] of windows) {
+    const start = jstTime(jstParts(now).y, m, d, DAY_START_HOUR);
+    if (more && now >= start && now < start + n * DAY) return start + (n - 1 + more) * DAY;
+  }
+  return 0;
+}
 
 /**
  * 「定着済みにする」（F）を押したカードの確認の日。windows のうち、now より後に始まるいちばん早い期間の中の、id で決まる日。
  * 期間の始まりは、その日の朝4時（学習日の始まり）。
+ * 地理・一問一答は共通テストの前の1月4日〜13日だけで、期間の中で押すと次が1年後になっていた。押した翌日〜1月14日のどこかで1回出す（本人の決定・2026-12-29）。
  */
 export function fixDue(id: string, now: number, windows: readonly FixWindow[]): number {
   const y = jstParts(now).y;
+  const pick = (from: number, days: number) => startOfDay(from + (idHash(id) % days) * DAY + DAY / 2);
+  const last = fixLast(now, windows);
+  if (last) {
+    const next = startOfDay(now) + DAY;
+    return pick(next, Math.round((last - next) / DAY) + 1);
+  }
   const starts: [number, number][] = [];
   for (const yy of [y, y + 1]) for (const [m, d, n] of windows) starts.push([jstTime(yy, m, d, DAY_START_HOUR), n]);
   starts.sort((a, b) => a[0] - b[0]);
   const [start, days] = starts.find(([s]) => now < s) ?? starts[starts.length - 1];
-  return startOfDay(start + (idHash(id) % days) * DAY + DAY / 2);
+  return pick(start, days);
 }
 
 type Rec = { due?: number; iv?: number } | null | undefined;

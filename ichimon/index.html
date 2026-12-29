@@ -466,16 +466,16 @@ const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSol
    押したカードは定着済みにして、ふだんの復習から外し、共通テスト（2027-01-16）の前（1/4〜1/13。共通テストの過去問から作ったカードなので、地理と同じ）に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
    一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
    答えが2つ以上のカードでは、○にした答えだけを定着済みにし、×にした答えはふだんどおり早めに出す */
-const FIX_WINDOWS = [[0, 4, 10]];   // 1月4日から10日間（1/4〜1/13）
+const FIX_WINDOWS = [[0, 4, 10, 1]];   // 1月4日から10日間（1/4〜1/13）。この間に押したら、押した翌日〜1/14 のどこか（本人の決定・2026-12-29）
 function fixDue(id, now){
   return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
 }
 function fixRec(c, prev, now){
-  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now);
-  const due = lapses ? today + Math.max(20, SOLID_IV) * DAY : fixDue(c.id, now);
+  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now), far = lapses && !CC.fixLast(now, FIX_WINDOWS);   // 忘れたことのあるカードは20日後。ただし、期間の中で押しても同じ期間に確認する地理・一問一答では、その期間のうちに出す
+  const due = far ? today + Math.max(20, SOLID_IV) * DAY : fixDue(c.id, now);
   const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(SOLID_IV, Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
            due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
-  return lapses ? spreadRec(c, rec, now) : rec;
+  return far ? spreadRec(c, rec, now) : rec;
 }
 /* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
    対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
