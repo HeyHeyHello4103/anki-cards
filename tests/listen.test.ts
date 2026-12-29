@@ -234,3 +234,15 @@ describe('東大リスニング：音声の置き場', () => {
     expect(isAdminAudio('audio/2001-3A.mp3')).toBe(false);
   });
 });
+
+describe('合わせた結果を端末に書くとき（bridge.ts）', () => {
+  const src = fs.readFileSync('src/listen/bridge.ts', 'utf8');
+  it('画面で変えた分とみなさない（別の端末で外した回が戻り、画面にも出なかった。2026-12-29）', () => {
+    expect(src).toContain('if (merging || this !== localStorage || !isRecordKey(k))');
+    expect(src).toMatch(/merging = true;\s+try \{[\s\S]+?\} finally \{\s+merging = false;/);
+  });
+  it('端末に書けなかった分は、控えも時刻も変えない', () => {
+    expect(src.match(/if \(!bad\.has\(kindOf\(n\)\)\)/g)).toHaveLength(2);
+    expect(src).toContain('.has(kindOf(name))) return;');
+  });
+});
