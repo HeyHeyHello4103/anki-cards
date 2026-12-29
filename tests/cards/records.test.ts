@@ -202,6 +202,13 @@ describe('アカウントへ送る', () => {
     await wait(1);
     expect(sent()).toBe(1);
     acc.wrote.length = 0;
+    for (let i = 0; i < 19; i++) c.grade.gradeCard(2);   // 送ったあとは、また0枚から数える
+    await wait();
+    expect(sent()).toBe(0);
+    c.grade.gradeCard(2);
+    await wait();
+    expect(sent()).toBe(4);
+    acc.wrote.length = 0;
     while (c.today.curCard()) c.grade.gradeCard(2);
     await wait();
     expect(c.records.hasUnsent()).toBe(false);
@@ -365,6 +372,16 @@ describe('アカウントへ送る', () => {
     expect(acc.wrote).toEqual([doc, doc]);
     expect(inAccount(acc.docs)['a-0'].last).toBe(NOW + 1);
     expect(c.records.isWriting()).toBe(false);
+  });
+  it('送り終わったら、次に送る予定を残さない', async () => {
+    connectTo('u1');
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait(60_000);
+    const timers = vi.getTimerCount();
+    c.SRS['a-0'] = rec({ last: NOW });
+    await c.records.pushRemote();
+    expect(vi.getTimerCount()).toBe(timers);
   });
 });
 

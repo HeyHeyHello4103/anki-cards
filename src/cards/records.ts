@@ -199,21 +199,21 @@ export async function pushRemote(): Promise<void> {
   }
   writing = true;
   let ok = true;
-  for (const i of dirtyShards()) {
-    try {
-      await pushShard(shards[i], i);
-    } catch (e) {
-      ok = false;
-      if (offline(e)) break;   // つながらないなら、ほかの文書もあとでまとめて送る
+  do {
+    again = false;
+    for (const i of dirtyShards()) {
+      try {
+        await pushShard(shards[i], i);
+      } catch (e) {
+        ok = false;
+        if (offline(e)) break;   // つながらないなら、ほかの文書もあとでまとめて送る
+      }
     }
-  }
+  } while (ok && again);   // 送っている途中に、もう一度送ることになった
   writing = false;
   fails = ok ? 0 : fails + 1;
   setSyncBad(!ok);
-  const more = again;
-  again = false;
   if (!ok) pushLater(waitOf(fails));
-  else if (more) void pushRemote();
   else if (!timer && hasUnsent()) pushLater(PUSH_DELAY_MS);   // 取り込んだときに直した記録（fixRecs）が残っていれば、あとで送る
 }
 /** 書いている途中か（途中なら、アカウントの読み直しは次の機会に） */
