@@ -75,7 +75,7 @@ describe('4ページとも開き直しても続きから', () => {
     expect(s).toMatch(/function render\(\)\{\n {2}viewKeep\(\);/);
     expect(s).toContain('if (!viewBack()) { buildQueue(); render(); }');
     // 今日の復習を作り直しても、×で待っているカードを最後に足す
-    expect(s).toMatch(/function buildQueue\(\)\{[^\n]*dueIds\(deckKey\)\.concat\(relearnIds\(deckKey\)\)/);
+    expect(s).toMatch(/function buildQueue\(\)\{[^\n]*leftIds\(deckKey\)/);
   });
 
   it('戻す絞り込みはページの絞り込みと同じ（デッキごとの区分・定着度など）', () => {

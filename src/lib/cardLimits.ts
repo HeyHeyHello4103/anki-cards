@@ -274,7 +274,7 @@ export interface OpenOpts {
   value: LimDeck;
   /** アカウントに保存するか（ログインしていなければ「この端末に保存」と書く） */
   account: boolean;
-  /** 新規/日の横の説明（ないときは「本の順に出す」） */
+  /** 新規/日の横の説明（ないときは「一覧の順に出す」。一問一答など、本ではないデッキもあるため。2026-12-29） */
   newHint?: string;
   onSave: (v: LimDeck) => void;
 }
@@ -334,10 +334,10 @@ export function openLimits(o: OpenOpts): void {
   d.innerHTML =
     // novalidate：全角の数字（「１０」）も読むので、pattern（数字のキーボードを出すため）で保存を止めない
     `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="limbody">` +
-    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '本の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
+    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
     rows +
     `</div><p class="limnote">空欄は上限なし。` +
-    (per ? 'ふつうの画面の復習の上限は、区分の数を足したもの（1つでも空欄なら上限なし）。' : '') +
+    (per ? '「今日」に出る復習の上限は、区分の数の合計（1つでも空欄なら上限なし）。' : '') +
     (o.account ? '数字はアカウントに保存（どの端末でも同じ）。' : 'ログインしていないため、この端末だけに保存します。') +
     `</p><div class="limbtns"><button type="button" class="limno">やめる</button><button type="submit" class="limok">保存</button></div></form>`;
   const form = d.querySelector('form') as HTMLFormElement;

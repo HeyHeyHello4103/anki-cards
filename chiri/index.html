@@ -667,7 +667,7 @@ function todayDecks(){
     const fam = [d].concat(kidsOf(d.key));
     let last = 0;
     fam.forEach(x => x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; }));
-    out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + dueIds(x.key, true).length, 0), last };
+    out[d.key] = { n: d.name, left: fam.reduce((s, x) => s + leftIds(x.key, true).length, 0), last };
   });
   return out;
 }
@@ -688,12 +688,31 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("pagehide", () => todayReport(true));
 /* 今日×をつけて、もう一度出るのを待っているカード（10分後）。開き直したときやデッキを切りかえたときも、今日の復習の最後に出す（2026-12-25）。
    前は今日の復習を作り直すと、待っているカードが10分たつまで抜けていた */
-function relearnIds(dk){
+function relearnIds(dk, whole){
   const now = Date.now(), end = startOfDay(now) + DAY;
   const wait = c => { const st = SRS[sk(c)]; return !!st && st.iv === 0 && st.due > now && st.due < end; };
-  return pool(dk).filter(wait).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due).map(c => c.id);
+  return (whole ? deckOf(dk).cards : pool(dk)).filter(wait).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due).map(c => c.id);
 }
-function buildQueue(){ if (!DECKS.length) return; queue = dueIds(deckKey).concat(relearnIds(deckKey)); qpos = 0; }
+/* 今日の分にまだ残っているカード：期限の来たカード・新規と、×をつけてもう一度出るのを待っているカード。
+   前は待っているカードを数えず、残っているのに「今日の分 完了」と出て、デッキの「今日 n」と勉強ホームの残りからも消えていた（2026-12-29） */
+const leftIds = (dk, whole) => dueIds(dk, whole).concat(relearnIds(dk, whole));
+let queueDay = "";   // 今日の分（queue）を作った学習日
+function buildQueue(){ if (!DECKS.length) return; queue = leftIds(deckKey); qpos = 0; queueDay = CC.dayKey(Date.now()); }
+/* 開いたまま朝4時をまたいだら、今日の分を作り直す（作り直したら true。2026-12-29）。前は前の日の「今日の復習は終わりました」のまま残り、
+   新しい日の復習が出なかった。前の日の評価へは「1つ戻る」で戻れなくする（戻ると前の日の並びになるため） */
+function newDay(){
+  if (!queueDay || queueDay === CC.dayKey(Date.now())) return false;
+  UNDO.length = 0; buildQueue(); return true;
+}
+/* 画面を触らなくても、日が変わったら作り直す。答えを出しているときは、評価したあとの render で */
+function dayCheck(){
+  if (flipped || !newDay()) return;
+  if (mode === "list") drawDecks(); else render();
+  todaySoon();
+}
+setInterval(() => { if (document.visibilityState === "visible") dayCheck(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayCheck(); });
+window.addEventListener("pageshow", dayCheck);
 /* 開き直しても続きから（2026-12-25）。画面に戻ったときの新しい版の読み込み直しなどで、いつも最初のデッキの今日の復習に戻っていた。
    デッキ・今日の復習/全カード/一覧・絞り込み・全カードの位置を、このタブの中だけ覚えて、同じ学習日のうちに開き直したら戻す（src/lib/cardCore.ts の viewSave）。
    学習の記録には触らない */
@@ -758,8 +777,8 @@ function drawDecks(){
     ds.forEach(d => {
       const b = document.createElement("button"); b.className = "deck";
       b.setAttribute("aria-pressed", deckKey === d.key);
-      const n = dueIds(d.key, true).length, pp = progressOf(d.cards);   // デッキ全体（絞り込みにかかわらず）
-      b.innerHTML = '<span class="dn">' + esc(deckTitle(d.key)) + '</span><span class="dc">全' + d.cards.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 <b>' + n + '</b></span>' : '');
+      const n = leftIds(d.key, true).length, pp = progressOf(d.cards);   // デッキ全体（絞り込みにかかわらず）
+      b.innerHTML = '<span class="dn">' + esc(deckTitle(d.key)) + '</span><span class="dc">全' + d.cards.length + '枚　' + pp.pct + '%</span>' + '<span class="dc">' + (n ? '今日 <b>' + n + '</b>' : '&nbsp;') + '</span>';
       b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });
@@ -767,14 +786,15 @@ function drawDecks(){
   });
   if (window.DeckSlide) window.DeckSlide.slideDecks(box);   // 同じ幅のボタンを横にスライド（src/lib/deckSlide.ts）。ボタンの3行目が今日の枚数
 }
-function progressOf(cs){
+/* rest は今日の分にまだ残っているカード（×をつけて待っているカードを「今日解いた枚数」と残りの両方に数えないため） */
+function progressOf(cs, rest){
   const today = startOfDay(Date.now());
   let solid = 0, learn = 0, doneToday = 0;
   cs.forEach(c => {
     const st = SRS[sk(c)];
     if (!st) return;
     if (st.iv >= SOLID_IV) solid++; else learn++;
-    if (st.last >= today) doneToday++;
+    if (st.last >= today && !(rest && rest.has(c.id))) doneToday++;
   });
   const seen = solid + learn;
   return { total: cs.length, seen, solid, learn, none: cs.length - seen, doneToday,
@@ -785,8 +805,8 @@ function drawProgress(){
   const box = document.getElementById("prog"), cs = deck().cards;
   if (!cs.length || mode === "list") { box.hidden = true; return; }
   box.hidden = false;
-  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), (IMPS[deckKey] || []).length ? "重要度" + IMPS[deckKey].join("・") : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
-  const left = dueIds(deckKey).length;
+  const rest = new Set(mode === "due" ? queue.slice(qpos) : leftIds(deckKey)), left = rest.size;   // 今日の復習では、右上の「残り n枚」と同じ数
+  const p = progressOf(cs, rest), sec = [CL.pickText(SEC[deckKey] || [], "区分"), (IMPS[deckKey] || []).length ? "重要度" + IMPS[deckKey].join("・") : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
   const todayTotal = p.doneToday + left;
   const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
   const w = n => (p.total ? (n / p.total * 100) : 0) + "%";
@@ -813,7 +833,7 @@ function drawStats(){
 }
 function statusOf(c, now){
   const st = SRS[sk(c)];
-  return !st ? '未学習' : (st.due <= now ? '復習の時期' : '間隔 ' + fmtIv(st.iv).replace('後', ''));
+  return !st ? '未学習' : (st.due <= now ? '復習の時期' : '間隔 ' + CC.ivLen(st.iv));
 }
 /* 一覧：区分（分野）ごと、その中はプリントごとに問題と答えを並べる */
 function drawList(){
@@ -959,7 +979,7 @@ function submitSenses(fix){
   const sum = Object.assign({}, prev || {}, {
     due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
     reps: Math.min(...rs.map(r => r.reps)), lapses: ((prev && prev.lapses) || 0) + (anyX ? 1 : 0), last: now, ms: now, g });
-  if (!prev) sum.first = now;
+  if (!prev) { sum.first = now; sum.fg = g; }   // 初めて解いたときの評価（上限のとき、できなかった・あやしいを先に出す。英語・古文漢文と同じ。2026-12-29）
   SRS[c.id] = sum;
   saveAll();
   if (mode === "due") { if (anyX) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
@@ -988,6 +1008,7 @@ function syncModes(){
 }
 function render(){
   viewKeep();   // 開き直しても続きから
+  newDay();   // 日が変わっていたら、今日の分を作り直してから描く
   if (!DECKS.length) return;
   syncModes();
   drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true; drawUndo();
@@ -1013,7 +1034,7 @@ function render(){
     document.getElementById("count").textContent = ""; return;
   }
   const st = SRS[sk(c)];
-  const status = st ? '前回の間隔 ' + fmtIv(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
+  const status = st ? '前回の間隔 ' + CC.ivLen(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
   msCard = senseState(c); HINT = msCard ? HINTS.multi : HINTS.one;
   const nAsk = msCard ? '（' + msCard.ss.length + 'つ）' : '';
   const ans = [msCard ? senseHTML(msCard) : row("答え", esc(c.a), "head")];
@@ -1123,6 +1144,7 @@ function fixCard(){
   const k = sk(c), prev = SRS[k];
   undoPush(c, null);
   SRS[k] = fixRec(c, prev, Date.now());
+  if (!prev) SRS[k].fg = 2;
   saveAll();
   if (mode === "due") qpos++;
   else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
@@ -1132,7 +1154,9 @@ document.getElementById("gfix").onclick = fixCard;
 grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
   const g = +b.dataset.g, c = curCard(); if (!c) return;
   undoPush(c, null);
-  SRS[sk(c)] = gradeRec(c, SRS[sk(c)], g, Date.now());
+  const k = sk(c), prev = SRS[k];
+  SRS[k] = gradeRec(c, prev, g, Date.now());
+  if (!prev) SRS[k].fg = g;   // 初めて解いたときの評価を残す（復習の上限のとき、できなかった・あやしいを先に出す。前は英単語・古文漢文だけ。2026-12-29）
   saveAll();
   if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
   else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
@@ -1154,7 +1178,8 @@ document.getElementById("mDue").onclick = () => setMode("due");
 document.getElementById("mAll").onclick = () => setMode("all");
 document.getElementById("mList").onclick = () => setMode("list");
 document.addEventListener("keydown", e => {
-  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;   // Ctrl＋数字（タブの切りかえ）などで評価しない（2026-12-29）
+  if (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
   if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
   if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
   if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
