@@ -36,6 +36,10 @@ describe('cardCore：取り消した記録をアカウントから取り込ま�
     // 変えていない記録はそのまま（覚えもしない）
     expect(CC.restoreRecs(srs, CC.snapRecs(srs, ['a']), undone)).toBe(false);
     expect(undone).toEqual({ a: 90, b: 90 });
+    // 解いた時刻のない古い記録は、覚えに入れない。評価したあとに消えていた記録も戻す
+    const old: Record<string, R> = { x: { iv: 3, due: 5 } }, none: CC.Undone = {};
+    expect(CC.restoreRecs(old, { x: null, y: prev }, none)).toBe(true);
+    expect([old, none]).toEqual([{ y: prev }, {}]);
   });
 
   it('pruneUndone：解き直して新しい記録になったもの・30日たったものを消す', () => {
@@ -45,6 +49,11 @@ describe('cardCore：取り消した記録をアカウントから取り込ま�
     expect(CC.pruneUndone(undone, srs, now)).toBe(true);
     expect(undone).toEqual({ b: now - DAY, d: now - DAY });
     expect(CC.pruneUndone(undone, srs, now)).toBe(false);
+    // ちょうど30日・取り消したのと同じ時刻の記録（アカウントに残っていた分）では、まだ消さない
+    const edge: CC.Undone = { e: now - 30 * DAY, f: now - DAY };
+    expect(CC.pruneUndone(edge, { f: { last: now - DAY } }, now)).toBe(false);
+    expect(CC.pruneUndone(edge, {}, now + 1)).toBe(true);
+    expect(edge).toEqual({ f: now - DAY });
   });
 });
 

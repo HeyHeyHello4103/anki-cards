@@ -32,6 +32,9 @@ describe('数の読み方', () => {
     // 区分のないデッキは1つ（ALL）
     expect(revTotal({ r: { [ALL]: 50 } }, [])).toBe(50);
     expect(revTotal({ r: {} }, [])).toBe(NOLIM);
+    // 区分が1つだけのデッキも ALL
+    expect(revTotal({ r: { [ALL]: 50, A: 3 } }, ['A'])).toBe(50);
+    expect(revTotal({ r: { [ALL]: 50, A: 3, B: 4 } }, ['A', 'B'])).toBe(7);
   });
   it('今日の枚数：上限なしは「/ 上限」を出さない', () => {
     expect(nowHtml({ newDone: 3, newLim: 10, revDone: 53, revLim: 200 })).toBe('今日 新規 <b>3</b> / 10・復習 <b>53</b> / 200');
@@ -60,6 +63,9 @@ describe('前の欄（この端末だけ）の値を引き継ぐ', () => {
     expect(fromOld({ n: NOLIM, secs })).toEqual({ n: NOLIM });
     expect(fromOld({ r: NOLIM, secs })).toBeNull();
     expect(fromOld({ secs })).toBeNull();
+    expect(fromOld({ n: 0, r: 9, secs: ['A'] })).toEqual({ n: 0, r: { [ALL]: 9 } });
+    expect(fromOld({ r: 9, secs: ['A', 'B'] })).toEqual({ r: { A: 5, B: 4 } });
+    for (const n of [-1, 1.5, '20', null]) expect(fromOld({ n, r: n, secs })).toBeNull();
   });
 });
 

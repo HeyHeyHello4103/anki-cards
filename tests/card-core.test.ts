@@ -153,6 +153,7 @@ describe('cardCore：前は4ページに写しがあった小さな処理', () =
     expect(CC.moveRec(st, due + 3 * CC.DAY)).toEqual({ ...st, due: due + 3 * CC.DAY, iv: 13 });
     expect(CC.moveRec(st, due - 20 * CC.DAY).iv).toBe(1);
     expect(st.due).toBe(due);   // 元の記録は変えない
+    expect(CC.moveRec({ due }, due + 2 * CC.DAY)).toEqual({ due: due + 2 * CC.DAY, iv: 2 });   // 間隔のない記録
   });
 
   it('spreadWin・SPREAD_MIN_IV：前と同じ幅（4割前・1.5割後ろ、どちらも1日以上）', () => {

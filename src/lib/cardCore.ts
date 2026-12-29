@@ -241,8 +241,8 @@ export function restoreRecs(srs: Record<string, LastRec>, snap: Record<string, L
   let changed = false;
   for (const k in snap) {
     const cur = srs[k], prev = snap[k];
-    if (canon(cur as Record<string, unknown>) === canon(prev as Record<string, unknown>) && !!cur === !!prev) continue;
-    if (cur && cur.last) undone[k] = Math.max(undone[k] || 0, cur.last);
+    if (canon(cur as Record<string, unknown>) === canon(prev as Record<string, unknown>)) continue;
+    if (cur?.last) undone[k] = Math.max(undone[k] || 0, cur.last);
     if (prev) srs[k] = { ...prev };
     else delete srs[k];
     changed = true;
