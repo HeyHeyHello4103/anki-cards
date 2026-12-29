@@ -1,25 +1,27 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import * as CC from '../src/lib/cardCore';
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { closeCards } from './cards/harness';
+import { runPage, withRecs } from './cards/page';
 
 // 精選漢文の重要語を送り仮名ごとのカードに分ける（本人の希望・2026-12-18。docs/KOBUN330.md）。
 // 「自ら(みずから) 自ら(おのずから) だったら2枚作ってそれぞれ鉄壁みたいな感じで意味まるばつ」（「自」の4枚の例を見て「いいね」）。
 // 2026-12-27 に変えた：「おんなじ送り仮名で複数の読み方はそれで一個のカードにして例えば称ふならかなふととなふを一枚カードでやった方が本試験らしくならん？」
 // → 同じ送り仮名の読みは1枚（表に読みは出さない）。裏で読みごとの意味に○×
-const page = readFileSync(new URL('../kobun330/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('not found: ' + re);
-  return m[0];
-};
-
 type YCard = { forms: string[]; items: number[]; g: number; parts: number[][] };
-const Y_CODE = [
-  pick(/const KBY_OKU = \{[\s\S]*?\};/), pick(/const KBY_OKU_N = \{[^\n]*/), pick(/const kbyKata = [^\n]*/),
-  pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
-  pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
-].join('\n');
-const { kbyCards } = new Function(Y_CODE + '\nreturn { kbyCards };')() as { kbyCards: (y: { n: string; r: string[][] }) => YCard[] };
+type Fns = {
+  kbyCards: (y: { n: string; r: string[][] }) => YCard[];
+  applyKbySplit: () => boolean;
+  applyKbyMerge: (now?: number) => boolean;
+  senseKey: (c: object, i: number) => string;
+};
+const page = await runPage<Fns>('kobun330', { names: ['kbyCards', 'applyKbySplit', 'applyKbyMerge', 'senseKey'] });
+const { kbyCards, senseKey } = page.fns;
+afterAll(closeCards);
+/** 重要語のデッキを cards にして、記録 SRS に f をかける */
+const run = (SRS: Record<string, Rec>, cards: unknown[], f: () => boolean): boolean => {
+  Object.assign(page.decks.deckOf('kby') as object, { cards });
+  return withRecs(page, SRS, f);
+};
 // 意味は使わないので、読みだけのデータで確かめる（本の中身はリポジトリに置かない）
 const cards = (n: string, ch: string, ...rs: string[]) =>
   kbyCards({ n, r: rs.map((r) => [r, '']) }).map((c) => c.forms.map((k) => ch + k).join('・') + ':' + c.items.join(','));
@@ -82,13 +84,7 @@ describe('重要語：送り仮名ごとのカード（kbyCards）', () => {
 /* ===== 前の1字1枚のカードの記録を、読みごとのカードに引き継ぐ（applyKbySplit）===== */
 type Rec = { [k: string]: number | undefined };
 type SCard = { id: string; yb: string | null; idx: number[] };
-const SPLIT_CODE = [
-  pick(/const canon = [^\n]*/),
-  pick(/const pickRec = [^\n]*/),
-  pick(/function applyKbySplit\(\)\{[\s\S]*?\n\}/),
-].join('\n');
-const splitter = (SRS: Record<string, Rec>, cards: SCard[]) =>
-  new Function('SRS', 'deckOf', 'CC', SPLIT_CODE + '\nreturn applyKbySplit;')(SRS, (k: string) => (k === 'kby' ? { cards } : null), CC) as () => boolean;
+const splitter = (SRS: Record<string, Rec>, cards: SCard[]) => () => run(SRS, cards, page.fns.applyKbySplit);
 const D = (n: number) => new Date(2026, 11, n, 9).getTime();
 const rec = (o: Rec): Rec => ({ ef: 2.5, iv: 3, reps: 2, lapses: 0, first: D(13), ...o });
 const SELF = [
@@ -157,17 +153,10 @@ describe('重要語：記録の引き継ぎ（applyKbySplit）', () => {
 
 /* ===== 読みごとのカードを、同じ送り仮名で1枚にまとめた分の記録（applyKbyMerge。2026-12-27）===== */
 type MCard = { id: string; sb: string; idx: number[]; mg: { id: string; idx: number[] }[] | null; yb?: string };
-const MERGE_CODE = [
-  pick(/const canon = [^\n]*/),
-  pick(/const pickRec = [^\n]*/),
-  pick(/function applyKbyMerge\(now\)\{[\s\S]*?\n\}/),
-  pick(/function applyKbySplit\(\)\{[\s\S]*?\n\}/),
-].join('\n');
-const merger = (SRS: Record<string, Rec>, cards: MCard[]) =>
-  new Function('SRS', 'deckOf', 'CC', MERGE_CODE + '\nreturn { applyKbyMerge, applyKbySplit };')(SRS, (k: string) => (k === 'kby' ? { cards } : null), CC) as {
-    applyKbyMerge: (now?: number) => boolean;
-    applyKbySplit: () => boolean;
-  };
+const merger = (SRS: Record<string, Rec>, cards: MCard[]) => ({
+  applyKbyMerge: (now?: number) => run(SRS, cards, () => page.fns.applyKbyMerge(now)),
+  applyKbySplit: () => run(SRS, cards, page.fns.applyKbySplit),
+});
 const NOW = D(27);
 // 自ラ（みづから・おのづから）：前は kb-y05~s0・kb-y05~s1 の2枚
 const JI: MCard = { id: 'kb-y05~g0', sb: 'kb-y05', yb: 'kb-y05', idx: [0, 1], mg: [{ id: 'kb-y05~s0', idx: [0] }, { id: 'kb-y05~s1', idx: [1] }] };
@@ -256,7 +245,6 @@ describe('重要語：同じ送り仮名で1枚にまとめた分の記録（app
 
 describe('重要語：意味ごとの記録のキー', () => {
   it('分けたカードでも、意味ごとの記録は前のキー（kb-y01~s（本の読みの番号））を使う', () => {
-    const senseKey = new Function(pick(/const senseKey = [^\n]*/) + '\nreturn senseKey;')() as (c: object, i: number) => string;
     expect(senseKey({ id: 'kb-y01~g0', sb: 'kb-y01', sk: [0, 1, 2] }, 2)).toBe('kb-y01~s2');
     expect(senseKey({ id: 'kb-y13~g3', sb: 'kb-y13', sk: [3, 4] }, 1)).toBe('kb-y13~s4');
     expect(senseKey({ id: 'k330-001' }, 1)).toBe('k330-001~s1');

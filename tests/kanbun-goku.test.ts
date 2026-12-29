@@ -1,28 +1,23 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import * as CC from '../src/lib/cardCore';
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { closeCards } from './cards/harness';
+import { runPage, withRecs } from './cards/page';
 
 // 精選漢文の語句の「読み」と「意味」を、重要語と同じ1つの答え（○×1つ）にする（本人の希望・2026-12-29。docs/KOBUN330.md）。
 // 「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」
-const page = readFileSync(new URL('../kobun330/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('not found: ' + re);
-  return m[0];
-};
-
 type Ex = { d: string; j: string; s: string; i?: number };
 type Card = { id: string; kind: string; sec: string; sub?: string; w: string; q: string; ss: string[]; al: string; ex?: Ex | Ex[]; sks?: string[]; idx?: number[]; mg?: { id: string; idx: number[] }[] };
 type Deck = { key: string; cards: Card[] };
-const CODE = [
-  pick(/const KNUM = [^\n]*/),
-  pick(/const KBY_OKU = \{[\s\S]*?\};/), pick(/const KBY_OKU_N = \{[^\n]*/), pick(/const kbyKata = [^\n]*/),
-  pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
-  pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
-  pick(/const KB_KX = \{[\s\S]*?\n\};/), pick(/const KB_HIDE = [^\n]*/),
-  pick(/function kbgOne\(ss\)\{[\s\S]*?\n\}/), pick(/const KBG_MERGE = [^\n]*/), pick(/function kbgMerge\(cs\)\{[\s\S]*?\n\}/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
-].join('\n');
-const build = (KB: unknown) => new Function('KB', 'const DECKS = [];\n' + CODE + '\nbuildKanbun(KB);\nreturn DECKS;')(KB) as Deck[];
+type Fns = {
+  buildKanbun: (KB: unknown) => Deck[];
+  senses: (c: Card) => string[];
+  senseKey: (c: object, i: number) => string;
+  applyKbyMerge: (now: number) => boolean;
+  kanbunFace: (c: Card, sense: null) => { ans: string[] };
+};
+const page = await runPage<Fns>('kobun330', { names: ['buildKanbun', 'senses', 'senseKey', 'applyKbyMerge', 'kanbunFace'] });
+const { buildKanbun: build, senses, senseKey, applyKbyMerge, kanbunFace } = page.fns;
+afterAll(closeCards);
 
 // 本の中身はリポジトリに置かないので、形だけのデータで確かめる
 const g = (id: string, sec: string, ...ss: string[]) => ({ id, sec, w: id, q: '', ss });
@@ -60,14 +55,13 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect([goku('js001').sec, goku('js001').sub]).toEqual(['漢文常識語', '漢文常識語（名数）']);
     expect(deck('kbfu')[0].ss).toHaveLength(2);
   });
-  it('1つにしたカードは意味ごとの○×にならず（sensesOf が空）、カードの記録（kb-g-fk01）で出題する', () => {
-    const sensesOf = new Function(pick(/function sensesOf\(c\)\{[\s\S]*?\n\}/) + '\nreturn sensesOf;')() as (c: Card) => string[];
-    expect(sensesOf(goku('fk01'))).toEqual([]);
-    expect(sensesOf(goku('dk01'))).toHaveLength(2);
+  it('1つにしたカードは意味ごとの○×にならず（senses が空）、カードの記録（kb-g-fk01）で出題する', () => {
+    expect(senses(goku('fk01'))).toEqual([]);
+    expect(senses(goku('dk01'))).toHaveLength(2);
   });
   it('答えの見出しはカードの al（重要語と同じ「読みと意味」）', () => {
-    const body = pick(/\} else if \(c\.kind === "g"\) \{\n\s+head[\s\S]*?\} else \{/);
-    expect(body).toContain('row(c.al, c.ss.map(esc).join("<br>"))');
+    expect(kanbunFace(goku('fk01'), null).ans[0]).toMatch(/読みと意味.*ヨミ　イミ・イミ2/s);
+    expect(kanbunFace(goku('dk01'), null).ans[0]).toMatch(/答え.*甲　イミ<br>乙　イミ/s);
   });
 });
 
@@ -81,7 +75,6 @@ describe('語句：同じ語の読み・意味ちがいを1枚にまとめる（
       two('fk17a', '所以（理由）', 'ゆゑん', '理由', 'c'), two('fk17b', '所以（手段）', 'ゆゑん', '手段'), two('fk11a', '庶幾（こひねがはくは）', 'こひねがハクハ', 'どうか')],
   }).find((d) => d.key === 'kbg')!.cards;
   const hito = cards.find((c) => c.id === 'kb-g-fk03')!;
-  const senseKey = new Function(pick(/const senseKey = [^\n]*/) + '\nreturn senseKey;')() as (c: object, i: number) => string;
 
   it('1枚にして、表は語だけ、答えは①②ごと（重要語と同じ形）。相手がいないものと、ほかのカードはそのまま', () => {
     expect(cards.map((c) => c.id)).toEqual(['kb-g-fk02', 'kb-g-fk03', 'kb-g-fk17', 'kb-g-fk11a']);
@@ -101,9 +94,10 @@ describe('語句：同じ語の読み・意味ちがいを1枚にまとめる（
   type Rec = Record<string, number | undefined>;
   const D = (n: number) => new Date(2026, 11, n, 9).getTime();
   const rec = (o: Rec): Rec => ({ ef: 2.5, iv: 3, reps: 2, lapses: 0, first: D(20), ...o });
-  const merge = (SRS: Record<string, Rec>) =>
-    new Function('SRS', 'deckOf', 'CC', [pick(/const canon = [^\n]*/), pick(/const pickRec = [^\n]*/), pick(/function applyKbyMerge\(now\)\{[\s\S]*?\n\}/)].join('\n') + '\nreturn applyKbyMerge;')(
-      SRS, (k: string) => (k === 'kbg' ? { cards } : undefined), CC) as (now: number) => boolean;
+  const merge = (SRS: Record<string, Rec>) => (now: number) => {
+    (page.decks.deckOf('kbg') as unknown as Deck).cards = cards;
+    return withRecs(page, SRS, () => applyKbyMerge(now));
+  };
   it('前の2枚の記録から、まとめたカードの記録を作る（復習日は早いほう、間隔は短いほう）。2回目は何もしない', () => {
     const SRS: Record<string, Rec> = {
       'kb-g-fk03a': rec({ due: D(30), iv: 7, last: D(23), ms: D(23) }),

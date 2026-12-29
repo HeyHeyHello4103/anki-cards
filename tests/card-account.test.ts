@@ -10,16 +10,16 @@ const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'u
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaa', B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const T = 1_798_000_000_000;
 
-/** 端末の保存の代わり。full にすると、いっぱいで書けない */
+/** 端末の保存の代わり。full にすると、いっぱいで書けない（文字なら、その名前だけ書けない） */
 function device(init: Record<string, unknown> = {}) {
   const m = new Map(Object.entries(init).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
   const d = {
-    full: false,
+    full: false as boolean | string,
     m,
     ls: {
       getItem: (k: string) => m.get(k) ?? null,
       setItem: (k: string, v: string) => {
-        if (d.full) throw new Error('QuotaExceededError');
+        if (d.full === true || (d.full && k.includes(d.full))) throw new Error('QuotaExceededError');
         m.set(k, String(v));
       },
       key: (i: number) => [...m.keys()][i] ?? null,
@@ -66,10 +66,13 @@ describe('端末の控え：1人で使っている端末は、前と同じ名前
     expect(n).toEqual({ srs: {}, undone: {} });
     expect(none.save(n.srs, n.undone)).toBe(false);
     expect(none.settle(A, {}, n.srs, n.undone)).toBe(false);
-    const d = device({ [X + '-v1']: '{"a":{"last":1' });
-    const p = open(d, A);
-    expect(p.srs).toEqual({});
-    expect(d.m.get(X + '-v1-broken-' + T)).toBe('{"a":{"last":1');
+    for (const raw of ['{"a":{"last":1', '[{"last":1}]', '"a"', 'null']) {
+      const d = device({ [X + '-v1']: raw, [X + '-undone']: raw });
+      const p = open(d, A);
+      expect(p.srs).toEqual({});
+      expect(p.undone).toEqual({});
+      expect(d.m.get(X + '-v1-broken-' + T)).toBe(raw);
+    }
   });
   it('いっぱいで書けなければ false（前の控えはそのまま）', () => {
     const d = device({ [X + '-v1']: { a: rec(1) } });
@@ -109,6 +112,17 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(again.srs).toEqual({ z: rec(3) });
     expect(again.link(B, { z: rec(3) })).toBe(false);
   });
+  it('前の人がまだこの版で開いていなくても、2回目からは自分の控えのまま', () => {
+    const d = device({ [X + '-v1']: { a: rec(1) }, ...two });
+    const b = open(d, B);
+    b.link(B, { z: rec(3) });
+    b.srs.z = rec(3);
+    b.st.save(b.srs, b.undone);
+    const again = open(d, B, T + 10);
+    expect(again.link(B, { z: rec(3) })).toBe(false);
+    expect([again.st.slot(), again.srs]).toEqual([':' + B, { z: rec(3) }]);
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
+  });
   it('持ち主が決まったあとに、はじめて別の人がログインした', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, ['anki-member:' + A]: {} });
     open(d, A).link(A, { a: rec(1) });
@@ -123,16 +137,35 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(open(d, B, T + 30).link(B, {})).toBe(false);
   });
   it('だれか分からないうちに解いた分は、分かったあとにその人の控えへ移る', () => {
-    const d = device({ [X + '-v1']: { a: rec(1), k: rec(2) }, [X + '-owner']: { uid: A, at: 5 }, [X + '-v1:' + B]: { k: rec(4) }, [X + '-owner:' + B]: { uid: B, at: 6 } });
+    const d = device({ [X + '-v1']: { a: rec(1), k: rec(2) }, [X + '-owner']: { uid: A, at: 5 }, [X + '-v1:' + B]: { k: rec(4), p: rec(5) }, [X + '-owner:' + B]: { uid: B, at: 6 }, [X + '-undone']: { q: 1 }, [X + '-undone:' + B]: { r: 2 } });
     const b = open(d, '', T);
     expect(b.srs).toEqual({ a: rec(1), k: rec(2) });
     b.srs.k = rec(T + 1);
     b.srs.n = rec(T + 2);
     b.st.save(b.srs, b.undone);   // 分かるまでは、はじめの人の控えに書かれる
     expect(b.link(B, {})).toBe(true);
-    expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2) });
-    expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2) });
+    expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2), p: rec(5) });
+    expect(b.undone).toEqual({ r: 2 });
+    expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2), p: rec(5) });
     expect(d.json(X + '-v1')).toEqual({ a: rec(1), k: rec(2) });   // はじめの人の控えは、開く前のとおり
+  });
+  it('持ち主の覚えがこわれていたら、まだ決まっていないものとして決め直す（控えは減らない）', () => {
+    for (const own of ['{', '[]', '{"uid":5}', '{"uid":""}', '{"at":5}']) {
+      const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: own, ['anki-member:' + A]: {} });
+      const p = open(d, A);
+      expect(p.srs).toEqual({ a: rec(1) });
+      expect(p.link(A)).toBe(false);
+      expect(d.json(X + '-owner')).toEqual({ uid: A, at: T });
+      expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
+    }
+  });
+  it('解いた分をまだ端末に書いていないときに、別の人だと分かった：その人の控えにだけ書く', () => {
+    const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: { uid: A, at: 5 } });
+    const b = open(d, '', T);
+    b.srs.n = rec(T + 2);
+    expect(b.link(B, {})).toBe(true);
+    expect(d.json(X + '-v1:' + B)).toEqual({ n: rec(T + 2) });
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
   });
   it('分かる前に解いた分を移せない（端末がいっぱい）ときは、前の控えにも残しておく', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, [X + '-owner']: { uid: A, at: 5 } });
@@ -143,17 +176,25 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(b.link(B, {})).toBe(true);
     expect(b.srs).toEqual({ n: rec(T + 2) });
     expect(d.json(X + '-v1')).toEqual({ a: rec(1), n: rec(T + 2) });
+    d.full = false;
+    b.st.save(b.srs, b.undone);   // 空きができたら、その人の控えに書く
+    expect(d.json(X + '-v1:' + B)).toEqual({ n: rec(T + 2) });
   });
   it('前の版で混ざっていた人は、混ざっていたときまでの控えを1回だけ引き継ぐ（送っていない分を失わない）', () => {
     // A と B が前の版で同じ端末を使っていて、端末の控えには2人の記録が混ざっている。b2 は B がまだ送っていない分
-    const mixed = { a: rec(1), b: rec(2), b2: rec(3) };
+    // old は解いた時刻のない古い記録、e は A が開いたちょうどの時刻のもの
+    const mixed: Record<string, Record<string, unknown>> = { a: rec(1), b: rec(2), b2: rec(3), old: { iv: 3 }, e: rec(T) };
     const d = device({ [X + '-v1']: mixed, ...two });
     open(d, A).link(A, { a: rec(1), b: rec(2) });
     const b = open(d, B, T + 10);
     b.srs.n = rec(T + 11);   // 電波が届く前に解いた分。先に控えができていても、引き継ぎは行う
     b.st.save(b.srs, b.undone);
+    b.undone.u = 7;
     expect(b.link(B, { a: rec(1), b: rec(2) })).toBe(true);
     expect(b.srs).toEqual({ ...mixed, n: rec(T + 11) });
+    expect(b.undone).toEqual({ u: 7 });
+    expect(d.json(X + '-undone:' + B)).toEqual({ u: 7 });
+    expect(d.json(X + '-owner:' + B)).toEqual({ uid: B, at: T + 10 });
     // そのあと A が解いた分は、B には入らない
     const a = open(d, A, T + 20);
     a.srs.a = rec(T + 21);
@@ -161,6 +202,28 @@ describe('同じ端末で別の人がログインしたとき', () => {
     const b3 = open(d, B, T + 30);
     expect(b3.link(B, { b: rec(2) })).toBe(false);
     expect(b3.srs.a).toEqual(rec(1));
+  });
+  it('引き継ぐときも、その人の控えにあとから解いた記録があれば、そちらを残す', () => {
+    const d = device({ [X + '-v1']: { b: rec(2), b2: rec(3) }, [X + '-owner']: { uid: A, at: 5 } });
+    const off = open(d, B, T + 10);   // 電波がなく、アカウントを読めないまま閉じた
+    off.srs.b = rec(T + 12);
+    off.st.save(off.srs, off.undone);
+    const b = open(d, '', T + 20);
+    expect(b.link(B, { b: rec(2) })).toBe(true);
+    expect(b.srs).toEqual({ b: rec(T + 12), b2: rec(3) });
+    expect(d.json(X + '-v1')).toEqual({ b: rec(2), b2: rec(3) });
+  });
+  it.each(['-v1:', '-undone:'])('引き継いだ分を端末に書けなければ（%s）、しるしを付けず、次に開いたときにもう一度引き継ぐ', (name) => {
+    const d = device({ [X + '-v1']: { b: rec(2), b2: rec(3) }, [X + '-owner']: { uid: A, at: 5 } });
+    d.full = name;
+    const b = open(d, B, T + 10);
+    expect(b.link(B, { b: rec(2) })).toBe(true);
+    expect(d.json(X + '-owner:' + B)).toBeNull();
+    d.full = false;
+    const again = open(d, B, T + 20);
+    expect(again.link(B, { b: rec(2) })).toBe(true);
+    expect(again.srs).toEqual({ b: rec(2), b2: rec(3) });
+    expect(d.json(X + '-owner:' + B)).toEqual({ uid: B, at: T + 20 });
   });
   it('控えを入れかえても、消える記録は端末のどこにもない', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, ...two });
@@ -248,6 +311,13 @@ describe('同じページを2つのタブで開いたとき', () => {
     expect(mergeTab(srs, undone, {}, { a: 10, b: 10 })).toBe(false);
     expect(srs).toEqual({ a: rec(30), b: rec(5) });
     expect(undone).toEqual({ a: 10, b: 10 });
+  });
+  it('mergeTab：この画面で取り消した記録は、ほかのタブの控えに残っていても足さない。解いた時刻のない古い記録は足す', () => {
+    const srs: Recs = {}, undone = { a: 10 };
+    expect(mergeTab(srs, undone, { a: rec(10) }, {})).toBe(false);
+    expect(srs).toEqual({});
+    expect(mergeTab(srs, undone, { a: rec(11), old: { iv: 3 } }, {})).toBe(true);
+    expect(srs).toEqual({ a: rec(11), old: { iv: 3 } });
   });
 });
 
@@ -340,7 +410,9 @@ describe('はじめて書く前の写し（copyOnce）', () => {
     expect(ac.store[COPY]).toMatchObject({ n: 1 });
     expect(ac.wrote).toEqual([COPY + '-srs-0', COPY]);
     // 同じ端末ではもう見ない。別の端末でも、しるしがあれば写し直さない
-    await copyOnce(ac.of, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, d.ls);
+    const seen = vi.fn(ac.of);
+    await copyOnce(seen, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, d.ls);
+    expect(seen).not.toHaveBeenCalled();
     await copyOnce(ac.of, [{ exists: true, data: () => ({ cards: {} }) }], 'f:' + A, device().ls);
     expect(ac.wrote).toHaveLength(2);
     expect(ac.store[COPY + '-srs-0']).toEqual({ cards: { a: rec(1) }, updated: 5 });
@@ -356,26 +428,5 @@ describe('はじめて書く前の写し（copyOnce）', () => {
     expect(ac.wrote).toEqual([COPY + '-srs-0', COPY]);
     const hang = () => ({ get: () => new Promise<never>(() => {}), set: async () => {} });
     await copyOnce(hang, snaps, 'g', d.ls, 5);
-  });
-});
-
-describe('4つのページのつなぎ方', () => {
-  it.each(PAGES)('%s：cardAccountPage を bridge.ts より前に読み、控えは CardAccount を通して読み書きする', (p) => {
-    const s = read(p + '/index.html');
-    const i = s.indexOf('<script type="module" src="/src/lib/cardAccountPage.ts"></script>');
-    expect(i).toBeGreaterThan(0);
-    expect(i).toBeLessThan(s.indexOf(`src="/src/${p}/bridge.ts"`));
-    expect(s).toContain(`const CA = window.CardAccount, ST = CA.store("${p}-cards");`);
-    expect(s).not.toMatch(/ls[GS]et\((LSKEY|UDKEY)/);   // 記録を直接読み書きする所を残さない
-    expect(s).not.toMatch(/localStorage\.(removeItem|clear)/);
-  });
-  it.each(PAGES)('%s：読めるまで送らず、だれの控えかを決めてから取り込み、写しを作ってから書く', (p) => {
-    const s = read(p + '/index.html');
-    const body = s.slice(s.indexOf('const link = CA.retry(async () => {'));
-    const order = ['await Promise.all(refs.map(r => r.get()))', 'ST.settle(uid, ', 'mergeRemote(sn, true)', 'await CA.copyOnce(at, snaps, ', 'shardRefs = refs;', 'pushRemote();'].map((x) => body.indexOf(x));
-    expect(order.every((x) => x > 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(s.match(/shardRefs = /g)).toHaveLength(2);   // let shardRefs = null と、つながったとき
-    expect(s).toMatch(/\}, \(\) => \{ syncBad = true; showSync\(\); \}\);/);
   });
 });

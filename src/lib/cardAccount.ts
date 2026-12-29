@@ -25,12 +25,20 @@ export type Recs = Record<string, Rec>;
 
 /** 端末の保存（localStorage）。使えない端末でも、この回は動くようにする */
 export type Ls = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
+export const localStore = (): Ls | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
 
 const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
+/** 端末の控えの中身（なければ {}、読めない・形が違うなら null） */
 const parse = (raw: string | null): Record<string, unknown> | null => {
   try {
     const o: unknown = JSON.parse(raw || '{}');
-    return isObj(o) ? o : {};
+    return isObj(o) ? o : null;
   } catch {
     return null;
   }
@@ -281,7 +289,7 @@ export function retry(fn: () => Promise<void>, onFail: () => void): Retry {
     return busy;
   };
   const again = () => {
-    if (!done && n && !busy) void now();
+    if (n) void now();   // うまくいったあと・動いている途中は、now が何もしない
   };
   window.addEventListener('online', again);
   document.addEventListener('visibilitychange', () => {

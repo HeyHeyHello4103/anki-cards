@@ -37,11 +37,8 @@
 (function(){ var ready = new Promise(function(r){ window.__k330Ready = r; });
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
-<!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
-<script type="module" src="/src/lib/cardCorePage.ts"></script>
-<script type="module" src="/src/lib/cardLimitsPage.ts"></script>
-<script type="module" src="/src/lib/cardAccountPage.ts"></script>
-<script type="module" src="/src/lib/deckSlidePage.ts"></script>
+<!-- 単語帳の共通の関数（src/cards/）は bridge.ts より前に読む（ページの本体が動くときに window.Cards があるように） -->
+<script type="module" src="/src/cards/page.ts"></script>
 <script type="module" src="/src/kobun330/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
 <script type="module" src="/src/lib/pageNameApply.ts"></script>
@@ -92,12 +89,12 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 
 /* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
-.filters{display:grid; gap:8px; margin:0 0 12px}
+.filters{display:grid; margin:0 0 12px}   /* 並べ方は src/lib/cardLimits.css */
 .frow{display:flex; gap:8px; align-items:baseline}
 .flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
-.secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
 /* 絞り込みのチップ：勉強ホームのチップと同じ（高さ 30px・丸い形） */
-.secs button{min-height:30px; font-size:13px; padding:0 12px; border-radius:999px}
+.chip{min-height:30px; font-size:13px; padding:0 12px; border-radius:999px}
 .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px}
 /* 「上限設定」のボタンと、その横の今日の枚数・窓は src/lib/cardLimits.css（どの暗記カードのページも同じ） */
 .count{margin-left:auto; font-size:12px; color:var(--ink3); font-variant-numeric:tabular-nums}
@@ -296,26 +293,22 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 
   <div id="decks"></div>
 
-  <!-- 絞り込みの行の順は、どの暗記カードのページも 形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ。
-       「種類」の行（単語・例文・付録など）は 2026-12-28 になくし、それぞれ上の列のデッキにした） -->
-  <div class="filters">
-    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
-    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
-  </div>
+  <!-- 絞り込みの行（形式・区分・重要度・定着度）は src/lib/cardFilters.ts の drawFilterRows が描く。どのデッキでも同じ4行で、ないものは「標準」「すべて」だけ（2026-12-29） -->
+  <div class="filters" id="filters"></div>
   <div class="bar">
     <div class="segm" role="group" aria-label="出し方">
       <button id="mDue" aria-pressed="true">今日の復習</button>
       <button id="mAll" aria-pressed="false">全カード</button>
-      <button id="mList" aria-pressed="false" hidden>一覧</button>
+      <button id="mList" aria-pressed="false">一覧</button>
     </div>
     <button type="button" class="limbtn" id="limBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h7M12 4h2M2 12h2M7 12h7"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="5.5" cy="12" r="1.6"/></svg>上限設定</button>
     <span class="limnow" id="limNow"></span>
     <span class="count" id="count"></span>
   </div>
-  <section class="prog" id="prog" aria-label="このデッキの進み具合"></section>
+  <section class="prog" id="prog" aria-label="このデッキの進み具合" hidden></section>
   <div class="stats" id="stats"></div>
 
-  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"></div>
+  <div class="fc" id="card" role="button" tabindex="0" aria-live="polite"><div class="empty">カードを読み込んでいます…</div></div>
   <div class="lsearch" id="lsearch" hidden><input type="search" id="q" placeholder="熟語・意味・例文で検索" aria-label="一覧を検索"></div>
   <div id="list" hidden></div>
 
@@ -346,427 +339,128 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 </div>
 
 <script type="text/x-kobun330" id="app">
-/* 古文・漢文のデッキ（古文単語330・精選漢文）。カードは bridge.ts が data.bin を開いて window.K330 に入れ、下の読み込みで DECKS に入れる。
-   このページは英語のページ（wabun/）を写して作ったので、英熟語・英単語（鉄壁）・和文英訳だけの処理が残っていた。2026-12-25 に消した
-   （コードの点検の9。記録のキー・設定の保存の名前は変えていない） */
+/* 古文・漢文 復習カード（古文単語330・精選漢文）。共通の関数（評価・今日の復習・記録の保存・画面・キー）は src/cards/、ここにあるのはこのページだけの違い（docs/DESIGN.md「単語帳の共通の関数」）。
+   カードの中身は public/kobun330/data.bin（暗号化。bridge.ts が開いて window.K330 に入れてから、この本体を動かす。docs/KOBUN330.md） */
+const { openPage, decksLoaded, connect, SRS, state, deckOf, statusOf, kindOf, row, answer, mark, plain, splitSenses, findCards, listBySec, listRow } = window.Cards;
+const CC = window.Cards.core, { esc, canon, pickRec } = CC;
 const DECKS = [];
-let tangoState = "loading";    // 古文単語330（data.bin の words・furoku）
-let kanbunState = "loading";   // 精選漢文（data.bin の kanbun）
-
-const CC = window.CardCore, DAY = CC.DAY, LSKEY = "kobun330-cards-v1", NPKEY = "kobun330-cards-newper";
-function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
-function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
-const deckOf = dk => DECKS.find(d => d.key === dk);
-const kindOf = dk => (deckOf(dk) || {}).kind;
-/* 精選漢文のデッキ（kind "kanbun"）。一覧・新規の数は古文単語330と同じ扱い */
 const isKb = dk => kindOf(dk) === "kanbun";
-const isT = dk => kindOf(dk) === "tango" || isKb(dk);
-/* 上限・前の新規/日の保存の名前（前の版と同じ「デッキ:ej」のまま。変えると設定が読めなくなる） */
-const npKey = dk => isT(dk) ? dk + ":ej" : dk;
-/* 1日の上限（「上限設定」の窓。src/lib/cardLimits.ts・docs/DESIGN.md。本人の希望・2026-12-21。どの暗記カードのページも同じ決め方）：
-   新規/日はデッキ全体で1つ（初期 10。本の順に出す）、復習/日は区分ごと（区分が1つのデッキは1つ。空欄＝上限なし、初期はすべて空欄）。
-   数えるのはデッキ全体の今日の枚数（区分・定着度で絞って解いても合わせて数える）。区分の上限に届いたら、その区分の残りの復習は翌日以降に回す
-   （間違えたことのあるカード → 期限の古い順に選ぶ。記録は変えない）。今日いちど見て「できなかった」カードのやり直しは、上限に届いても出し切る。
-   日ならし（spreadRec・applyLevelFix）はそのまま効く。保存はアカウント（users/{uid}/kobun330/limits）、ログインしていなければこの端末。
-   前の「新規/日」「復習/日」の欄（この端末だけ。2026-12-17〜12-21）の値は、アカウントにまだそのデッキの設定がなければ引き継ぐ（legacyLim）。
-   「上限に数える区分」で外した区分は空欄、デッキ全体の復習/日は外していない区分に同じくらいずつ分ける */
-const CL = window.CardLimits;
-const CA = window.CardAccount, ST = CA.store("kobun330-cards");   // この端末の控え（だれの分か・ほかのタブとの合わせ方。src/lib/cardAccount.ts。2026-12-29）
-const LIM = CL.makeStore("kobun330-cards-limits" + ST.slot());
-let NEWPER = lsGet(NPKEY);
-const LIM_SECS = new WeakMap();   // 上限の区分（「区分」の行と同じ。2つ以上のときだけ）。カードの数が変わったときだけ数え直す
-const limSecs = dk => { const d = deckOf(dk), e = LIM_SECS.get(d); if (e && e.n === d.cards.length) return e.secs; const secs = [...new Set(d.cards.map(c => c.sec).filter(Boolean))]; LIM_SECS.set(d, { n: d.cards.length, secs: secs.length > 1 ? secs : [] }); return LIM_SECS.get(d).secs; };
-const limSec = dk => limSecs(dk).length ? (c => c.sec || "") : (() => CL.ALL);
-const OLD_REVPER = lsGet("kobun330-cards-revper"), OLD_REVSEC = lsGet("kobun330-cards-revsec");
-const legacyLim = dk => ST.slot() ? null : CL.fromOld({ n: NEWPER[npKey(dk)], r: OLD_REVPER[npKey(dk)], out: OLD_REVSEC[npKey(dk)], secs: limSecs(dk) });   // 前の欄の値は、この端末の控えの持ち主の分
-const limDeck = dk => LIM.get(npKey(dk), () => legacyLim(dk));
-const newLimit = dk => CL.newOf(limDeck(dk));
-/* 今日の復習の枚数（デッキ全体。今日より前に解き始めたカードを今日解いた枚数。新規は数えない） */
-const revToday = (dk, today) => deckOf(dk).cards.filter(c => { const st = SRS[sk(c)]; return st && (st.last || 0) >= today && (st.first || 0) < today; }).length;
-/* 記録のキーはカードの id（古文・漢文のカードはどれも前の版でも id のまま） */
-const sk = c => c.id;
-const SEC = {}, STA = {};
-const STA_ITEMS = [["定着済み", "solid"], ["学習中", "learn"], ["未学習", "none"]];
-const STA_NAME = {solid: "定着済み", learn: "学習中", none: "未学習"};
-/* 定着の基準：7日以上あけても覚えていれば「定着」（古文・漢文のカードはどれも同じ） */
-const solidIv = c => 7;
-/* 初めて出るカード（記録がまだない）で「できた」＝定着済み（本人の希望・2026-12-06）：すぐ定着済みに数え、定着の日数（solidIv）あけて次の復習。
-   次からは定着済みのカードと同じく、前の間隔×易しさで延びる。「できなかった」「あやしい」と、2回目からは今までどおり。
-   意味が2つ以上のカードは初回も意味ごとに○×をつけ、初回に○にした意味は定着済み、×にした意味は10分後（本人の希望・2026-12-06） */
-function firstSolid(c, now){
-  const iv = solidIv(c);
-  return { ef: 2.5, iv, reps: 2, due: startOfDay(now) + iv*DAY, lapses: 0, first: now, last: now, g: 2 };
-}
-/* 復習の日を分散する（日ならし。本人の希望・2026-12-15「暗記カード全てならす機能つけれん？」。英単語（鉄壁）と同じ仕組み。docs/KOBUN330.md）。
-   次の復習が4日以上先になるときだけ、予定日の4割前〜1割半後（それぞれ最低1日。7日後なら3日前〜1日後、20日後なら8日前〜3日後）のうち、
-   同じ組（古文＝単語・例文・付録、漢文＝句形・重要語・語句・例文・基礎）で期限が来るカードがいちばん少ない日に置く。
-   同じ枚数なら予定日に近い日、さらに同じなら早い日。翌日・3日後（4日未満）の間隔は動かさない。
-   間隔（iv）は置いた日までの日数にそろえる。ただし定着済み（7日以上）だった記録は、早めに置いても7日を下回らないようにする（定着済みが学習中に戻らないように）。
-   早めに出す側を広くしているのは、予定より前に復習しても忘れにくくなるだけで損がないため。遅らせる側は忘れやすくなるので狭くしている */
-const SPREAD_MIN_IV = CC.SPREAD_MIN_IV;   // 間隔4日以上を散らす（src/lib/cardCore.ts）
-const spreadWin = CC.spreadWin;           // 散らす幅：間隔の4割前〜1.5割後ろ
-const spreadKind = c => c._kb ? "kanbun" : "tango";   // このページのデッキは古文（kind "tango"。付録も）と漢文（kind "kanbun"）だけ
-const spreadDecks = kind => DECKS.filter(d => d.kind === kind);
-const spreadIv = (c, iv, days) => iv >= solidIv(c) ? Math.max(days, solidIv(c)) : days;
-function spreadRec(c, rec, now){
-  if (!c || !rec || !(rec.iv >= SPREAD_MIN_IV)) return rec;
-  const today = startOfDay(now), target = startOfDay(rec.due), [early, late] = spreadWin(rec.iv);
-  const days = [];
-  for (let i = -early; i <= late; i++) { const d = startOfDay(target + i * DAY + DAY / 2); if (d > today) days.push(d); }
-  const load = new Map(days.map(d => [d, 0])), seen = new Set([sk(c)]);   // 自分は数えない。2つのデッキにあるカードも1枚と数える
-  spreadDecks(spreadKind(c)).forEach(dk => dk.cards.forEach(x => {
-    const k = sk(x); if (x.id === c.id || seen.has(k)) return; seen.add(k);
-    const st = SRS[k]; if (!st || !st.due) return;
-    const d = startOfDay(st.due); if (load.has(d)) load.set(d, load.get(d) + 1);
-  }));
-  let best = target;
-  days.forEach(d => { const a = load.get(d), b = load.has(best) ? load.get(best) : Infinity;
-    if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d; });
-  if (best === target) return rec;
-  return Object.assign({}, rec, { due: best, iv: spreadIv(c, rec.iv, Math.round((best - today) / DAY)) });
-}
-const gradeRec = (c, prev, g, now) => spreadRec(c, (!prev && g === 2) ? firstSolid(c, now) : schedule(prev, g, now), now);
-/* 「定着済みにする」（Fキー。本人の希望・2026-12-13「全てのカードにFボタンを追加」）：和文英訳・英熟語・英単語のFと同じ働き。
-   押したカードは定着済みにして、ふだんの復習から外し、本番前に1回だけ確認が来る（カードごとに日を分ける）。確認のあとはふだんどおり。
-   確認の期間は共通テストの前の 1/4〜1/13（地理と同じ。古文・漢文は共通テストでも使うため。2026-12-25 に変えた。前は英語と同じ 2/1〜2/20）。
-   1/4 からあとに押したカードは、二次試験の前の 2/1〜2/20 に来る。
-   一度でも忘れたことがある（忘れた回数1以上の）カードは、Fを押しても次は20日後にとどめる（その8日前〜3日後のうち空いている日に置く：spreadRec）。
-   答えが2つ以上のカードでは、○にした意味（答え）だけを定着済みにし、×にした意味（答え）はふだんどおり早めに出す */
-const FIX_WINDOWS = [[0, 4, 10], [1, 1, 20]];   // 共通テストの前の1月4日から10日間（1/4〜1/13）。そのあとに押したら二次試験の前の2月1日から20日間（2/1〜2/20）
-function fixDue(id, now){
-  return CC.fixDue(id, now, FIX_WINDOWS);   // 期間の中の、カードの id で決まる日（src/lib/cardCore.ts）
-}
-function fixRec(c, prev, now){
-  const lapses = (prev && prev.lapses) || 0, today = startOfDay(now), far = lapses && !CC.fixLast(now, FIX_WINDOWS);   // 忘れたことのあるカードは20日後。ただし、期間の中で押しても同じ期間に確認する地理・一問一答では、その期間のうちに出す
-  const due = far ? today + Math.max(20, solidIv(c)) * DAY : fixDue(c.id, now);
-  const rec = { ef: prev && prev.ef ? prev.ef : 2.5, iv: Math.max(solidIv(c), Math.round((due - today) / DAY)), reps: Math.max(2, ((prev && prev.reps) || 0) + 1),
-           due, lapses, first: (prev && prev.first) || now, last: now, g: 2, fx: 1 };
-  return far ? spreadRec(c, rec, now) : rec;
-}
-/* Fの確認の期間を共通テストの前にしたとき（2026-12-25、コードの点検。本人「全部直して」）、前の期間（2/1〜2/20）に入っている、
-   忘れたことのないFの記録を、今の期間（1/4〜1/13。fixDue）に置き直す。1月の期間が始まる前だけ。置く日はカードの id で決まるので、どの端末で開いても同じ。
-   意味（答え）ごとの記録も同じ。間隔（iv）は動かした日数だけ引く（moveRec）。記録は消さない */
-function applyFixMove(now){
-  now = now || Date.now();
-  const nd0 = CC.jstParts(fixDue("", now)); if (nd0.m !== 0) return false;   // 日付は日本時間（src/lib/dates.ts）
-  const fy = nd0.y, oldFrom = CC.jstTime(fy, 1, 1), oldTo = CC.jstTime(fy, 1, 21);
-  let changed = false;
-  DECKS.forEach(d => d.cards.forEach(c => {
-    [sk(c)].concat(sensesOf(c).map((t, i) => senseKey(c, i))).forEach(k => {
-      const st = SRS[k];
-      if (!st || !st.fx || st.lapses || !st.due || st.due < oldFrom || st.due >= oldTo) return;
-      SRS[k] = moveRec(st, fixDue(c.id, now)); changed = true;
-    });
-  }));
-  return changed;
-}
-/* すでに決まっている復習を、spreadRec と同じ範囲で1回だけ置き直す（本人の希望・2026-12-15。英単語（鉄壁）の applyLevelFix と同じ仕組み）。
-   対象は、LEVEL_AT より前に解いた、間隔4日以上・Fなし・明日以降に来るカードの記録（LEVEL_AT からあとに解いた分は、解いたときに spreadRec で置いている）。
-   カードの id で決まる順に1枚ずつ、予定日の4割前〜1割半後のうち、同じ組で期限が来るカード（自分は数えない）がいちばん少ない日に置く。今の日より少ない日がなければ動かさない。
-   動かしたことで空いた日に動けるカードが出るので、動くカードがなくなるまでくり返す（ページを開くたびに少しずつ動き続けないように）。
-   同じ枚数なら予定日に近い日、さらに同じなら早い日。置いた記録には lv: 1 を付けて、2回目からは動かさない
-   （置いた日を基準にまた前へ動かして、どんどんずれていかないように）。間隔（iv）は動かした日数だけ足す（定着済みだった記録は7日を下回らない。spreadIv）。
-   意味（答え）が2つ以上のカードは、カードと同じ日に来る意味の記録も同じ日に動かす。
-   置く日はカードの id と記録だけで決まるので、どの端末で開いても同じ記録なら同じ結果になる（記録は last が同じなら片方が残る） */
-const LEVEL_AT = new Date(2026, 11, 15, 0, 30).getTime();   // 12/15 0:30（日ならしを付けて公開したころ）
-const idHash = CC.idHash;
-const moveRec = CC.moveRec;   // 復習の日を動かし、間隔も同じ日数だけ変える（src/lib/cardCore.ts）
-function levelRec(c, st, due){ const r = moveRec(st, due); r.iv = spreadIv(c, st.iv || 0, r.iv); r.lv = 1; return r; }
-function applyLevelFix(now){   // 1回動かすと空く日ができるので、動くカードがなくなるまで（多くて10回）くり返す
-  let changed = false;
-  ["tango", "kanbun"].forEach(kind => { for (let n = 0; n < 10 && levelPass(now || Date.now(), kind); n++) changed = true; });
-  return changed;
-}
-function levelPass(now, kind){
-  const today = startOfDay(now), items = [], load = new Map(), seen = new Set();
-  spreadDecks(kind).forEach(d => d.cards.forEach(c => {
-    const k = sk(c); if (seen.has(k)) return; seen.add(k);
-    const st = SRS[k]; if (!st || !st.due) return;
-    const day = startOfDay(st.due);
-    load.set(day, (load.get(day) || 0) + 1);
-    if (!st.lv && !st.fx && st.iv >= SPREAD_MIN_IV && day > today && (st.last || 0) < LEVEL_AT) items.push(c);
-  }));
-  items.sort((a, b) => (idHash(a.id) - idHash(b.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  let changed = false;
-  items.forEach(c => {
-    const k = sk(c), st = SRS[k], target = startOfDay(st.due), [early, late] = spreadWin(st.iv);
-    const own = d => (load.get(d) || 0) - (d === target ? 1 : 0);   // 自分は数えない
-    let best = target;
-    for (let i = -early; i <= late; i++) {
-      const d = startOfDay(target + i * DAY + DAY / 2);
-      if (d <= today || d === target) continue;
-      const a = own(d), b = own(best);
-      if (a < b || (a === b && (Math.abs(d - target) < Math.abs(best - target) || (Math.abs(d - target) === Math.abs(best - target) && d < best)))) best = d;
-    }
-    if (best === target) return;
-    SRS[k] = levelRec(c, st, best);
-    sensesOf(c).forEach((t, i) => {   // 意味ごとの記録も、カードと同じ日に来るものは同じ日に
-      const s = SRS[senseKey(c, i)];
-      if (s && !s.fx && s.due && startOfDay(s.due) === target) SRS[senseKey(c, i)] = levelRec(c, s, best);
-    });
-    load.set(target, load.get(target) - 1); load.set(best, (load.get(best) || 0) + 1);
-    changed = true;
+
+/* 「定着済みにする」のカードをもう一度出す期間：共通テストの前の1月4日から10日間（1/4〜1/13）。そのあとに押したら二次試験の前の2月1日から20日間（2/1〜2/20） */
+const FIX_WINDOWS = [[0, 4, 10], [1, 1, 20]];
+const LEVEL_AT = CC.jstTime(2026, 11, 15, 0, 30);   // 日ならしを付けて公開したころ
+
+openPage({
+  app: "kobun330-cards", docs: "k330-", shards: 16,
+  decks: () => DECKS,
+  senses, senseKey,
+  fixRecs: () => [applyKbyMerge(), applyKbySplit(), applyFixMove()].some(Boolean),   // 先に applyKbyMerge（1枚にまとめたカードの記録ができていれば、applyKbySplit は1字1枚のころの記録をもう引き継がない）
+  solidMark: true,
+  fixWindows: FIX_WINDOWS,
+  groupOf: c => c._kb ? "kanbun" : "tango",   // 日ならしは、古文と漢文を別に数える
+  groupDecks: kind => DECKS.filter(d => d.kind === kind),
+  levelAt: { tango: LEVEL_AT, kanbun: LEVEL_AT },
+  limKey: dk => dk + ":ej",   // 上限の設定の名前（はじめの版から変えていない。変えると設定が読めなくなる）
+  report: "each",
+  rows,
+  face: (c, sense) => c._kb ? kanbunFace(c, sense) : tangoFace(c, sense),
+  senseLabel: c => c.al || "意味",   // 付録・漢文のカードは「掛けられている語」「読みと意味」など
+  partName: c => c._kb ? "答え" : "意味",
+  list: () => isKb(state.deckKey) ? kanbunList() : tangoList(),
+  searchHint: dk => isKb(dk) ? "漢字・句形・意味・例文で検索" : "単語・意味で検索",
+});
+
+/* 上のデッキの列：古文と漢文（本人の希望・2026-12-13） */
+function rows(){
+  return [["tango", "古文"], ["kanbun", "漢文"]].map(([kind, label]) => {
+    const items = DECKS.filter(d => d.kind === kind);
+    return { label, items, note: items.length ? "" : "カードを読み込めませんでした。ページを開き直してください。" };
   });
+}
+
+/* 意味（答え）の一覧。精選漢文は答えが2つ以上のカードだけ（例文は1つ）、古文は例文のカードのほか全部（付録は ss、単語は意味の文字を分ける） */
+function senses(c){
+  if (c._kb) return c.ss && c.ss.length > 1 ? c.ss : [];
+  return c.t === "ex" || !c.m ? [] : c.ss || splitSenses(c.m);
+}
+/* 意味ごとの記録のキー。精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk）。
+   語句で1枚にまとめたカードは、まとめる前のカードの記録のキー（kb-g-fk03a など）を使う（2026-12-29。kbgMerge の sks） */
+function senseKey(c, i){ return c.sks ? c.sks[i] : c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i; }
+
+/* 「定着済みにする」の確認の期間を共通テストの前にしたとき（2026-12-25）、前の期間（2/1〜2/20）に入っている、忘れたことのないカードの記録を、
+   今の期間（1/4〜1/13）に置き直す。1月の期間が始まる前だけ。置く日はカードの id で決まるので、どの端末で開いても同じ。
+   意味（答え）ごとの記録も同じ。間隔（iv）は動かした日数だけ引く（moveRec）。記録は消さない */
+function applyFixMove(now = Date.now()){
+  const to = id => CC.fixDue(id, now, FIX_WINDOWS), next = CC.jstParts(to(""));
+  if (next.m !== 0) return false;
+  const from = CC.jstTime(next.y, 1, 1), until = CC.jstTime(next.y, 1, 21);
+  let changed = false;
+  DECKS.forEach(d => d.cards.forEach(c => [c.id, ...senses(c).map((_, i) => senseKey(c, i))].forEach(k => {
+    const r = SRS[k];
+    if (!r || !r.fx || r.lapses || !r.due || r.due < from || r.due >= until) return;
+    SRS[k] = CC.moveRec(r, to(c.id)); changed = true;
+  })));
   return changed;
 }
-const isChecked = k => !!SRS[k];
-let listHide = false, listQ = "";
-/* 一覧の上の一言：答えを隠しているときだけ、行を押すと出ることを書く（2026-12-21 説明文の点検） */
-const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
-const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
-const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
-const goodIv = CC.goodIv;   // 「できた」の次の間隔（2回目から）：前の間隔×易しさ。ただし前より1日以上のばす（src/lib/cardCore.ts）
-const mdOf = CC.mdOf;   // 復習日（月/日）
-const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
-const mark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>");
-const plain = s => String(s).replace(/《[^》]*》/g, "").replace(/[{}]/g, "");
-/* 古文：ルビ（漢字《よみ》）をふりがなにし、見出し語（{ }）に色をつける */
+
+/* ===== 古文単語330（単語・例文・付録・文法）===== */
+
+/* ルビ（漢字《よみ》）をふりがなにし、見出し語（{ }）に色をつける */
 const kmark = s => mark(s).replace(/([\u3005\u3400-\u4dbf\u4e00-\u9fff]+)《([^》]+)》/g, "<ruby>$1<rt>$2</rt></ruby>");
 
-const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 親のデッキ。名前（deckTitle「鉄壁 和英」など）だけに使う。ボタンは子のデッキも1つずつ（2026-12-28）
+/* 単語を見て意味を答える。例文は、色のついた語の意味を答え、答えの面で意味と訳を見る */
+function tangoFace(c, sense){
+  const f = c.t === "ex"
+    ? { front: '<p class="fcq ja">' + kmark(c.e) + '</p><p class="fcask">色のついた語の意味は？</p>',
+        ans: [row(c.h, esc(c.m)), row("訳", esc(c.j)), row("出典", esc(c.src), "freq")] }
+    : { front: '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') +
+          '<p class="fcask">' + esc(c.q || '意味は？' + (sense ? '（' + sense.ss.length + 'つ）' : '')) + '</p>',
+        ans: [answer(sense, c.al || "意味", esc(c.m))] };
+  if (c.n) f.ans.push('<div class="tmemo"><div>' + row("メモ", esc(c.n)) + '</div></div>');
+  return { left: '<span>古文単語330　' + esc(c.sec) + '</span>', ...f };
+}
+function tangoList(){
+  const now = Date.now(), cards = findCards(c => [c.h, c.m, c.n || "", plain((c.e || "").replace(/《[^》]*》/g, "")), c.j || ""].join(" "));
+  return { cards, html: listBySec(cards, c => c.t === "ex"
+    ? listRow(kmark(c.e), [esc(c.h), esc(c.src), statusOf(c, now)].join("　"), '<p class="lm">' + esc(c.m) + '</p><p>' + esc(c.j) + '</p>', "k")
+    : listRow(esc(c.h), statusOf(c, now), '<p class="lm">' + esc(c.m) + '</p>' + (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : ''), "k")) };
+}
 
-/* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない） */
-/* アカウント側は16の文書に分けて保存する。1つの文書には256KiBまでしか入らず、
-   11/26に1つの文書（srs）がほぼ上限に達してから保存が止まっていたため。srs は読み込みだけ続ける */
-const {srs: SRS, undone: UNDONE} = ST.load();   // 記録と、1つ戻るで取り消した記録の覚え（キー → 取り消した記録の last。CC.takeRemote）。名前は kobun330-cards-v1・kobun330-cards-undone
-CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
-if (CC.pruneUndone(UNDONE, SRS, Date.now())) ST.saveUndone(UNDONE);
-const NSH = 16;
-const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
-const canon = CC.canon;
-const synced = Array.from({length: NSH}, () => ({}));   // 各文書に入っていると分かっている記録（キーごと）
-let shardRefs = null, writing = false, dirty = false;
-function shardCards(i){ const o = {}; for (const k in SRS) if (shardOf(k) === i) o[k] = SRS[k]; return o; }
-function dirtyShards(){
-  const s = new Set();
-  for (const k in SRS) { const i = shardOf(k); if (!s.has(i) && synced[i][k] !== canon(SRS[k])) s.add(i); }
-  for (let i = 0; i < NSH; i++) if (!s.has(i) && Object.keys(synced[i]).some(k => !SRS[k])) s.add(i);   // 1つ戻るで消した記録（はじめてのカード）が残っている文書も
-  return s;
-}
-/* この端末にまだ記録がないとき（新しい端末など）は、アカウントの記録が届くまでカードを出さない（長くても10秒）。
-   届く前に解くと、そのカードの進み具合が初めからになるため（2026-12-29） */
-let ready = Object.keys(SRS).length > 0;
-function start(){ if (ready) return; ready = true; if (DECKS.length) { buildQueue(); render(); } }
-let syncBad = false, localBad = false, pushFail = 0;   // アカウントにつながらない・この端末に書けない・続けて送れなかった回数
-/* 保存がうまくいっていないときだけ知らせる（2026-12-21 説明文の点検。うまくいっていれば何も出さない。CSS の #sync:empty） */
-function showSync(){
-  document.getElementById("sync").textContent =
-    localBad ? (shardRefs && !syncBad ? "この端末の保存がいっぱいです。記録はアカウントに保存しています" : "この端末の保存がいっぱいで、記録を保存できていません。ページを閉じずに、電波のよい所でお待ちください")
-    : syncBad ? "アカウントに保存できていません。記録はこの端末に残っていて、つながったら自動で送ります" : "";
-}
-/* この端末の控えに書く（ほかのタブで解いた分を先に取り込む）。いっぱいで書けなければ知らせる。書けたら true */
-function keepLocal(){
-  const ok = ST.save(SRS, UNDONE);
-  if (ok === localBad) { localBad = !ok; showSync(); }
-  return ok;
-}
-/* 記録を読み込んだ・取り込んだあとにかける処理（何度かけても同じ）。夜0時の復習日を朝4時に置き直すのが、いちばん先 */
-function fixRecs(){ [() => CC.alignDues(SRS), applyKbyMerge, applyKbySplit, applyFixMove, applyLevelFix].forEach(f => f()); }
-/* アカウントの文書を取り込む：last が新しいほうを残す。1つ戻るで取り消した記録は取り込まない。変わったら true。
-   isShard は、この版が書く文書か（英語の前の版の文書 srs・記録のファイルなら false） */
-function mergeRemote(snap, isShard){
-  if (!snap || !snap.exists) return false;
-  const remote = (snap.data() || {}).cards || {};
-  if (isShard) for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
-  let changed = false;
-  for (const k in remote) { if (CC.takeRemote(SRS[k], remote[k], UNDONE[k])) { SRS[k] = remote[k]; changed = true; } }
-  if (changed) { fixRecs(); keepLocal(); }
-  return changed;
-}
-/* アカウントに送る：変わった文書ごとに、別の端末で進めた分を取り込んでから書く。読むのと書くのは1つにまとめるので（src/lib/bridgeCommon.ts の merge）、
-   あいだに別の端末が書いても、途中で電波が切れても、古い中身で上書きしない。送れなければ、間をあけてもう一度送る（2026-12-29） */
-async function pushRemote(){
-  if (!shardRefs) return;
-  if (writing) { dirty = true; return; }
-  writing = true;
-  let ok = true;
-  for (const i of dirtyShards()) {
-    try {
-      const sent = {};
-      await shardRefs[i].merge(sn => {
-        mergeRemote(sn, true);
-        const cards = shardCards(i);
-        for (const k in sent) delete sent[k];
-        for (const k in cards) sent[k] = canon(cards[k]);
-        return {cards, updated: Date.now()};
-      });
-      synced[i] = sent;   // 書いた文書の中身（1つ戻るで消した記録は、もう入っていない）
-    } catch(e) { ok = false; if (CA.offline(e)) break; }   // つながらないなら、ほかの文書もあとでまとめて送る
-  }
-  writing = false;
-  pushFail = ok ? 0 : pushFail + 1; syncBad = !ok; showSync();
-  if (!ok) { clearTimeout(pushT); pushT = setTimeout(pushNow, CA.waitOf(pushFail)); }
-  if (dirty) { dirty = false; if (ok) pushRemote(); }
-  else if (ok && !pushT && dirtyShards().size) pushT = setTimeout(pushNow, PUSH_DELAY_MS);   // 取り込んだときに直した記録（fixRecs）が残っていれば、あとで送る
-}
-/* アカウントへの保存は、20枚ごと（または最初の未保存から30秒後・今日の分を終えたとき・画面を離れたとき）にまとめる。
-   1回の保存で、変わった文書ごとに「読む＋書く」が1回ずつかかるため（無料枠は1日 読み5万・書き2万。2026-12-09 本人の了承）。
-   端末（localStorage）にはすぐ保存するので、保存前に閉じても次に開いたときに送られる */
-const PUSH_EVERY = 20, PUSH_DELAY_MS = 30000;
-let pushT = null, unsent = 0;
-function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
-function saveAll(){
-  todaySoon();
-  if (!keepLocal() || ++unsent >= PUSH_EVERY) pushNow();   // この端末に書けないときは、すぐアカウントへ送る
-  else if (!pushT) pushT = setTimeout(pushNow, PUSH_DELAY_MS);
-}
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" ? unsent || pushFail : pushFail) pushNow(); });
-window.addEventListener("pagehide", () => { if (unsent || pushFail) pushNow(); });
-window.addEventListener("online", () => { if (unsent || pushFail) pushNow(); });   // 電波が戻ったら、すぐ送る
-/* 今の画面を組み直す。答えを出しているとき・一覧を見ているときは、上のデッキの列だけ */
-function refresh(){ if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks(); }
-/* 同じページを開いているほかのタブで解いたとき：この画面にも取り込む（知らせが来ない端末もあるので、画面に戻ったときにも見る） */
-function pullTab(){ if (ST.pull(SRS, UNDONE)) refresh(); }
-window.addEventListener("storage", e => { if (ST.isMine(e.key)) pullTab(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pullTab(); });
-/* 鉄壁の英和：意味が2つ以上あるカードは、答えの面で意味ごとに○×をつけ、記録も意味ごとに持つ（本人の希望・2026-12-03）。
-   意味は「；」・品詞ラベル・①②で区切る（括弧の中は区切らない。「、」は同じ意味の言いかえとして分けない）。
-   意味ごとの記録のキーは「カードID~s番号」。カード自体の記録は意味ごとの記録のまとめ（復習日は一番早い意味、間隔は一番短い意味）で、
-   ほかの集計（定着度・今日の復習など）はこれまでどおりカードの記録を使う。カードの記録をあとから別の処理で変えたとき
-   （まとめて定着済みにしたときなど）は、意味ごとの記録より新しいカードの記録を、すべての意味に引き継ぐ */
-const TPOS = "(?:自・他|名|形|他|自|句|副|前|接|代|助)";
-const TPOS_HEAD = new RegExp("^(" + TPOS + ")[ \\u3000]"), TPOS_NEXT = new RegExp("^" + TPOS + "[ \\u3000]"), TPOS_ONLY = new RegExp("^" + TPOS + "$");
-function splitSenses(m){
-  const out = []; let cur = "", depth = 0;
-  const push = () => { const t = cur.trim(); if (t) out.push(t); cur = ""; };
-  for (let i = 0; i < m.length; i++) {
-    const ch = m[i];
-    if ("(（[［".includes(ch)) depth++;
-    else if (")）]］".includes(ch)) depth = Math.max(0, depth - 1);
-    else if (depth === 0) {
-      if (ch === "；" || ch === ";") { push(); continue; }
-      if ((ch === " " || ch === "\u3000") && cur.trim() && TPOS_NEXT.test(m.slice(i + 1))) { push(); continue; }
-      if (/[①-⑳]/.test(ch) && cur.trim() && !TPOS_ONLY.test(cur.trim())) push();
-    }
-    cur += ch;
-  }
-  push();
-  let lab = "";
-  return out.map(t => { const h = TPOS_HEAD.exec(t); if (h) { lab = h[1]; return t; } return lab ? lab + " " + t : t; });
-}
-function sensesOf(c){
-  if (c && c._kb) return (c.ss && c.ss.length > 1) ? c.ss : [];   // 精選漢文：答えが2つ以上のカード（例文は1つ）
-  if (!c || !c._t || c.t === "ex" || !c.m) return [];
-  if (c.ss) return c.ss;
-  if (c._ssm !== c.m) { c._ss = splitSenses(c.m); c._ssm = c.m; }
-  return c._ss;
-}
-/* 精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk）。
-   語句で1枚にまとめたカードは、まとめる前のカードの記録のキー（kb-g-fk03a など）を使う（2026-12-29。kbgMerge の sks） */
-const senseKey = (c, i) => c.sks ? c.sks[i] : c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i;
-const pickRec = CC.pickRec;
-let msCard = null;   // 今出している、意味が2つ以上のカード（意味・記録・評価できる意味・×にした意味）
-function senseState(c){
-  const ss = sensesOf(c); if (ss.length < 2) return null;
-  const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
-  /* 漢文の重要語で読みごとのカードをまとめたカード（mg。2026-12-27）は、まだ解いていない読みを新しい答えとして出す（記録なし＝はじめての○は定着済み） */
-  const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : (valid && c.mg ? null : pickRec(card)); });
-  const open = recs.map(r => mode !== "due" || !r || dueOf(r) <= now);
-  /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い項目だけ評価する。
-     さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
-  if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? dueOf(r) : 0)); recs.forEach((r, i) => { open[i] = (r ? dueOf(r) : 0) <= md; }); }
-  /* 意味（答え）ごとに、✓のとき・×のときの次の復習（ほかのカードの評価ボタンと同じ書き方。本人の希望・2026-12-13） */
-  const nx = recs.map((r, i) => open[i] ? [fmtIv(gradeRec(c, r, 2, now).iv), fmtIv(gradeRec(c, r, 0, now).iv), fmtIv(gradeRec(c, r, 1, now).iv)] : null);
-  return { c, ss, recs, open, nx, x: new Set(), h: new Set(), ok: new Set(), cur: open.indexOf(true), done: false };
-}
-function senseHTML(ms){
-  const al = (ms.c && ms.c.al) || '意味';   // 付録のカードは「掛けられている語」「答え」など
-  return '<div><p class="fclab">' + esc(al) + '</p><div class="ss">' +
-    ms.ss.map((t, i) => ms.open[i]
-      ? '<button type="button" class="sn' + (i === ms.cur ? ' cur' : '') + '" data-i="' + i + '" aria-pressed="false"><span class="mk" aria-hidden="true">○</span><span class="sx">' + esc(t) + '</span><span class="sd nx">' + ms.nx[i][0] + '</span>' + (i < 9 ? '<kbd class="kb">' + (i + 1) + '</kbd>' : '') + '</button>'
-      : '<div class="sn off"><span class="mk" aria-hidden="true">－</span><span class="sx">' + esc(t) + '</span><span class="sd">まだ復習日ではない' + (ms.recs[i] && ms.recs[i].due ? '（' + mdOf(ms.recs[i].due) + '）' : '') + '</span></div>').join("") +
-    '</div></div>';
-}
-/* 意味（答え）ごとの印：ok＝✓（わかった）、h＝△（あやしい）、x＝×（出てこなかった）、""＝まだ。
-   △は答えが1つのカードの「あやしい」と同じ間隔（本人の希望・2026-12-21） */
-const markOf = (ms, i) => ms.x.has(i) ? "x" : (ms.h.has(i) ? "h" : (ms.ok.has(i) ? "ok" : ""));
-function setMark(ms, i, m){ ms.ok.delete(i); ms.h.delete(i); ms.x.delete(i); if (m) ms[m].add(i); }
-function paintSense(i){
-  const b = cardEl.querySelector('.sn[data-i="' + i + '"]'); if (!b) return;
-  const st = markOf(msCard, i);
-  b.dataset.st = st; b.setAttribute("aria-pressed", st === "x");
-  b.querySelector(".mk").textContent = { x: "×", h: "△", ok: "✓" }[st] || "○";
-  const nx = b.querySelector(".nx"); if (nx && msCard.nx[i]) nx.textContent = msCard.nx[i][st === "x" ? 1 : (st === "h" ? 2 : 0)];   // 今の○×での次の復習
-}
-/* タップ・クリック・数字キー：評価前→✓→×→△→✓…の順に変わる（△＝あやしいは本人の希望・2026-12-21。2回で×は前と同じ）。
-   その前は：✓（わかった）と×を切りかえる。評価前のものは、はじめに✓、もう一度で×になる
-   （前は評価前→×→✓の順だった。本人の希望・2026-12-13「⭕→❌の順で変わるように」）。
-   もとは：×と✓（わかった）を切りかえる。評価前の項目は×になる。
-   ×を外したときは、キー操作と同じ✓にする（前は薄い○に戻り、直ったかわかりにくかった。和文英訳と同じ直し・2026-12-09）。
-   キー操作の位置もその項目に移し、続けてD・Aで付け直せるようにする */
-function toggleSense(i){
-  if (!msCard || msCard.done || !msCard.open[i]) return;
-  const m = markOf(msCard, i);
-  setMark(msCard, i, m === "ok" ? "x" : (m === "x" ? "h" : "ok"));
-  paintSense(i);
-  setCur(i);
-}
-function setCur(i){
-  msCard.cur = i;
-  cardEl.querySelectorAll(".sn[data-i]").forEach(b => b.classList.toggle("cur", +b.dataset.i === i));
-  document.getElementById("gsub").classList.toggle("cur", i >= msCard.ss.length);
-}
-/* キー操作（本人の希望・2026-12-03）：上から順に、D＝わかった（✓）・S＝あやしい（△。2026-12-21 本人の希望。前は S も戻る）・A＝出てこなかった（×）で評価して次の意味へ。
-   Backspace＝1つ前の意味に戻る。全部つけると「記録して次へ」に移り、そこでDか→を押すと記録して次のカードへ（自動では進まない） */
-function judgeSense(m){
-  const ms = msCard; if (!ms || ms.done || ms.cur < 0) return;
-  if (ms.cur >= ms.ss.length) { if (m === "ok") submitSenses(); return; }
-  const i = ms.cur;
-  setMark(ms, i, m);
-  paintSense(i);
-  const nxt = ms.open.findIndex((o, j) => o && j > i);
-  setCur(nxt < 0 ? ms.ss.length : nxt);
-}
-function backSense(){
-  const ms = msCard; if (!ms || ms.done) return;
-  let p = -1; ms.open.forEach((o, j) => { if (o && j < ms.cur) p = j; });
-  if (p >= 0) setCur(p);
-}
-/* Enter＝1つ進む（Backspace の逆。本人の希望・2026-12-10「例文暗記、消すボタンで戻るからエンターで進めるように」）。
-   答えを隠しているときは答えを出す。答えが1つのカードでは「できた」で次へ（D と同じ）。
-   意味（答え）ごとの○×では、付けた○×は変えずに次へ（まだ付けていなければ✓）、「記録して次へ」の位置では記録して次のカードへ */
-function goNext(){
-  if (grade.hidden) { flip(); return; }
-  const ms = msCard;
-  if (!ms) { const b = grade.querySelectorAll("button[data-g]")[2]; if (b) b.click(); return; }
-  if (ms.done || ms.cur < 0) return;
-  if (ms.cur >= ms.ss.length) { submitSenses(); return; }
-  const i = ms.cur;
-  if (!markOf(ms, i)) { ms.ok.add(i); paintSense(i); }
-  const nxt = ms.open.findIndex((o, j) => o && j > i);
-  setCur(nxt < 0 ? ms.ss.length : nxt);
-}
-function submitSenses(fix){
-  const ms = msCard, c = ms && ms.c; if (!c || c !== curCard()) return;
-  undoPush(c, ms);
-  const now = Date.now(), prev = SRS[c.id];
-  let anyX = false, allX = true, anyH = false, graded = 0;
-  ms.ss.forEach((t, i) => {
-    const k = senseKey(c, i);
-    if (ms.open[i]) { const m = markOf(ms, i), x = m === "x"; graded++; if (x) anyX = true; else allX = false; if (m === "h") anyH = true; SRS[k] = (fix === true && !x && m !== "h") ? fixRec(c, ms.recs[i], now) : gradeRec(c, ms.recs[i], x ? 0 : (m === "h" ? 1 : 2), now); }
-    else if (ms.recs[i]) SRS[k] = Object.assign({}, ms.recs[i]);   // 評価しなかった意味も、引き継いだ記録を意味ごとの記録として残す
+/* デッキを作る（words.json：本の文字起こし。章＝区分、見出し語のあとにその関連語、例文は「例文」のデッキ） */
+function buildKobun(words, furoku){
+  const CHN = ["", "第1章 読解必修語50", "第2章 入試必修語100", "第3章 最重要敬語30", "第4章 入試重要語100", "第5章 入試攻略語50"];
+  const NUM = "①②③④⑤⑥⑦⑧⑨";
+  const ssOf = ms => ms.length > 1 ? ms.map((m, i) => NUM[i] + m) : ms.slice();
+  const pad = n => String(n).padStart(3, "0");
+  /* 動詞の形（活用の種類）をカードの表に出す（本人の希望・2026-12-05）。敬語の種類は表には出さない */
+  const vform = p => /^動詞/.test(p) ? p.replace(/・(尊敬語|謙譲語|丁寧語)([／・](尊敬語|謙譲語|丁寧語))*$/, "") : "";
+  const rform = p => (!/^動/.test(p) || p === "動") ? "" : "動詞 " + p.replace(/動/g, "").replace(/(上一|上二|下一|下二|四)(?!段)/g, "$1段");
+  const W = [], X = [];
+  words.forEach(w => {
+    const sec = CHN[w.c];
+    const rels = w.r.map(r => (r[0] ? "〔" + r[0] + "〕" : "") + r[1] + (r[4] ? "（No." + r[4] + "）" : "")).join("　");
+    W.push({ id: "k330-" + pad(w.n), sec, h: w.w, f: vform(w.p), ss: ssOf(w.m), m: ssOf(w.m).join("　"),
+      n: "No." + w.n + "　" + (w.k ? "【" + w.k + "】　" : "") + w.p + (rels ? "　／　関連語：" + rels : "") });
+    w.e.forEach((e, j) => {
+      const mi = String(e[0]).split(/[・,]/).map(Number).filter(Boolean);
+      X.push({ id: "k330-e" + pad(w.n) + "-" + (j + 1), sec, h: w.w, t: "ex", e: e[1], src: e[2], j: e[3],
+        m: (mi.length ? mi.map(i => (w.m.length > 1 ? NUM[i - 1] : "") + (w.m[i - 1] || "")) : ssOf(w.m)).join("　") });
+    });
+    w.r.forEach((r, ri) => {
+      const [mk, rw, rp, rm, ref] = r;
+      if (ref) return;   // 見出し語になっている関連語は、その見出し語のカードで覚える
+      const ms = rm.length ? rm : w.m;
+      W.push({ id: "k330-" + pad(w.n) + "r" + (ri + 1), sec, h: rw, f: rform(rp), ss: ssOf(ms), m: ssOf(ms).join("　"),
+        n: "「" + w.w + "」（No." + w.n + "）の関連語" + (mk ? "〔" + mk + "〕" : "") + "　" + rp + (rm.length ? "" : "　／　見出し語と同じ意味") });
+      w.x.forEach((x, j) => { if (x[0] === ri) X.push({ id: "k330-x" + pad(w.n) + "-" + (j + 1), sec, h: rw, t: "ex", e: x[1], src: x[2], j: x[3], m: ssOf(ms).join("　") }); });
+    });
   });
-  if (!graded) allX = false;
-  const g = anyX ? (allX ? 0 : 1) : (anyH ? 1 : 2);
-  const rs = ms.ss.map((t, i) => SRS[senseKey(c, i)]).filter(Boolean);
-  const sum = Object.assign({}, prev || {}, {
-    due: Math.min(...rs.map(r => r.due)), iv: Math.min(...rs.map(r => r.iv)), ef: Math.min(...rs.map(r => r.ef)),
-    reps: Math.min(...rs.map(r => r.reps)), lapses: ((prev && prev.lapses) || 0) + (anyX ? 1 : 0), last: now, ms: now, g });
-  if (!prev) { sum.first = now; sum.fg = g; }   // 初めて解いたときの評価（全部○＝できた、一部×か△＝あやしい、全部×＝できなかった）
-  if (prev && prev.iv >= solidIv(c)) sum.sd = 1; else delete sum.sd;
-  SRS[c.id] = sum;
-  saveAll();
-  if (mode === "due") { if (anyX) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
-  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
-  render();
-}
-const dueOf = st => !st ? 0 : st.due;
-function schedule(st, g, now){
-  const s = Object.assign({ef:2.5, iv:0, reps:0, due:0, lapses:0, first:now}, st || {});
-  if (g === 0) { s.reps = 0; s.iv = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.lapses++; s.due = now + 10*60*1000; }
-  else if (g === 1) { s.iv = s.reps === 0 ? 1 : Math.max(1, Math.round(s.iv * 1.2)); s.ef = Math.max(1.3, s.ef - 0.15); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
-  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : goodIv(s.iv, s.ef)); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
-  s.last = now; s.g = g; return s;
+  /* 付録（和歌の修辞・古文常識）：本の付録から大事なものを選んだカード（furoku.json。本人の希望・2026-12-06）。区分は本の付録の章立てどおり。
+     文法（助動詞・助詞・見分け・言い回しなど。ID が k330-fu-bp-）は本にないカードなので、付録と分けて別のデッキにする（本人の希望・2026-12-29） */
+  const isBp = c => c.id.startsWith("k330-fu-bp-"), extra = Array.isArray(furoku) ? furoku : [];
+  const deck = (key, label, cards) => ({ key, name: "古文単語330", kind: "tango", label, cards, ...(key === "k330" ? {} : { parent: "k330" }) });
+  return [deck("k330", "単語", W), deck("k330ex", "例文", X)]
+    .concat([deck("k330fu", "付録", extra.filter(c => !isBp(c))), deck("k330bp", "文法", extra.filter(isBp))].filter(d => d.cards.length));
 }
 
 /* ===== 精選漢文（漢文の句形・重要語・語句・例文・基礎のカード。docs/KOBUN330.md）=====
@@ -1029,11 +723,12 @@ function kbgMerge(cs){
   });
 }
 const kbgEx = c => c.kind === "g" && c.ex ? [].concat(c.ex) : [];   // 語句の例文（まとめたカードは2つ以上。i＝答えの番号）
+
 /* デッキを作る。句形（例文つき。本の番号順）・重要語（用字編）・語句・例文（重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
 function buildKanbun(KB){
   if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
   const pad = n => String(n).replace(/^(\d+)/, m => m.padStart(3, "0"));
-  const base = { _t: true, _kb: true };
+  const base = { _kb: true };
   const K = [], E = [], Y = [];
   /* 句形の区分は4つにまとめる（本の章名はカードの見出しに出す。本人の希望・2026-12-13「句形もおおすぎ」） */
   const KGRP = s => /否定/.test(s) ? "否定" : /疑問|反語|詠嘆/.test(s) ? "疑問・反語・詠嘆" : /願望|受身|使役|仮定/.test(s) ? "願望・受身・使役・仮定" : "限定・比較・選択・抑揚";
@@ -1077,109 +772,79 @@ function buildKanbun(KB){
   const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
   /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
-  const name = "精選漢文";
-  DECKS.push({ key: "kb", name, label: "句形", kind: "kanbun", cards: K });
-  DECKS.push({ key: "kby", name, label: "重要語", kind: "kanbun", parent: "kb", cards: Y });
-  DECKS.push({ key: "kbg", name, label: "語句", kind: "kanbun", parent: "kb", cards: G });
-  DECKS.push({ key: "kbex", name, label: "例文", kind: "kanbun", parent: "kb", cards: E });
-  DECKS.push({ key: "kbfu", name, label: "基礎", kind: "kanbun", parent: "kb", cards: F });
+  const deck = (key, label, cards) => ({ key, name: "精選漢文", label, kind: "kanbun", cards, ...(key === "kb" ? {} : { parent: "kb" }) });
+  return [deck("kb", "句形", K), deck("kby", "重要語", Y), deck("kbg", "語句", G), deck("kbex", "例文", E), deck("kbfu", "基礎", F)];
 }
-/* カードの表と答え（render から呼ぶ。msCard は render で用意したもの） */
-function kanbunCard(c){
-  let head, front, ans = [];
+
+/* カードの面。縦書きの漢文（句形・例文・重要語・基礎）か語句 */
+function kanbunFace(c, sense){
+  const f = kanbunCard(c, sense);
+  return { left: '<span>' + esc(f.head) + '</span>', front: f.front, ans: f.ans };
+}
+function kanbunCard(c, sense){
+  const vert = (s, n, cls = "") => '<div class="kvwrap' + cls + '">' + KBN.vert(s, n) + '</div>', ask = s => '<p class="fcask">' + s + '</p>';
+  const src = x => '<span class="hk">（' + esc(x.s) + '）</span>', no = i => '<span class="hk">' + KNUM[i - 1] + '</span>';
+  const own = () => answer(sense, c.al, (c.ss || [c.a]).map(esc).join("<br>"));   // 答え（2つ以上なら1つずつ○×）
+  const point = c.memo ? [row("ポイント", esc(c.memo))] : [];
   if (c.kind === "k") {
-    head = '句形　' + c.sub + '　' + nlab(c.n);
-    front = '<div class="kvwrap">' + KBN.vert(c.p, 11) + '</div><p class="fcask">読みと意味は？' + (c.q ? esc(c.q) : '') + '</p>';
-    ans.push(senseHTML(msCard));
-    ans.push(row("書き下し", esc(c.k), "kd"));
-    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    if (c.ex && c.ex.length) ans.push(row("例文", c.ex.map(x => kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
-  } else if (c.kind === "e") {
+    return { head: '句形　' + c.sub + '　' + nlab(c.n), front: vert(c.p, 11) + ask('読みと意味は？' + (c.q ? esc(c.q) : '')),
+      ans: [own(), row("書き下し", esc(c.k), "kd"), ...point] };   // このカードになるのは、例文のない句形だけ（buildKanbun）
+  }
+  if (c.kind === "e") {
     /* 句形のカード（例文つき。2026-12-21）：例文を見て書き下し文と訳、答えの面で句形の読み・意味とポイント（前の句形だけのカードの中身） */
-    head = '句形　' + c.sub + '　' + nlab(c.n);
-    front = '<div class="kvwrap">' + KBN.vert(c.e, 12) + '</div><p class="fcask">書き下し文と訳は？</p>';
-    ans.push(row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)));
-    ans.push(row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(c.ref.p) + '</span><br>' + esc(c.ref.y) + '　／　' + esc(c.ref.m) + (c.ref.q ? '　' + esc(c.ref.q) : '')));
-    if (c.ref.memo) ans.push(row("ポイント", esc(c.ref.memo)));
-    ans.push(row("出典", esc(c.s), "freq"));
-  } else if (c.kind === "y") {
-    head = '重要語　' + c.sub + '　No.' + c.n + '「' + c.ch + '」';
+    const k = c.ref;
+    return { head: '句形　' + c.sub + '　' + nlab(c.n), front: vert(c.e, 12) + ask('書き下し文と訳は？'),
+      ans: [row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)),
+        row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(k.p) + '</span><br>' + esc(k.y) + '　／　' + esc(k.m) + (k.q ? '　' + esc(k.q) : '')),
+        ...(k.memo ? [row("ポイント", esc(k.memo))] : []), row("出典", esc(c.s), "freq")] };
+  }
+  if (c.kind === "y") {
     /* 表は送り仮名つきの字（2026-12-18）。書き方が2つ以上あるカード（見ル・見ユ）は、区切りの「、」を外して1つずつ列に分けて並べる
        （1列の高さ 1.9：送り仮名つきの字2つは入らない）。読みは表に出さない（2026-12-27。同じ送り仮名の読みが2つ以上あっても1枚にして、裏で読みごとに○×） */
-    front = '<div class="kvwrap big">' + KBN.vert(c.fr.replace(/、/g, ""), 1.9) + '</div>' +
-      '<p class="fcask">読みと意味は？' + (c.ss.length > 1 ? '（' + c.ss.length + 'つ）' : '') + '</p>';
-    ans.push(msCard ? senseHTML(msCard) : row("読みと意味", esc(c.ss[0])));
-    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    if (c.ex.length) ans.push(row("例文", c.ex.map(x => '<span class="hk">' + (c.r.length > 1 ? KNUM[x.i - 1] : '') + '</span>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join('<br>'), "kd"));
-  } else if (c.kind === "ye") {
-    const rr = c.ref.r[c.i - 1];
-    head = '例文　重要語　No.' + c.n + '「' + c.ref.ch + '」';
-    front = '<div class="kvwrap">' + KBN.vert(c.e, 12) + '</div><p class="fcask">色のついた「' + esc(c.ref.ch) + '」の読みと意味は？</p>';
-    ans.push(row("読みと意味", (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(rr[0]) + '　' + esc(rr[1])), row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)), row("出典", esc(c.s), "freq"));
-  } else if (c.kind === "g") {
-    head = '語句　' + (c.sub || c.sec);
-    front = '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p><p class="fcask">' + esc(c.q) + '</p>';
-    ans.push(msCard ? senseHTML(msCard) : row(c.al, c.ss.map(esc).join("<br>")));
-    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    const xs = kbgEx(c), no = x => x.i ? '<span class="hk">' + KNUM[x.i - 1] + '</span>' : '';
-    if (xs.length) ans.push(row("例文", xs.map(x => no(x) + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join("<br>"), "kd"), row("訳", xs.map(x => no(x) + esc(x.j)).join("<br>")));
-  } else {
-    head = '基礎　' + c.sec;
-    front = '<div class="kvwrap big">' + KBN.vert(c.p, 6) + '</div><p class="fcask">' + esc(c.q) + '</p>';
-    ans.push(msCard ? senseHTML(msCard) : row("答え", esc(c.a)));
-    if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    (c.ex || []).forEach(x => ans.push(row("例", '<span class="kh">' + KBN.horiz(x.e) + '</span><br>' + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>', "kd")));
+    return { head: '重要語　' + c.sub + '　No.' + c.n + '「' + c.ch + '」',
+      front: vert(c.fr.replace(/、/g, ""), 1.9, " big") + ask('読みと意味は？' + (sense ? '（' + sense.ss.length + 'つ）' : '')),
+      ans: [own(), ...point, ...(c.ex.length ? [row("例文", c.ex.map(x => (c.r.length > 1 ? no(x.i) : '') + kbmark(x.d) + src(x)).join('<br>'), "kd")] : [])] };
   }
-  return { head, front, ans };
+  if (c.kind === "ye") {
+    return { head: '例文　重要語　No.' + c.n + '「' + c.ref.ch + '」', front: vert(c.e, 12) + ask('色のついた「' + esc(c.ref.ch) + '」の読みと意味は？'),
+      ans: [row("読みと意味", yeAnswer(c)), row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)), row("出典", esc(c.s), "freq")] };
+  }
+  if (c.kind === "g") {
+    const xs = kbgEx(c), each = f => xs.map(x => (x.i ? no(x.i) : '') + f(x)).join("<br>");
+    return { head: '語句　' + (c.sub || c.sec), front: '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p>' + ask(esc(c.q)),
+      ans: [own(), ...point, ...(xs.length ? [row("例文", each(x => kbmark(x.d) + src(x)), "kd"), row("訳", each(x => esc(x.j)))] : [])] };
+  }
+  return { head: '基礎　' + c.sec, front: vert(c.p, 6, " big") + ask(esc(c.q)),
+    ans: [own(), ...point, ...(c.ex || []).map(x => row("例", '<span class="kh">' + KBN.horiz(x.e) + '</span><br>' + kbmark(x.d) + src(x), "kd"))] };
 }
-/* 一覧：区分ごとに並べる */
-const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", kbgEx(c).map(x => x.d).join(" "), kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
+/* 重要語の例文の、色のついた字の読みと意味 */
+function yeAnswer(c){
+  const [read, mean] = c.ref.r[c.i - 1];
+  return (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(read) + '　' + esc(mean);
+}
+
+/* 一覧 */
+const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch), c.w, kbgEx(c).map(x => x.d).join(" "), kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
   c.kind === "e" ? [kbplain(c.ref.p), c.ref.y, c.ref.k, c.ref.m].join(" ") : ""].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
-function drawKanbunList(){
-  const box = document.getElementById("list"), now = Date.now();
-  const q = listQ.trim();
-  const cs = deck().cards.filter(c => !q || kbSearch(c).includes(q));
-  let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
-    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
-  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
-  [...new Set(cs.map(c => c.sec))].forEach(s => {
-    const rows = cs.filter(c => c.sec === s);
-    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + '枚</small></h2>';
-    rows.forEach(c => {
-      if (c.kind === "ye") {
-        const rr = c.ref.r[c.i - 1];
-        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">No.' + esc(c.n) + '「' + esc(c.ref.ch) + '」　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la"><p class="lm">' + (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(rr[0]) + '　' + esc(rr[1]) + '</p><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p></div></div>';
-      } else if (c.kind === "g") {
-        h += '<div class="lrow"><div><p class="lq lg">' + esc(c.w) + '</p><p class="lmeta">' + (c.sub ? esc(c.sub.replace("漢文常識語", "")) + '　' : '') + statusOf(c, now) + '</p></div>' +
-          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + kbgEx(c).map(x => '<p class="lkd">' + kbmark(x.d) + '</p>').join("") + '</div></div>';
-      } else if (c.kind === "y") {
-        h += '<div class="lrow"><div><p class="lq lbig">' + KBN.horiz(c.fr) + '</p><p class="lmeta">No.' + esc(c.n) + '　' + esc(c.sub) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + '</div></div>';
-      } else if (c.kind === "e") {
-        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.e) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + '　' + esc(c.s) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la"><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p><p><span class="lk">句形</span>' + esc(c.ref.y) + '　' + esc(c.ref.m) + '</p></div></div>';
-      } else if (c.kind === "k") {
-        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.p) + '</p><p class="lmeta">' + esc(nlab(c.n)) + '　' + esc(c.sub) + (c.q ? '　' + esc(c.q) : '') + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la"><p class="lm"><span class="lk">読み</span>' + esc(c.y) + '</p><p><span class="lk">意味</span>' + esc(c.m) + '</p></div></div>';
-      } else {
-        h += '<div class="lrow"><div><p class="lq">' + KBN.horiz(c.p) + '</p><p class="lmeta">' + esc(c.q) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la">' + (c.ss ? c.ss.map(t => '<p class="lm">' + esc(t) + '</p>').join("") : '<p class="lm">' + esc(c.a) + '</p>') + '</div></div>';
-      }
-    });
-    h += '</section>';
-  });
-  box.innerHTML = h;
-  document.getElementById("count").textContent = cs.length + "枚";
-  box.classList.toggle("hideans", listHide);
-  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
-  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
+function kanbunRow(c, now){
+  const meta = (...xs) => [...xs.filter(Boolean).map(esc), statusOf(c, now)].join("　"), p = (html, cls = "") => '<p' + (cls && ' class="' + cls + '"') + '>' + html + '</p>', lk = s => '<span class="lk">' + s + '</span>';
+  if (c.kind === "ye") return listRow(KBN.horiz(c.e), meta("No." + c.n + "「" + c.ref.ch + "」", c.s), p(yeAnswer(c), "lm") + p(kbmark(c.d), "lkd") + p(esc(c.j)));
+  if (c.kind === "g") return listRow(esc(c.w), meta(c.sub && c.sub.replace("漢文常識語", "")), c.ss.map(t => p(esc(t))).join("") + kbgEx(c).map(x => p(kbmark(x.d), "lkd")).join(""), "lg");
+  if (c.kind === "y") return listRow(KBN.horiz(c.fr), meta("No." + c.n, c.sub), c.ss.map(t => p(esc(t))).join(""), "lbig");
+  if (c.kind === "e") return listRow(KBN.horiz(c.e), meta(nlab(c.n), c.sub, c.s), p(kbmark(c.d), "lkd") + p(esc(c.j)) + p(lk("句形") + esc(c.ref.y) + '　' + esc(c.ref.m)));
+  if (c.kind === "k") return listRow(KBN.horiz(c.p), meta(nlab(c.n), c.sub, c.q), p(lk("読み") + esc(c.y), "lm") + p(lk("意味") + esc(c.m)));
+  return listRow(KBN.horiz(c.p), meta(c.q), (c.ss || [c.a]).map(t => p(esc(t), "lm")).join(""));
 }
+function kanbunList(){
+  const now = Date.now(), cards = findCards(kbSearch);
+  return { cards, html: listBySec(cards, c => kanbunRow(c, now)) };
+}
+
 /* 重要語を読みごとのカードに分けた（2026-12-18）ときの記録の引き継ぎ。前の1字1枚のカード（kb-y01）を解いたことがあれば、
    意味ごとの記録（kb-y01~s0 など。キーは前と同じ）から分けたカードの記録を作る。
    ○×が1つのカードは、意味ごとの記録がそのままカードの記録（キーも同じ kb-y01~s6）なので、初めて解いた日（first）などを足すだけ。
-   ○×が2つ以上のカード（kb-y01~g0）は、意味ごとの記録をまとめてカードの記録にする（復習日は一番早い意味、間隔は一番短い意味。submitSenses と同じまとめ方）。
-   前のカードの記録が意味ごとの記録より新しいとき（ms と last が違う）は、前のカードの記録を意味ごとの記録として使う（senseState と同じ）。
+   ○×が2つ以上のカード（kb-y01~g0）は、意味ごとの記録をまとめてカードの記録にする（復習日は一番早い意味、間隔は一番短い意味。共通の gradeSenses と同じまとめ方）。
+   前のカードの記録が意味ごとの記録より新しいとき（ms と last が違う）は、前のカードの記録を意味ごとの記録として使う（共通の senseCard と同じ）。
    引き継いだ記録には yk（前のカードの last）を付けて、同じ記録で2回引き継がない。分けたカードをもう解いた（last が前のカードより新しい）ときもそのまま。
    古い版のページ（ほかの端末など）で前のカードを解いたときは、前のカードの last が新しくなるので、もう一度引き継ぐ。前のカードの記録は消さずに残す */
 function applyKbySplit(){
@@ -1198,16 +863,16 @@ function applyKbySplit(){
     const last = Math.max(...recs.map(r => r.last || 0)), num = (k, dflt) => recs.map(r => Number.isFinite(r[k]) ? r[k] : dflt);
     const sum = { due: Math.min(...num("due", 0)), iv: Math.min(...num("iv", 0)), ef: Math.min(...num("ef", 2.5)), reps: Math.min(...num("reps", 0)),
       lapses: Math.max(...num("lapses", 0)), first: old.first || Math.min(...num("first", last)), last, ms: last, g: old.g, yk: old.last };
-    if (old.lv || recs.some(r => r.lv)) sum.lv = 1;   // 日ならしで置き直し済みの記録は、もう動かさない（applyLevelFix）
+    if (old.lv || recs.some(r => r.lv)) sum.lv = 1;   // 日ならしで置き直し済みの記録は、もう動かさない（共通の levelDues）
     put(c.id, sum);
   });
   return changed;
 }
 /* 同じ送り仮名の読みを1枚にまとめた（2026-12-27）ときの記録の引き継ぎ。まとめる前の読みごとのカード（mg）の記録から、まとめたカードの記録を作る。
    意味ごとの記録のキーは前と同じ（kb-y05~s0 など）なので、○×が1つだったカードの記録は、そのまま意味ごとの記録になる。
-   ○×が2つ以上だったカード（kb-y31~g0 など）は、カードの記録が意味ごとの記録より新しい（ms と last が違う）ときだけ、カードの記録を意味ごとの記録として使う（senseState と同じ）。
-   まとめたカードの記録は submitSenses と同じまとめ方（復習日は一番早い意味、間隔は一番短い意味、忘れた回数は一番多いもの、初めて解いた日は一番早いもの）。
-   まだ解いていない読みがあるときは、今日の復習に出して（復習日を今に）、間隔は0（学習中）にする。その読みは新しい答えとして出る（senseState）。
+   ○×が2つ以上だったカード（kb-y31~g0 など）は、カードの記録が意味ごとの記録より新しい（ms と last が違う）ときだけ、カードの記録を意味ごとの記録として使う（共通の senseCard と同じ）。
+   まとめたカードの記録は 共通の gradeSenses と同じまとめ方（復習日は一番早い意味、間隔は一番短い意味、忘れた回数は一番多いもの、初めて解いた日は一番早いもの）。
+   まだ解いていない読みがあるときは、今日の復習に出して（復習日を今に）、間隔は0（学習中）にする。その読みは新しい答えとして出る（共通の senseCard）。
    作った記録には ym を付ける。ym のある記録は、意味ごとの記録のほうが新しい（古い版のページで前のカードを解いた）か、
    復習日・間隔が意味ごとの記録と合わないときだけ作り直す。前のカードの記録は消さずに残す。
    語句で同じ語を1枚にまとめたカード（kbgMerge。2026-12-29）も同じ。意味ごとの記録のキーは、まとめる前のカードの id（sks） */
@@ -1235,656 +900,17 @@ function applyKbyMerge(now){
     const newest = all.find(r => r.last === last); if (newest && Number.isFinite(newest.g)) sum.g = newest.g;
     const fg = num(all, "fg"); if (fg.length) sum.fg = Math.min(...fg);   // 初めての評価（あやしい・できなかったが1つでもあれば、そちら。上限のときに先に出す）
     const yk = num(all, "yk"); if (yk.length) sum.yk = Math.max(...yk);   // 1字1枚からの引き継ぎ済みの印（applyKbySplit がもう一度引き継がないように）
-    if (all.some(r => r.lv)) sum.lv = 1;   // 日ならしで置き直し済み（applyLevelFix）
+    if (all.some(r => r.lv)) sum.lv = 1;   // 日ならしで置き直し済み（共通の levelDues）
     put(c.id, sum);
   });
   return changed;
 }
-/* ===== 精選漢文ここまで ===== */
-let deckKey = "k330";
-let mode = "due", queue = [], qpos = 0, allPos = 0;
-const deckAll = () => deckOf(deckKey);
-function basePool(dk){
-  const d = deckOf(dk), s = SEC[dk];
-  return d.cards.filter(c => CL.inPick(s, c.sec));
+/* ===== カードを読み込む ===== */
+for (const build of [() => buildKobun(window.K330.words, window.K330.furoku), () => buildKanbun(window.K330.kanbun)]) {
+  try { DECKS.push(...build()); } catch (e) {}   // 読めなかった方の列に知らせを出す（rows）
 }
-/* 定着度：まだ自分で解いていない＝未学習、基準の間隔未満＝学習中、基準以上＝定着済み */
-function stOf(c){ const k = sk(c); return !isChecked(k) ? "none" : (SRS[k].iv >= solidIv(c) ? "solid" : "learn"); }
-function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }
-const deck = () => ({ name: deckAll().name, cards: pool(deckKey) });
-/* 今日出すカード。whole のときは絞り込み（区分・重要度・出典・定着度）にかかわらずデッキ全体（デッキの「今日」の数と勉強ホームの「今日やること」） */
-function dueInfo(dk, whole){
-  const cs = whole ? deckOf(dk).cards : pool(dk), all = deckOf(dk).cards, now = Date.now(), today = startOfDay(now);
-  const byDue = (a, b) => dueOf(SRS[sk(a)]) - dueOf(SRS[sk(b)]);
-  let due = cs.filter(c => SRS[sk(c)] && dueOf(SRS[sk(c)]) <= now).sort(byDue);
-  /* 復習/日（区分ごと）：上限の残りの分だけ出す（src/lib/cardLimits.ts の pickReviews。並びは期限の古い順のまま） */
-  const pk = CL.pickReviews({ due, all, rec: c => SRS[sk(c)], dueAt: c => dueOf(SRS[sk(c)]), sec: limSec(dk), r: limDeck(dk).r, today });
-  due = due.filter(c => pk.keep.has(c));
-  const newToday = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
-  const fresh = cs.filter(c => !SRS[sk(c)]).slice(0, Math.max(0, newLimit(dk) - newToday)).map(c => c.id);
-  return { ids: due.map(c => c.id).concat(fresh), held: pk.held };
-}
-const dueIds = (dk, whole) => dueInfo(dk, whole).ids;
-/* 勉強ホームの「今日やること」に、今日の復習の残りを知らせる（docs/TODAY.md。本人の希望・2026-12-11）。
-   デッキごと（単語・例文のように分かれているデッキは別々に）に、今日の残り（left）と最後に解いた時刻（last）を
-   users/{uid}/kobun330/today に書く。まだ1枚も解いていないデッキも last 0 で入れる（ホームの「＋ 追加」のその他から全部の教材を足せるように。2026-12-11）。
-   書く回数を抑えるため、残りが0になった・0でなくなった・デッキが増えた・日が変わったときはすぐ、それ以外は1分に1回まで */
-let todayRef = null, todaySent = null, todayT = null;
-function todayDecks(){
-  const out = {};
-  /* 英和と和英（古文単語は単語と例文・付録）は別々の項目にする（本人の希望・2026-12-11）。名前は「種類」の行と同じ（2026-12-21 点検でそろえた） */
-  DECKS.filter(d => !d.parent).forEach(d => {
-    const fam = [d].concat(DECKS.filter(x => x.parent === d.key));
-    fam.forEach(x => {
-      let last = 0;
-      x.cards.forEach(c => { const st = SRS[sk(c)]; if (st && (st.last || 0) > last) last = st.last || 0; });
-      out[x.key] = { n: fam.length > 1 ? d.name + " " + x.label : d.name, left: leftIds(x.key, true).length, last };
-    });
-  });
-  return out;
-}
-function todayReport(force){
-  clearTimeout(todayT); todayT = null;
-  if (!todayRef) return;
-  const now = Date.now(), day = CC.dayKey(now);   // 学習日（朝4時区切り）
-  const decks = todayDecks(), prev = todaySent;
-  if (prev && prev.day === day && JSON.stringify(prev.decks) === JSON.stringify(decks)) return;
-  const shape = o => Object.keys(o).sort().map(k => k + ":" + (o[k].left === 0)).join(",");
-  const urgent = force || !prev || prev.day !== day || shape(prev.decks) !== shape(decks);
-  if (!urgent && now - prev.at < 60000) { todayT = setTimeout(todayReport, 60000 - (now - prev.at)); return; }
-  todaySent = { day, decks, at: now };
-  todayRef.set({ day, decks, at: now }).catch(() => { todaySent = prev; });
-}
-function todaySoon(){ if (!todayRef) return; clearTimeout(todayT); todayT = setTimeout(todayReport, 3000); }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") todayReport(true); else todaySoon(); });
-window.addEventListener("pagehide", () => todayReport(true));
-/* 今日×をつけて、もう一度出るのを待っているカード（10分後）。開き直したときやデッキを切りかえたときも、今日の復習の最後に出す（2026-12-25）。
-   前は今日の復習を作り直すと、待っているカードが10分たつまで抜けていた */
-function relearnIds(dk, whole){
-  const now = Date.now(), end = startOfDay(now) + DAY;
-  const wait = c => { const st = SRS[sk(c)]; return !!st && st.iv === 0 && st.due > now && st.due < end; };
-  return (whole ? deckOf(dk).cards : pool(dk)).filter(wait).sort((a, b) => SRS[sk(a)].due - SRS[sk(b)].due).map(c => c.id);
-}
-/* 今日の分にまだ残っているカード：期限の来たカード・新規と、×をつけてもう一度出るのを待っているカード。
-   前は待っているカードを数えず、残っているのに「今日の分 完了」と出て、デッキの「今日 n」と勉強ホームの残りからも消えていた（2026-12-29） */
-const leftIds = (dk, whole) => dueIds(dk, whole).concat(relearnIds(dk, whole));
-let queueDay = "";   // 今日の分（queue）を作った学習日
-function buildQueue(){ queue = deckAll() ? leftIds(deckKey) : []; qpos = 0; queueDay = CC.dayKey(Date.now()); }
-/* 開いたまま朝4時をまたいだら、今日の分を作り直す（作り直したら true。2026-12-29）。前は前の日の「今日の復習は終わりました」のまま残り、
-   新しい日の復習が出なかった。前の日の評価へは「1つ戻る」で戻れなくする（戻ると前の日の並びになるため） */
-function newDay(){
-  if (!queueDay || queueDay === CC.dayKey(Date.now())) return false;
-  UNDO.length = 0; buildQueue(); return true;
-}
-/* 画面を触らなくても、日が変わったら作り直す。答えを出しているときは、評価したあとの render で */
-function dayCheck(){
-  if (flipped || !newDay()) return;
-  if (mode === "list") drawDecks(); else render();
-  todaySoon();
-}
-setInterval(() => { if (document.visibilityState === "visible") dayCheck(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayCheck(); });
-window.addEventListener("pageshow", dayCheck);
-/* 開き直しても続きから（2026-12-25）。画面に戻ったときの新しい版の読み込み直しなどで、いつも最初のデッキの今日の復習に戻っていた。
-   デッキ・今日の復習/全カード/一覧・絞り込み・全カードの位置を、このタブの中だけ覚えて、同じ学習日のうちに開き直したら戻す（src/lib/cardCore.ts の viewSave）。
-   学習の記録には触らない */
-const VIEWKEY = LSKEY.replace(/-v1$/, "-view");
-const VIEW_F = {SEC, STA};   // 戻す絞り込み（デッキごと）
-let viewWait = CC.viewLoad(VIEWKEY);
-function viewKeep(){ if (!viewWait) CC.viewSave(VIEWKEY, {deckKey, mode, allPos, f: VIEW_F}); }
-/* 覚えた画面に戻す（戻したら true）。まだ読み込んでいないデッキなら、デッキを読み込むたびに試す。開いてから画面を触ったら戻さない */
-function viewBack(){
-  const v = viewWait; if (!v || typeof v.deckKey !== "string" || !deckOf(v.deckKey)) return false;
-  viewWait = null;
-  deckKey = v.deckKey;
-  if (["due", "all", "list"].includes(v.mode)) mode = v.mode;
-  const f = v.f && typeof v.f === "object" ? v.f : {};
-  const okF = x => Array.isArray(x) && x.every(y => typeof y === "string");   // どの絞り込みも複数選べる
-  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(o[k])) VIEW_F[n][k] = o[k]; }
-  const n = deck().cards.length;
-  allPos = n && Number.isInteger(v.allPos) && v.allPos > 0 ? v.allPos % n : 0;
-  buildQueue(); render(); return true;
-}
-function viewDrop(){ viewWait = null; }
-document.addEventListener("pointerdown", viewDrop, true);
-document.addEventListener("keydown", viewDrop, true);
-
-function drawFilters(){
-  const all = deckAll().cards, t = isT(deckKey);
-  const secs = [...new Set(all.map(c => c.sec).filter(Boolean))];
-  document.getElementById("secRow").hidden = !secs.length;
-  /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
-  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), values: SEC[deckKey] || [],
-    items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
-    onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  const base = basePool(deckKey);
-  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
-    items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
-    onPick: v => { STA[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  drawLimNow();
-}
-/* 「上限設定」の横：今日の新規・復習の枚数（デッキ全体）と上限（復習は区分の数の合計。1つでも空欄なら上限なし） */
-function drawLimNow(){
-  const d = limDeck(deckKey), today = startOfDay(Date.now()), all = deckOf(deckKey).cards;
-  const newDone = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
-  document.getElementById("limNow").innerHTML = CL.nowHtml({ newDone, newLim: CL.newOf(d), revDone: revToday(deckKey, today), revLim: CL.revTotal(d, limSecs(deckKey)) });
-}
-
-/* 古文（古文単語330）と漢文（精選漢文）を、英語のページのように分けて並べる（本人の希望・2026-12-13） */
-const GROUPS = [["tango", "古文"], ["kanbun", "漢文"]];
-const loadState = kind => kind === "tango" ? tangoState : (kind === "kanbun" ? kanbunState : "ok");
-/* 上のデッキの列：古文・漢文の2列。単語・例文・付録、句形・重要語・語句・例文・基礎は、それぞれ1つのデッキのボタン
-   （2026-12-28。前は1つのデッキ（古文単語330・精選漢文）の中を「種類」の行で切りかえていた。本人の相談「区分だとか種類だとか…バラバラ」で案A。
-   どのページも、上で選ぶのはデッキ、下で絞るのは区分・定着度）。ボタンの名前は窓の題名・勉強ホームの今日やることと同じ（deckTitle） */
-function drawDecks(){
-  const box = document.getElementById("decks"); box.innerHTML = "";
-  GROUPS.forEach(([kind, label]) => {
-    const ds = DECKS.filter(d => d.kind === kind);
-    if (!ds.length && loadState(kind) === "ok") return;
-    const g = document.createElement("div");
-    g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
-    if (!ds.length) {
-      const p = document.createElement("p"); p.className = "dload";
-      p.textContent = loadState(kind) === "loading" ? "読み込み中…" : "カードを読み込めませんでした。ページを開き直してください。";
-      g.appendChild(p); box.appendChild(g); return;
-    }
-    const grid = document.createElement("div"); grid.className = "decks";
-    ds.forEach(d => {
-      const b = document.createElement("button"); b.className = "deck";
-      b.setAttribute("aria-pressed", deckKey === d.key);
-      const n = leftIds(d.key, true).length, pp = progressOf(d.cards);   // デッキ全体（絞り込みにかかわらず）
-      b.innerHTML = '<span class="dn">' + esc(deckTitle(d.key)) + '</span><span class="dc">全' + d.cards.length + '枚　' + pp.pct + '%</span>' + '<span class="dc">' + (n ? '今日 <b>' + n + '</b>' : '&nbsp;') + '</span>';
-      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
-      grid.appendChild(b);
-    });
-    g.appendChild(grid); box.appendChild(g);
-  });
-  if (window.DeckSlide) window.DeckSlide.slideDecks(box);   // 同じ幅のボタンを横にスライド（src/lib/deckSlide.ts）。ボタンの3行目が今日の枚数
-}
-/* rest は今日の分にまだ残っているカード（×をつけて待っているカードを「今日解いた枚数」と残りの両方に数えないため） */
-function progressOf(cs, rest){
-  const today = startOfDay(Date.now());
-  let solid = 0, learn = 0, doneToday = 0;
-  cs.forEach(c => {
-    const k = sk(c), st = SRS[k];
-    if (!isChecked(k)) return;
-    if (st.iv >= solidIv(c)) solid++; else learn++;
-    if (st.last >= today && !(rest && rest.has(c.id))) doneToday++;
-  });
-  const seen = solid + learn;
-  return { total: cs.length, seen, solid, learn, none: cs.length - seen, doneToday,
-           pct: cs.length ? Math.round(seen / cs.length * 100) : 0,
-           solidPct: cs.length ? Math.round(solid / cs.length * 100) : 0 };
-}
-function drawProgress(){
-  const box = document.getElementById("prog"), cs = deck().cards;
-  if (!cs.length || mode === "list") { box.hidden = true; return; }
-  box.hidden = false;
-  const rest = new Set(mode === "due" ? queue.slice(qpos) : leftIds(deckKey)), left = rest.size;   // 今日の復習では、右上の「残り n枚」と同じ数
-  const p = progressOf(cs, rest), sec = [CL.pickText(SEC[deckKey] || [], "区分"), CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
-  const todayTotal = p.doneToday + left;
-  const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;
-  const w = n => (p.total ? (n / p.total * 100) : 0) + "%";
-  box.innerHTML =
-    '<div class="prow"><span class="plab">' + (sec ? esc(sec) + ' の' : '') + '解いたカード</span>' +
-      '<span class="pbig">' + p.pct + '%</span><span class="psub">' + p.seen + ' / ' + p.total + '枚</span>' +
-      '<span class="pright">定着 <b>' + p.solidPct + '%</b></span></div>' +
-    '<div class="ptrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.pct + '" aria-label="解いたカードの割合">' +
-      (p.solid ? '<span class="s-solid" style="width:' + w(p.solid) + '"></span>' : '') +
-      (p.learn ? '<span class="s-learn" style="width:' + w(p.learn) + '"></span>' : '') +
-      (p.none ? '<span class="s-none" style="flex:1"></span>' : '') + '</div>' +
-    '<div class="plegend"><span><i class="s-solid"></i>定着 ' + p.solid + '</span><span><i class="s-learn"></i>学習中 ' + p.learn + '</span><span><i class="s-none"></i>まだ解いていない ' + p.none + '</span></div>' +
-    '<div class="ptoday' + (left === 0 ? ' done' : '') + '"><span>今日の分</span>' +
-      '<span class="ttrack"><span style="width:' + tPct + '%"></span></span>' +
-      '<span>' + (left === 0 ? '<b>完了</b>' : '<b>' + p.doneToday + '</b> / ' + todayTotal + '枚') + '</span></div>';
-}
-function drawStats(){
-  const el = document.getElementById("stats");
-  if (mode === "list") { el.innerHTML = ""; return; }
-  const now = Date.now(), cs = deck().cards, vals = cs.map(c => SRS[sk(c)]).filter(Boolean);
-  const overdue = vals.filter(x => dueOf(x) <= now).length;
-  const weak = vals.filter(x => x.lapses >= 2).length, forgot = vals.filter(x => x.lapses >= 1).length;
-  el.innerHTML = "<span>期限切れ <b>" + overdue + "</b></span><span>一度でも忘れた <b>" + forgot + "</b></span><span>苦手（2回以上忘れた） <b>" + weak + "</b></span>";
-}
-function statusOf(c, now){
-  const st = SRS[sk(c)];
-  return !st ? '未学習' : (dueOf(st) <= now ? '復習の時期' : '間隔 ' + CC.ivLen(st.iv));
-}
-/* 英単語の一覧：区分ごとに単語と意味を並べる */
-function drawTangoList(){
-  const box = document.getElementById("list"), now = Date.now();
-  const q = listQ.trim().toLowerCase();
-  const cs = deck().cards.filter(c => !q || (c.h + " " + c.m + " " + (c.n || "") + " " + plain(c.e || "") + " " + (c.j || "")).toLowerCase().includes(q));
-  let h = '<div class="lhead"><p class="lhow">' + lTap() + '</p>' +
-    '<button id="lhide" aria-pressed="' + listHide + '">答えを隠す</button></div>';
-  if (!cs.length) h += '<p class="lnone">見つかりませんでした。</p>';
-  [...new Set(cs.map(c => c.sec))].forEach(s => {
-    const rows = cs.filter(c => c.sec === s);
-    h += '<section class="ltier"><h2>' + esc(s) + ' <small>' + rows.length + '枚</small></h2>';
-    rows.forEach(c => {
-      if (c.t === "ex") {
-        h += '<div class="lrow"><div><p class="lq k">' + kmark(c.e) + '</p><p class="lmeta">' + esc(c.h) + '　' + esc(c.src) + '　' + statusOf(c, now) + '</p></div>' +
-          '<div class="la"><p class="lm">' + esc(c.m) + '</p><p>' + esc(c.j) + '</p></div></div>';
-        return;
-      }
-      h += '<div class="lrow"><div><p class="lq k">' + esc(c.h) + '</p><p class="lmeta">' + statusOf(c, now) + '</p></div>' +
-        '<div class="la"><p class="lm">' + esc(c.m) + '</p>' + (c.n ? '<p><span class="lk">メモ</span>' + esc(c.n) + '</p>' : '') + '</div></div>';
-    });
-    h += '</section>';
-  });
-  box.innerHTML = h;
-  document.getElementById("count").textContent = cs.length + "枚";
-  box.classList.toggle("hideans", listHide);
-  document.getElementById("lhide").onclick = () => { listHide = !listHide; drawList(); };
-  box.querySelectorAll(".lrow").forEach(r => r.onclick = () => { if (listHide) r.classList.toggle("open"); });
-}
-function drawList(){
-  if (isKb(deckKey)) drawKanbunList(); else drawTangoList();
-}
-
-const cardEl = document.getElementById("card"), grade = document.getElementById("grade");
-const KB = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);   /* マウスとキーボードのあるパソコンか */
-/* カードの面の下の案内は、答えが2つ以上のカードの答えの面（✓→×→△のつけ方）だけ出す。ほかは一度使えばわかるので出さない（2026-12-21 説明文の点検。CSS の .fchint:empty） */
-const HINT = KB ? {
-  card: ["", ""],
-  tsense: ["", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"],
-  ksense: ["", "上から順に、わかったらD・あやしいならS・出てこなかったらA（Backspaceで戻る）。全部つけたらEnterで次へ"]
-} : {
-  card: ["", ""],
-  tsense: ["", "タップで✓→×→△と変わります。つけたら下で記録"],
-  ksense: ["", "タップで✓→×→△と変わります。つけたら下で記録"]
-};
-let flipped = false, curKind = "card";
-function curCard(){
-  if (mode === "due") { const id = queue[qpos]; return id ? (deckAll().cards.find(x => x.id === id) || null) : null; }
-  return deck().cards[allPos] || null;
-}
-function row(lab, html, cls){ return '<div><p class="fclab">' + esc(lab) + '</p><p class="fctx' + (cls ? ' ' + cls : '') + '">' + html + '</p></div>'; }
-function syncModes(){
-  if (mode === "list" && !isT(deckKey)) { mode = "due"; buildQueue(); }
-  document.getElementById("mDue").setAttribute("aria-pressed", mode === "due");
-  document.getElementById("mAll").setAttribute("aria-pressed", mode === "all");
-  document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
-  document.getElementById("mList").hidden = !isT(deckKey);
-  document.getElementById("q").placeholder = isKb(deckKey) ? "漢字・句形・意味・例文で検索" : "単語・意味で検索";
-}
-function render(){
-  if (!ready) { cardEl.innerHTML = '<div class="empty">記録を読み込んでいます…</div>'; return; }
-  viewKeep();   // 開き直しても続きから
-  newDay();   // 日が変わっていたら、今日の分を作り直してから描く
-  msCard = null;
-  if (!deckAll()) { drawDecks(); return; }
-  syncModes();
-  drawDecks(); drawFilters(); drawProgress(); drawStats(); flipped = false; grade.hidden = true; drawUndo();
-  document.getElementById("nav").hidden = !(mode === "all" && deck().cards.length);
-  const cs = deck().cards, listEl = document.getElementById("list");
-  cardEl.hidden = mode === "list" && cs.length > 0; listEl.hidden = !cardEl.hidden;
-  document.getElementById("lsearch").hidden = listEl.hidden;
-  if (!cs.length) {
-    cardEl.innerHTML = deckAll().cards.length ? '<div class="empty">この条件に合うカードはありません。</div>' : '<div class="empty">まだカードがありません。<br>このデッキの問題を添削すると、ここに追加されます。</div>';
-    document.getElementById("count").textContent = ""; return;
-  }
-  if (mode === "list") { drawList(); return; }
-  const c = curCard();
-  if (!c) {
-    if (unsent) pushNow();   /* 今日の分を終えたら、枚数に届いていなくてもすぐアカウントへ保存する */
-    const next = cs.map(x => SRS[sk(x)]).filter(Boolean).map(x => x.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
-    const left = cs.filter(x => !SRS[sk(x)]).length, held = dueInfo(deckKey).held;
-    cardEl.innerHTML = '<div class="empty">' + (held ? '今日の復習は上限に届きました。' : 'このデッキの今日の復習は終わりました。') +
-      (held ? '<br>残りの復習' + held + '枚は明日以降に回します（「上限設定」で変えられます）。' : '') +
-      (next && !held ? '<br>次の復習は ' + CC.nextJa(next, Date.now()) + 'から。' : '') +
-      (left ? '<br>未学習があと' + left + '枚あります（「上限設定」で増やせます）。' : '') + '</div>';
-    document.getElementById("count").textContent = ""; return;
-  }
-  const st = SRS[sk(c)];
-  const status = st ? '前回の間隔 ' + CC.ivLen(st.iv) + (st.lapses ? '　忘れた回数 ' + st.lapses : '') : '新規';
-  curKind = "card";
-  msCard = senseState(c);
-  if (c._kb) {
-    /* 精選漢文：縦書きの漢文（句形・例文・重要語・基礎）か語句。答えが2つ以上なら答えごとに○× */
-    curKind = msCard ? "ksense" : "card";
-    const k = kanbunCard(c);
-    cardEl.innerHTML = '<p class="fcid"><span>' + esc(k.head) + '</span><span class="st">' + status + '</span></p>' + k.front +
-      '<div class="fcans" hidden>' + k.ans.join("") + '</div><p class="fchint">' + HINT[curKind][0] + '</p>';
-  } else {
-    /* 古文単語330（単語・例文・付録）：単語を見て意味、例文は色のついた語の意味 */
-    const head = '<p class="fcid"><span>' + esc(deckAll().name) + '　' + esc(c.sec) + '</span><span class="st">' + status + '</span></p>';
-    let front, ans = [];
-    if (c.t === "ex") {
-      /* 古文の例文：原文の色のついた語の意味を答え、答えの面で意味と訳を見る */
-      front = '<p class="fcq ja">' + kmark(c.e) + '</p><p class="fcask">色のついた語の意味は？</p>';
-      ans.push(row(c.h, esc(c.m)), row("訳", esc(c.j)), row("出典", esc(c.src), "freq"));
-    } else if (msCard) {
-      /* 意味が2つ以上：表には意味の数だけ出し、答えの面で意味ごとに○× */
-      const n = msCard.ss.length;
-      curKind = "tsense";
-      front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + (c.q ? esc(c.q) : '意味は？（' + n + 'つ）') + '</p>';
-      ans.push(senseHTML(msCard));
-    } else {
-      front = '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') + '<p class="fcask">' + esc(c.q || '意味は？') + '</p>';
-      ans.push(row(c.al || "意味", esc(c.m)));
-    }
-    if (c.n) ans.push('<div class="tmemo"><div>' + row("メモ", esc(c.n)) + '</div></div>');
-    cardEl.innerHTML = head + front + '<div class="fcans" hidden>' + ans.join("") + '</div><p class="fchint">' + HINT.card[0] + '</p>';
-  }
-  const now = Date.now();
-  [0,1,2].forEach(g => { document.getElementById("g" + g).textContent = (!st && g === 2 ? "定着済み・" : "") + fmtIv(gradeRec(c, st, g, now).iv); });
-  grade.classList.toggle("multi", !!msCard);
-  grade.querySelectorAll("button[data-g]").forEach(b => { b.hidden = !!msCard; });
-  document.getElementById("gsub").hidden = !msCard;
-  document.getElementById("gsub").classList.remove("cur");
-  document.getElementById("gsub").querySelector("small").textContent = msCard && !st ? "○は定着済み（" + fmtIv(solidIv(c)) + "）・△は" + fmtIv(gradeRec(c, null, 1, Date.now()).iv) + "・×は10分後に出ます" : "×にした" + (c._kb ? "答え" : "意味") + "だけ早めにもう一度出ます";
-  document.getElementById("count").textContent = mode === "due" ? "残り" + (queue.length - qpos) + "枚" : (allPos + 1) + " / " + cs.length;
-}
-function flip(){
-  const a = cardEl.querySelector(".fcans"); if (!a) return;
-  flipped = !flipped; a.hidden = !flipped; grade.hidden = !flipped; drawUndo();
-  cardEl.querySelector(".fchint").textContent = HINT[curKind][flipped ? 1 : 0];
-}
-cardEl.onclick = e => {
-  const b = e.target && e.target.closest ? e.target.closest(".sn[data-i]") : null;
-  if (b) { e.stopPropagation(); toggleSense(+b.dataset.i); return; }
-  flip();
-};
-/* 項目をクリックしたあと（ボタンにフォーカスが残っている）のスペースは何もしない。
-   答えが隠れたり、操作の位置と別の項目が切りかわったりしないように（和文英訳と同じ直し・2026-12-09）。
-   Enter は下のキー操作で「1つ進む」に使う（2026-12-10） */
-cardEl.onkeydown = e => {
-  if (e.key !== " ") return;
-  e.preventDefault();
-  if (e.target !== cardEl && e.target.closest && e.target.closest(".sn[data-i]")) return;
-  flip();
-};
-document.getElementById("gsub").onclick = submitSenses;
-/* 1つ戻る（2026-12-25。利用者の要望「押し間違えて定着済みにしてしまうことがある」。docs/DESIGN.md）：直前の評価（できなかった・あやしい・できた・
-   定着済みにする・記録して次へ）を取り消し、そのカードの答えの面に戻る。答えが2つ以上のカードは付けた✓×△も戻す。続けて押すとさらに前へ（20枚まで）。
-   記録は評価する前のものに戻す（はじめてのカードは記録を消して未学習に）。アカウントに送ったあとでも、取り消した記録は取り込まない（UNDONE・CC.takeRemote）。
-   デッキか出し方（今日の復習・全カード）を変えたら戻れない。ボタンは問題の面と終わった画面だけに出す。キーは同じところで Backspace */
-const UNDO = [];
-function undoPush(c, ms){
-  const keys = [...new Set([sk(c), c.id].concat(ms ? ms.ss.map((t, i) => senseKey(c, i)) : []))];
-  UNDO.push({ id: c.id, dk: deckKey, mode, queue: queue.slice(), qpos, allPos, recs: CC.snapRecs(SRS, keys), marks: ms ? ms.ss.map((t, i) => markOf(ms, i)) : null });
-  if (UNDO.length > 20) UNDO.shift();
-}
-function canUndo(){ const u = UNDO[UNDO.length - 1]; return !!u && u.dk === deckKey && u.mode === mode; }
-function undoLast(){
-  if (!canUndo()) { UNDO.length = 0; drawUndo(); return; }
-  const u = UNDO.pop();
-  if (CC.restoreRecs(SRS, u.recs, UNDONE)) { ST.saveUndone(UNDONE); saveAll(); }
-  if (mode === "due") { queue = u.queue; qpos = u.qpos; }
-  else { const i = deck().cards.findIndex(x => x.id === u.id); allPos = i >= 0 ? i : u.allPos; }
-  render();
-  const c = curCard(); if (!c || c.id !== u.id) return;
-  flip();
-  if (msCard && u.marks) { u.marks.forEach((m, i) => { if (m && msCard.open[i]) { setMark(msCard, i, m); paintSense(i); } }); setCur(msCard.ss.length); }
-}
-function drawUndo(){ document.getElementById("undo").hidden = flipped || mode === "list" || !canUndo(); }
-document.getElementById("undo").onclick = undoLast;
-function fixCard(){
-  const c = curCard(); if (!c || grade.hidden) return;
-  if (msCard) { if (!msCard.done) submitSenses(true); return; }
-  const k = sk(c), prev = SRS[k];
-  undoPush(c, null);
-  SRS[k] = fixRec(c, prev, Date.now());
-  if (!prev) SRS[k].fg = 2;
-  if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;
-  saveAll();
-  if (mode === "due") qpos++;
-  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
-  render();
-}
-document.getElementById("gfix").onclick = fixCard;
-grade.querySelectorAll("button[data-g]").forEach(b => b.onclick = () => {
-  const g = +b.dataset.g, c = curCard(); if (!c) return;
-  undoPush(c, null);
-  const k = sk(c), prev = SRS[k];
-  SRS[k] = gradeRec(c, prev, g, Date.now());
-  if (!prev) SRS[k].fg = g;   // 初めて解いたときの評価を残す（英単語はひととおり解き終えたら「できた」の分を定着済みにそろえるため。復習の上限のときは、できなかった・あやしいを先に出す）
-  if (prev && prev.iv >= solidIv(c)) SRS[k].sd = 1; else delete SRS[k].sd;   // 定着済みのカードとして復習した印（1日の上限の数え方に使う）
-  saveAll();
-  if (mode === "due") { if (g === 0) queue.splice(Math.min(qpos + 4, queue.length), 0, c.id); qpos++; }
-  else { const ncs = deck().cards, i = ncs.findIndex(x => x.id === c.id); allPos = ncs.length ? (i >= 0 ? (i + 1) % ncs.length : allPos % ncs.length) : 0; }
-  render();
-});
-document.getElementById("prev").onclick = () => { const n = deck().cards.length; allPos = (allPos - 1 + n) % n; render(); };
-document.getElementById("next").onclick = () => { const n = deck().cards.length; allPos = (allPos + 1) % n; render(); };
-function setMode(m){ mode = m; if (m === "due") buildQueue(); render(); }
-/* 「上限設定」：窓で新規/日（デッキ全体）と復習/日（区分ごと）を決める（src/lib/cardLimits.ts）。題名の横は勉強ホームの「今日やること」と同じ名前 */
-/* 窓（上限設定・区分を選ぶ窓）の題名の横に出すデッキの名前（「種類」の行と同じ名前） */
-function deckTitle(dk){ const x = deckOf(dk), d = deckOf(famOf(dk)), fam = [d].concat(DECKS.filter(y => y.parent === d.key)); return fam.length > 1 ? d.name + " " + x.label : d.name; }
-document.getElementById("limBtn").onclick = () => {
-  const dk = deckKey;
-  CL.openLimits({ title: deckTitle(dk), secs: limSecs(dk).map(k => ({ key: k })), value: limDeck(dk), account: LIM.account(),
-    onSave: v => { LIM.set(npKey(dk), v).catch(() => {}); buildQueue(); render(); } });
-};
-document.getElementById("q").oninput = e => { listQ = e.target.value; drawList(); };
-document.getElementById("mDue").onclick = () => setMode("due");
-document.getElementById("mAll").onclick = () => setMode("all");
-document.getElementById("mList").onclick = () => setMode("list");
-document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;   // Ctrl＋数字（タブの切りかえ）などで評価しない（2026-12-29）
-  if (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
-  if (!grade.hidden && msCard && /^[1-9]$/.test(e.key)) { toggleSense(+e.key - 1); return; }
-  if (!grade.hidden && msCard && e.key === "ArrowRight") { if (msCard.cur >= msCard.ss.length) submitSenses(); return; }
-  if (!grade.hidden && !msCard && ["1","2","3"].includes(e.key)) grade.querySelectorAll("button[data-g]")[+e.key - 1].click();
-  if (mode === "all" && e.key === "ArrowRight") document.getElementById("next").click();
-  if (mode === "all" && e.key === "ArrowLeft") document.getElementById("prev").click();
-});
-/* キーボード操作（WASD）：W＝答えを見る・隠す、A・S・D＝できなかった・あやしい・できた。
-   「全部めくる」で答えを隠しているときは A＝前へ、D＝次へ。Enter＝1つ進む・Backspace＝1つ戻る。入力欄では効かない。押しっぱなしでは連続しない */
-document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  const t = e.target;
-  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  /* Backspace・Delete（Mac の delete）：1つ戻る（本人の希望・2026-12-10）。問題の面と終わった画面では、前のカードの評価を取り消して戻る（2026-12-25）。
-     意味（答え）ごとの○×では S と同じく1つ前に戻る（○×は残し、D・Aで付け直す。いちばん上では何もしない）。
-     答えが1つのカードでは答えを隠して問題に戻る（Enter の逆） */
-  if (e.key === "Backspace" || e.key === "Delete") {
-    if (mode === "list") return;
-    if (grade.hidden) { if (!canUndo()) return; e.preventDefault(); if (!e.repeat) undoLast(); return; }   // 問題の面・終わった画面では、前のカードの評価を取り消して戻る（1つ戻る。2026-12-25）
-    e.preventDefault();
-    if (!e.repeat) { if (msCard) backSense(); else flip(); }
-    return;
-  }
-  /* Enter：1つ進む（goNext）。ボタンを押したあと（フォーカスが残っている）でも、そのボタンをもう一度押さずにこちらを使う。
-     一覧・カードがないとき・リンクと記録の書き出し・取り込みの欄では、ふだんの Enter のまま */
-  if (e.key === "Enter") {
-    if (mode === "list" || !cardEl.querySelector(".fcans") || (t && t.closest && t.closest("a, #expBox, #recInBox"))) return;
-    e.preventDefault();
-    if (!e.repeat) goNext();
-    return;
-  }
-  const k = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyF: "f" }[e.code];
-  if (!k || mode === "list") return;
-  e.preventDefault();
-  if (e.repeat) return;
-  if (k === "w") { flip(); return; }
-  if (k === "f") { fixCard(); return; }   // 定着済みにする（答えを出しているときだけ）
-  if (!grade.hidden && msCard) { if (k === "d") judgeSense("ok"); else if (k === "s") judgeSense("h"); else if (k === "a") judgeSense("x"); return; }
-  if (!grade.hidden) { const b = grade.querySelectorAll("button[data-g]")[{ a: 0, s: 1, d: 2 }[k]]; if (b) b.click(); return; }
-  if (mode === "all" && k === "a") document.getElementById("prev").click();
-  if (mode === "all" && k === "d") document.getElementById("next").click();
-});
-if (!viewBack()) { buildQueue(); render(); }
-
-
-/* 古文単語330のデッキを読み込む（words.json：本の文字起こし。章＝区分、見出し語のあとにその関連語、例文は「例文」の種類） */
-(async () => {
-  try {
-    /* サイト版：カードの中身は bridge.ts が data.bin（暗号化）を開いて window.K330 に入れてから、この本体を動かす */
-    const D = window.K330.words;
-    const CHN = ["", "第1章 読解必修語50", "第2章 入試必修語100", "第3章 最重要敬語30", "第4章 入試重要語100", "第5章 入試攻略語50"];
-    const NUM = "①②③④⑤⑥⑦⑧⑨";
-    const ssOf = ms => ms.length > 1 ? ms.map((m, i) => NUM[i] + m) : ms.slice();
-    const pad = n => String(n).padStart(3, "0");
-    /* 動詞の形（活用の種類）をカードの表に出す（本人の希望・2026-12-05）。敬語の種類は表には出さない */
-    const vform = p => /^動詞/.test(p) ? p.replace(/・(尊敬語|謙譲語|丁寧語)([／・](尊敬語|謙譲語|丁寧語))*$/, "") : "";
-    const rform = p => (!/^動/.test(p) || p === "動") ? "" : "動詞 " + p.replace(/動/g, "").replace(/(上一|上二|下一|下二|四)(?!段)/g, "$1段");
-    const W = [], X = [];
-    D.forEach(w => {
-      const sec = CHN[w.c];
-      const rels = w.r.map(r => (r[0] ? "〔" + r[0] + "〕" : "") + r[1] + (r[4] ? "（No." + r[4] + "）" : "")).join("　");
-      W.push({ id: "k330-" + pad(w.n), sec, h: w.w, f: vform(w.p), ss: ssOf(w.m), m: ssOf(w.m).join("　"), _t: true,
-        n: "No." + w.n + "　" + (w.k ? "【" + w.k + "】　" : "") + w.p + (rels ? "　／　関連語：" + rels : "") });
-      w.e.forEach((e, j) => {
-        const mi = String(e[0]).split(/[・,]/).map(Number).filter(Boolean);
-        X.push({ id: "k330-e" + pad(w.n) + "-" + (j + 1), sec, h: w.w, t: "ex", _t: true, e: e[1], src: e[2], j: e[3],
-          m: (mi.length ? mi.map(i => (w.m.length > 1 ? NUM[i - 1] : "") + (w.m[i - 1] || "")) : ssOf(w.m)).join("　") });
-      });
-      w.r.forEach((r, ri) => {
-        const [mk, rw, rp, rm, ref] = r;
-        if (ref) return;   // 見出し語になっている関連語は、その見出し語のカードで覚える
-        const ms = rm.length ? rm : w.m;
-        W.push({ id: "k330-" + pad(w.n) + "r" + (ri + 1), sec, h: rw, f: rform(rp), ss: ssOf(ms), m: ssOf(ms).join("　"), _t: true,
-          n: "「" + w.w + "」（No." + w.n + "）の関連語" + (mk ? "〔" + mk + "〕" : "") + "　" + rp + (rm.length ? "" : "　／　見出し語と同じ意味") });
-        w.x.forEach((x, j) => { if (x[0] === ri) X.push({ id: "k330-x" + pad(w.n) + "-" + (j + 1), sec, h: rw, t: "ex", _t: true, e: x[1], src: x[2], j: x[3], m: ssOf(ms).join("　") }); });
-      });
-    });
-    DECKS.push({ key: "k330", name: "古文単語330", kind: "tango", label: "単語", cards: W });
-    DECKS.push({ key: "k330ex", name: "古文単語330", kind: "tango", label: "例文", parent: "k330", cards: X });
-    /* 付録（和歌の修辞・古文常識）：本の付録から大事なものを選んだカード（furoku.json。本人の希望・2026-12-06）。区分は本の付録の章立てどおり */
-    try {
-      const fu = window.K330.furoku;
-      /* 文法（助動詞・助詞・見分け・言い回しなど。ID が k330-fu-bp-）は本にないカードなので、付録と分けて別のデッキにする（本人の希望・2026-12-29） */
-      const bp = c => c.id.startsWith("k330-fu-bp-"), add = (key, label, cards) => { if (cards.length) DECKS.push({ key, name: "古文単語330", kind: "tango", label, parent: "k330", cards }); };
-      if (fu) { add("k330fu", "付録", fu.filter(c => !bp(c))); add("k330bp", "文法", fu.filter(bp)); }
-    } catch(e) {}
-    tangoState = "ok";
-  } catch(e) { tangoState = "error"; }
-  /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
-  try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
-  if (applyKbyMerge()) saveAll();   // 重要語の同じ送り仮名の読み・語句の同じ語を1枚にまとめた分の記録を引き継ぐ（2026-12-27・12-29。applyKbySplit より前に）
-  if (applyKbySplit()) saveAll();   // 重要語を読みごとのカードに分けた分の記録を引き継ぐ（2026-12-18）
-  if (applyFixMove()) saveAll();   // Fの確認を共通テストの前に置き直す（2026-12-25）
-  if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）
-  if (viewBack()) return;   // 開き直す前のデッキ（例文・付録・漢文など）に戻す
-  if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks();
-})();
-
-/* 記録の書き出し（控え）：和文英訳・地理・古文単語330で同じ形（文字をコピー／ファイルで保存。docs/DESIGN.md） */
-const expText = () => JSON.stringify({app: "kobun330-cards", v: 1, exported: Date.now(), cards: SRS});
-document.getElementById("exp").onclick = () => {
-  const box = document.getElementById("expBox"), tx = document.getElementById("expTx");
-  if (!box.hidden) { box.hidden = true; return; }
-  tx.value = expText();
-  box.hidden = false; tx.focus(); tx.select();
-};
-document.getElementById("expCopy").onclick = async () => {
-  const tx = document.getElementById("expTx"), msg = document.getElementById("expMsg");
-  try { await navigator.clipboard.writeText(tx.value); msg.textContent = "コピーしました"; }
-  catch(e) { tx.focus(); tx.select(); msg.textContent = "コピーできなかったので、文字を選んだ状態にしました。長押しかCtrl+Cでコピーしてください"; }
-};
-document.getElementById("expSave").onclick = () => {
-  const d = new Date(), pad = n => String(n).padStart(2, "0");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([document.getElementById("expTx").value || expText()], {type: "application/json"}));
-  a.download = "kobun330-records-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-};
-/* 記録の取り込み（書き出した控えから戻す。2026-12-21、利用者の要望「記録を書き出すはできるけど取り込みができない」）：
-   和文英訳・地理・古文・漢文・一問一答で同じ形（docs/DESIGN.md）。「記録を書き出す」で出た文字を貼り付けるか、保存したファイルを選ぶ。
-   カードごとに last（最後に評価した時刻）が新しいほうを残すので、何度取り込んでも、今の記録（ほかの端末で進めた分も）は消えない */
-const REC_PAGES = {"wabun-cards": "和文英訳・英熟語・英単語", "kobun330-cards": "古文・漢文", "chiri-cards": "地理", "ichimon-cards": "一問一答"};
-function readRecs(text, app){
-  let o = null;
-  try { o = JSON.parse(String(text || "").replace(/^\uFEFF/, "").trim()); } catch(e) {}
-  if (!o || typeof o !== "object" || Array.isArray(o)) return {err: "format"};
-  if (o.app !== app) return Object.prototype.hasOwnProperty.call(REC_PAGES, o.app) ? {err: "page", page: REC_PAGES[o.app]} : {err: "format"};
-  if (!o.cards || typeof o.cards !== "object" || Array.isArray(o.cards)) return {err: "format"};
-  const cards = {};
-  let total = 0;
-  for (const k of Object.keys(o.cards)) {
-    const r = o.cards[k];
-    if (k === "__proto__" || !r || typeof r !== "object" || Array.isArray(r)) continue;
-    if (typeof r.due !== "number" || !isFinite(r.due) || (r.last !== undefined && typeof r.last !== "number")) continue;
-    cards[k] = r; total++;
-  }
-  return {cards, total};
-}
-function mergeRecs(cards){
-  let n = 0;
-  for (const k in cards) { const r = cards[k]; if (!SRS[k] || (r.last || 0) > (SRS[k].last || 0)) { SRS[k] = r; n++; } }
-  return n;
-}
-function setupRecIn(app){
-  const box = document.getElementById("recInBox"), tx = document.getElementById("recInTx"), file = document.getElementById("recInFile"), msg = document.getElementById("recInMsg");
-  let busy = false;
-  const run = async text => {
-    if (busy) return;
-    if (!String(text || "").trim()) { msg.textContent = "書き出した記録の文字を貼り付けるか、「ファイルを選ぶ」で保存したファイルを選んでください"; return; }
-    const got = readRecs(text, app);
-    if (got.err) {
-      msg.textContent = got.err === "page" ? "これは" + got.page + "の記録です。" + got.page + "のページで取り込んでください"
-        : "書き出した記録ではありません。「記録を書き出す」で出た文字を、最初から最後まですべてコピーできているか確かめてください";
-      return;
-    }
-    if (!got.total) { msg.textContent = "この控えには、まだ記録が1件も入っていません"; return; }
-    busy = true; msg.textContent = "取り込んでいます…";
-    try {
-      const n = mergeRecs(got.cards);
-      let kept = true, saved = true;
-      if (n) { fixRecs(); kept = keepLocal(); todaySoon(); }
-      if (shardRefs) {
-        for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await new Promise(r => setTimeout(r, 300)); }
-        saved = !dirtyShards().size;
-      }
-      tx.value = "";
-      msg.textContent = got.total + "件の記録を読み、" + (n ? n + "件を取り込みました" : "今の記録のほうが新しいので、変えたところはありません")
-        + (!n ? "" : !shardRefs ? (kept ? "。アカウントには、つながったときに保存します" : "。この端末の保存がいっぱいで、まだ保存できていません。ページを閉じずに、電波のよい所でお待ちください") : saved ? "" : "。アカウントにはまだ保存できていません。つながったら自動で送ります");
-      if (n) refresh();
-    } catch(e) {
-      msg.textContent = "取り込めませんでした。ページを開き直して、もう一度取り込んでください";
-    } finally { busy = false; }
-  };
-  document.getElementById("recIn").onclick = () => {
-    if (!box.hidden) { box.hidden = true; return; }
-    msg.textContent = ""; box.hidden = false;
-    if (box.scrollIntoView) box.scrollIntoView({block: "nearest"});
-  };
-  document.getElementById("recInGo").onclick = () => run(tx.value);
-  document.getElementById("recInPick").onclick = () => file.click();
-  file.onchange = async () => {
-    const f = file.files && file.files[0]; if (!f) return;
-    let text = "";
-    try { text = await f.text(); } catch(e) { msg.textContent = "ファイルを読めませんでした。もう一度選んでください"; return; }
-    finally { file.value = ""; }
-    await run(text);
-  };
-}
-setupRecIn("kobun330-cards");
-
-/* アカウントにつなぐ（ログインしていなければ、この端末だけに保存）。読めるまでは送らない。読めなければ知らせて、電波が戻ったとき・画面に戻ったとき・
-   間をあけて、読めるまでくり返す（src/lib/cardAccount.ts の retry。2026-12-29。前は開いたときに読めないと、そのページを閉じるまで送られず、知らせも出なかった） */
-const link = CA.retry(async () => {
-  if (!window.claude || !window.claude.use) return;
-  const db = await claude.use("db"), user = await claude.use("user");
-  if (!db || !user) return;
-  const uid = await user.id(); if (!uid) return;
-  const at = name => db.doc("data/users/" + uid + "/k330-" + name);
-  const refs = Array.from({length: NSH}, (_, i) => at("srs-" + i));
-  const snaps = await Promise.all(refs.map(r => r.get()));
-  /* この端末の控えがこの人のものかを確かめる（違う人の控えなら、この人の控えに入れかえる。前の人の控えは残す）。アカウントの記録を取り込む前に */
-  let changed = ST.settle(uid, Object.assign({}, ...snaps.map(sn => (sn.exists && (sn.data() || {}).cards) || {})), SRS, UNDONE);
-  if (changed) { LIM.use("kobun330-cards-limits" + ST.slot()); UNDO.length = 0; fixRecs(); }
-  snaps.forEach(sn => { if (mergeRemote(sn, true)) changed = true; });
-  /* 上限設定もアカウントから読む（別の端末で変えたら、画面に戻ってきたときに読み直す） */
-  await LIM.attach(at("limits"), () => { refresh(); drawLimNow(); });
-  if (!ready) start(); else if (changed) refresh();
-  await CA.copyOnce(at, snaps, "kobun330-cards", uid);   // この版がはじめて書く前に、アカウントの記録の写しを1回だけ作る
-  shardRefs = refs; syncBad = false; showSync();
-  todayRef = at("today"); todaySoon();
-  if (dirtyShards().size) pushRemote();
-  /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
-  document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState !== "visible" || writing) return;
-    try {
-      const again = await Promise.all(refs.map(r => r.get()));
-      if (again.map(sn => mergeRemote(sn, true)).some(Boolean)) refresh();
-    } catch(e) {}
-  });
-}, () => { syncBad = true; showSync(); });
-link.now().then(start); setTimeout(start, 10000);
+decksLoaded();
+connect();
 </script>
 </body>
 </html>

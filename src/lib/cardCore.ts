@@ -1,7 +1,7 @@
 import { DAY_MS, DAY_START_HOUR, JST_OFFSET_MS, dayKey as studyDayKey, jstParts, jstTime, studyDayStart } from './dates';
 
 /**
- * 暗記カードのページ（英語・古文漢文・地理・一問一答）で共通の、日付と記録の小さな処理（docs/DESIGN.md「暗記カードのページの共通の処理」）。
+ * 暗記カードのページ（英語・古文漢文・地理・一問一答）で共通の、日付と記録の小さな処理（docs/DESIGN.md「単語帳の共通の関数」）。
  * 前は4ページがそれぞれ同じものを書いていた（2026-12-23 のコードの点検、本人「全部直して」）。
  *
  * - 1日の区切りは朝4時（勉強ホームの今日やること・まちがいカード・共通テスト過去問演習の今日やることと同じ。src/lib/dates.ts）。
@@ -11,7 +11,7 @@ import { DAY_MS, DAY_START_HOUR, JST_OFFSET_MS, dayKey as studyDayKey, jstParts,
  * - 復習の日（記録の due）は、その日の朝4時の時刻にする。前の記録の due は夜0時なので、読んだときに同じ日の朝4時に置き直す（alignDues）。
  *   日付は変わらない。記録は消さない。
  *
- * ページの本体（<script id="app">。ふつうの script）は window.CardCore から使う（src/lib/cardCorePage.ts。ページの index.html で bridge.ts より前に読む）。
+ * 4ページの共通の関数（src/cards/）が使う。ページの本体は window.Cards.core から使える。
  * ここはテストでも読むので、読んだだけでは画面に触らない。
  */
 
@@ -111,7 +111,7 @@ export function fixDue(id: string, now: number, windows: readonly FixWindow[]): 
   const starts: [number, number][] = [];
   for (const yy of [y, y + 1]) for (const [m, d, n] of windows) starts.push([jstTime(yy, m, d, DAY_START_HOUR), n]);
   starts.sort((a, b) => a[0] - b[0]);
-  const [start, days] = starts.find(([s]) => now < s) ?? starts[starts.length - 1];
+  const [start, days] = starts.find(([s]) => now < s) as [number, number];   // 来年の分があるので、必ず見つかる
   return pick(start, days);
 }
 
@@ -144,8 +144,7 @@ export function alignDues(srs: Record<string, Rec>): boolean {
   return changed;
 }
 
-/* ===== 4ページで同じ文字だった小さな処理（2026-12-25 にここへまとめた。コードの点検の5） =====
-   ページの中では前と同じ名前で使う（例：const fmtIv = CC.fmtIv;）。ほかの同じ写しは tests/card-pages-same.test.ts が同じ文字かを確かめる。 */
+/* ===== 4ページで同じ文字だった小さな処理（2026-12-25 にここへまとめた。コードの点検の5） ===== */
 
 /** 次の復習までの表示（0＝10分後、1＝明日、ほかは n日後） */
 export const fmtIv = (iv: number): string => (iv === 0 ? '10分後' : iv === 1 ? '明日' : iv + '日後');
@@ -242,8 +241,8 @@ export function restoreRecs(srs: Record<string, LastRec>, snap: Record<string, L
   let changed = false;
   for (const k in snap) {
     const cur = srs[k], prev = snap[k];
-    if (canon(cur as Record<string, unknown>) === canon(prev as Record<string, unknown>) && !!cur === !!prev) continue;
-    if (cur && cur.last) undone[k] = Math.max(undone[k] || 0, cur.last);
+    if (canon(cur as Record<string, unknown>) === canon(prev as Record<string, unknown>)) continue;
+    if (cur?.last) undone[k] = Math.max(undone[k] || 0, cur.last);
     if (prev) srs[k] = { ...prev };
     else delete srs[k];
     changed = true;

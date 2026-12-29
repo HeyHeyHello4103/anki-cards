@@ -17,8 +17,7 @@
  *   ログインしていなければこの端末だけ。前の「新規/日」「復習/日」の欄（この端末だけ）に入れた数字は、
  *   アカウントにまだそのデッキの設定がなければ引き継ぐ（ページの legacy。保存を押すとアカウントに入る）。
  *
- * ページの本体（<script id="app">）はふつうの script なので、window.CardLimits から使う（src/lib/cardLimitsPage.ts。
- * ページの index.html で bridge.ts より前に読む）。見た目は src/lib/cardLimits.css。
+ * 4ページの共通の関数（src/cards/limits.ts・decks.ts）とまちがいカードが使う。見た目は src/lib/cardLimits.css。
  * ここはテストでも読むので、読んだだけでは画面に触らない（窓は openLimits を呼んだときに作る）。
  */
 
@@ -220,7 +219,7 @@ export function makeStore(lsKey: string): LimStore {
     }
     doc = readDoc(o);
     const w = o && typeof o === 'object' ? (o as { wait?: unknown }).wait : null;
-    wait = new Set(Array.isArray(w) ? w.filter((k): k is string => typeof k === 'string' && k in doc.decks) : []);
+    wait = new Set(Array.isArray(w) ? (w as string[]).filter((k) => k in doc.decks) : []);
   };
   const lsWrite = () => {
     try {
@@ -266,7 +265,6 @@ export function makeStore(lsKey: string): LimStore {
       doc = { decks: { ...doc.decks, [key]: v } };
       wait.add(key);
       lsWrite();
-      if (!ref) return;
       try {
         await pull(); // 別の端末で変えたほかのデッキを消さないように、読んでから書く
       } catch {
@@ -316,7 +314,6 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 const field = (id: string, v: number | undefined, label: string) =>
   `<input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-label="${esc(label)}" value="${isLim(v) ? v : ''}">`;
 
-/** 「上限設定」の窓を開く */
 /** 窓（上限設定・区分を選ぶ窓で同じものを使う） */
 function theDialog(): HTMLDialogElement {
   if (!dlg) {
@@ -349,10 +346,10 @@ function show(d: HTMLDialogElement): void {
   if (!d.contains(document.activeElement)) d.focus();
 }
 
+/** 「上限設定」の窓を開く */
 export function openLimits(o: OpenOpts): void {
   const d = theDialog();
   const per = o.secs.length > 1;
-  const nv = newOf(o.value);
   const rows = per
     ? `<p class="limsub">復習/日</p>` +
       o.secs
@@ -365,7 +362,7 @@ export function openLimits(o: OpenOpts): void {
   d.innerHTML =
     // novalidate：全角の数字（「１０」）も読むので、pattern（数字のキーボードを出すため）で保存を止めない
     `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="limbody">` +
-    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
+    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', newOf(o.value), '新規/日')}</div>` +
     rows +
     `</div><p class="limnote">空欄は上限なし。` +
     (per ? '「今日」に出る復習の上限は、区分の数の合計（1つでも空欄なら上限なし）。' : '') +
@@ -424,7 +421,7 @@ const CHECK =
 /** 選んでいるもののうち、今のデッキにあるもの（items の順。別のデッキで選んだまま等の、ないものは外す） */
 function picked(items: ChoiceItem[], values: readonly string[] | undefined): ChoiceItem[] {
   const vs = values || [];
-  return items.filter((it, i) => i > 0 && it.value && vs.includes(it.value));
+  return items.filter((it) => it.value && vs.includes(it.value));
 }
 
 /** 絞り込みに当てはまるか（ページの basePool・pool で使う）。sel が空（または無し）なら「すべて」 */
@@ -452,7 +449,7 @@ export function choiceLabel(items: ChoiceItem[], values: readonly string[], name
 export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'pickbtn';
+  b.className = 'chip pickbtn';
   b.setAttribute('aria-haspopup', 'dialog');
   const lb = choiceLabel(o.items, o.values, o.name);
   b.setAttribute('aria-pressed', String(picked(o.items, o.values).length > 0));
@@ -485,10 +482,9 @@ export function openChoice(o: ChoiceOpts): void {
     if (!b) return;
     const i = Number(b.dataset.i);
     const it = o.items[i];
-    if (!it) return;
     if (i === 0) cur = [];
     else if (cur.includes(it.value)) cur = cur.filter((v) => v !== it.value);
-    else cur = o.items.filter((x, j) => j > 0 && (cur.includes(x.value) || j === i)).map((x) => x.value);
+    else cur = o.items.filter((x, j) => cur.includes(x.value) || j === i).map((x) => x.value);
     // 行は作り直さず、✓ だけ付け外す（押した行のフォーカス・窓のスクロールをそのままに）
     body.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((r) => {
       const j = Number(r.dataset.i);
