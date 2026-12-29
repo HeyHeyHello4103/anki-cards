@@ -4,6 +4,7 @@ import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
 import { dayKey } from '../lib/dates';
 import { db } from '../lib/firebase';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
+import { BackupPanel } from './AdminBackup';
 import { OldCardsPanel } from './AdminOld';
 import { UserDetail } from './AdminUser';
 import { newInviteCode } from '../lib/invite';
@@ -44,6 +45,7 @@ export function Admin({ tab, me }: { tab: string; me: AdminMe }) {
         <>
           <ClaudeUsage />
           <Progress me={me} />
+          <BackupPanel />
         </>
       ) : (
         <OldCardsPanel uid={me.uid} editor={<OldEditor me={me} />} />
