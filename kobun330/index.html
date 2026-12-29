@@ -624,8 +624,9 @@ function sensesOf(c){
   if (c._ssm !== c.m) { c._ss = splitSenses(c.m); c._ssm = c.m; }
   return c._ss;
 }
-/* 精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk） */
-const senseKey = (c, i) => c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i;
+/* 精選漢文の重要語は、読みごとのカードに分けたあとも前の意味ごとの記録のキー（kb-y01~s（本の読みの番号））を使う（2026-12-18。buildKanbun の sb・sk）。
+   語句で1枚にまとめたカードは、まとめる前のカードの記録のキー（kb-g-fk03a など）を使う（2026-12-29。kbgMerge の sks） */
+const senseKey = (c, i) => c.sks ? c.sks[i] : c.sk ? c.sb + "~s" + c.sk[i] : c.id + "~s" + i;
 const pickRec = CC.pickRec;
 let msCard = null;   // 今出している、意味が2つ以上のカード（意味・記録・評価できる意味・×にした意味）
 function senseState(c){
@@ -982,6 +983,25 @@ const KB_HIDE = new Set(["13", "18r1", "29"]);
 function kbgOne(ss){
   return ss.length === 2 && ss[0].startsWith("読み　") && ss[1].startsWith("意味　") ? { ss: [ss[0].slice(3) + "　" + ss[1].slice(3)], al: "読みと意味" } : {};
 }
+/* 語句で、同じ語なのに読みや意味ごとに別々のカードだったもの（本の1つの項目を a・b に分けていた5組）を1枚にまとめる（本人の希望・2026-12-29
+   「おんなじように語句カードも複数意味のやつよみかたちがうくても一個にまとめて」。重要語の同じ送り仮名の読みを1枚にしたのと同じ形。docs/KOBUN330.md）。
+   表は語だけで（前は「為人（ひととなり）」のように読みや意味が表に出ていた）、裏で読みごとの意味に○×をつける。例文も両方出す。
+   カードIDは a・b を取った kb-g-fk03。読みごとの記録のキーはまとめる前のカードの id（kb-g-fk03a・kb-g-fk03b。sks・senseKey）なので、前の記録がそのまま続く。
+   カードの記録は applyKbyMerge が作る（mg＝まとめる前のカードの id と答えの番号） */
+const KBG_MERGE = { fk03: "為人", fk04: "何為・奚為", fk06: "以為（以謂）・以〜為…", fk11: "庶幾", fk17: "所以" };   // 本の項目 → 表に出す語
+function kbgMerge(cs){
+  const keyOf = c => { const m = /^kb-g-(fk\d+)[a-z]$/.exec(c.id); return m && KBG_MERGE[m[1]] ? m[1] : ""; };
+  const out = [], by = new Map();
+  cs.forEach(c => { const k = keyOf(c); if (!k) out.push([c]); else if (by.has(k)) by.get(k).push(c); else { const g = [c]; by.set(k, g); out.push(g); } });
+  return out.map(g => {
+    if (g.length < 2) return g[0];
+    const k = keyOf(g[0]), ids = g.map(c => c.id);
+    return Object.assign({}, g[0], { id: "kb-g-" + k, w: KBG_MERGE[k], q: "読みと意味は？（" + g.length + "つ）", ss: g.map((c, i) => KNUM[i] + c.ss.join("　")), al: "読みと意味",
+      memo: g.map(c => c.memo).filter(Boolean).join("　"), ex: g.flatMap((c, i) => c.ex ? [Object.assign({ i: i + 1 }, c.ex)] : []),
+      sks: ids, idx: ids.map((id, i) => i), mg: ids.map((id, i) => ({ id, idx: [i] })) });
+  });
+}
+const kbgEx = c => c.kind === "g" && c.ex ? [].concat(c.ex) : [];   // 語句の例文（まとめたカードは2つ以上。i＝答えの番号）
 /* デッキを作る。句形（例文つき。本の番号順）・重要語（用字編）・語句・例文（重要語の例文）・基礎（漢字）の5つ（種類）で、句形が親 */
 function buildKanbun(KB){
   if (!KB || !Array.isArray(KB.k) || !KB.k.length) throw new Error("精選漢文のカードがありません");
@@ -1024,9 +1044,9 @@ function buildKanbun(KB){
     });
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
-  /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne） */
-  const G = KB.g.map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
-    g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base));
+  /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne）。同じ語のカードは1枚にする（kbgMerge） */
+  const G = kbgMerge(KB.g.map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
+    g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base)));
   const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
   /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
@@ -1074,7 +1094,8 @@ function kanbunCard(c){
     front = '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p><p class="fcask">' + esc(c.q) + '</p>';
     ans.push(msCard ? senseHTML(msCard) : row(c.al, c.ss.map(esc).join("<br>")));
     if (c.memo) ans.push(row("ポイント", esc(c.memo)));
-    if (c.ex) ans.push(row("例文", kbmark(c.ex.d) + '<span class="hk">（' + esc(c.ex.s) + '）</span>', "kd"), row("訳", esc(c.ex.j)));
+    const xs = kbgEx(c), no = x => x.i ? '<span class="hk">' + KNUM[x.i - 1] + '</span>' : '';
+    if (xs.length) ans.push(row("例文", xs.map(x => no(x) + kbmark(x.d) + '<span class="hk">（' + esc(x.s) + '）</span>').join("<br>"), "kd"), row("訳", xs.map(x => no(x) + esc(x.j)).join("<br>")));
   } else {
     head = '基礎　' + c.sec;
     front = '<div class="kvwrap big">' + KBN.vert(c.p, 6) + '</div><p class="fcask">' + esc(c.q) + '</p>';
@@ -1085,7 +1106,7 @@ function kanbunCard(c){
   return { head, front, ans };
 }
 /* 一覧：区分ごとに並べる */
-const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", c.ex && c.ex.d || "", kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
+const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch) || "", c.w || "", kbgEx(c).map(x => x.d).join(" "), kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
   c.kind === "e" ? [kbplain(c.ref.p), c.ref.y, c.ref.k, c.ref.m].join(" ") : ""].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
 function drawKanbunList(){
   const box = document.getElementById("list"), now = Date.now();
@@ -1104,7 +1125,7 @@ function drawKanbunList(){
           '<div class="la"><p class="lm">' + (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(rr[0]) + '　' + esc(rr[1]) + '</p><p class="lkd">' + kbmark(c.d) + '</p><p>' + esc(c.j) + '</p></div></div>';
       } else if (c.kind === "g") {
         h += '<div class="lrow"><div><p class="lq lg">' + esc(c.w) + '</p><p class="lmeta">' + (c.sub ? esc(c.sub.replace("漢文常識語", "")) + '　' : '') + statusOf(c, now) + '</p></div>' +
-          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + (c.ex ? '<p class="lkd">' + kbmark(c.ex.d) + '</p>' : '') + '</div></div>';
+          '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + kbgEx(c).map(x => '<p class="lkd">' + kbmark(x.d) + '</p>').join("") + '</div></div>';
       } else if (c.kind === "y") {
         h += '<div class="lrow"><div><p class="lq lbig">' + KBN.horiz(c.fr) + '</p><p class="lmeta">No.' + esc(c.n) + '　' + esc(c.sub) + '　' + statusOf(c, now) + '</p></div>' +
           '<div class="la">' + c.ss.map(t => '<p>' + esc(t) + '</p>').join("") + '</div></div>';
@@ -1161,15 +1182,16 @@ function applyKbySplit(){
    まとめたカードの記録は submitSenses と同じまとめ方（復習日は一番早い意味、間隔は一番短い意味、忘れた回数は一番多いもの、初めて解いた日は一番早いもの）。
    まだ解いていない読みがあるときは、今日の復習に出して（復習日を今に）、間隔は0（学習中）にする。その読みは新しい答えとして出る（senseState）。
    作った記録には ym を付ける。ym のある記録は、意味ごとの記録のほうが新しい（古い版のページで前のカードを解いた）か、
-   復習日・間隔が意味ごとの記録と合わないときだけ作り直す。前のカードの記録は消さずに残す */
+   復習日・間隔が意味ごとの記録と合わないときだけ作り直す。前のカードの記録は消さずに残す。
+   語句で同じ語を1枚にまとめたカード（kbgMerge。2026-12-29）も同じ。意味ごとの記録のキーは、まとめる前のカードの id（sks） */
 function applyKbyMerge(now){
-  const d = deckOf("kby"); if (!d) return false;
+  const cards = ["kby", "kbg"].flatMap(k => (deckOf(k) || { cards: [] }).cards);
   now = now || Date.now();
   let changed = false;
   const put = (k, rec) => { if (canon(SRS[k]) !== canon(rec)) { SRS[k] = rec; changed = true; } };
-  d.cards.forEach(c => {
+  cards.forEach(c => {
     if (!c.mg) return;
-    const cur = SRS[c.id], self = !!(cur && cur.ym), skey = i => c.sb + "~s" + i;
+    const cur = SRS[c.id], self = !!(cur && cur.ym), skey = i => c.sks ? c.sks[i] : c.sb + "~s" + i;
     const sums = c.mg.filter(p => p.idx.length > 1 && !(self && p.id === c.id)).map(p => ({ p, st: SRS[p.id] })).filter(o => o.st);   // ○×が2つ以上だったカードの記録
     const recs = c.idx.map(i => {
       const own = SRS[skey(i)], o = sums.find(o => o.p.idx.includes(i));
@@ -1680,7 +1702,7 @@ if (!viewBack()) { buildQueue(); render(); }
   } catch(e) { tangoState = "error"; }
   /* 精選漢文のデッキ（bridge.ts が data.bin の kanbun を window.K330.kanbun に入れる） */
   try { buildKanbun(window.K330.kanbun); kanbunState = "ok"; } catch(e) { kanbunState = "error"; }
-  if (applyKbyMerge()) saveAll();   // 重要語の同じ送り仮名の読みを1枚にまとめた分の記録を引き継ぐ（2026-12-27。applyKbySplit より前に）
+  if (applyKbyMerge()) saveAll();   // 重要語の同じ送り仮名の読み・語句の同じ語を1枚にまとめた分の記録を引き継ぐ（2026-12-27・12-29。applyKbySplit より前に）
   if (applyKbySplit()) saveAll();   // 重要語を読みごとのカードに分けた分の記録を引き継ぐ（2026-12-18）
   if (applyFixMove()) saveAll();   // Fの確認を共通テストの前に置き直す（2026-12-25）
   if (applyLevelFix()) saveAll();   // 今の予定を1回ならす（日ならし。2026-12-15）

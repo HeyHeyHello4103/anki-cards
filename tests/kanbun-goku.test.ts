@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as CC from '../src/lib/cardCore';
 
 // 精選漢文の語句の「読み」と「意味」を、重要語と同じ1つの答え（○×1つ）にする（本人の希望・2026-12-29。docs/KOBUN330.md）。
 // 「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」
@@ -10,7 +11,8 @@ const pick = (re: RegExp) => {
   return m[0];
 };
 
-type Card = { id: string; kind: string; sec: string; sub?: string; ss: string[]; al: string };
+type Ex = { d: string; j: string; s: string; i?: number };
+type Card = { id: string; kind: string; sec: string; sub?: string; w: string; q: string; ss: string[]; al: string; ex?: Ex | Ex[]; sks?: string[]; idx?: number[]; mg?: { id: string; idx: number[] }[] };
 type Deck = { key: string; cards: Card[] };
 const CODE = [
   pick(/const KNUM = [^\n]*/),
@@ -18,7 +20,7 @@ const CODE = [
   pick(/function kbySplit\(s\)\{[\s\S]*?\n\}/), pick(/function kbyOku\(n, f\)\{[\s\S]*?\n\}/),
   pick(/const kbyRead = [^\n]*/), pick(/function kbyCards\(y\)\{[\s\S]*?\n\}/),
   pick(/const KB_KX = \{[\s\S]*?\n\};/), pick(/const KB_HIDE = [^\n]*/),
-  pick(/function kbgOne\(ss\)\{[\s\S]*?\n\}/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
+  pick(/function kbgOne\(ss\)\{[\s\S]*?\n\}/), pick(/const KBG_MERGE = [^\n]*/), pick(/function kbgMerge\(cs\)\{[\s\S]*?\n\}/), pick(/function buildKanbun\(KB\)\{[\s\S]*?\n\}/),
 ].join('\n');
 const build = (KB: unknown) => new Function('KB', 'const DECKS = [];\n' + CODE + '\nbuildKanbun(KB);\nreturn DECKS;')(KB) as Deck[];
 
@@ -66,5 +68,57 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
   it('答えの見出しはカードの al（重要語と同じ「読みと意味」）', () => {
     const body = pick(/\} else if \(c\.kind === "g"\) \{\n\s+head[\s\S]*?\} else \{/);
     expect(body).toContain('row(c.al, c.ss.map(esc).join("<br>"))');
+  });
+});
+
+describe('語句：同じ語の読み・意味ちがいを1枚にまとめる（kbgMerge）', () => {
+  // 「おんなじように語句カードも複数意味のやつよみかたちがうくても一個にまとめて」（本人の希望・2026-12-29）
+  const ex = (d: string) => ({ d, j: d + 'の訳', s: '' });
+  const two = (id: string, w: string, y: string, m: string, d?: string) => ({ ...g(id, '複合語', '読み　' + y, '意味　' + m), w, ...(d ? { ex: ex(d) } : {}) });
+  const cards = build({
+    ...KB,
+    g: [two('fk02', '而已', 'ノミ', 'だけ', 'x'), two('fk03a', '為人（ひととなり）', 'ひとトなり', '人柄', 'a'), two('fk03b', '為人（ひとのために）', 'ひとノためニ', '人のために', 'b'),
+      two('fk17a', '所以（理由）', 'ゆゑん', '理由', 'c'), two('fk17b', '所以（手段）', 'ゆゑん', '手段'), two('fk11a', '庶幾（こひねがはくは）', 'こひねがハクハ', 'どうか')],
+  }).find((d) => d.key === 'kbg')!.cards;
+  const hito = cards.find((c) => c.id === 'kb-g-fk03')!;
+  const senseKey = new Function(pick(/const senseKey = [^\n]*/) + '\nreturn senseKey;')() as (c: object, i: number) => string;
+
+  it('1枚にして、表は語だけ、答えは①②ごと（重要語と同じ形）。相手がいないものと、ほかのカードはそのまま', () => {
+    expect(cards.map((c) => c.id)).toEqual(['kb-g-fk02', 'kb-g-fk03', 'kb-g-fk17', 'kb-g-fk11a']);
+    expect(hito).toMatchObject({ w: '為人', q: '読みと意味は？（2つ）', al: '読みと意味', ss: ['①ひとトなり　人柄', '②ひとノためニ　人のために'] });
+    expect(cards[2]).toMatchObject({ w: '所以', ss: ['①ゆゑん　理由', '②ゆゑん　手段'] });
+    expect(cards[0]).toMatchObject({ w: '而已', ss: ['ノミ　だけ'], ex: ex('x') });
+  });
+  it('例文は答えの番号つきで両方', () => {
+    expect(hito.ex).toEqual([{ i: 1, ...ex('a') }, { i: 2, ...ex('b') }]);
+    expect(cards[2].ex).toEqual([{ i: 1, ...ex('c') }]);
+  });
+  it('答えごとの記録のキーは、まとめる前のカードの id', () => {
+    expect([0, 1].map((i) => senseKey(hito, i))).toEqual(['kb-g-fk03a', 'kb-g-fk03b']);
+    expect(senseKey(cards[0], 0)).toBe('kb-g-fk02~s0');
+  });
+
+  type Rec = Record<string, number | undefined>;
+  const D = (n: number) => new Date(2026, 11, n, 9).getTime();
+  const rec = (o: Rec): Rec => ({ ef: 2.5, iv: 3, reps: 2, lapses: 0, first: D(20), ...o });
+  const merge = (SRS: Record<string, Rec>) =>
+    new Function('SRS', 'deckOf', 'CC', [pick(/const canon = [^\n]*/), pick(/const pickRec = [^\n]*/), pick(/function applyKbyMerge\(now\)\{[\s\S]*?\n\}/)].join('\n') + '\nreturn applyKbyMerge;')(
+      SRS, (k: string) => (k === 'kbg' ? { cards } : undefined), CC) as (now: number) => boolean;
+  it('前の2枚の記録から、まとめたカードの記録を作る（復習日は早いほう、間隔は短いほう）。2回目は何もしない', () => {
+    const SRS: Record<string, Rec> = {
+      'kb-g-fk03a': rec({ due: D(30), iv: 7, last: D(23), ms: D(23) }),
+      'kb-g-fk03b': rec({ due: D(28), iv: 3, last: D(25), lapses: 1, ms: D(25) }),
+    };
+    const run = merge(SRS);
+    expect(run(D(27))).toBe(true);
+    expect(SRS['kb-g-fk03']).toMatchObject({ due: D(28), iv: 3, lapses: 1, first: D(20), last: D(25), ms: D(25), ym: 1 });
+    expect(SRS['kb-g-fk03a']).toMatchObject({ due: D(30), iv: 7 });
+    expect(run(D(27) + 3600e3)).toBe(false);
+  });
+  it('片方しか解いていなければ今日の復習に出し、どちらも解いていなければ何もしない', () => {
+    const SRS: Record<string, Rec> = { 'kb-g-fk17a': rec({ due: D(30), iv: 7, last: D(23) }) };
+    expect(merge(SRS)(D(27))).toBe(true);
+    expect(SRS['kb-g-fk17']).toMatchObject({ due: D(27), iv: 0, reps: 0, ym: 1 });
+    expect(Object.keys(SRS).sort()).toEqual(['kb-g-fk17', 'kb-g-fk17a']);
   });
 });
