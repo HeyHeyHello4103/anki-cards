@@ -118,6 +118,8 @@ function writeLocal(uid: string, v: HomeGoals) {
 export async function syncGoals(uid: string, local: HomeGoals): Promise<HomeGoals | null> {
   const s = await getDoc(ref(uid));
   const remote = s.exists() ? parseGoals(s.data()) : EMPTY_GOALS;
+  // 読んでいる間に変えていたら、そちらが最新（もうアカウントにも送っている）。古い内容に戻さない
+  if (readLocalGoals(uid).at > local.at) return null;
   if (remote.at > local.at) {
     writeLocal(uid, remote);
     return remote;

@@ -47,7 +47,9 @@ window.MathJax = {
   }
 };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg-full.js" async></script>
+<!-- 数式（MathJax 3.2.2 の es5/tex-svg-full.js そのまま。Apache-2.0）。よそのサイトから読むと、つながらないときに $…$ のまま出るので、ここに置く（2026-12-29）。
+     assets/ の下は sw.js が控えを先に使うので、版を上げるときはファイルの名前も変える -->
+<script src="../assets/mathjax-3.2.2-tex-svg-full.js" async></script>
 <style>
 :root{
   /* layout: 科目タブで切りかえ → その科目を「内容」ごとにまとめた一覧。1件を開くと、送られた順に「問題」「解答」「分析」などの区切りがそのまま並ぶ */
@@ -783,6 +785,7 @@ footer p{margin:0}
     var changed = nv.name !== view.name || nv.id !== view.id;
     if (changed && view.name === 'list' && nv.name === 'detail') listScroll = window.scrollY;
     var wasDetail = view.name === 'detail';
+    if (changed) detailTab = 'q'; // 別の問題を開いたら「問題」から（前の問題で開いていた「解答」のままにしない）
     view = nv;
     renderView();
     if (changed) {

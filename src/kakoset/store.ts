@@ -8,6 +8,7 @@ import {
   onSnapshot,
   setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -45,6 +46,7 @@ export function readSet(id: string, d: DocumentData): KSet {
     rec: d.rec && typeof d.rec === 'object' ? (d.rec as Record<string, Attempt[]>) : {},
     redo: arr<string>(d.redo),
     ruiFrom: strMap(d.ruiFrom),
+    cut: d.cut && typeof d.cut === 'object' ? Object.fromEntries(Object.entries(d.cut as Record<string, unknown>).map(([k, v]) => [k, arr<unknown>(v).filter((n): n is number => typeof n === 'number')])) : {},
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
   };
@@ -80,12 +82,20 @@ export function renameSet(uid: string, id: string, name: string, full: number) {
   return updateDoc(ref(uid, id), { name, full, updatedAt: Date.now() });
 }
 
+/** 1題の記録を1回分足す。別の端末で足した分を消さないように、一覧の後ろに足すだけにする（同じ中身の記録があるときは足せないので、置きかえる） */
+export function addAttempt(uid: string, id: string, pid: string, list: Attempt[], a: Attempt, from?: string) {
+  const key = (x: Attempt) => JSON.stringify([x.p, x.d, x.t, x.m, x.q ? Object.entries(x.q).sort() : null]);
+  if (list.some((x) => key(x) === key(a))) return saveAttempts(uid, id, pid, [...list, a], from);
+  const more: unknown[] = from ? [new FieldPath('ruiFrom', pid), from] : [];
+  return updateDoc(ref(uid, id), new FieldPath('rec', pid), arrayUnion(a), 'updatedAt', Date.now(), ...more);
+}
+
 /**
- * 1題の記録をまるごと置きかえる（足す・直す・消すのどれも）。from を渡したら、その問題をどの大問の類題として解いたか（ruiFrom）も
+ * 1題の記録をまるごと置きかえる（直す・消す）。cut を渡したら、消した記録の番号も同じ書き込みで覚える（logic.ts の inkNo）。from を渡したら、その問題をどの大問の類題として解いたか（ruiFrom）も
  * 同じ書き込みで覚える（logic.ts の ruiHomes）
  */
-export function saveAttempts(uid: string, id: string, pid: string, list: Attempt[], from?: string) {
-  const more: unknown[] = from ? [new FieldPath('ruiFrom', pid), from] : [];
+export function saveAttempts(uid: string, id: string, pid: string, list: Attempt[], from?: string, cut?: number) {
+  const more: unknown[] = [...(from ? [new FieldPath('ruiFrom', pid), from] : []), ...(cut ? [new FieldPath('cut', pid), arrayUnion(cut)] : [])];
   return updateDoc(ref(uid, id), new FieldPath('rec', pid), list, 'updatedAt', Date.now(), ...more);
 }
 
@@ -104,15 +114,21 @@ export function setRedo(uid: string, id: string, pid: string, on: boolean) {
   return updateDoc(ref(uid, id), { redo: on ? arrayUnion(pid) : arrayRemove(pid), updatedAt: Date.now() });
 }
 
-/** 問題を足す（類題・新しく増えた問題・あとから追加）。cond を渡したら作ったときの条件も広げ、name を渡したら名前も変える（「追加」で使う） */
-export function addToSet(uid: string, id: string, pids: string[], cond?: Cond, name?: string) {
-  return updateDoc(ref(uid, id), {
+/**
+ * 問題を足す（類題・新しく増えた問題・あとから追加）。cond を渡したら作ったときの条件も広げ、name を渡したら名前も変える（「追加」で使う）。
+ * skip は、広がった条件に合うが選ばなかった問題（logic.ts の skipAfterAdd）。同じ書き込みで「入れない」と覚える
+ */
+export function addToSet(uid: string, id: string, pids: string[], cond?: Cond, name?: string, skip: string[] = []) {
+  const b = writeBatch(db);
+  b.update(ref(uid, id), {
     ids: arrayUnion(...pids),
     skip: arrayRemove(...pids),
     ...(cond ? { cond } : {}),
     ...(name ? { name } : {}),
     updatedAt: Date.now(),
   });
+  if (skip.length) b.update(ref(uid, id), { skip: arrayUnion(...skip) });
+  return b.commit();
 }
 
 /** 新しく増えた問題を、今は入れない */

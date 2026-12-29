@@ -75,7 +75,10 @@ export function downloadCsv(filename: string, rows: string[][]): void {
 }
 
 export function downloadFile(filename: string, text: string, type: string): void {
-  const blob = new Blob([text], { type });
+  downloadBlob(filename, new Blob([text], { type }));
+}
+
+function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -83,5 +86,23 @@ export function downloadFile(filename: string, text: string, type: string): void
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
+ * 大きいファイルを保存する。iPhone・iPad のホーム画面から開いたときは、リンクからの保存が効かないことがあるので、
+ * 共有の窓（「"ファイル"に保存」を選べる）を出す。ほかはふつうに保存する
+ */
+export async function saveBlob(filename: string, blob: Blob): Promise<void> {
+  const standalone = (navigator as { standalone?: boolean }).standalone === true;
+  const file = new File([blob], filename, { type: blob.type });
+  if (standalone && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return; // 窓を閉じただけ
+    }
+  }
+  downloadBlob(filename, blob);
 }

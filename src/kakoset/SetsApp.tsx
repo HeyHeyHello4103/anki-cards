@@ -39,6 +39,8 @@ import {
   shade,
   subjectsFor,
   inTable,
+  inkNo,
+  skipAfterAdd,
   ruiByYear,
   ruiGroups,
   unsavedRuiFrom,
@@ -65,6 +67,7 @@ import {
   deleteSet,
   importSubject,
   renameSet,
+  addAttempt,
   saveAttempts,
   saveRuiFrom,
   setRedo,
@@ -352,7 +355,13 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
     setErr('');
     try {
       const started = todo.map((p) => ({ p, ...importSubject(uid, p) }));
-      await Promise.all(started.map((x) => x.done));
+      // 電波がないと、端末に保存されてもサーバーに届くまで終わらない。少し待って届かなければ、ほかの保存と同じく先に進む（つながったら送られる）
+      const all = Promise.all(started.map((x) => x.done));
+      all.catch((e: unknown) => {
+        setDone(null);
+        setErr('取り込めませんでした：' + errText(e));
+      });
+      await Promise.race([all, new Promise((ok) => setTimeout(ok, 4000))]);
       setDone(started.map((x) => ({ name: x.p.name, id: x.id, added: x.p.added })));
       setRecs(null);
       setText('');
@@ -516,7 +525,9 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
       const merged = mergeCond(base.cond, cond);
       const before = base.ids.map((id) => loaded.byId.get(id)).filter((x): x is Item => !!x);
       const rename = renamedAfterAdd(base.name, base.cond, before, merged, [...before, ...chosen]);
-      report(addToSet(uid, base.id, chosen.map((it) => it.id), merged, rename ?? undefined));
+      const ids = chosen.map((it) => it.id);
+      const off = found.filter((it) => unchecked.has(it.id)).map((it) => it.id);
+      report(addToSet(uid, base.id, ids, merged, rename ?? undefined, skipAfterAdd(base, items, merged, ids, off)));
       go(`/sets/${encodeURIComponent(base.id)}`);
       return;
     }
@@ -675,12 +686,24 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
   );
 }
 
+/** セットを開けないとき（読み込めない・見つからない）。どの画面からも一覧へ戻れるようにする */
+function NoSet({ gone, children }: { gone?: boolean; children?: string }) {
+  return (
+    <div className="stack">
+      <a className="btn small ks-back" href="#/sets">
+        ← 一覧
+      </a>
+      {gone ? <p className="muted">このセットは見つかりませんでした（消したか、別のアカウントのセットです）。</p> : <div className="notice error">{children}</div>}
+    </div>
+  );
+}
+
 /** あとから問題を足す（#/sets/{id}/add）。作る画面と同じで、科目はそのセットのまま */
 function AddView({ uid, setId, loaded }: { uid: string; setId: string; loaded: Loaded }) {
   const { set, error } = useSet(uid, setId);
-  if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
+  if (error) return <NoSet>{`セットを読み込めませんでした：${error}`}</NoSet>;
   if (set === undefined) return <Spinner />;
-  if (set === null) return <p className="muted">このセットは見つかりませんでした。</p>;
+  if (set === null) return <NoSet gone />;
   return <Builder uid={uid} loaded={loaded} base={set} />;
 }
 
@@ -691,17 +714,9 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
   const [editing, setEditing] = useState(false);
   useFixNames(uid, set ? [set] : null, loaded);
   useFixRui(uid, set, loaded);
-  if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
+  if (error) return <NoSet>{`セットを読み込めませんでした：${error}`}</NoSet>;
   if (set === undefined) return <Spinner />;
-  if (set === null)
-    return (
-      <div className="stack">
-        <a className="btn small ks-back" href="#/sets">
-          ← 一覧
-        </a>
-        <p className="muted">このセットは見つかりませんでした（消したか、別のアカウントのセットです）。</p>
-      </div>
-    );
+  if (set === null) return <NoSet gone />;
   const { byId, data } = loaded;
   const grid = gridOf(set, byId);
   const fresh = newMatches(set, data.items);
@@ -1390,7 +1405,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     );
   };
   const fig = useFigWin(uid, pid, figs, booklet && !only ? null : goFig);
-  if (error) return <div className="notice error">セットを読み込めませんでした：{error}</div>;
+  if (error) return <NoSet>{`セットを読み込めませんでした：${error}`}</NoSet>;
   if (set === undefined) return <Spinner />;
   // 類題（表に入らない問題）は「類題」の一覧へ戻る
   const rui = !!set && !!it && !inTable(set, it);
@@ -1408,6 +1423,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
     );
 
   const list = set.rec[pid] ?? [];
+  /** i 番目の記録の書き込みが、何番としてしまってあるか */
+  const no = (i: number) => inkNo(set.cut?.[pid], i);
+  const last = no(list.length - 1);
+  const turnOf = (n: number) => list.findIndex((_, i) => no(i) === n) + 1 || n;
   // 解答・分析は、点数を付ける画面を開いてから（本人の希望・2026-12-06「回答は点数入力まで出さない」）。記録があればいつでも見られる
   const revealed = !!form || list.length > 0;
   const openForm = (idx: number | null) => {
@@ -1461,7 +1480,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           )}
         </div>
         {ref.panel}
-        {tab === 'q' && panes && panes.q.length > 0 && !(only && (oldW == null || noText)) && <InkTools ink={ink} />}
+        {tab === 'q' && panes && panes.q.length > 0 && !(only && (oldW == null || noText)) && <InkTools ink={ink} turn={turnOf} />}
       </div>
       {fig.win}
 
@@ -1491,7 +1510,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 )}
                 {a.m && <span className="ks-rec-m">{a.m}</span>}
                 <span className="spacer" />
-                {!ink.arch.includes(i + 1) && other.arch.includes(i + 1) && (
+                {!ink.arch.includes(no(i)) && other.arch.includes(no(i)) && (
                   <button
                     type="button"
                     className="lnk small"
@@ -1501,22 +1520,22 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                       setTab('q');
                       setNoText(false);
                       setQview(v);
-                      setOldInk({ v, n: i + 1 });
+                      setOldInk({ v, n: no(i) });
                     }}
                   >
                     書き込み
                   </button>
                 )}
-                {ink.arch.includes(i + 1) && (
+                {ink.arch.includes(no(i)) && (
                   <button
                     type="button"
                     className="lnk small"
-                    aria-pressed={ink.viewN === i + 1}
+                    aria-pressed={ink.viewN === no(i)}
                     title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
                     onClick={() => {
                       setTab('q');
                       setNoText(false);
-                      ink.view(ink.viewN === i + 1 && !noText ? null : i + 1);
+                      ink.view(ink.viewN === no(i) && !noText ? null : no(i));
                     }}
                   >
                     書き込み
@@ -1525,7 +1544,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 <button type="button" className="btn small" onClick={() => openForm(i)}>
                   直す
                 </button>
-                <DeleteButton onDelete={() => report(saveAttempts(uid, setId, pid, list.filter((_, j) => j !== i)))} />
+                <DeleteButton onDelete={() => report(saveAttempts(uid, setId, pid, list.filter((_, j) => j !== i), undefined, no(i)))} />
               </li>
             ))}
           </ul>
@@ -1533,15 +1552,15 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
             <input type="checkbox" checked={redo} onChange={(e) => report(setRedo(uid, setId, pid, e.target.checked))} />
             <span>もう一度解く</span>
           </label>
-          {((ink.hasInk && !ink.arch.includes(list.length)) || (other.hasInk && !other.arch.includes(list.length))) && ink.viewN == null && (
+          {((ink.hasInk && !ink.arch.includes(last)) || (other.hasInk && !other.arch.includes(last))) && ink.viewN == null && (
             <p className="row small ks-fresh">
               <button
                 type="button"
                 className="btn small"
                 onClick={() => {
                   // 冊子と文字版の書き込みを、どちらも同じ回としてしまう
-                  if (ink.hasInk && !ink.arch.includes(list.length)) ink.archive(list.length);
-                  if (!other.arch.includes(list.length)) other.archive(list.length);
+                  if (ink.hasInk && !ink.arch.includes(last)) ink.archive(last, list.length);
+                  if (!other.arch.includes(last)) other.archive(last);
                   if (only) setOldW(false);
                   timer.reset();
                   setTab('q');
@@ -1637,11 +1656,10 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           redo={redo}
           onCancel={() => setForm(null)}
           onSave={(a, wantRedo) => {
-            const next = form.idx == null ? [...list, a] : list.map((x, i) => (i === form.idx ? a : x));
             // 類題は、どの大問の類題として解いたかを覚える（初めての記録のときか、まだ覚えていないとき）。
             // 覚えないと、記録したあとに表の上の別の大問の下へ動いてしまう（2026-12-21）
             const from = ruiOf && (list.length === 0 || !set.ruiFrom?.[pid]) ? ruiOf.id : undefined;
-            report(saveAttempts(uid, setId, pid, next, from));
+            report(form.idx == null ? addAttempt(uid, setId, pid, list, a, from) : saveAttempts(uid, setId, pid, list.map((x, i) => (i === form.idx ? a : x)), from));
             if (wantRedo !== redo) report(setRedo(uid, setId, pid, wantRedo));
             if (form.idx == null) timer.reset();
             setForm(null);
