@@ -196,7 +196,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
   #list.hideans .lrow.open .la{display:block}
 }
 .tmemo{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start}
-.tmemo>div{flex:1 1 180px; min-width:0}
+.tmemo>div{flex:1 1 180px; min-width:0; white-space:pre-line}   /* 「文法」のメモは例文を1行ずつ書く */
 /* 意味ごとの○×（鉄壁のページから引き継いだ形。本人の希望・2026-12-03） */
 .ss{display:grid; gap:6px; margin-top:4px}
 #card, .sn{-webkit-tap-highlight-color:transparent}   /* 項目をタップするたびにカード全体が光らないように（地理と同じ直し） */
@@ -1663,7 +1663,9 @@ if (!viewBack()) { buildQueue(); render(); }
     /* 付録（和歌の修辞・古文常識）：本の付録から大事なものを選んだカード（furoku.json。本人の希望・2026-12-06）。区分は本の付録の章立てどおり */
     try {
       const fu = window.K330.furoku;
-      if (fu && fu.length) DECKS.push({ key: "k330fu", name: "古文単語330", kind: "tango", label: "付録", parent: "k330", cards: fu });
+      /* 文法（助動詞・助詞・見分け・言い回しなど。ID が k330-fu-bp-）は本にないカードなので、付録と分けて別のデッキにする（本人の希望・2026-12-29） */
+      const bp = c => c.id.startsWith("k330-fu-bp-"), add = (key, label, cards) => { if (cards.length) DECKS.push({ key, name: "古文単語330", kind: "tango", label, parent: "k330", cards }); };
+      if (fu) { add("k330fu", "付録", fu.filter(c => !bp(c))); add("k330bp", "文法", fu.filter(bp)); }
     } catch(e) {}
     tangoState = "ok";
   } catch(e) { tangoState = "error"; }
