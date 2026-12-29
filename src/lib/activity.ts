@@ -1,4 +1,4 @@
-import { dayKey, formatRelative } from './dates';
+import { dayKey, formatRelative, jstParts } from './dates';
 
 /**
  * 管理 → 学習状況 の「だれがいつ使ったか」（2026-12-12。本人の希望「共通テスト演習のみの人も含めて一覧で」）。
@@ -10,13 +10,13 @@ export type Activity = { homeAt: number; kyotsuAt: number };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 「今日 13:05」「昨日 21:40」「3日前」。時刻は見ている端末の時計で出す */
+/** 「今日 13:05」「昨日 21:40」「3日前」。時刻も日付と同じく日本時間で出す */
 export function whenLabel(ts: number, now: number): string {
   if (!ts) return '—';
   const rel = formatRelative(ts, now);
   if (rel !== '今日' && rel !== '昨日') return rel;
-  const d = new Date(ts);
-  return `${rel} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const d = jstParts(ts);
+  return `${rel} ${pad(d.h)}:${pad(d.mi)}`;
 }
 
 export const lastAt = (a: Activity) => Math.max(a.homeAt || 0, a.kyotsuAt || 0);

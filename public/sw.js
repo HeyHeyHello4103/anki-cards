@@ -1,6 +1,8 @@
 // 一度開いた画面ファイルを端末に保存し、電波がなくても開けるようにする。
 // カードと学習記録は Firebase 側の仕組みで端末に保存される。
 const CACHE = 'anki-cards-v2';
+// 勉強ホームとは別のページ（vite.config.ts の入口と同じ）
+const PAGES = ['wabun', 'kobun330', 'chiri', 'ichimon', 'rashinban', 'listen'];
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) =>
@@ -23,25 +25,19 @@ self.addEventListener('fetch', (e) => {
 
   // ページ本体は最新を優先し、つながらなければ保存したものを使う。
   // ブラウザのキャッシュに古いページが残っていても、必ずサーバーに確認する。
-  // 和文英訳 復習カード（wabun/）・受験の羅針盤（rashinban/）・地理 一問一答カード（chiri/）・古文単語330 復習カード（kobun330/）・東大リスニング（listen/）は
-  // 勉強ホームとは別のページなので、別の名前で保存する
+  // 勉強ホームとは別のページ（PAGES）は、別の名前で保存する。ページを足したら PAGES にも足す（足し忘れると、
+  // 電波がないときに勉強ホームとそのページが入れ替わる。tests/sw.test.ts で vite.config.ts の入口と比べている）
   if (req.mode === 'navigate') {
-    const page = url.pathname.includes('/wabun/')
-      ? './wabun/'
-      : url.pathname.includes('/rashinban/')
-        ? './rashinban/'
-        : url.pathname.includes('/chiri/')
-          ? './chiri/'
-          : url.pathname.includes('/kobun330/')
-            ? './kobun330/'
-            : url.pathname.includes('/listen/')
-              ? './listen/'
-              : './';
+    const dir = PAGES.find((p) => url.pathname.includes('/' + p + '/'));
+    const page = dir ? './' + dir + '/' : './';
     e.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(page, copy));
+          // 失敗のページ（404 など）は控えにしない
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(page, copy));
+          }
           return res;
         })
         .catch(() => caches.match(page).then((r) => r || Response.error())),
