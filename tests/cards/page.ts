@@ -63,6 +63,8 @@ export interface RunOpts<P extends PageName> {
   srs?: Record<string, Rec>;
   /** SAMPLE の代わりに使うデータ（書いたところだけ置きかえる） */
   data?: Partial<Sample[P]>;
+  /** 単語のデータ（英語の files）が届くまでの時間（ミリ秒） */
+  slow?: number;
   /** アカウントにつなぐ（uid） */
   uid?: string;
   docs?: Map<string, Record<string, unknown>>;
@@ -79,7 +81,7 @@ export async function runPage<T = Record<string, never>, P extends PageName = Pa
   const files = (d.files ?? {}) as Record<string, unknown>;
   const w = window as unknown as Record<string, unknown>;
   Object.assign(w, { CHIRI: d, ICHIMON: d, K330: d, WABUN: { ...d, url: (n: string) => n } });
-  vi.stubGlobal('fetch', async (url: string) => ({ ok: url in files, status: url in files ? 200 : 404, json: async () => files[url] }));
+  vi.stubGlobal('fetch', async (url: string) => (o.slow && (await new Promise((r) => setTimeout(r, o.slow))), { ok: url in files, status: url in files ? 200 : 404, json: async () => files[url] }));
   const fns = new Function(scriptOf(p) + '\nreturn { ' + (o.names ?? []).join(', ') + ' };')() as T;
   await wait(20);
   return { ...all, ...dom(), fns, acc };

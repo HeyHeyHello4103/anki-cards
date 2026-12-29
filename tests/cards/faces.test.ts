@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeCards, type PageName } from './harness';
 import { runPage, SAMPLE, type Sample } from './page';
 
@@ -22,7 +22,7 @@ const DATA: { [P in PageName]: Partial<Sample[P]> } = {
     cz: { '東大 2000 第2問': "I {don't know} the {man}." },
     files: {
       'juku-decks.json': [
-        { key: 'v', cards: [juku('give_up'), juku('no_info'), juku('two'), juku('mid', { imp: 'A', sec: '比較' })] },
+        { key: 'v', cards: [juku('give_up'), juku('mid', { imp: 'A', sec: '比較' }), juku('no_info'), juku('two')] },
         { key: 'k', cards: [juku('give_up', { h: '2つ目のデッキの同じカード' }), juku('last', { imp: 'C' })] },
       ],
       'juku-old.json': { no_info: { sec: '取り違え注意', imp: 'A', q: '東大 2回・8大学 9回', n: 'ポイント & 注意' }, two: { sec: '並びにない区分', imp: 'A' } },
@@ -139,10 +139,13 @@ describe('ページごとの決まり（openPage に渡すもの）', () => {
     if (p === 'chiri') expect(document.querySelector('#rg-r')?.outerHTML).toMatchSnapshot('地図の下絵');
   });
   it('英語：単語のデータを待つあいだも、はじめからあるデッキは使える。届いたらボタンが使えるようになる', async () => {
-    const c = await runPage('wabun', { data: DATA.wabun as never });
+    const c = await runPage('wabun', { data: { ...DATA.wabun, files: { ...DATA.wabun.files, 'teppeki-s1.json': {} } } as never, slow: 300 });
     const names = () => [...document.querySelectorAll<HTMLButtonElement>('#decks button')].filter((b) => /[^‹›\s]/.test(b.textContent ?? '')).map((b) => (b.disabled ? '×' : '○') + b.textContent!.replace(/全.*/, '').trim());
-    expect(names()).toEqual(['○鉄壁 英和', '○和訳表現', '○鉄壁 和英', '○英訳表現', '○鉄緑', '○東大過去問']);
-    expect(c.mod.page.decks().map((d) => d.key)).toEqual(['tetsu', 'todai', 'kyodai', 'v', 'v_je', 'tp', 'tp_ex']);
+    expect(names()).toEqual([...['鉄壁 英和', '和訳表現', '鉄壁 和英', '英訳表現'].map((n) => '×' + n + '読み込み中…'), '○鉄緑', '○東大過去問']);
+    expect(c.text$('#card')).toContain('和文');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(names()).toEqual(['○鉄壁 英和', '○和訳表現', '○英訳表現', '○鉄緑', '○東大過去問']);   // 和英のデータがなければ、待っているボタンを外す
+    expect(c.mod.page.decks().map((d) => d.key)).toEqual(['tetsu', 'todai', 'kyodai', 'v', 'v_je', 'tp']);
   });
 });
 
