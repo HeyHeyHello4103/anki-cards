@@ -212,7 +212,7 @@ describe('つなぎ方', () => {
     const s = read(p);
     expect(s).toMatch(/const gradeRec = \(c, prev, g, now\) => spreadRec\(c, /);
     expect(s).toContain('return far ? spreadRec(c, rec, now) : rec;');
-    expect(s).toContain('if (changed && applyLevelFix()) changed = true;');
+    expect(s).toMatch(/\nfunction fixRecs\(\)\{ \[[^\n]*, applyLevelFix\]\.forEach\(f => f\(\)\); \}/);   // ならすのは、ほかの引き継ぎのあと
     expect(s).not.toMatch(/gradeRec\((?!c, )[^)]*\)/);   // gradeRec は必ずカードを渡す
   });
 

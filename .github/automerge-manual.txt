@@ -22,6 +22,9 @@ src/lib/auth.ts
 src/lib/bridgeCommon.ts
 src/lib/kke1CardPage.ts
 
+# 暗記カードの4ページの記録を端末とアカウントに置くところ（だれの控えか・2つのタブ・電波。2026-12-29）
+src/lib/cardAccount.ts
+
 # 記録の保存・同期・取り込み（保存のキーや形）
 src/lib/store.tsx
 src/lib/sync.ts

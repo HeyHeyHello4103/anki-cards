@@ -40,6 +40,7 @@
 <!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
 <script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
+<script type="module" src="/src/lib/cardAccountPage.ts"></script>
 <script type="module" src="/src/lib/deckSlidePage.ts"></script>
 <script type="module" src="/src/ichimon/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
@@ -324,13 +325,14 @@ const kidsOf = dk => DECKS.filter(d => d.parent === dk);
    前の「新規/日」「復習/日」の欄（この端末だけ。2026-12-17〜12-21）の値は、アカウントにまだそのデッキの設定がなければ引き継ぐ（legacyLim）。
    「上限」の行で外した区分は空欄、デッキ全体の復習/日は外していない区分に同じくらいずつ分ける */
 const CL = window.CardLimits;
-const LIM = CL.makeStore("ichimon-cards-limits");
+const CA = window.CardAccount, ST = CA.store("ichimon-cards");   // この端末の控え（だれの分か・ほかのタブとの合わせ方。src/lib/cardAccount.ts。2026-12-29）
+const LIM = CL.makeStore("ichimon-cards-limits" + ST.slot());
 let NEWPER = lsGet(NPKEY);
 const LIM_SECS = new WeakMap();   // 上限の区分（「区分」の行と同じ。2つ以上のときだけ）。カードの数が変わったときだけ数え直す
 const limSecs = dk => { const d = deckOf(dk), e = LIM_SECS.get(d); if (e && e.n === d.cards.length) return e.secs; const secs = [...new Set(d.cards.map(c => c.sec || ""))]; LIM_SECS.set(d, { n: d.cards.length, secs: secs.length > 1 ? secs : [] }); return LIM_SECS.get(d).secs; };
 const limSec = dk => limSecs(dk).length ? (c => c.sec || "") : (() => CL.ALL);
 const OLD_REVPER = lsGet("ichimon-cards-revper"), OLD_REVSEC = lsGet("ichimon-cards-revsec");
-const legacyLim = dk => CL.fromOld({ n: NEWPER[dk], r: OLD_REVPER[dk], out: OLD_REVSEC[dk], secs: limSecs(dk) });
+const legacyLim = dk => ST.slot() ? null : CL.fromOld({ n: NEWPER[dk], r: OLD_REVPER[dk], out: OLD_REVSEC[dk], secs: limSecs(dk) });   // 前の欄の値は、この端末の控えの持ち主の分
 const limDeck = dk => LIM.get(dk, () => legacyLim(dk));
 const newLimit = dk => CL.newOf(limDeck(dk));
 /* 今日の復習の枚数（デッキ全体。今日より前に解き始めたカードを今日解いた枚数。新規は数えない） */
@@ -354,10 +356,9 @@ const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共�
 
 /* 学習記録：この端末とアカウントの両方に保存（書き込む前にアカウント側を取り込み、別の端末で進めた分を消さない）。
    アカウント側は4つの文書に分けて保存する（1つの文書に入る量に上限があるため） */
-let SRS = lsGet(LSKEY);
+const {srs: SRS, undone: UNDONE} = ST.load();   // 記録と、1つ戻るで取り消した記録の覚え（キー → 取り消した記録の last。CC.takeRemote）。名前は ichimon-cards-v1・ichimon-cards-undone
 CC.alignDues(SRS);   // 前の版（夜0時区切り）が付けた復習日を、同じ日の朝4時に置き直す（日付は変わらない。2026-12-25）
-const UDKEY = LSKEY.replace(/-v1$/, "-undone"), UNDONE = lsGet(UDKEY);   // 1つ戻るで取り消した記録（キー → 取り消した記録の last。CC.takeRemote）。端末の保存は 〇〇-cards-undone
-if (CC.pruneUndone(UNDONE, SRS, Date.now())) lsSet(UDKEY, UNDONE);
+if (CC.pruneUndone(UNDONE, SRS, Date.now())) ST.saveUndone(UNDONE);
 const NSH = 4;
 const shardOf = k => CC.shardOf(k, NSH);   // 記録のキーの行き先（変えると記録が読めなくなる。src/lib/cardCore.ts）
 const canon = CC.canon;
@@ -370,22 +371,38 @@ function dirtyShards(){
   for (let i = 0; i < NSH; i++) if (!s.has(i) && Object.keys(synced[i]).some(k => !SRS[k])) s.add(i);   // 1つ戻るで消した記録（はじめてのカード）が残っている文書も
   return s;
 }
-function showSync(ok){
-  document.getElementById("sync").textContent = ok
-    ? ""   /* うまく保存できたときは何も出さない（2026-12-21 説明文の点検。CSS の #sync:empty） */
-    : "アカウントへの保存に失敗しました。次に評価したときに、もう一度保存します";
+/* この端末にまだ記録がないとき（新しい端末など）は、アカウントの記録が届くまでカードを出さない（長くても10秒）。
+   届く前に解くと、そのカードの進み具合が初めからになるため（2026-12-29） */
+let ready = Object.keys(SRS).length > 0;
+function start(){ if (ready) return; ready = true; if (DECKS.length) { buildQueue(); render(); } }
+let syncBad = false, localBad = false, pushFail = 0;   // アカウントにつながらない・この端末に書けない・続けて送れなかった回数
+/* 保存がうまくいっていないときだけ知らせる（2026-12-21 説明文の点検。うまくいっていれば何も出さない。CSS の #sync:empty） */
+function showSync(){
+  document.getElementById("sync").textContent =
+    localBad ? (shardRefs && !syncBad ? "この端末の保存がいっぱいです。記録はアカウントに保存しています" : "この端末の保存がいっぱいで、記録を保存できていません。ページを閉じずに、電波のよい所でお待ちください")
+    : syncBad ? "アカウントに保存できていません。記録はこの端末に残っていて、つながったら自動で送ります" : "";
 }
-function mergeRemote(snap){
+/* この端末の控えに書く（ほかのタブで解いた分を先に取り込む）。いっぱいで書けなければ知らせる。書けたら true */
+function keepLocal(){
+  const ok = ST.save(SRS, UNDONE);
+  if (ok === localBad) { localBad = !ok; showSync(); }
+  return ok;
+}
+/* 記録を読み込んだ・取り込んだあとにかける処理（何度かけても同じ）。夜0時の復習日を朝4時に置き直すのが、いちばん先 */
+function fixRecs(){ [() => CC.alignDues(SRS), migrateOld, applyLevelFix].forEach(f => f()); }
+/* アカウントの文書を取り込む：last が新しいほうを残す。1つ戻るで取り消した記録は取り込まない。変わったら true。
+   isShard は、この版が書く文書か（英語の前の版の文書 srs・記録のファイルなら false） */
+function mergeRemote(snap, isShard){
   if (!snap || !snap.exists) return false;
   const remote = (snap.data() || {}).cards || {};
-  for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
+  if (isShard) for (const k in remote) synced[shardOf(k)][k] = canon(remote[k]);
   let changed = false;
-  for (const k in remote) { if (CC.takeRemote(SRS[k], remote[k], UNDONE[k])) { SRS[k] = remote[k]; changed = true; } }   // last が新しいほう。1つ戻るで取り消した記録は取り込まない
-  if (changed && CC.alignDues(SRS)) changed = true;   // 前の版の夜0時の復習日は朝4時に（いちばん先に）
-  if (changed && applyLevelFix()) changed = true;
-  if (changed) lsSet(LSKEY, SRS);
+  for (const k in remote) { if (CC.takeRemote(SRS[k], remote[k], UNDONE[k])) { SRS[k] = remote[k]; changed = true; } }
+  if (changed) { fixRecs(); keepLocal(); }
   return changed;
 }
+/* アカウントに送る：変わった文書ごとに、別の端末で進めた分を取り込んでから書く。読むのと書くのは1つにまとめるので（src/lib/bridgeCommon.ts の merge）、
+   あいだに別の端末が書いても、途中で電波が切れても、古い中身で上書きしない。送れなければ、間をあけてもう一度送る（2026-12-29） */
 async function pushRemote(){
   if (!shardRefs) return;
   if (writing) { dirty = true; return; }
@@ -393,15 +410,22 @@ async function pushRemote(){
   let ok = true;
   for (const i of dirtyShards()) {
     try {
-      mergeRemote(await shardRefs[i].get());   // 別の端末で進めた分を先に取り込む
-      const cards = shardCards(i);
-      await shardRefs[i].set({cards, updated: Date.now()});
-      synced[i] = {}; for (const k in cards) synced[i][k] = canon(cards[k]);   // 書いた文書の中身は cards と同じ（1つ戻るで消した記録も消えた）
-    } catch(e) { ok = false; }
+      const sent = {};
+      await shardRefs[i].merge(sn => {
+        mergeRemote(sn, true);
+        const cards = shardCards(i);
+        for (const k in sent) delete sent[k];
+        for (const k in cards) sent[k] = canon(cards[k]);
+        return {cards, updated: Date.now()};
+      });
+      synced[i] = sent;   // 書いた文書の中身（1つ戻るで消した記録は、もう入っていない）
+    } catch(e) { ok = false; if (CA.offline(e)) break; }   // つながらないなら、ほかの文書もあとでまとめて送る
   }
   writing = false;
-  showSync(ok);
-  if (dirty) { dirty = false; pushRemote(); }
+  pushFail = ok ? 0 : pushFail + 1; syncBad = !ok; showSync();
+  if (!ok) { clearTimeout(pushT); pushT = setTimeout(pushNow, CA.waitOf(pushFail)); }
+  if (dirty) { dirty = false; if (ok) pushRemote(); }
+  else if (ok && !pushT && dirtyShards().size) pushT = setTimeout(pushNow, PUSH_DELAY_MS);   // 取り込んだときに直した記録（fixRecs）が残っていれば、あとで送る
 }
 /* アカウントへの保存は、20枚ごと（または最初の未保存から30秒後・今日の分を終えたとき・画面を離れたとき）にまとめる。
    1回の保存で、変わった文書ごとに「読む＋書く」が1回ずつかかるため（無料枠は1日 読み5万・書き2万。2026-12-09 本人の了承）。
@@ -411,12 +435,18 @@ let pushT = null, unsent = 0;
 function pushNow(){ clearTimeout(pushT); pushT = null; unsent = 0; pushRemote(); }
 function saveAll(){
   todaySoon();
-  lsSet(LSKEY, SRS);
-  if (++unsent >= PUSH_EVERY) pushNow();
+  if (!keepLocal() || ++unsent >= PUSH_EVERY) pushNow();   // この端末に書けないときは、すぐアカウントへ送る
   else if (!pushT) pushT = setTimeout(pushNow, PUSH_DELAY_MS);
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && unsent) pushNow(); });
-window.addEventListener("pagehide", () => { if (unsent) pushNow(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" ? unsent || pushFail : pushFail) pushNow(); });
+window.addEventListener("pagehide", () => { if (unsent || pushFail) pushNow(); });
+window.addEventListener("online", () => { if (unsent || pushFail) pushNow(); });   // 電波が戻ったら、すぐ送る
+/* 今の画面を組み直す。答えを出しているとき・一覧を見ているときは、上のデッキの列だけ */
+function refresh(){ if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks(); }
+/* 同じページを開いているほかのタブで解いたとき：この画面にも取り込む（知らせが来ない端末もあるので、画面に戻ったときにも見る） */
+function pullTab(){ if (ST.pull(SRS, UNDONE)) refresh(); }
+window.addEventListener("storage", e => { if (ST.isMine(e.key)) pullTab(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pullTab(); });
 
 /* 復習の間隔（和文英訳 復習カードと同じ計算）：
    できなかった＝10分後にもう一度・間隔は0から、あやしい＝1日（2回目からは前の間隔×1.2）、
@@ -906,6 +936,7 @@ function syncModes(){
   document.getElementById("mList").setAttribute("aria-pressed", mode === "list");
 }
 function render(){
+  if (!ready) { cardEl.innerHTML = '<div class="empty">記録を読み込んでいます…</div>'; return; }
   viewKeep();   // 開き直しても続きから
   newDay();   // 日が変わっていたら、今日の分を作り直してから描く
   if (!DECKS.length) return;
@@ -986,7 +1017,7 @@ function canUndo(){ const u = UNDO[UNDO.length - 1]; return !!u && u.dk === deck
 function undoLast(){
   if (!canUndo()) { UNDO.length = 0; drawUndo(); return; }
   const u = UNDO.pop();
-  if (CC.restoreRecs(SRS, u.recs, UNDONE)) { lsSet(UDKEY, UNDONE); saveAll(); }
+  if (CC.restoreRecs(SRS, u.recs, UNDONE)) { ST.saveUndone(UNDONE); saveAll(); }
   if (mode === "due") { queue = u.queue; qpos = u.qpos; }
   else { const i = deck().cards.findIndex(x => x.id === u.id); allPos = i >= 0 ? i : u.allPos; }
   render();
@@ -1125,7 +1156,7 @@ function mergeRecs(cards){
   for (const k in cards) { const r = cards[k]; if (!SRS[k] || (r.last || 0) > (SRS[k].last || 0)) { SRS[k] = r; n++; } }
   return n;
 }
-function setupRecIn(app, fix){
+function setupRecIn(app){
   const box = document.getElementById("recInBox"), tx = document.getElementById("recInTx"), file = document.getElementById("recInFile"), msg = document.getElementById("recInMsg");
   let busy = false;
   const run = async text => {
@@ -1141,16 +1172,16 @@ function setupRecIn(app, fix){
     busy = true; msg.textContent = "取り込んでいます…";
     try {
       const n = mergeRecs(got.cards);
-      if (n) { fix(); lsSet(LSKEY, SRS); todaySoon(); }
-      let saved = true;
+      let kept = true, saved = true;
+      if (n) { fixRecs(); kept = keepLocal(); todaySoon(); }
       if (shardRefs) {
         for (let t = 0; t < 2 && dirtyShards().size; t++) { await pushRemote(); while (writing) await new Promise(r => setTimeout(r, 300)); }
         saved = !dirtyShards().size;
       }
       tx.value = "";
       msg.textContent = got.total + "件の記録を読み、" + (n ? n + "件を取り込みました" : "今の記録のほうが新しいので、変えたところはありません")
-        + (!n ? "" : !shardRefs ? "。アカウントには、つながったときに保存します" : saved ? "" : "。アカウントへの保存に失敗したので、次に開いたときにもう一度保存します");
-      if (n) { if (!flipped && mode !== "list") { buildQueue(); render(); } else drawDecks(); }
+        + (!n ? "" : !shardRefs ? (kept ? "。アカウントには、つながったときに保存します" : "。この端末の保存がいっぱいで、まだ保存できていません。ページを閉じずに、電波のよい所でお待ちください") : saved ? "" : "。アカウントにはまだ保存できていません。つながったら自動で送ります");
+      if (n) refresh();
     } catch(e) {
       msg.textContent = "取り込めませんでした。ページを開き直して、もう一度取り込んでください";
     } finally { busy = false; }
@@ -1170,7 +1201,7 @@ function setupRecIn(app, fix){
     await run(text);
   };
 }
-setupRecIn("ichimon-cards", () => CC.alignDues(SRS) | migrateOld() | applyLevelFix());   // 取り込んだあとは、前の版のカードIDの記録の引き継ぎと日ならし（mergeRemote と同じ）
+setupRecIn("ichimon-cards");
 /* カードの中身は bridge.ts が data.bin を開いて window.ICHIMON に入れてから、この本体を動かす */
 Promise.resolve(window.ICHIMON.data).then(o => {
   DECKS = o.decks; deckKey = DECKS[0].key;
@@ -1180,36 +1211,37 @@ Promise.resolve(window.ICHIMON.data).then(o => {
   if (!viewBack()) { buildQueue(); render(); }
 }).catch(() => { document.getElementById("loading").textContent = "カードを読み込めませんでした。ページを開き直してください。"; });
 
-/* アカウントに記録を保存（使えない場合はこの端末だけに保存） */
-(async () => {
-  try {
-    if (!window.claude || !window.claude.use) return;
-    const db = await claude.use("db"), user = await claude.use("user");
-    if (!db || !user) return;
-    const uid = await user.id(); if (!uid) return;
-    const refs = Array.from({length: NSH}, (_, i) => db.doc("data/users/" + uid + "/ichimon-srs-" + i));
-    const pullAll = async () => {
-      const snaps = await Promise.all(refs.map(r => r.get()));
-      let changed = false;
-      snaps.forEach(sn => { if (mergeRemote(sn)) changed = true; });
-      return changed;
-    };
-    /* 上限設定もアカウントから読む（別の端末で変えたら、画面に戻ってきたときに読み直す） */
-    const limChanged = () => { if (!flipped && mode !== "list") { buildQueue(); render(); } else drawLimNow(); };
-    await Promise.all([pullAll(), LIM.attach(db.doc("data/users/" + uid + "/ichimon-limits"), limChanged)]);
-    migrateOld();
-    if (!flipped && mode !== "list") { buildQueue(); render(); }
-    shardRefs = refs;
-    /* 勉強ホームの「今日やること」にはまだ出さない（試作のあいだ。出すときは todayRef を "ichimon-today" にして src/today に足す） */
-    showSync(true);
-    if (dirtyShards().size) pushRemote();
-    /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
-    document.addEventListener("visibilitychange", async () => {
-      if (document.visibilityState !== "visible" || writing) return;
-      try { if (await pullAll() && !flipped && mode !== "list") { buildQueue(); render(); } } catch(e) {}
-    });
-  } catch(e) {}
-})();
+/* アカウントにつなぐ（ログインしていなければ、この端末だけに保存）。読めるまでは送らない。読めなければ知らせて、電波が戻ったとき・画面に戻ったとき・
+   間をあけて、読めるまでくり返す（src/lib/cardAccount.ts の retry。2026-12-29。前は開いたときに読めないと、そのページを閉じるまで送られず、知らせも出なかった） */
+const link = CA.retry(async () => {
+  if (!window.claude || !window.claude.use) return;
+  const db = await claude.use("db"), user = await claude.use("user");
+  if (!db || !user) return;
+  const uid = await user.id(); if (!uid) return;
+  const at = name => db.doc("data/users/" + uid + "/ichimon-" + name);
+  const refs = Array.from({length: NSH}, (_, i) => at("srs-" + i));
+  const snaps = await Promise.all(refs.map(r => r.get()));
+  /* この端末の控えがこの人のものかを確かめる（違う人の控えなら、この人の控えに入れかえる。前の人の控えは残す）。アカウントの記録を取り込む前に */
+  let changed = ST.settle(uid, Object.assign({}, ...snaps.map(sn => (sn.exists && (sn.data() || {}).cards) || {})), SRS, UNDONE);
+  if (changed) { LIM.use("ichimon-cards-limits" + ST.slot()); UNDO.length = 0; fixRecs(); }
+  snaps.forEach(sn => { if (mergeRemote(sn, true)) changed = true; });
+  /* 上限設定もアカウントから読む（別の端末で変えたら、画面に戻ってきたときに読み直す） */
+  await LIM.attach(at("limits"), () => { refresh(); drawLimNow(); });
+  if (!ready) start(); else if (changed) refresh();
+  await CA.copyOnce(at, snaps, "ichimon-cards", uid);   // この版がはじめて書く前に、アカウントの記録の写しを1回だけ作る
+  shardRefs = refs; syncBad = false; showSync();
+  /* 勉強ホームの「今日やること」にはまだ出さない（試作のあいだ。出すときは todayRef を at("today") にして src/today に足す） */
+  if (dirtyShards().size) pushRemote();
+  /* 画面に戻ってきたとき、別の端末で進めた分を取り込む */
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || writing) return;
+    try {
+      const again = await Promise.all(refs.map(r => r.get()));
+      if (again.map(sn => mergeRemote(sn, true)).some(Boolean)) refresh();
+    } catch(e) {}
+  });
+}, () => { syncBad = true; showSync(); });
+link.now().then(start); setTimeout(start, 10000);
 </script>
 </body>
 </html>

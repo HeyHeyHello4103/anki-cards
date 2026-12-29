@@ -39,7 +39,7 @@ for (const P of PAGES) {
     const SRS: Record<string, Rec> = {};
     const SEC: Record<string, string> = {};
     const env = {
-      window: { CardLimits },
+      window: { CardLimits, CardAccount: { store: () => ({ slot: () => '' }) } },
       SRS,
       startOfDay,
       NPKEY: P.ls + '-newper',
@@ -94,8 +94,9 @@ for (const P of PAGES) {
       expect(page.indexOf('src="/src/lib/cardLimitsPage.ts"')).toBeGreaterThan(0);
       expect(page.indexOf('src="/src/lib/cardLimitsPage.ts"')).toBeLessThan(page.indexOf(`src="/src/${P.dir}/bridge.ts"`));
       // 保存先（この端末の控えとアカウント）
-      expect(page).toContain(`CL.makeStore("${P.ls}-limits")`);
-      expect(page).toContain(`db.doc("data/users/" + uid + "/${P.doc}")`);
+      expect(page).toContain(`CL.makeStore("${P.ls}-limits" + ST.slot())`);
+      expect(page).toContain(`const at = name => db.doc("data/users/" + uid + "/${P.doc.replace('limits', '')}" + name);`);
+      expect(page).toContain('await LIM.attach(at("limits"), ');
     });
 
     it('初めは新規 10 枚・復習は上限なし（前の鉄壁・英熟語の 200 もなし）', () => {

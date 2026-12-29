@@ -120,7 +120,7 @@ describe('朝4時をまたいだとき・今日の分の数え方', () => {
 
   it.each(PAGES)('%s：開いたときの描き直しと、30秒ごと・画面に戻ったときに日を確かめる', (p) => {
     const s = read(p);
-    expect(s).toMatch(/function render\(\)\{\n {2}viewKeep\(\);[^\n]*\n {2}newDay\(\);/);
+    expect(s).toMatch(/function render\(\)\{\n {2}if \(!ready\) [^\n]*return; \}[^\n]*\n {2}viewKeep\(\);[^\n]*\n {2}newDay\(\);/);
     expect(s).toContain('setInterval(() => { if (document.visibilityState === "visible") dayCheck(); }, 30000);');
     expect(s).toContain('const rest = new Set(mode === "due" ? queue.slice(qpos) : leftIds(deckKey)), left = rest.size;');
     expect(s).toContain('const n = leftIds(d.key, true).length');

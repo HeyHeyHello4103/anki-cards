@@ -20,8 +20,8 @@ describe('共通テスト 一問一答カード：ページ', () => {
   });
   it('記録は地理と別の場所に置く（この端末・アカウントとも）', () => {
     expect(page).toContain('LSKEY = "ichimon-cards-v1", NPKEY = "ichimon-cards-newper"');
-    expect(page).toContain('db.doc("data/users/" + uid + "/ichimon-srs-" + i)');
-    expect(page).not.toMatch(/chiri-srs|chiri-cards-v1|window\.CHIRI/);
+    expect(page).toContain('const at = name => db.doc("data/users/" + uid + "/ichimon-" + name);\n  const refs = Array.from({length: NSH}, (_, i) => at("srs-" + i));');
+    expect(page).not.toMatch(/chiri-srs|\/chiri-|chiri-cards-v1|window\.CHIRI/);
     expect(bridge).toContain("sub: 'ichimon',");
     expect(bridge).toContain('drop: /^ichimon-/,');
     expect(kke1).toContain('pageDocRef(uid, page.sub, docName(path, page.drop))');

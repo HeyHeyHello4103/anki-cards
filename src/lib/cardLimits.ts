@@ -198,69 +198,100 @@ export interface LimStore {
   attach: (ref: DocRef, onChange: () => void) => Promise<void>;
   /** アカウントにつながっているか */
   account: () => boolean;
+  /** 端末の控えの名前を変えて読み直す（同じ端末でほかの人がログインしていたと分かったとき。src/lib/cardAccount.ts の settle） */
+  use: (lsKey: string) => void;
 }
 
-/** ページごとの保存（lsKey はこの端末の控えの名前） */
+/**
+ * ページごとの保存（lsKey はこの端末の控えの名前）。
+ * アカウントにまだ送れていないデッキは控えの wait に覚え、つながったら送る。それまではアカウントの前の数字に戻さない
+ * （前は電波なしで変えた上限が、つながったときに前の数字に戻っていた。2026-12-29）。
+ */
 export function makeStore(lsKey: string): LimStore {
-  const lsRead = (): LimDoc => {
+  let name = lsKey;
+  let doc: LimDoc = { decks: {} };
+  let wait = new Set<string>();
+  const lsRead = () => {
+    let o: unknown = null;
     try {
-      return readDoc(JSON.parse(localStorage.getItem(lsKey) || '{}'));
+      o = JSON.parse(localStorage.getItem(name) || '{}');
     } catch {
-      return { decks: {} };
+      // 読めなければ空から
     }
+    doc = readDoc(o);
+    const w = o && typeof o === 'object' ? (o as { wait?: unknown }).wait : null;
+    wait = new Set(Array.isArray(w) ? w.filter((k): k is string => typeof k === 'string' && k in doc.decks) : []);
   };
-  const lsWrite = (d: LimDoc) => {
+  const lsWrite = () => {
     try {
-      localStorage.setItem(lsKey, JSON.stringify(d));
+      localStorage.setItem(name, JSON.stringify(wait.size ? { ...doc, wait: [...wait] } : doc));
     } catch {
       // 保存できなくても、この回は使える
     }
   };
-  let doc = lsRead();
+  lsRead();
   let ref: DocRef | null = null;
+  /** アカウントから読む（まだ送れていないデッキは、この端末の数字のまま）。変わったら true */
   const pull = async (): Promise<boolean> => {
     if (!ref) return false;
     const s = await ref.get();
     if (!exists(s)) return false;
-    const remote = readDoc(s.data());
-    const next: LimDoc = { decks: { ...doc.decks, ...remote.decks } };
+    const next: LimDoc = { decks: { ...doc.decks, ...readDoc(s.data()).decks } };
+    wait.forEach((k) => (next.decks[k] = doc.decks[k]));
     const changed = JSON.stringify(next) !== JSON.stringify(doc);
     doc = next;
-    lsWrite(doc);
+    lsWrite();
     return changed;
+  };
+  /** アカウントに書く。書けたら、書いた数字のままのデッキを wait から外す */
+  const send = async () => {
+    if (!ref) return;
+    const sent = doc.decks;
+    await ref.set({ decks: sent, at: Date.now() });
+    wait.forEach((k) => doc.decks[k] === sent[k] && wait.delete(k));
+    lsWrite();
+  };
+  const sync = async (onChange: () => void) => {
+    try {
+      const changed = await pull();
+      if (changed) onChange();
+      if (wait.size) await send();
+    } catch {
+      // 読めなければこの端末の控えのまま。次に画面に戻ってきたときにもう一度
+    }
   };
   return {
     get: (key, legacy) => doc.decks[key] ?? legacy?.() ?? {},
     set: async (key, v) => {
       doc = { decks: { ...doc.decks, [key]: v } };
-      lsWrite(doc);
+      wait.add(key);
+      lsWrite();
       if (!ref) return;
       try {
         await pull(); // 別の端末で変えたほかのデッキを消さないように、読んでから書く
       } catch {
-        // 読めなくても書く
+        return; // 読めないうちは書かない。つながったとき（sync）に送る
       }
-      doc = { decks: { ...doc.decks, [key]: v } };
-      lsWrite(doc);
-      await ref.set({ decks: doc.decks, at: Date.now() });
+      await send();
     },
     attach: async (r, onChange) => {
+      const again = !!ref;
       ref = r;
-      try {
-        if (await pull()) onChange();
-      } catch {
-        // 読めなければこの端末の控えのまま
-      }
-      document.addEventListener('visibilitychange', async () => {
-        if (document.visibilityState !== 'visible') return;
-        try {
-          if (await pull()) onChange();
-        } catch {
-          // 次に戻ってきたときにもう一度読む
-        }
+      await sync(onChange);
+      if (again) return;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void sync(onChange);
+      });
+      window.addEventListener('online', () => {
+        if (wait.size) void sync(onChange);
       });
     },
     account: () => !!ref,
+    use: (k) => {
+      if (k === name) return;
+      name = k;
+      lsRead();
+    },
   };
 }
 
