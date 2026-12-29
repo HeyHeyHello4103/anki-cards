@@ -338,6 +338,16 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 /* 和文英訳のデッキ（添削した問題はここに追加する）。英熟語のデッキは juku-decks.json から読み込む */
 const DECKS = WABUN.decks;   // カードの中身は data.bin（暗号化）から読み込む。docs/WABUN.md を参照
 DECKS.forEach(d => { d.kind = d.kind || "wabun"; });
+/* 出さないカード（本人の希望・2026-12-29）：東大過去問の 1979 第2問 C は、文を英訳するのではなく空所に数語を補う形式なので外す。
+   カードの中身（data.bin）と学習記録はそのまま残っていて、ここから外せば元どおり出る。外した分、通し番号（no）と10枚ずつの区分（sec）は詰める */
+const DROP_CARDS = new Set(["東大 1979 第2問 C(a)", "東大 1979 第2問 C(b)"]);
+function dropCards(d){
+  const cs = d.cards.filter(c => !DROP_CARDS.has(c.id));
+  if (cs.length === d.cards.length) return;
+  d.cards = cs;
+  cs.forEach((c, i) => { if (c.no) { const lo = i - i % 10 + 1; c.no = i + 1; c.sec = lo + "〜" + Math.min(lo + 9, cs.length); } });
+}
+DECKS.forEach(dropCards);
 /* 一時的に隠しているデッキ（本人の希望・2026-11-29、自由英作文 jiyu2a は 2026-12-28 から）。カードと学習記録はそのまま残っている。ここから外せば元どおり表示される */
 const HIDDEN_DECKS = new Set(["kyodai", "new2b", "jiyu2a"]);
 /* 東大過去問・自由英作文は「全文」と「穴埋め」を選べる（本人の希望・2026-11-30）。穴埋めは採点で効く構文・語法・語彙を
