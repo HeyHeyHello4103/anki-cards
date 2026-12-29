@@ -25,6 +25,13 @@ export type Recs = Record<string, Rec>;
 
 /** 端末の保存（localStorage）。使えない端末でも、この回は動くようにする */
 export type Ls = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
+export const localStore = (): Ls | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
 
 const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
 const parse = (raw: string | null): Record<string, unknown> | null => {
