@@ -70,6 +70,7 @@ function only(label: string): HTMLElement {
 function chip(label: string, on: boolean, onPick: () => void): HTMLElement {
   const b = document.createElement('button');
   b.type = 'button';
+  b.className = 'chip';
   b.textContent = label;
   b.setAttribute('aria-pressed', String(on));
   b.onclick = onPick;
@@ -82,7 +83,7 @@ export function drawFilterRows<C>(box: HTMLElement, d: DeckFilters<C>): void {
     const row = el('frow');
     const lab = el('flab', 'span');
     lab.textContent = name;
-    const at = el('secs');
+    const at = el('chips');
     fill(at);
     row.append(lab, at);
     return row;

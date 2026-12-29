@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mark, splitSenses } from '../../src/cards/text';
+import { mark, plain, splitSenses } from '../../src/cards/text';
 
 // カードの文字の書き方（src/cards/text.ts）
 describe('mark', () => {
@@ -7,6 +7,12 @@ describe('mark', () => {
     expect(mark('I {take after} <my> {dad}.')).toBe('I <em>take after</em> &lt;my&gt; <em>dad</em>.');
     expect(mark('{<b>}')).toBe('<em>&lt;b&gt;</em>');
     expect(mark('とじない{かっこ')).toBe('とじない{かっこ');
+  });
+});
+
+describe('plain', () => {
+  it('{ } を外す。書いていなければ空', () => {
+    expect([plain('I {take after} my {dad}.'), plain('そのまま'), plain(''), plain(null), plain(undefined)]).toEqual(['I take after my dad.', 'そのまま', '', '', '']);
   });
 });
 

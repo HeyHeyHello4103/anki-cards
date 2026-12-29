@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { shardOf } from '../../src/lib/cardCore';
 import type { Card, PageDef, Rec } from '../../src/cards/types';
-import { DAY, at, cards, closeCards, connectTo, deck, openCards, rec as anyRec, visible, wait } from './harness';
+import { DAY, HOUR, at, cards, closeCards, connectTo, deck, openCards, rec as anyRec, visible, wait } from './harness';
 
 // 学習の記録の保存（src/cards/records.ts）と、アカウントへのつなぎ方（src/cards/account.ts）。
 // 尾田さんとの約束「いかなるデータも絶対消えない」：どの場合も、ほかの端末・ほかのタブ・ほかの人の記録が消えないことを確かめる
@@ -221,6 +221,22 @@ describe('アカウントへ送る', () => {
     await wait(10_000);   // 電波が戻った知らせが来なくても、10秒後に
     expect(inAccount(acc.docs)).toHaveProperty('a-1');
   });
+  it('送れないあいだは、10秒・20秒・40秒…と間をのばして試す。送れたら、また10秒から', async () => {
+    const acc = connectTo('u1');
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait();
+    for (const card of ['a-0', 'a-1']) {
+      acc.offline(true);
+      c.grade.gradeCard(2);
+      await wait(30_000 + 10_000);   // 30秒後と、その10秒後の2回とも送れない
+      acc.offline(false);
+      await wait(19_900);
+      expect(inAccount(acc.docs)).not.toHaveProperty(card);
+      await wait(100);
+      expect(inAccount(acc.docs)).toHaveProperty(card);
+    }
+  });
   it('1つの文書だけ書けなくても、ほかの文書は送る', async () => {
     const acc = connectTo('u1');
     const c = await open({ z: rec() });
@@ -378,5 +394,69 @@ describe('アカウントにつなぐ（connect）', () => {
     c.app.connect();
     await wait();
     expect(got).toEqual({ at: 1 });
+  });
+  it('10秒たっても、もう始めていれば画面を作り直さない（開いた答えが閉じない）', async () => {
+    connectTo('u1');
+    const c = await open({ z: rec() });
+    c.app.connect();
+    await wait();
+    c.$('#card').click();
+    await wait(10_000);
+    expect([c.st.flipped, c.$('.fcans').hidden]).toEqual([true, false]);
+  });
+  it('つながったときにカードがまだなら、画面はそのまま。カードを読み込んだときに、アカウントの記録で出す', async () => {
+    connectTo('u1', account({ 'a-0': rec({ last: 9, iv: 7, due: TODAY + DAY }) }));
+    const decks: ReturnType<typeof deck>[] = [];
+    const c = await openCards({ decks, now: NOW, loaded: false });
+    c.app.connect();
+    await wait();
+    expect(c.text$('#card')).toBe('カードを読み込んでいます…');
+    decks.push(deck('d', cards('a', 3)));
+    c.app.decksLoaded();
+    expect(c.today.curCard()?.id).toBe('a-1');
+  });
+  it('ログインしている人が分からなければ（user がない・id が空）、どの文書も読まず、この端末だけで始める', async () => {
+    for (const user of [null, { id: async () => '' }]) {
+      const acc = connectTo('u1'), bridge = (window as unknown as { claude: { use: (n: string) => Promise<unknown> } }).claude, use = bridge.use;
+      bridge.use = async (name) => (name === 'user' ? user : use(name));
+      const c = await openCards({ decks: [deck('d', cards('a', 3))], now: NOW, loaded: false });
+      c.app.decksLoaded();
+      c.app.connect();
+      await wait();
+      expect([c.st.ready, c.records.hasAccount(), acc.reads(), c.text$('#sync')]).toEqual([true, false, 0, '読み込んでいます…']);
+    }
+  });
+  it('別の人の控えに替わったら、上限の設定もその人のもの。その人の控えの夜0時の復習日も朝4時に直す', async () => {
+    const A = 'a'.repeat(28), B = 'b'.repeat(28), late = rec({ due: TODAY + 9 * DAY - 4 * HOUR });
+    login(A);
+    localStorage.setItem('x-cards-owner', JSON.stringify({ uid: A, at: 1 }));
+    localStorage.setItem('x-cards-owner:' + B, JSON.stringify({ uid: B, at: 1 }));
+    localStorage.setItem('x-cards-limits', JSON.stringify({ decks: { d: { n: 1 } }, at: 5 }));
+    localStorage.setItem('x-cards-limits:' + B, JSON.stringify({ decks: { d: { n: 4 } }, at: 5 }));
+    localStorage.setItem('x-cards-v1:' + B, JSON.stringify({ z: late }));
+    connectTo(B, account({ z: late }));
+    const c = await open({ 'a-0': rec() });
+    expect(c.text$('#limNow')).toContain('新規 0 / 1');
+    c.app.connect();
+    await wait();
+    expect(c.text$('#limNow')).toContain('新規 0 / 4');
+    expect(c.SRS).toEqual({ z: { ...late, due: TODAY + 9 * DAY } });
+  });
+  it.each(['x-srs-', 'srs'])('アカウントのほうが進んでいたら（%s）、出しているカードも変える', async (pre) => {
+    const newer = { 'a-0': rec({ last: NOW, iv: 7, due: TODAY + 7 * DAY }) };
+    connectTo('u1', pre === 'srs' ? (new Map([['srs', { cards: newer }]]) as Docs) : account(newer));
+    const c = await open({ z: rec() }, pre === 'srs' ? { legacyDoc: 'srs' } : {});
+    expect(c.today.curCard()?.id).toBe('a-0');
+    c.app.connect();
+    await wait();
+    expect(c.today.curCard()?.id).toBe('a-1');
+  });
+  it('答えを開いているときに上限の設定が届いたら、カードはそのままで、上限の表示だけ変える', async () => {
+    connectTo('u1', new Map([['x-limits', { decks: { d: { n: 2 } }, at: 1 }]]) as Docs);
+    const c = await open({ z: rec() });
+    c.$('#card').click();
+    c.app.connect();
+    await wait();
+    expect([c.text$('#limNow'), c.st.flipped]).toEqual(['今日 新規 0 / 2・復習 0', true]);
   });
 });

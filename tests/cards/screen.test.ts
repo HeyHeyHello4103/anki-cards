@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PageDef, Rec } from '../../src/cards/types';
-import { DAY, at, cards, closeCards, deck, openCards, rec, setKeyboard } from './harness';
+import { DAY, MIN, at, cards, closeCards, deck, openCards, rec, setKeyboard } from './harness';
 
 // 画面を作る（src/cards/screen.ts）
 afterEach(closeCards);
@@ -89,6 +89,14 @@ describe('進み具合と、いちばん下の枚数', () => {
     expect(c.text$('.plab')).toBe('第1章・重要度A・学習中・未学習 の解いたカード');
     c.$('#mList').click();
     expect([c.$('#prog').hidden, c.text$('#stats')]).toEqual([true, '']);
+  });
+  it('帯の長さ：解いたカード全体と、今日の分。ちょうど今が復習の時刻のカードも「期限切れ」', async () => {
+    const srs = { 'a-0': rec({ iv: 7, last: NOW, due: TODAY + 7 * DAY }), 'a-1': rec({ iv: 0, last: 5, due: NOW }), 'a-2': rec({ iv: 0, last: NOW, first: 5, due: NOW + 5 * MIN }) };
+    const c = await open({}, srs);
+    expect(all('.ptrack span').map((x) => [x.className, parseFloat(x.style.width).toFixed(1)])).toEqual([['s-solid', '16.7'], ['s-learn', '33.3'], ['s-none', 'NaN']]);
+    expect(c.text$('.ptoday')).toBe('今日の分1 / 6枚');   // a-2 はもう一度出るのを待っているので、残りのほうに数える
+    expect(c.$('.ttrack span').style.width).toBe('17%');
+    expect(c.text$('#stats')).toContain('期限切れ 1');
   });
   it('×が待っているうちは「完了」にしない', async () => {
     const c = await open({}, {}, 1);

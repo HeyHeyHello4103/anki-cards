@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card, PageDef, Rec } from '../../src/cards/types';
-import { DAY, at, closeCards, deck, openCards, rec } from './harness';
+import { DAY, at, cards, closeCards, deck, openCards, rec } from './harness';
 
 // 意味（答え）が2つ以上のカード（src/cards/senses.ts）と、その記録（src/cards/grade.ts の gradeSenses）
 afterEach(closeCards);
@@ -132,6 +132,16 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     senses.passSense(submit);
     expect(submit).not.toHaveBeenCalled();
     expect(st.sense.ok.size).toBe(0);
+  });
+  it('gradeSenses は、いま出しているカードの意味だけ記録する（ほかのカードに替わっていたら何もしない）', async () => {
+    const c = await openCards({ decks: [deck('d', [C3, ...cards('a', 2)])], now: NOW });
+    const old = c.senses.senseCard(C3)!;
+    c.st.qpos = 1;
+    c.st.sense = old;
+    c.grade.gradeSenses();
+    c.st.sense = null;
+    c.grade.gradeSenses();
+    expect([c.SRS, old.done, c.st.qpos]).toEqual([{}, false, 1]);
   });
 });
 

@@ -51,14 +51,22 @@ describe('書き出し', () => {
     c.$('#expCopy').click();
     await wait();
     expect(c.text$('#expMsg')).toContain('コピーできなかったので');
-    let saved = '';
-    URL.createObjectURL = () => 'blob:x';
+    let saved = '', body: Blob | null = null;
+    URL.createObjectURL = (b) => {
+      body = b as Blob;
+      return 'blob:x';
+    };
     URL.revokeObjectURL = () => {};
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       saved = this.download;
     });
     c.$('#expSave').click();
     expect(saved).toBe('kobun330-records-20261220.json');
+    const content = async () => JSON.parse(await (body as unknown as Blob).text()) as { cards: Record<string, Rec> };
+    expect((await content()).cards).toEqual({ a: r(T) });
+    c.$<HTMLTextAreaElement>('#expTx').value = '';   // 欄を空にしてしまっても、空のファイルにはしない
+    c.$('#expSave').click();
+    expect((await content()).cards).toEqual({ a: r(T) });
     c.$('#exp').click();
     expect(c.$('#expBox').hidden).toBe(true);
   });
@@ -196,6 +204,7 @@ describe('前のアーティファクト版の記録（openMigration）', () => 
     expect(m.set).not.toHaveBeenCalled();
     await go('x');
     expect(c.text$('#migMsg')).toMatch(/^書き出した記録ではありません/);
+    expect(c.$<HTMLTextAreaElement>('#migTx').value).toBe('');
     c.acc.offline(false);
     await go(file('chiri-cards', {}));
     expect(c.text$('#migMsg')).toBe('カードを読み込みました');

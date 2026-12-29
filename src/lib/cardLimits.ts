@@ -451,7 +451,7 @@ export function choiceLabel(items: ChoiceItem[], values: readonly string[], name
 export function choiceButton(box: HTMLElement, o: ChoiceOpts): void {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'pickbtn';
+  b.className = 'chip pickbtn';
   b.setAttribute('aria-haspopup', 'dialog');
   const lb = choiceLabel(o.items, o.values, o.name);
   b.setAttribute('aria-pressed', String(picked(o.items, o.values).length > 0));

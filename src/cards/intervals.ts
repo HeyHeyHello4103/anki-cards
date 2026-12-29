@@ -86,11 +86,11 @@ export function fixRec(c: Card, prev: MaybeRec, now: number): Rec {
 export function quietDay(target: number, iv: number, today: number, load: (day: number) => number): number {
   const [early, late] = spreadWin(iv);
   let best = target, least = Infinity;
-  for (let i = -early; i <= late; i++) {
+  for (let i = -early; i <= late; i++) {   // 早い日から見るので、近さも同じなら先に見た早い日のまま
     const day = startOfDay(target + i * DAY + DAY / 2);
     if (day <= today) continue;
-    const n = load(day), nearer = Math.abs(day - target) - Math.abs(best - target);
-    if (n < least || (n === least && (nearer < 0 || (nearer === 0 && day < best)))) [best, least] = [day, n];
+    const n = load(day);
+    if (n < least || (n === least && Math.abs(day - target) < Math.abs(best - target))) [best, least] = [day, n];
   }
   return best;
 }
