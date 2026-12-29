@@ -5,6 +5,7 @@ import {
   kyotsuLine,
   mergeRows,
   deckLabel,
+  shownName,
   kakoCandidates,
   kakoId,
   kakoProgress,
@@ -526,6 +527,21 @@ describe('deckLabel', () => {
     expect(deckLabel('kobun330', '古文単語330', '古文単語330 日本語訳')).toBe('古文単語330 日本語訳');
     expect(deckLabel('kobun330', '古文単語330', '精選漢文 句形')).toBe('精選漢文 句形');
     expect(deckLabel('wabun', '和文英訳', '東大過去問')).toBe('和文英訳 東大過去問');
+  });
+  it('画面では、和文英訳の問題でない英語のデッキの頭を「英語」にする（保存する名前・案の名前は変えない。2026-12-28）', () => {
+    const label = (n: string) => deckLabel('wabun', '和文英訳', n);
+    expect(['鉄壁 英和', '鉄壁 和英', '和訳表現', '英訳表現', '自由英作文', '鉄緑テーマ英作', '東大過去問'].map((n) => shownName(label(n)))).toEqual([
+      '英語 鉄壁 英和',
+      '英語 鉄壁 和英',
+      '英語 和訳表現',
+      '英語 英訳表現',
+      '英語 自由英作文',
+      '和文英訳 鉄緑テーマ英作',
+      '和文英訳 東大過去問',
+    ]);
+    expect(label('鉄壁 英和')).toBe('和文英訳 鉄壁 英和');
+    // 自分で書いた項目や、ほかの教材はそのまま
+    for (const t of ['和文英訳 3題', '東大 物理 2016', '古文単語330 日本語訳']) expect(shownName(t)).toBe(t);
   });
 });
 

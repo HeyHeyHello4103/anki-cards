@@ -28,4 +28,18 @@ describe('暗記カードのデッキの列', () => {
     expect(s).not.toMatch(/\.decks\{display:grid/);
     expect(s).not.toContain('.decks:has(> :only-child)');
   });
+
+  // 「種類」の行（鉄壁の英和・和英、古文単語330の単語・例文・付録など）はなくし、子のデッキもそれぞれ上の列のボタンにする
+  // （2026-12-28。本人の相談「区分だとか種類だとか…バラバラ」で案A。上で選ぶのはデッキ、下で絞るのは区分・重要度・定着度）
+  it.each(PAGES)('%s に「種類」の行がなく、デッキのボタンは1つのデッキだけを指す', (p) => {
+    const s = read(p);
+    expect(s).not.toContain('id="tkRow"');
+    expect(s).not.toContain('getElementById("tks")');
+    const i = s.indexOf('function drawDecks(){');
+    const body = s.slice(i, s.indexOf('\n}\n', i));
+    expect(body).toContain('b.setAttribute("aria-pressed", deckKey === d.key);');
+    expect(body).toContain("esc(deckTitle(d.key))");
+    expect(body).toContain('b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };');
+    expect(body).not.toContain('famOf');
+  });
 });

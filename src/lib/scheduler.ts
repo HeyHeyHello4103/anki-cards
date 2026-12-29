@@ -1,10 +1,12 @@
 import { DAY_MS, DAY_START_HOUR, daysUntil, nextStudyDayStart, studyDayStart } from './dates';
+import { goodIv } from './cardCore';
 import type { SavedState } from './types';
 
 /**
  * 次に出す日の決め方。
  * できた（旧「覚えた」）・あやしい（旧「あいまい」）は元の暗記カード（アーティファクト）と同じ：
  *   できた … 1日 → 3日 → その後は前回の間隔 × 易しさ係数（はじめ 2.5）
+ *          （前回の間隔より必ず1日以上のばす。係数が1.5未満だと間隔1日のまま伸びなくなっていた。2026-12-28。cardCore.ts の goodIv）
  *   あやしい … 前回の間隔 × 1.2（係数を 0.15 下げる）
  * できなかった（忘れた）だけは最初からやり直さず、10分後に覚え直してから、
  * 前回の間隔に応じた日数（afterLapse）から再開する。
@@ -131,7 +133,7 @@ export function previewNext(sch: Scheduler, prev: SavedState | undefined, now: n
           : review(cur.r === 0 ? 1 : Math.max(1, Math.round(cur.sd * HARD_FACTOR)), cur.r + 1, e - EASE_HARD),
         [Rating.Good]: early
           ? { ...cur, lr: now }
-          : review(cur.r === 0 ? 1 : cur.r === 1 ? 3 : Math.round(cur.sd * e), cur.r + 1, e),
+          : review(cur.r === 0 ? 1 : cur.r === 1 ? 3 : goodIv(cur.sd, e), cur.r + 1, e),
       };
     }
     case State.Relearning: {

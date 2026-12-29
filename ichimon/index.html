@@ -239,9 +239,9 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
   <h1>共通テスト 一問一答カード</h1>
   <div id="decks"></div>
 
-  <!-- 絞り込みの行の順は、どの暗記カードのページも 種類・形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ） -->
+  <!-- 絞り込みの行の順は、どの暗記カードのページも 形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ。
+       「種類」の行は 2026-12-28 になくし、それぞれ上の列のデッキにした） -->
   <div class="frows">
-    <div class="frow" id="tkRow" hidden><span class="flab">種類</span><div class="chips" id="tks"></div></div>
     <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="chips" id="secs"></div></div>
     <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="chips" id="imps"></div></div>
     <div class="frow"><span class="flab">定着度</span><div class="chips" id="stas"></div></div>
@@ -300,7 +300,7 @@ const CC = window.CardCore, DAY = CC.DAY, LSKEY = "ichimon-cards-v1", NPKEY = "i
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch(e) { return {}; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 const deckOf = dk => DECKS.find(d => d.key === dk);
-const famOf = dk => (deckOf(dk) || {}).parent || dk;
+const famOf = dk => (deckOf(dk) || {}).parent || dk;   // 親のデッキ。名前（deckTitle「鉄壁 和英」など）だけに使う。ボタンは子のデッキも1つずつ（2026-12-28）
 const kidsOf = dk => DECKS.filter(d => d.parent === dk);
 /* 1日の上限（「上限設定」の窓。src/lib/cardLimits.ts・docs/DESIGN.md。本人の希望・2026-12-21。どの暗記カードのページも同じ決め方）：
    新規/日はデッキ全体で1つ（初期 10。本の順に出す）、復習/日は区分ごと（区分が1つのデッキは1つ。空欄＝上限なし、初期はすべて空欄）。
@@ -334,6 +334,7 @@ let listHide = false, listQ = "";
 const lTap = () => listHide ? "行を押すとその行だけ出ます。" : "";
 const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
 const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
+const goodIv = CC.goodIv;   // 「できた」の次の間隔（2回目から）：前の間隔×易しさ。ただし前より1日以上のばす（src/lib/cardCore.ts）
 const mdOf = CC.mdOf;   // 復習日（月/日）
 const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 
@@ -410,7 +411,7 @@ function schedule(st, g, now){
   const s = Object.assign({ef:2.5, iv:0, reps:0, due:0, lapses:0, first:now}, st || {});
   if (g === 0) { s.reps = 0; s.iv = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.lapses++; s.due = now + 10*60*1000; }
   else if (g === 1) { s.iv = s.reps === 0 ? 1 : Math.max(1, Math.round(s.iv * 1.2)); s.ef = Math.max(1.3, s.ef - 0.15); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
-  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : Math.round(s.iv * s.ef)); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
+  else { s.iv = s.reps === 0 ? 1 : (s.reps === 1 ? 3 : goodIv(s.iv, s.ef)); s.reps++; s.due = startOfDay(now) + s.iv*DAY; }
   s.last = now; s.g = g; return s;
 }
 
@@ -517,7 +518,7 @@ let mode = "due", queue = [], qpos = 0, allPos = 0;
 const deckAll = () => deckOf(deckKey);
 function secPool(dk){ const s = SEC[dk]; return deckOf(dk).cards.filter(c => CL.inPick(s, c.sec)); }
 /* 区分と重要度で絞ったカード（定着度の絞り込みの前） */
-function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => !m || impOf(c) === m); }
+function basePool(dk){ const m = IMPS[dk]; return secPool(dk).filter(c => CL.inPick(m, impOf(c))); }
 /* 定着度：まだ解いていない＝未学習、7日未満＝学習中、7日以上＝定着済み */
 function stOf(c){ const st = SRS[sk(c)]; return !st ? "none" : (st.iv >= SOLID_IV ? "solid" : "learn"); }
 function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }
@@ -586,8 +587,8 @@ function viewBack(){
   deckKey = v.deckKey;
   if (["due", "all", "list"].includes(v.mode)) mode = v.mode;
   const f = v.f && typeof v.f === "object" ? v.f : {};
-  const okF = (n, x) => n === "SEC" || n === "STA" ? Array.isArray(x) && x.every(y => typeof y === "string") : typeof x === "string";   // 区分・定着度は複数選べる
-  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(n, o[k])) VIEW_F[n][k] = o[k]; }
+  const okF = x => Array.isArray(x) && x.every(y => typeof y === "string");   // どの絞り込みも複数選べる
+  for (const n in VIEW_F) { const o = f[n]; if (o && typeof o === "object") for (const k in o) if (okF(o[k])) VIEW_F[n][k] = o[k]; }
   const n = deck().cards.length;
   allPos = n && Number.isInteger(v.allPos) && v.allPos > 0 ? v.allPos % n : 0;
   buildQueue(); render(); return true;
@@ -596,29 +597,8 @@ function viewDrop(){ viewWait = null; }
 document.addEventListener("pointerdown", viewDrop, true);
 document.addEventListener("keydown", viewDrop, true);
 
-function chips(boxId, items, state){
-  const box = document.getElementById(boxId); box.innerHTML = "";
-  [["すべて", ""]].concat(items).forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.className = "chip"; b.textContent = lb;
-    b.setAttribute("aria-pressed", (state[deckKey] || "") === v);
-    b.onclick = () => { state[deckKey] = v; allPos = 0; buildQueue(); render(); };
-    box.appendChild(b);
-  });
-}
 function drawFilters(){
   const all = deckAll().cards;
-  const fam = DECKS.filter(d => d.key === famOf(deckKey) || d.parent === famOf(deckKey));
-  const tkRow = document.getElementById("tkRow");
-  tkRow.hidden = fam.length < 2;
-  if (!tkRow.hidden) {
-    const box = document.getElementById("tks"); box.innerHTML = "";
-    fam.forEach(d => {
-      const b = document.createElement("button"); b.className = "chip"; b.textContent = (d.label || d.name) + "（" + d.cards.length + "）";
-      b.setAttribute("aria-pressed", d.key === deckKey);
-      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
-      box.appendChild(b);
-    });
-  }
   const secs = [...new Set(all.map(c => c.sec))];
   document.getElementById("secRow").hidden = secs.length < 2;
   /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
@@ -627,7 +607,9 @@ function drawFilters(){
     onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
   document.getElementById("impRow").hidden = !hasImp;
-  if (hasImp) chips("imps", IMP_ITEMS.map(([k, lb]) => [k + " " + lb + "（" + sp.filter(c => impOf(c) === k).length + "）", k]), IMPS);
+  if (hasImp) CL.choiceButton(document.getElementById("imps"), { name: "重要度", title: deckTitle(deckKey), values: IMPS[deckKey] || [],
+    items: [{ label: "すべて", count: sp.length, value: "" }].concat(IMP_ITEMS.map(([k, lb]) => ({ label: k + " " + lb, count: sp.filter(c => impOf(c) === k).length, value: k }))),
+    onPick: v => { IMPS[deckKey] = v; allPos = 0; buildQueue(); render(); } });
   const base = basePool(deckKey);
   CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
     items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
@@ -640,21 +622,23 @@ function drawLimNow(){
   const newDone = all.filter(c => SRS[sk(c)] && (SRS[sk(c)].first || 0) >= today).length;
   document.getElementById("limNow").innerHTML = CL.nowHtml({ newDone, newLim: CL.newOf(d), revDone: revToday(deckKey, today), revLim: CL.revTotal(d, limSecs(deckKey)) });
 }
+/* 上のデッキの列：子のデッキ（地理プリントの「地図から答える」など）も、親のすぐ後ろに1つのデッキのボタンとして並べる
+   （2026-12-28。前は親のデッキの中を「種類」の行で切りかえていた。本人の相談「区分だとか種類だとか…バラバラ」で案A。
+   どのページも、上で選ぶのはデッキ、下で絞るのは区分・重要度・定着度）。ボタンの名前は窓の題名と同じ（deckTitle） */
 function drawDecks(){
   const box = document.getElementById("decks"); box.innerHTML = "";
   GROUPS.forEach(label => {
-    const ds = DECKS.filter(d => d.group === label && !d.parent);
+    const ds = DECKS.filter(d => d.group === label && !d.parent).flatMap(d => [d].concat(kidsOf(d.key)));
     if (!ds.length) return;
     const g = document.createElement("div");
     g.innerHTML = '<p class="dglab">' + esc(label) + '</p>';
     const grid = document.createElement("div"); grid.className = "decks";
     ds.forEach(d => {
       const b = document.createElement("button"); b.className = "deck";
-      const kids = kidsOf(d.key), fcs = d.cards.concat(...kids.map(x => x.cards));
-      b.setAttribute("aria-pressed", famOf(deckKey) === d.key);
-      const n = dueIds(d.key, true).length + kids.reduce((s, x) => s + dueIds(x.key, true).length, 0), pp = progressOf(fcs);   // デッキ全体（絞り込みにかかわらず）
-      b.innerHTML = '<span class="dn">' + esc(d.name) + '</span><span class="dc">全' + fcs.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 <b>' + n + '</b></span>' : '');
-      b.onclick = () => { if (famOf(deckKey) !== d.key) deckKey = d.key; allPos = 0; buildQueue(); render(); };
+      b.setAttribute("aria-pressed", deckKey === d.key);
+      const n = dueIds(d.key, true).length, pp = progressOf(d.cards);   // デッキ全体（絞り込みにかかわらず）
+      b.innerHTML = '<span class="dn">' + esc(deckTitle(d.key)) + '</span><span class="dc">全' + d.cards.length + '枚　' + pp.pct + '%</span>' + (n ? '<span class="dc">今日 <b>' + n + '</b></span>' : '');
+      b.onclick = () => { deckKey = d.key; allPos = 0; buildQueue(); render(); };
       grid.appendChild(b);
     });
     g.appendChild(grid); box.appendChild(g);
@@ -679,7 +663,7 @@ function drawProgress(){
   const box = document.getElementById("prog"), cs = deck().cards;
   if (!cs.length || mode === "list") { box.hidden = true; return; }
   box.hidden = false;
-  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), IMPS[deckKey] ? "重要度" + IMPS[deckKey] : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
+  const p = progressOf(cs), sec = [CL.pickText(SEC[deckKey] || [], "区分"), (IMPS[deckKey] || []).length ? "重要度" + IMPS[deckKey].join("・") : "", CL.pickText((STA[deckKey] || []).map(k => STA_NAME[k]), "定着度")].filter(Boolean).join("・");
   const left = dueIds(deckKey).length;
   const todayTotal = p.doneToday + left;
   const tPct = todayTotal ? Math.round(p.doneToday / todayTotal * 100) : 100;

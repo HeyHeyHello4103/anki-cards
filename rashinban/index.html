@@ -266,7 +266,8 @@ footer p{margin:0}
     });
   }
   // 英語の過去問の文字版：下線部は <u>…</u>、書名などの斜体は <i>…</i> と書いてあるので、下線・斜体にする（ほかの記号はそのまま文字で出す）。国語のふりがな ｜漢字《かな》 と返り点 <sub>レ</sub> も（src/lib/kanbun.ts と同じ）
-  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g, '<$1>$2</$1>').replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\n/g, '<br>'); }
+  var TAG_RE = /&lt;(u|i|sub)&gt;([\s\S]*?)&lt;\/\1&gt;/g;   // 下線の中の斜体（<u>… <i>…</i> …</u>）もあるので2回かける
+  function plain(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(TAG_RE, '<$1>$2</$1>').replace(TAG_RE, '<$1>$2</$1>').replace(/｜([^｜《》\n<]{1,20})《([^《》\n<]{1,24})》/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\n/g, '<br>'); }
   var MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$]+?\$)/g;
   function inline(s) {
     s = String(s == null ? '' : s);

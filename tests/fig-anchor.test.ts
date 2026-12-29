@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descHead, descSummary, figAnchor } from '../src/lib/figAnchor';
+import { descHead, descSummary, figAnchor, isFigMark } from '../src/lib/figAnchor';
 import { panesOf } from '../src/kakoset/format';
 
 describe('問題冊子の図の置き場所', () => {
@@ -53,5 +53,35 @@ describe('文字での図の説明を開け閉めできる箱に', () => {
     expect(html).toContain('katex');
     // 分析の中の同じ書き方は箱にしない
     expect(JSON.stringify(panes.an)).not.toContain('ks-figdesc');
+  });
+});
+
+describe('図のあった場所の印だけの段落', () => {
+  it('「［図1］」だけなら印、中で説明しているものや文のあるものは違う', () => {
+    expect(isFigMark('［図1］')).toBe(true);
+    expect(isFigMark('［図2・図3］')).toBe(true);
+    expect(isFigMark('［図］')).toBe(true);
+    expect(isFigMark('［図：棒グラフ Graph 1］')).toBe(false);
+    expect(isFigMark('［図3−1］上に灰色の帯の「天井」。')).toBe(false);
+    expect(isFigMark('［ ア ］')).toBe(false);
+    expect(isFigMark('図1のように')).toBe(false);
+  });
+
+  it('過去問セット：図を1枚ずつ印の場所に置き、印は出さない', () => {
+    const panes = panesOf({
+      id: 'x',
+      sections: [
+        { label: '問題', text: '前置き\n\n［図1］\n\n**問1**　…\n\n［図2］\n\n**問2**　…' },
+        { label: '図（問題冊子の図）', text: '', images: ['data/img/x-f1.webp', 'data/img/x-f2.webp'] },
+      ],
+    });
+    expect(panes.q).toHaveLength(1);
+    expect(panes.q[0].blocks.map((b) => ('fig' in b ? b.fig.images.join() : 'p'))).toEqual(['p', 'data/img/x-f1.webp', 'p', 'data/img/x-f2.webp', 'p']);
+    expect(JSON.stringify(panes.q)).not.toContain('［図');
+  });
+
+  it('図がないときは、印の段落もそのまま残す', () => {
+    const panes = panesOf({ id: 'x', sections: [{ label: '問題', text: '前置き\n\n［図1］' }] });
+    expect(JSON.stringify(panes.q)).toContain('［図1］');
   });
 });

@@ -57,7 +57,12 @@ export function check(data, maps) {
       if (ids.has(c.id)) throw new Error('カードIDが重なっています: ' + c.id);
       ids.add(c.id);
       if (c.ss && (!Array.isArray(c.ss) || c.ss.length < 2)) throw new Error('ss は2つ以上の項目のリストにします: ' + c.id);
-      if (c.map && !(maps.items && maps.items[c.map])) throw new Error('地図がありません: ' + c.id + ' → ' + c.map);
+      for (const f of ['map', 'lmap']) {   // lmap：国の特徴の表に出す国の位置の地図
+        const it = c[f] && maps.items && maps.items[c[f]];
+        if (c[f] && !it) throw new Error('地図がありません: ' + c.id + ' → ' + c[f]);
+        if (it && !(maps.regions && maps.regions[it.r])) throw new Error('白地図がありません: ' + c[f] + ' → ' + it.r);
+        if (it && it.b && !(maps.items[it.b] && maps.items[it.b].r === it.r)) throw new Error('先に描く地図がありません: ' + c[f] + ' → ' + it.b);
+      }
     }
   }
   return ids.size;
