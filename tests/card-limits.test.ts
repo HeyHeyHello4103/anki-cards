@@ -112,6 +112,11 @@ describe('区分ごとの復習/日で今日出す復習を選ぶ', () => {
     due('B', 5, { lapses: 0 });
     due('B', 4);
     expect(pick({ A: 0, B: 1 }).ids).toEqual([once.id]);
+    for (const [sec, fg] of [['C', 0], ['D', 1]] as const) {   // はじめての評価が「できなかった」「あやしい」
+      due(sec, 9, { fg: 2 });
+      const x = due(sec, 1, { fg });
+      expect(pick({ A: 0, B: 0, C: 0, D: 0, [sec]: 1 }).ids).toEqual([x.id]);
+    }
   });
   it('渡す順にかかわらず、期限の古い順に選ぶ', () => {
     const cs = [2, 5, 1, 4, 3].map((ago) => due('A', ago));
@@ -129,6 +134,7 @@ describe('区分ごとの復習/日で今日出す復習を選ぶ', () => {
     add('A', { ...later, first: TODAY - 1, last: TODAY });
     add('A', { ...later, last: TODAY + 1 });              // はじめて解いた時刻のない、古い記録
     add('A', { ...later, first: TODAY, last: TODAY + 1 });   // 今日はじめて解いた分は、新規
+    add('A', { ...later, first: TODAY + 1, last: TODAY + 1 });
     const a = [5, 4, 3].map((ago) => due('A', ago));
     expect(pick({ A: 3 })).toEqual({ ids: [a[0].id], held: 2 });
     const x = add('A', { due: TODAY + 1, first: TODAY - 1, last: TODAY });

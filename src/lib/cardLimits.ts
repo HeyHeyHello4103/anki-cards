@@ -219,7 +219,7 @@ export function makeStore(lsKey: string): LimStore {
     }
     doc = readDoc(o);
     const w = o && typeof o === 'object' ? (o as { wait?: unknown }).wait : null;
-    wait = new Set(Array.isArray(w) ? w.filter((k): k is string => typeof k === 'string' && k in doc.decks) : []);
+    wait = new Set(Array.isArray(w) ? (w as string[]).filter((k) => k in doc.decks) : []);
   };
   const lsWrite = () => {
     try {
