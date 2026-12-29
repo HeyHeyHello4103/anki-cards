@@ -526,7 +526,7 @@ function rows(){
 /* ===== カードの面 ===== */
 
 /* 英文の { } を空所にする。cloze は頭文字だけ残す（日→英の問題文）、blank は頭文字も出さず、語の長さだけ下線で示す（穴埋め。本人の希望・2026-11-30） */
-const gaps = (s, hide) => esc(s).replace(/\{([^}]*)\}/g, (m, words) => '<em class="bl">' + hide(words) + '</em>');
+const gaps = (s, hide) => String(s).split(/\{([^}]*)\}/).map((x, i) => i % 2 ? '<em class="bl">' + esc(hide(x)) + '</em>' : esc(x)).join("");   // 隠してから esc する（先に esc すると o'clock の ' が &#39; になり、' のあとの1文字が見えてしまう）
 const blank = s => gaps(s, words => words.replace(/[A-Za-z]/g, "_"));
 const cloze = s => gaps(s, words => words.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, w => w[0] + w.slice(1).replace(/[A-Za-z]/g, "_")));
 
