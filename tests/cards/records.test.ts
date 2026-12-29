@@ -279,10 +279,10 @@ describe('アカウントにつなぐ（connect）', () => {
     const acc = connectTo('u1', account({ 'a-0': rec({ last: 9, iv: 7, due: TODAY + DAY }) }));
     const c = await openCards({ decks: [deck('d', cards('a', 3))], now: NOW, loaded: false });
     c.app.decksLoaded();
-    expect(c.text$('#card')).toBe('記録を読み込んでいます…');
+    expect([c.text$('#card'), c.$('#prog').hidden]).toEqual(['記録を読み込んでいます…', true]);
     c.app.connect();
     await wait();
-    expect(c.today.curCard()?.id).toBe('a-1');
+    expect([c.today.curCard()?.id, c.$('#prog').hidden]).toEqual(['a-1', false]);
     expect(acc.docs.get('x-srs-' + shardOf('a-0', 4))?.updated).toBe(1);   // 変わらない文書は書かない
   });
   it('記録のない端末で電波がなければ、10秒待って出す。そのあと届いたら合わせる（解いた分も残る）', async () => {

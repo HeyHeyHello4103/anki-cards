@@ -54,7 +54,7 @@ describe('gradeCard（答えが1つのカードの評価）', () => {
     c.st.allPos = 1;
     c.grade.gradeCard(2);
     c.grade.gradeCard(2);
-    expect(c.today.curCard()).toBeNull();
+    expect([c.today.curCard(), c.st.allPos]).toEqual([null, 0]);   // 絞り込みを外したら、はじめのカードから
     expect(c.text$('#card')).toContain('この条件に合うカードはありません');
   });
   it('カードがないときは何もしない', async () => {
@@ -77,6 +77,13 @@ describe('gradeCard（答えが1つのカードの評価）', () => {
     const none = await open(1, srs);
     none.grade.gradeCard(0);
     expect(none.SRS['a-0']).not.toHaveProperty('sd');
+    closeCards();
+    for (const [iv, sd] of [[6, undefined], [7, 1]] as const) {   // 定着済みは7日から
+      const edge = await open(1, { 'a-0': rec({ iv, due: TODAY }) }, { solidMark: true });
+      edge.grade.gradeCard(2);
+      expect(edge.SRS['a-0'].sd).toBe(sd);
+      closeCards();
+    }
   });
 });
 

@@ -68,7 +68,7 @@ describe('カードの記録', () => {
   });
   it('dueOf・statusOf：一覧に出す、記録のようす', async () => {
     const cs = cards('a', 4);
-    const c = await open([deck('d', cs)], {}, { 'a-1': rec({ due: NOW }), 'a-2': rec({ due: TODAY + DAY, iv: 3 }), 'a-3': rec({ due: NOW + 600_000, iv: 0 }) });
+    const c = await open([deck('d', cs)], {}, { 'a-1': rec({ due: NOW, iv: 0 }), 'a-2': rec({ due: TODAY + DAY, iv: 3 }), 'a-3': rec({ due: NOW + 600_000, iv: 0 }) });
     expect(cs.map((x) => c.decks.statusOf(x, NOW))).toEqual(['未学習', '復習の時期', '間隔 3日', '間隔 10分']);
     expect([c.decks.dueOf(null), c.decks.dueOf(undefined), c.decks.dueOf(rec({ due: 5 }))]).toEqual([0, 0, 5]);
     expect(c.decks.recOf(cs[0])).toBeUndefined();

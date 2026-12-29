@@ -23,6 +23,16 @@ const open = async (o: { srs?: Record<string, Rec>; app?: string; account?: bool
   return { ...c, acc: acc as FakeAccount, paste, msg: () => c.text$('#recInMsg') };
 };
 
+/** ファイルの欄で、text を読むファイルを選ぶ（null なら選ばずに閉じる）。そのあと、同じファイルをもう一度選べるように欄が空に戻るかも見る */
+const picker = (input: HTMLInputElement) => async (text: (() => Promise<string>) | null) => {
+  let value = 'C:\\fakepath\\x.json';
+  Object.defineProperty(input, 'value', { configurable: true, get: () => value, set: (v: string) => (value = v) });
+  Object.defineProperty(input, 'files', { configurable: true, value: text ? [{ text }] : [] });
+  input.dispatchEvent(new Event('change'));
+  await wait(1000);
+  expect(value).toBe('');
+};
+
 describe('書き出し', () => {
   it('今の記録の全部。取り込むと同じ記録に戻る', async () => {
     const srs = { a: r(T, { fx: 1 }), 'a~s0': r(T - 5), 昔のカード: r(3) };
@@ -42,15 +52,19 @@ describe('書き出し', () => {
     const c = await open({ srs: { a: r(T) } });
     const write = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: write } });
+    const text = c.$<HTMLTextAreaElement>('#expTx'), selected = () => document.activeElement === text && text.selectionStart === 0 && text.selectionEnd === text.value.length;
     c.$('#exp').click();
+    expect([selected(), JSON.parse(text.value)]).toEqual([true, expect.objectContaining({ cards: { a: r(T) } })]);
     c.$('#expCopy').click();
     await wait();
     expect(write).toHaveBeenCalledWith(c.$<HTMLTextAreaElement>('#expTx').value);
     expect(c.text$('#expMsg')).toBe('コピーしました');
     write.mockRejectedValue(new Error());
+    text.blur();
+    text.setSelectionRange(0, 0);
     c.$('#expCopy').click();
     await wait();
-    expect(c.text$('#expMsg')).toContain('コピーできなかったので');
+    expect([selected(), c.text$('#expMsg')]).toEqual([true, expect.stringContaining('コピーできなかったので')]);
     let saved = '', body: Blob | null = null;
     URL.createObjectURL = (b) => {
       body = b as Blob;
@@ -58,17 +72,19 @@ describe('書き出し', () => {
     };
     URL.revokeObjectURL = () => {};
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      saved = this.download;
+      saved = [this.isConnected, this.getAttribute('href'), this.download].join();
     });
     c.$('#expSave').click();
-    expect(saved).toBe('kobun330-records-20261220.json');
+    expect(saved).toBe('true,blob:x,kobun330-records-20261220.json');
     const content = async () => JSON.parse(await (body as unknown as Blob).text()) as { cards: Record<string, Rec> };
     expect((await content()).cards).toEqual({ a: r(T) });
     c.$<HTMLTextAreaElement>('#expTx').value = '';   // 欄を空にしてしまっても、空のファイルにはしない
     c.$('#expSave').click();
     expect((await content()).cards).toEqual({ a: r(T) });
+    text.blur();
     c.$('#exp').click();
-    expect(c.$('#expBox').hidden).toBe(true);
+    expect([c.$('#expBox').hidden, selected()]).toEqual([true, false]);
+    expect(document.querySelectorAll('a[download]')).toHaveLength(0);
   });
 });
 
@@ -118,20 +134,44 @@ describe('取り込み', () => {
     expect(c.SRS['a-0'].due).toBe(at(12, 25, 4));
     expect(c.st.queue).toHaveLength(4);
   });
+  it('取り込むと、勉強ホームの今日の残りも変わる', async () => {
+    const c = await open({ srs: { z: r(T) } });
+    const left = () => (c.acc.docs.get('x-today') as { decks: { d: { left: number } } }).decks.d.left;
+    await wait(3_000);
+    expect(left()).toBe(5);
+    await wait(60_000);
+    await c.paste(file('kobun330-cards', { 'a-0': r(T) }));
+    await wait(3_000);
+    expect(left()).toBe(4);
+  });
+  it('続けて2回押しても1回だけ取り込む。途中で止まったら知らせて、もう一度押せる', async () => {
+    const c = await open();
+    c.$<HTMLTextAreaElement>('#recInTx').value = file('kobun330-cards', { a: r(T) });
+    c.$('#recInGo').click();
+    expect(c.msg()).toBe('取り込んでいます…');
+    c.$('#recInGo').click();
+    await wait(1000);
+    expect(c.msg()).toBe('1件の記録を読み、1件を取り込みました');
+    c.mod.page.fixRecs = () => {
+      throw new Error();
+    };
+    await c.paste(file('kobun330-cards', { b: r(T) }));
+    expect(c.msg()).toBe('取り込めませんでした。ページを開き直して、もう一度取り込んでください');
+    c.mod.page.fixRecs = () => false;
+    await c.paste(file('kobun330-cards', { b: r(T), c: r(T) }));
+    expect(c.msg()).toBe('2件の記録を読み、1件を取り込みました');
+  });
   it('ファイルを選んでも取り込める。読めないファイルは知らせる', async () => {
     const c = await open();
-    const input = c.$<HTMLInputElement>('#recInFile');
-    const pick = async (text: () => Promise<string>) => {
-      Object.defineProperty(input, 'files', { configurable: true, value: [{ text }] });
-      input.dispatchEvent(new Event('change'));
-      await wait(1000);
-    };
+    const pick = picker(c.$('#recInFile')), input = c.$('#recInFile');
     const opened = vi.spyOn(input, 'click').mockImplementation(() => {});
     c.$('#recInPick').click();
     expect(opened).toHaveBeenCalled();
     await pick(async () => file('kobun330-cards', { a: r(T), b: r(T) }));
     expect(c.msg()).toBe('2件の記録を読み、2件を取り込みました');
     await pick(() => Promise.reject(new Error()));
+    expect(c.msg()).toBe('ファイルを読めませんでした。もう一度選んでください');
+    await pick(null);   // 選ぶのをやめた
     expect(c.msg()).toBe('ファイルを読めませんでした。もう一度選んでください');
   });
   it('空欄・ほかの文字・記録が1件もない控えは取り込まず、理由を出す', async () => {
@@ -166,12 +206,15 @@ describe('取り込み', () => {
   });
   it('取り込みの欄を開け閉めする', async () => {
     const c = await open();
-    const box = c.$('#recInBox');
+    const box = c.$('#recInBox'), seen = vi.spyOn(box, 'scrollIntoView');
     expect(box.hidden).toBe(true);
     c.$('#recIn').click();
-    expect(box.hidden).toBe(false);
+    expect([box.hidden, seen.mock.calls.length]).toEqual([false, 1]);
+    await c.paste('x');
     c.$('#recIn').click();
-    expect(box.hidden).toBe(true);
+    expect([box.hidden, seen.mock.calls.length]).toEqual([true, 1]);
+    c.$('#recIn').click();
+    expect([box.hidden, c.msg()]).toEqual([false, '']);   // 前の知らせは残さない
   });
 });
 
@@ -189,6 +232,19 @@ describe('前のアーティファクト版の記録（openMigration）', () => 
     expect(m.set).toHaveBeenCalledWith({ at: expect.any(Number) as number, n: 1 });
     await wait(6_000);
     expect(c.$('#mig').hidden).toBe(true);
+  });
+  it('ファイルを選んでも取り込める。読めない・選ばなかったとき', async () => {
+    const c = await open({ app: 'chiri-cards' }), m = mark();
+    c.$('#migTx').remove();   // 英語の欄：貼り付けはなく、ファイルだけ
+    c.$('#mig').insertAdjacentHTML('beforeend', '<input type="file" id="migFile">');
+    const pick = picker(c.$('#migFile'));
+    c.backup.openMigration(m.doc, null);
+    await pick(() => Promise.reject(new Error()));
+    expect(c.text$('#migMsg')).toBe('ファイルを読めませんでした。もう一度選んでください');
+    await pick(null);
+    expect([c.text$('#migMsg'), m.set.mock.calls.length]).toEqual(['ファイルを読めませんでした。もう一度選んでください', 0]);
+    await pick(async () => file('chiri-cards', { a: r(T) }));
+    expect([c.text$('#migMsg'), m.set.mock.calls.length]).toEqual(['1件の記録を読み、1件を取り込みました', 1]);
   });
   it('貼り付けた文字で取り込む。アカウントに送れなければ印を付けない。記録が0件なら「カードを読み込みました」', async () => {
     const c = await open({ app: 'chiri-cards' }), m = mark();

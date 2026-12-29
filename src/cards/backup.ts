@@ -62,7 +62,7 @@ function wireExport(): void {
 /* ---------- 取り込み ---------- */
 
 const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
-const isTime = (n: unknown): boolean => typeof n === 'number' && Number.isFinite(n);
+const isTime = (n: unknown): boolean => Number.isFinite(n);
 
 /** 書き出した文字を JSON として読む。読めなければ null */
 export function parseBackup(text: string): unknown {
@@ -96,15 +96,12 @@ export function addBackup(cards: Srs): number {
 
 /** 控えの記録を取り込んで、保存する。text は画面に出す文、sent はアカウントに保存できたか */
 async function restore({ cards, total }: { cards: Srs; total: number }): Promise<{ text: string; sent: boolean }> {
-  const n = addBackup(cards), read = total + '件の記録を読み、';
-  let kept = true;
-  if (n) {
-    fixRecs();
-    kept = keepLocal();
-    reportSoon();
-  }
-  const sent = hasAccount() && (await sendAll());
-  if (!n) return { text: read + '今の記録のほうが新しいので、変えたところはありません', sent };
+  const n = addBackup(cards), read = total + '件の記録を読み、', send = async () => hasAccount() && (await sendAll());
+  if (!n) return { text: read + '今の記録のほうが新しいので、変えたところはありません', sent: await send() };
+  fixRecs();
+  const kept = keepLocal();
+  reportSoon();
+  const sent = await send();
   refresh();
   const wait = hasAccount() ? 'アカウントにはまだ保存できていません。つながったら自動で送ります'
     : kept ? 'アカウントには、つながったときに保存します'
@@ -112,6 +109,14 @@ async function restore({ cards, total }: { cards: Srs; total: number }): Promise
   return { text: read + n + '件を取り込みました' + (sent ? '' : '。' + wait), sent };
 }
 const FAILED = '取り込めませんでした。ページを開き直して、もう一度取り込んでください';
+const UNREAD = 'ファイルを読めませんでした。もう一度選んでください';
+
+/** 選んだファイルの文字。選んでいなければ undefined、読めなければ null。同じファイルをもう一度選べるように、欄は空に戻す */
+async function pickedText(file: HTMLInputElement): Promise<string | null | undefined> {
+  const text = await file.files?.[0]?.text().catch(() => null);
+  file.value = '';
+  return text;
+}
 
 function wireImport(): void {
   const box = $('recInBox'), text = $<HTMLTextAreaElement>('recInTx'), file = $<HTMLInputElement>('recInFile'), msg = $('recInMsg');
@@ -147,12 +152,9 @@ function wireImport(): void {
   $('recInGo').onclick = () => void run(text.value);
   $('recInPick').onclick = () => file.click();
   file.onchange = async () => {
-    const f = file.files?.[0];
-    if (!f) return;
-    const from = await f.text().catch(() => null);
-    file.value = '';
-    if (from === null) msg.textContent = 'ファイルを読めませんでした。もう一度選んでください';
-    else await run(from);
+    const from = await pickedText(file);
+    if (from === null) msg.textContent = UNREAD;
+    else if (from !== undefined) await run(from);
   };
 }
 
@@ -189,9 +191,9 @@ export function openMigration(mark: AccountDoc, pending: unknown): void {
   const text = document.getElementById('migTx') as HTMLTextAreaElement | null;
   if (file) {
     file.onchange = async () => {
-      const from = await file.files?.[0]?.text();
-      file.value = '';
-      if (from !== undefined) await run(parseBackup(from));
+      const from = await pickedText(file);
+      if (from === null) msg.textContent = UNREAD;
+      else if (from !== undefined) await run(parseBackup(from));
     };
   }
   if (text) {

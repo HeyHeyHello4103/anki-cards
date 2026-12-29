@@ -142,6 +142,10 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     c.st.sense = null;
     c.grade.gradeSenses();
     expect([c.SRS, old.done, c.st.qpos]).toEqual([{}, false, 1]);
+    c.st.qpos = 0;
+    c.st.sense = { ...old, done: true };
+    c.grade.gradeSenses();
+    expect([c.SRS, c.st.qpos]).toEqual([{}, 0]);
   });
 });
 
