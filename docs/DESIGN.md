@@ -158,6 +158,7 @@
 直すとき：
 - 4ページで同じことは `src/cards/` を直す（1か所直せば4ページとも変わる）。ページで動きを変えたいときは、`PageDef` に項目を足して、省いたときは今までどおりにする。
 - テストは tests/cards/。関数ごとのテスト（`harness.ts` の作りもののページ）と、4ページの `index.html` をそのまま動かすテスト（`page.ts` の `runPage`）がある。ページだけの決まりは tests/wabun・kobun330・chiri・ichimon・kanbun-*・juku-*・tango-sec。
+- カードの面・一覧・デッキの中身の形は `tests/cards/faces.test.ts` が、作りもののカードで1枚ずつ `__snapshots__/` に残している。見た目やデータの作り方をわざと変えたときは、違いを読んでから `npx vitest run tests/cards/faces.test.ts -u` で書き直す。
 - 記録の名前（`app`・`docs`・`shards`・記録のキー）は変えない。変えると前の記録が読めなくなる（tests/cards/pages.test.ts が今の名前を確かめる）。
 - まとめる前のコードは枝 `hozon/tango-20261229` に残してある。
 
