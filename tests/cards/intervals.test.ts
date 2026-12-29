@@ -252,6 +252,14 @@ describe('今の予定を1回だけならす（levelPass・levelDues）', () => 
     expect(c.intervals.levelDues(NOW)).toBe(false);
     expect(JSON.stringify(c.SRS)).toBe(done);
   });
+  it('間隔4日から動かす。3日までは動かさない', async () => {
+    for (const [iv, moves] of [[4, true], [3, false]] as const) {
+      const { cs, srs } = pile(6, { iv, due: day(iv) });
+      const c = await open([deck('d', cs)], def, srs);
+      expect(c.intervals.levelDues(NOW)).toBe(moves);
+      closeCards();
+    }
+  });
   it('1枚だけなら動かさない（自分は数えない）', async () => {
     const { cs, srs } = pile(1);
     const c = await open([deck('d', cs)], def, srs);
