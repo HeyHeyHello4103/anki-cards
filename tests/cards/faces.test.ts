@@ -138,13 +138,13 @@ describe('ページごとの決まり（openPage に渡すもの）', () => {
     }).toMatchSnapshot();
     if (p === 'chiri') expect(document.querySelector('#rg-r')?.outerHTML).toMatchSnapshot('地図の下絵');
   });
-  it('英語：単語のデータを待つあいだも、はじめからあるデッキは使える。届いたらボタンが使えるようになる', async () => {
+  it('英語（wabun）：単語のデータを待つあいだも、はじめからあるデッキは使える。届いたらボタンが使えるようになる', async () => {
     const c = await runPage('wabun', { data: { ...DATA.wabun, files: { ...DATA.wabun.files, 'teppeki-s1.json': {} } } as never, slow: 300 });
     const names = () => [...document.querySelectorAll<HTMLButtonElement>('#decks button')].filter((b) => /[^‹›\s]/.test(b.textContent ?? '')).map((b) => (b.disabled ? '×' : '○') + b.textContent!.replace(/全.*/, '').trim());
     expect(names()).toEqual([...['鉄壁 英和', '和訳表現', '鉄壁 和英', '英訳表現'].map((n) => '×' + n + '読み込み中…'), '○鉄緑', '○東大過去問']);
     expect(c.text$('#card')).toContain('和文');
     await vi.advanceTimersByTimeAsync(400);
-    expect(names()).toEqual(['○鉄壁 英和', '○和訳表現', '○英訳表現', '○鉄緑', '○東大過去問']);   // 和英のデータがなければ、待っているボタンを外す
+    expect(names()).toEqual(['○鉄壁', '○和訳表現', '○英訳表現', '○鉄緑', '○東大過去問']);   // 和英のデータがなければ、待っているボタンを外し、英和とも書かない
     expect(c.mod.page.decks().map((d) => d.key)).toEqual(['tetsu', 'todai', 'kyodai', 'v', 'v_je', 'tp']);
   });
 });
