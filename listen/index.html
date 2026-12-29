@@ -476,11 +476,11 @@ const seekTo=t=>{const d=dur();t=Math.max(0,Math.min(d-0.05,t));if(au.readyState
 const play=()=>{clearTimeout(timer);if(!au.getAttribute('src')){wantPlay=true;return}const r=au.play();if(r&&r.catch)r.catch(()=>setStatus('再生できませんでした。もう一度 ▶ を押してください'))};
 const toggle=()=>{if(au.paused)play();else au.pause()};
 let srcTok=0,wantPlay=false;
-const setSrc=t=>{const k=++srcTok;wantPlay=false;au.removeAttribute('src');au.load();setStatus('読み込み中…');
- LISTEN.audio(url(t)).then(u=>{if(k!==srcTok)return;au.src=u;au.playbackRate=+S.speed;setStatus('');if(wantPlay){wantPlay=false;play()}LISTEN.prefetch(url(nextOf(t)))})
+const setSrc=(t,note)=>{const k=++srcTok;wantPlay=false;au.removeAttribute('src');au.load();setStatus('読み込み中…');
+ LISTEN.audio(url(t)).then(u=>{if(k!==srcTok)return;au.src=u;au.playbackRate=+S.speed;if(stat.textContent==='読み込み中…')setStatus(note);if(wantPlay){wantPlay=false;play()}LISTEN.prefetch(url(nextOf(t)))})
  .catch(()=>{if(k===srcTok){wantPlay=false;setStatus('音声を読み込めませんでした。電波のよい所でもう一度選んでください')}})};
 const nextOf=t=>{const L=T.filter(x=>x.set===t.set),i=L.indexOf(t);return L[(i+1)%L.length]};
-const load=t=>{clearTimeout(timer);dockOpen(false);if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=''}cur=t;usedBlob=false;plays=1;S.last=t.id;save();const p=S.pos[t.id]||0;pending=(p>3&&p<t.d-3)?p:null;au.defaultPlaybackRate=+S.speed;setSrc(t);$('nYear').textContent=t.set==='kb'&&t.y==='Ex'?'Exercise':SETS[t.set].row(t.y);$('nPart').textContent=t.p;$('nSet').textContent=SETS[t.set].name;$('doneBox').checked=!!S.done[t.id];renderAns();renderQ();setStatus(pending!=null?`前回の続き ${fmt(pending)} から`:'');drawWave();paintCells();setPlayIcon();meta();if(scr==='play')setHash(t.id)};
+const load=t=>{clearTimeout(timer);dockOpen(false);if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=''}cur=t;usedBlob=false;plays=1;S.last=t.id;save();const p=S.pos[t.id]||0;pending=(p>3&&p<t.d-3)?p:null;au.defaultPlaybackRate=+S.speed;setSrc(t,pending!=null?`前回の続き ${fmt(pending)} から`:'');$('nYear').textContent=t.set==='kb'&&t.y==='Ex'?'Exercise':SETS[t.set].row(t.y);$('nPart').textContent=t.p;$('nSet').textContent=SETS[t.set].name;$('doneBox').checked=!!S.done[t.id];renderAns();renderQ();drawWave();paintCells();setPlayIcon();meta();if(scr==='play')setHash(t.id)};
 const stepTrack=(k,go)=>{const L=T.filter(t=>t.set===cur.set),i=L.indexOf(cur);load(L[(i+k+L.length)%L.length]);if(go)play()};
 const meta=()=>{try{if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:SETS[cur.set].title(cur),artist:SETS[cur.set].artist,album:SETS[cur.set].album(cur)})}catch(e){}};
 const loop=()=>{prog();if(!au.paused)raf=requestAnimationFrame(loop)};
@@ -619,13 +619,26 @@ const showScr=s=>{const was=scr;scr=s;document.body.classList.toggle('scr-list',
  if(s==='list'){if(!au.paused)au.pause();clearTimeout(timer);dockOpen(false);pickClose();renderList();setHash('list');toTop();const c=$('lGrid').querySelector('.lc[aria-current=true]');if(c&&c.getBoundingClientRect().bottom>innerHeight-24)c.scrollIntoView({block:'center'})}
  else{setHash(cur.id,was==='list');toTop()}};
 const openT=t=>{if(t!==cur)load(t);showScr('play')};
-const route=()=>{routing=true;try{const h=decodeURIComponent(location.hash.slice(1)),t=T.find(x=>x.id===h);if(t)openT(t);else showScr('list')}finally{routing=false}};
+const hashId=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch(e){return ''}};// 壊れた # なら一覧を出す
+const route=()=>{routing=true;try{const h=hashId(),t=T.find(x=>x.id===h);if(t)openT(t);else showScr('list')}finally{routing=false}};
 addEventListener('popstate',route);
 $('lGrid').addEventListener('click',e=>{const b=e.target.closest('button.lc[data-id]');if(b)openT(byId(b.dataset.id))});
 $('toList').addEventListener('click',()=>{if(history.state&&history.state.fromList)history.back();else showScr('list')});
 $('lNext').addEventListener('click',e=>{const L=T.filter(t=>t.set===S.view),i=L.indexOf(cur);for(let k=i<0?0:1;k<=L.length;k++){const t=L[(Math.max(i,0)+k)%L.length];if(!S.done[t.id]){openT(t);return}}const b=e.currentTarget;b.textContent='全部聴き終わりました';clearTimeout(lnArmed);lnArmed=setTimeout(()=>{b.textContent='次の未聴の回'},3000)});
-{const h=decodeURIComponent(location.hash.slice(1)),t=T.find(x=>x.id===h);if(t)cur=t}
+{const h=hashId(),t=T.find(x=>x.id===h);if(t)cur=t}
 if(!SETS[S.view])S.view=cur.set;renderSheet();paintSeg();load(cur);route();booted=true;
+// ほかの端末・ほかのタブの分が増えたとき、bridge.ts が端末の記録を合わせてから呼ぶ。画面が持っている記録を読み直す（書いている途中なら false。あとでもう一度呼ばれる）
+LISTEN.reload=first=>{if(wDraw||drag)return false;
+ const rd=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:null}catch(e){return null}},j=JSON.stringify,id=cur.id;
+ const s=rd(KEY),m=rd(MSKEY),a=rd(AKEY),was=[j(MS[id]),j(A[id]),j(S.ans[id])];
+ if(s){const p=S.pos[id];S.done=s.done||{};S.pos=s.pos||{};S.ans=s.ans||{};if(p&&!au.paused)S.pos[id]=p;
+  // 初めて合わせたとき（開いたときに読めなかった）は、速度や最後に開いた回もアカウントのものにする
+  if(first&&au.paused){for(const k of ['speed','rep'])if(s[k]!=null)S[k]=s[k];if(scr==='list'){if(s.last)S.last=s.last;if(SETS[s.view])S.view=s.view;const t=byId(S.last);if(t!==cur)load(t);renderSheet()}paintSeg()}}
+ if(m)MS=m;if(a)A=a;const c=cur.id;
+ if(QD)reMark();
+ $('doneBox').checked=!!S.done[c];
+ if(c===id){if(j(S.ans[c])!==was[2])renderAns();if(j(MS[c])!==was[0]&&msCur)renderMS(msCur,msKey,QD&&QD[c]?QD[c].src:'');if(j(A[c])!==was[1]){wHist=[];inkRender()}}
+ paintCells();return true};
 }
 </script>
 </body>

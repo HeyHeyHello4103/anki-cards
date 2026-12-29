@@ -1,4 +1,4 @@
-import { collection, deleteField, doc, documentId, getDocs, onSnapshot, query, runTransaction, setDoc, where } from 'firebase/firestore';
+import { collection, deleteField, doc, documentId, getDocs, onSnapshot, query, runTransaction, setDoc, where, type DocumentData, type DocumentReference } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { CARD_SOURCES, GOAL_MAX, NO_PICK, readDay, readKyotsuSum, readOffer, readKinds, readPick, readReport, type CardReport, type CardSource, type DayKind, type DayList, type KyotsuSum, type Offer, type OfferPick } from './logic';
 
@@ -18,13 +18,47 @@ import { CARD_SOURCES, GOAL_MAX, NO_PICK, readDay, readKyotsuSum, readOffer, rea
  */
 const dayRef = (uid: string, day: string) => doc(db, 'users', uid, 'today', day);
 
-export function watchDay(uid: string, day: string, cb: (d: DayList) => void, onError: (e: Error) => void) {
-  return onSnapshot(dayRef(uid, day), (s) => cb(readDay(s.exists() ? s.data() : null)), onError);
+/**
+ * 1つの文書を見張る。電波がなくて保存先を読めず、この端末にも写しがないときは「まだ分からない」なので知らせない
+ * （「ない」とみなすと、空の内容で上書きするもとになる。2026-12-29 の点検の A3）。sure は保存先から読んだものか
+ */
+function watchSure(ref: DocumentReference, cb: (data: DocumentData | null, sure: boolean) => void, onError: (e: Error) => void) {
+  let last = '';
+  return onSnapshot(
+    ref,
+    { includeMetadataChanges: true },
+    (s) => {
+      const sure = !s.metadata.fromCache;
+      if (!sure && !s.exists()) return;
+      const data = s.exists() ? s.data() : null;
+      const now = (sure ? '1' : '0') + JSON.stringify(data);
+      if (now === last) return;
+      last = now;
+      cb(data, sure);
+    },
+    onError,
+  );
 }
 
-export function saveDay(uid: string, day: string, d: DayList): Promise<void> {
-  // koff（共通テスト過去問演習の共テ専用の案への返事）は読んだまま残す
-  return setDoc(dayRef(uid, day), { items: d.items, hide: d.hide, show: d.show, off: d.off, ...(d.koff ? { koff: d.koff } : {}), meta: d.meta, snap: d.snap, at: Date.now() });
+export function watchDay(uid: string, day: string, cb: (d: DayList, sure: boolean) => void, onError: (e: Error) => void) {
+  return watchSure(dayRef(uid, day), (x, sure) => cb(readDay(x), sure), onError);
+}
+
+/**
+ * その日の文書を、今の中身を読んでから直す（読むのと書くのを1つにする。変わらなければ書かない）。電波がないときは失敗になる（src/today/dayBox.ts が送り直す）。
+ * koff（共通テスト過去問演習の共テ専用の案への返事）など、ここで扱わない項目には触らない
+ */
+export function writeDay(uid: string, day: string, change: (d: DayList) => DayList): Promise<DayList> {
+  return runTransaction(db, async (tx) => {
+    const s = await tx.get(dayRef(uid, day));
+    const cur = readDay(s.exists() ? s.data() : null);
+    const d = { ...change(cur), at: cur.at };
+    if (JSON.stringify(d) === JSON.stringify(cur)) return cur;
+    const put = { items: d.items, hide: d.hide, show: d.show, off: d.off, meta: d.meta, snap: d.snap, at: Date.now() };
+    if (s.exists()) tx.update(dayRef(uid, day), put);
+    else tx.set(dayRef(uid, day), put);
+    return { ...d, at: put.at };
+  });
 }
 
 export function watchReports(uid: string, cb: (src: CardSource, r: CardReport | null) => void): () => void {
@@ -45,11 +79,11 @@ const codeRef = (uid: string) => doc(db, 'users', uid, 'home', 'offer');
  * 2026-12-12 からオンが初めの値（本人の希望「前日ログインしてる人全員に配布されるように」）。本人がオフにした（auto: false）ときだけオフ
  */
 export function watchOfferCode(uid: string, cb: (code: string | null, auto: boolean, pick: OfferPick) => void, onError: (e: Error) => void) {
-  return onSnapshot(
+  return watchSure(
     codeRef(uid),
-    (s) => {
-      const c = s.exists() ? s.data().code : null;
-      cb(typeof c === 'string' && c ? c : null, !(s.exists() && s.data().auto === false), s.exists() ? readPick(s.data()) : NO_PICK);
+    (x) => {
+      const c: unknown = x?.code;
+      cb(typeof c === 'string' && c ? c : null, x?.auto !== false, x ? readPick(x) : NO_PICK);
     },
     onError,
   );
@@ -128,10 +162,10 @@ export async function loadDays(uid: string, from: string, to: string): Promise<{
 const goalRef = (uid: string) => doc(db, 'users', uid, 'home', 'goal');
 
 export function watchGoal(uid: string, cb: (text: string) => void) {
-  return onSnapshot(
+  return watchSure(
     goalRef(uid),
-    (s) => {
-      const t = s.exists() ? s.data().text : '';
+    (x) => {
+      const t: unknown = x?.text;
       cb(typeof t === 'string' ? t.slice(0, GOAL_MAX) : '');
     },
     () => cb(''),
@@ -146,13 +180,16 @@ export function saveGoal(uid: string, text: string): Promise<void> {
 const kindsRef = (uid: string) => doc(db, 'users', uid, 'home', 'days');
 
 export function watchKinds(uid: string, cb: (k: Record<string, DayKind>) => void) {
-  return onSnapshot(
+  return watchSure(
     kindsRef(uid),
-    (s) => cb(readKinds(s.exists() ? s.data().k : null)),
+    (x) => cb(readKinds(x?.k)),
     () => cb({}),
   );
 }
 
-export function saveKinds(uid: string, k: Record<string, DayKind>): Promise<void> {
-  return setDoc(kindsRef(uid), { k, at: Date.now() });
+/** 変わった日だけを書く（全部を上書きすると、まだ読めていない端末で、ほかの日に選んだ分が消える） */
+export function saveKinds(uid: string, before: Record<string, DayKind>, after: Record<string, DayKind>): Promise<void> {
+  const k: Record<string, unknown> = {};
+  for (const d of new Set([...Object.keys(before), ...Object.keys(after)])) if (before[d] !== after[d]) k[d] = after[d] ?? deleteField();
+  return setDoc(kindsRef(uid), { k, at: Date.now() }, { merge: true });
 }

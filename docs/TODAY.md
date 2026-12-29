@@ -126,6 +126,7 @@ curl "https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(d
 | 場所 | 中身 |
 | --- | --- |
 | `users/{uid}/today/{学習日 YYYY-MM-DD}` | `items`（過去問セットの年度・自由に書いた項目）、`hide`（今日は外した自動の項目のキー）、`off`（朝の案への返事：`sig`・`took`・`skip`・`fix`＝決めた）、`meta`（行のキーごとの `{ m: 目安の分, p: 順番 }`）、`snap`（その日の行の写し `[{ l: 名前, d: 済み, m, p }]`。次の日からの要約用）、`at` |
+| 端末の localStorage `today-wait:{uid}:{学習日}` | まだ送れていない、変えた所（`src/today/patch.ts`）。送れたら消す（2026-12-29） |
 | `users/{uid}/home/goal` | 本人が書く長期の目標 `{ text, at }`（1000字まで） |
 | `users/{uid}/home/days` | 本人が切り替えた平日・休日 `{ k: { 'YYYY-MM-DD': 'w' \| 'h' }, at }`（自動と同じ日と過ぎた日は消します） |
 | `users/{uid}/home/offer` | 朝の案の合言葉 `code`、毎朝自動で受け取るか `auto`（なければオン。`false` のときだけオフ。docs/CLAUDE-OFFER.md）、Claudeの案に入れてよいもの `allow`（教材のキーの並び。なければ全部）・`free`（教材でない項目。`false` のときだけ入れない）・登録した教材 `texts`（`{n: 名前, m: メモ}` の並び、2026-12-16〜）・年度の範囲 `yr`（`{k, a, b}` の並び、2026-12-16〜）・`pickAt`（2026-12-15〜） |
@@ -134,6 +135,9 @@ curl "https://firestore.googleapis.com/v1/projects/anki-cards-81b14/databases/(d
 | `users/{uid}/digest/{合言葉}` | 毎朝の Claude が読む要約：`home: { day, at, text }`（勉強ホーム）、`kyotsu: { day, at, md }`（共通テスト過去問演習） |
 | `users/{uid}/kakomon_home/sum` | 共通テスト過去問演習が書く候補と今日の進み：`{ v, day, at, items: [{ k, l, u, n, t, c }] }`（k は `d:回のid`・`t:回のid`、c は候補なら1） |
 | `users/{uid}/{wabun\|kobun330\|chiri}/today` | 暗記カードの各ページが書く、今日の残り：`{ day, at, decks: { デッキのキー: { n: 名前, left: 残り, last: 最後に解いた時刻 } } }` |
+
+その日の文書（`today/{学習日}`）は丸ごと上書きせず、変えた所だけを、今の中身を読んでから足します（`src/today/dayBox.ts`・`writeDay`。2026-12-29）。電波がないときは端末の控えに残り、つながったら（閉じていれば次に開いたとき、前の日の分も）送ります。
+行の写し `snap` は、その日の文書を保存先から読めてからだけ書きます。平日・休日（`home/days`）も、変わった日だけを足します。
 
 暗記カードの各ページは、今までの保存のしくみ（`bridge.ts` の `data/users/{id}/{名前}` → `users/{uid}/{ページ}/{名前}`）で `today`（古文単語330 は `k330-today`、地理は `chiri-today`）を書きます。
 子のデッキは親にまとめ、数え方はデッキの「今日」の数と同じです（新しいカードも入る）。まだ1枚も解いていないデッキは入れません。

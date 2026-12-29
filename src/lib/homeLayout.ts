@@ -1,6 +1,6 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import { EMPTY_LAYOUT, NAME_MAX, parseLayout, writeLocal, type HomeLayout } from './homeLayoutLocal';
+import { EMPTY_LAYOUT, NAME_MAX, parseLayout, readLocalLayout, writeLocal, type HomeLayout } from './homeLayoutLocal';
 
 export { EMPTY_LAYOUT, NAME_MAX, nameOf, parseLayout, readLocalLayout, type HomeLayout } from './homeLayoutLocal';
 
@@ -83,6 +83,8 @@ export function newer(local: HomeLayout, remote: HomeLayout): 'local' | 'remote'
 export async function syncLayout(uid: string, local: HomeLayout): Promise<HomeLayout | null> {
   const s = await getDoc(ref(uid));
   const remote = s.exists() ? parseLayout(s.data()) : EMPTY_LAYOUT;
+  // 読んでいる間に変えていたら、そちらが最新（もうアカウントにも送っている）。古い内容に戻さない
+  if (readLocalLayout(uid).at > local.at) return null;
   const w = newer(local, remote);
   if (w === 'remote') {
     writeLocal(uid, remote);
