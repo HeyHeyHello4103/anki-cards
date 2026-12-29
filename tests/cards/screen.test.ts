@@ -162,9 +162,12 @@ describe('カード（render・flip）', () => {
   });
   it('次のカードでは、答え・評価のボタン・前のカードで選んだ印を元に戻す', async () => {
     const two = (id: string) => ({ id, q: 'q', a: 'a', ss: ['1', '2'] });
-    const c = await openCards({ decks: [deck('d', [two('m'), two('n')])], now: NOW });
+    const c = await openCards({ decks: [deck('d', [two('k'), two('m'), two('n')])], now: NOW });
     c.key('w');
     expect(c.$('#grade').hidden).toBe(false);
+    for (let i = 0; i < 3; i++) c.key('d');   // 3回目の D で記録
+    expect([c.today.curCard()?.id, c.st.sense?.cur]).toEqual(['m', 0]);
+    c.key('w');
     c.key('d');
     c.key('d');
     expect(c.$('#gsub').classList.contains('cur')).toBe(true);
@@ -185,6 +188,11 @@ describe('カード（render・flip）', () => {
     c.screen.flip();
     expect(seen).toEqual([true, false]);
     expect(c.st.flipped).toBe(false);
+  });
+  it('答えが1つのカードでは、意味ごとの案内を出さない', async () => {
+    const c = await open();
+    c.screen.flip();
+    expect(c.text$('.fchint')).toBe('');
   });
   it('答えの欄（row・answer）：見出しは HTML にしない', async () => {
     const { screen } = await open();
@@ -238,6 +246,9 @@ describe('カードがないとき・終わったとき', () => {
     await c.limits.limits.set('d', { r: { 第1章: 0, 第2章: 0 } });
     c.screen.restart();
     expect(c.$('#card').textContent).toBe('今日の復習は上限に届きました。残りの復習6枚は明日以降に回します（「上限設定」で変えられます）。');
+    c.SEC.d = ['第1章'];
+    c.screen.restart();
+    expect(c.$('#card').textContent).toContain('残りの復習3枚は');   // 絞り込みの中だけ数える
   });
   it('カードが1枚もないデッキ・条件に合うカードがないとき', async () => {
     const c = await openCards({ decks: [deck('n', [])], now: NOW, def: { emptyNote: '<br>添削すると追加されます。' } });
@@ -288,9 +299,9 @@ describe('一覧（drawList・findCards・groupBy・listBySec・listRow）', () 
   it('groupBy は出てくる順。listBySec は値の変わるところに小見出し', async () => {
     const { screen } = await open();
     expect(screen.groupBy([3, 1, 4, 1, 5], (n) => (n % 2 ? '奇' : '偶'))).toEqual([['奇', [3, 1, 1, 5]], ['偶', [4]]]);
-    const cs = [{ id: '1', sec: '甲', y: '本試' }, { id: '2', sec: '甲', y: '追試' }, { id: '3', sec: '乙', y: '追試' }, { id: '4' }];
+    const cs = [{ id: '1', sec: '甲', y: '本試' }, { id: '2', sec: '甲', y: '追試' }, { id: '5', sec: '甲', y: '追試' }, { id: '3', sec: '乙', y: '追試' }, { id: '4' }];
     expect(screen.listBySec(cs, (x) => x.id, (x) => x.y ?? '')).toBe(
-      '<section class="ltier"><h2>甲 <small>2枚</small></h2><h3>本試（1）</h3>1<h3>追試（1）</h3>2</section>' +
+      '<section class="ltier"><h2>甲 <small>3枚</small></h2><h3>本試（1）</h3>1<h3>追試（2）</h3>25</section>' +
       '<section class="ltier"><h2>乙 <small>1枚</small></h2><h3>追試（1）</h3>3</section><section class="ltier">4</section>',
     );
     expect(screen.listRow('q', 'm', 'a', 'ja')).toBe('<div class="lrow"><div><p class="lq ja">q</p><p class="lmeta">m</p></div><div class="la">a</div></div>');
@@ -308,6 +319,19 @@ describe('出し方（setMode）・作り直し（refresh）', () => {
     c.$('#mList').click();
     expect([now(), shown()]).toEqual([[false, false, true], [false, false, true, true]]);
     expect(c.$<HTMLInputElement>('#q').placeholder).toBe('dで検索');
+  });
+  it('全カードで解いてから今日の復習にすると、解いたカードは出ない', async () => {
+    const c = await open();
+    c.$('#mAll').click();
+    c.grade.gradeCard(2);
+    c.$('#mDue').click();
+    expect(c.st.queue).toEqual(['a-1', 'a-2', 'a-3', 'a-4', 'a-5']);
+  });
+  it('checkDay：日が変わっていなければ、画面を作り直さない', async () => {
+    const c = await open();
+    c.$('#card').textContent = 'そのまま';
+    c.screen.checkDay();
+    expect(c.text$('#card')).toBe('そのまま');
   });
   it('refresh：答えを出しているとき・一覧を見ているときは、上の列だけ。ほかは今日の分を作り直す', async () => {
     const c = await open();

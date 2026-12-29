@@ -1,5 +1,5 @@
 import { viewLoad, viewSave } from '../lib/cardCore';
-import { curDeck, deckOf } from './decks';
+import { deckOf } from './decks';
 import { render } from './screen';
 import { IMP, SEC, STA, page, state } from './state';
 import { buildQueue } from './today';
@@ -17,9 +17,9 @@ const key = (): string => page.app + '-view';
 export function loadView(): void {
   waiting = viewLoad(key());
 }
-/** いまの画面を覚える（前の画面に戻す前・デッキを読み込む前は、覚え直さない） */
+/** いまの画面を覚える（前の画面に戻す前は、覚え直さない） */
 export function keepView(): void {
-  if (waiting || !curDeck()) return;
+  if (waiting) return;
   const { deckKey, mode, allPos } = state;
   viewSave(key(), { deckKey, mode, allPos, f: FILTERS });
 }

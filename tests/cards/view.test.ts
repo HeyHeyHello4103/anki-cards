@@ -61,6 +61,8 @@ describe('開き直しても続きから', () => {
     await open();
     viewSave('x-cards-view', { deckKey: 'e', mode: 'ない', allPos: 'x', f: { SEC: { e: 'S1', d: [1] }, IMP: null } });
     expect(screen(await open())).toEqual(['e', 'due', 0, [], 'b-0']);
+    viewSave('x-cards-view', { deckKey: 'e', mode: 'all', allPos: 1, f: null });
+    expect(screen(await open())).toEqual(['e', 'all', 1, [], 'b-1']);
     sessionStorage.setItem('x-cards-view', '{');
     expect(screen(await open())[0]).toBe('d');
   });
@@ -89,8 +91,9 @@ describe('decksLoaded（デッキを何回かに分けて読み込むページ�
     const d = await late();
     expect([d.st.deckKey, d.st.mode]).toEqual(['d', 'due']);
     d.screen.render();
-    d.add();
-    expect([d.st.deckKey, d.st.mode]).toEqual(['e', 'all']);
+    const again = await late();   // 読み込み終わる前に閉じて、もう一度開いた
+    again.add();
+    expect([again.st.deckKey, again.st.mode]).toEqual(['e', 'all']);
   });
   it.each(['pointerdown', 'keydown'])('待っているあいだに画面を触ったら（%s）、もう戻さない', async (type) => {
     const c = await late();

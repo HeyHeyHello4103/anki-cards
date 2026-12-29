@@ -22,7 +22,7 @@ export function dueInfo(dk: string, whole = false): { ids: string[]; held: numbe
 }
 
 /** 今日×をつけて、もう一度出るのを待っているカード（10分後）。開き直したときやデッキを切りかえたときも、今日の復習に入れる */
-export function relearnIds(dk: string, whole = false): string[] {
+export function relearnIds(dk: string, whole: boolean): string[] {
   const now = Date.now(), end = startOfDay(now) + DAY;
   const waiting = (c: Card) => recOf(c)?.iv === 0 && dueAt(c) > now && dueAt(c) < end;
   return ids((whole ? cardsOf(dk) : pool(dk)).filter(waiting).sort((a, b) => dueAt(a) - dueAt(b)));

@@ -77,7 +77,7 @@ describe('印（markOf・setMark・toggleSense・judgeSense・passSense・backSe
     expect(shown(c)[1]).toBe('✓ 7日後 true');
     row().click();
     expect(shown(c)[1]).toBe('× 10分後 true');
-    expect(row().getAttribute('aria-pressed')).toBe('true');
+    expect([row().getAttribute('aria-pressed'), row().dataset.st]).toEqual(['true', 'x']);
     row().click();
     expect(shown(c)).toEqual(['○ 7日後 false', '△ 明日 true', '○ 7日後 false']);
     row().click();
@@ -146,7 +146,7 @@ describe('senseHTML（答えの面の行）', () => {
     const html = c.senses.senseHTML(c.senses.senseCard({ id: 'n', ss })!);
     expect(html).toContain('<p class="fclab">答え</p>');
     expect(html).toContain('<span class="sx">&lt;b&gt;0</span>');
-    expect(html.match(/<kbd/g)).toHaveLength(9);
+    expect([...html.matchAll(/<kbd class="kb">(\d+)/g)].map((m) => m[1]).join('')).toBe('123456789');
     closeCards();
     const p = await open({}, { senseLabel: () => '読みと意味', senseText: (s, i) => '<i>' + s.ss[i] + '</i>' });
     expect(p.senses.senseHTML(p.senses.senseCard(C3)!)).toMatch(/読みと意味.*<i>い<\/i>.*<i>は<\/i>/);

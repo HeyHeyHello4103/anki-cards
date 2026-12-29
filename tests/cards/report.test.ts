@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageDef } from '../../src/cards/types';
-import { at, cards, closeCards, connectTo, deck, openCards, rec, visible, wait } from './harness';
+import { HOUR, at, cards, closeCards, connectTo, deck, openCards, rec, visible, wait } from './harness';
 
 // 勉強ホームの「今日やること」への知らせ（src/cards/report.ts。docs/TODAY.md）
 afterEach(closeCards);
@@ -75,6 +75,13 @@ describe('知らせるとき', () => {
     visible('visible');
     await wait(3_000);
     expect(c.today()).toMatchObject({ day: '2026-12-21', decks: { tp: { left: 2 } } });
+  });
+  it('触らずに開いたまま日が変わっても、新しい日の分を知らせる', async () => {
+    const c = await open();
+    await wait(3_000);
+    expect(c.today()?.day).toBe('2026-12-20');
+    await wait(8 * HOUR + 40_000);
+    expect(c.today()?.day).toBe('2026-12-21');
   });
   it('書けなければ、次の機会にもう一度', async () => {
     const c = await open();

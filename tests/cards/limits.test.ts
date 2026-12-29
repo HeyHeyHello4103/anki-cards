@@ -235,17 +235,24 @@ describe('待っているカード・今日の並び（relearnIds・leftIds・bu
     b.srs[wait[1]] = rec({ due: NOW + 5 * MIN, iv: 0, last: NOW, first: NOW });
     const d = b.due('A', 1), tomorrow = b.due('A', -1);
     const c = await b.open();
-    expect(c.today.relearnIds('d')).toEqual([wait[1], wait[0]]);
+    expect(c.today.relearnIds('d', false)).toEqual([wait[1], wait[0]]);
     expect(c.today.leftIds('d')).toEqual([d, wait[1], wait[0]]);
     expect(c.today.leftIds('d')).not.toContain(tomorrow);
     c.SEC.d = ['B'];
     expect(c.today.leftIds('d')).toEqual([]);
     expect(c.today.leftIds('d', true)).toHaveLength(3);
   });
+  it('ちょうど10分たったときも、1回だけ', async () => {
+    const { b, wait } = night();
+    b.srs[wait[0]] = rec({ due: NOW, iv: 0, last: NOW - 10 * MIN, first: NOW - 10 * MIN });
+    expect((await b.open()).today.leftIds('d')).toEqual(wait);   // もう1枚は未学習
+  });
   it('朝4時をまたぐ待ち（3:55 の×）は、次の日の分', async () => {
     const { b, wait } = night(), t = at(12, 22, 3, 55);
     b.srs[wait[0]] = rec({ due: t + 10 * MIN, iv: 0, last: t, first: t });
     const c = await openCards({ decks: [deck('d', [b.cs[0]])], now: t, srs: b.srs, loaded: false });
+    expect(c.today.leftIds('d')).toEqual([]);
+    c.SRS[wait[0]] = rec({ due: at(12, 22, 4), iv: 0, last: t, first: t });   // ちょうど朝4時も次の日
     expect(c.today.leftIds('d')).toEqual([]);
   });
   it('buildQueue は今の絞り込みで、はじめのカードから。日を覚えて、朝4時をすぎたら dayChanged', async () => {
