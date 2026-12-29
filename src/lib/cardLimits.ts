@@ -350,7 +350,6 @@ function show(d: HTMLDialogElement): void {
 export function openLimits(o: OpenOpts): void {
   const d = theDialog();
   const per = o.secs.length > 1;
-  const nv = newOf(o.value);
   const rows = per
     ? `<p class="limsub">復習/日</p>` +
       o.secs
@@ -363,7 +362,7 @@ export function openLimits(o: OpenOpts): void {
   d.innerHTML =
     // novalidate：全角の数字（「１０」）も読むので、pattern（数字のキーボードを出すため）で保存を止めない
     `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="limbody">` +
-    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
+    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', newOf(o.value), '新規/日')}</div>` +
     rows +
     `</div><p class="limnote">空欄は上限なし。` +
     (per ? '「今日」に出る復習の上限は、区分の数の合計（1つでも空欄なら上限なし）。' : '') +
@@ -422,7 +421,7 @@ const CHECK =
 /** 選んでいるもののうち、今のデッキにあるもの（items の順。別のデッキで選んだまま等の、ないものは外す） */
 function picked(items: ChoiceItem[], values: readonly string[] | undefined): ChoiceItem[] {
   const vs = values || [];
-  return items.filter((it, i) => i > 0 && it.value && vs.includes(it.value));
+  return items.filter((it) => it.value && vs.includes(it.value));
 }
 
 /** 絞り込みに当てはまるか（ページの basePool・pool で使う）。sel が空（または無し）なら「すべて」 */
@@ -483,10 +482,9 @@ export function openChoice(o: ChoiceOpts): void {
     if (!b) return;
     const i = Number(b.dataset.i);
     const it = o.items[i];
-    if (!it) return;
     if (i === 0) cur = [];
     else if (cur.includes(it.value)) cur = cur.filter((v) => v !== it.value);
-    else cur = o.items.filter((x, j) => j > 0 && (cur.includes(x.value) || j === i)).map((x) => x.value);
+    else cur = o.items.filter((x, j) => cur.includes(x.value) || j === i).map((x) => x.value);
     // 行は作り直さず、✓ だけ付け外す（押した行のフォーカス・窓のスクロールをそのままに）
     body.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((r) => {
       const j = Number(r.dataset.i);

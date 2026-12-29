@@ -130,6 +130,7 @@ describe('選ぶボタンと窓（choiceButton・openChoice）', () => {
     expect(a.button.querySelector('svg')).not.toBeNull();
     const b = open(['a', 'c']).button;
     expect([text(b), b.getAttribute('aria-pressed')]).toEqual(['<A>・C（6）', 'true']);
+    expect(open(['a']).button.getAttribute('aria-pressed')).toBe('true');
     expect(open(['もうない区分']).button.getAttribute('aria-pressed')).toBe('false');
   });
   it('窓：行を押すと ✓ が付く・外れる。「すべて」で全部外す。選んだ順でなく、並びの順で渡す', () => {
