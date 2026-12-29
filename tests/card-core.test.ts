@@ -95,9 +95,10 @@ describe('4つのページが共通の処理を使う', () => {
 
   it.each(PAGES)('%s：記録を読んだとき（端末・アカウント・取り込み）に、いちばん先に夜0時の復習日を置き直す', (p) => {
     const s = read(p + '/index.html');
-    expect(s).toContain('let SRS = lsGet(LSKEY);\nCC.alignDues(SRS);');
-    expect(s).toMatch(/\n {2}for \(const k in remote\) \{ if \(CC\.takeRemote\(SRS\[k\], remote\[k\], UNDONE\[k\]\)\)[^\n]*\n {2}if \(changed && CC\.alignDues\(SRS\)\) changed = true;/);
-    expect(s).toMatch(/\nsetupRecIn\("[a-z0-9]+-cards", \(\) => CC\.alignDues\(SRS\) \| /);
+    expect(s).toMatch(/\nconst \{srs: SRS, undone: UNDONE\} = ST\.load\(\);[^\n]*\nCC\.alignDues\(SRS\);/);
+    expect(s).toMatch(/\nfunction fixRecs\(\)\{ \[\(\) => CC\.alignDues\(SRS\), [A-Za-z, ]+\]\.forEach\(f => f\(\)\); \}/);
+    expect(s).toContain('  if (changed) { fixRecs(); keepLocal(); }\n');   // アカウントから取り込んだとき
+    expect(s).toContain('      if (n) { fixRecs(); kept = keepLocal(); todaySoon(); }\n');   // 記録のファイルから取り込んだとき
   });
 });
 
@@ -160,8 +161,7 @@ describe('古文・漢文：Fの確認を共通テストの前に置き直す（
 
   it('ページを開いたとき・アカウントから読んだとき・取り込んだときに呼ぶ', () => {
     expect(s).toContain('  if (applyFixMove()) saveAll();');
-    expect(s).toContain('  if (changed && applyFixMove()) changed = true;\n');
-    expect(s).toContain('applyKbySplit() | applyFixMove() | applyLevelFix());');
+    expect(s).toContain('[() => CC.alignDues(SRS), applyKbyMerge, applyKbySplit, applyFixMove, applyLevelFix]');
   });
 });
 

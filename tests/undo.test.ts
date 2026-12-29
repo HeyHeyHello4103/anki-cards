@@ -63,7 +63,7 @@ describe('4ページの1つ戻る（undoPush・undoLast）', () => {
     const prev = { ef: 2.5, iv: 3, reps: 2, due: 100, last: 50 };
     const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     const env = {
-      CC, SRS: { a: { ...prev } } as Record<string, R>, UNDONE: {} as CC.Undone, UDKEY: 'x-cards-undone', UNDO: [] as unknown[],
+      CC, SRS: { a: { ...prev } } as Record<string, R>, UNDONE: {} as CC.Undone, ST: { saveUndone: () => {} }, UNDO: [] as unknown[],
       deckKey: 'd1', mode: 'due', queue: ['a', 'b', 'c'], qpos: 0, allPos: 0, msCard: null as null | object,
       sk: (c: { id: string }) => c.id, senseKey: (c: { id: string }, i: number) => c.id + '~s' + i, markOf: () => '',
       deck: () => ({ cards }), flips: 0, saved: 0,
@@ -71,7 +71,7 @@ describe('4ページの1つ戻る（undoPush・undoLast）', () => {
     // ページの中の変数（queue など）を外から見られるように、処理を1つの関数の中で動かす
     const run = new Function(
       'env',
-      `let { CC, SRS, UNDONE, UDKEY, UNDO, deckKey, mode, queue, qpos, allPos, msCard, sk, senseKey, markOf, deck } = env;
+      `let { CC, SRS, UNDONE, ST, UNDO, deckKey, mode, queue, qpos, allPos, msCard, sk, senseKey, markOf, deck } = env;
        const lsSet = () => {}, saveAll = () => { env.saved++; }, drawUndo = () => {}, render = () => {}, flip = () => { env.flips++; };
        const curCard = () => mode === "due" ? (cards => cards.find(c => c.id === queue[qpos]) || null)(deck().cards) : deck().cards[allPos];
        const setMark = () => {}, paintSense = () => {}, setCur = () => {};
@@ -131,7 +131,8 @@ describe('4ページの同期：取り消した記録に負けない', () => {
   it.each(PAGES)('%s：アカウントの記録は takeRemote で取り込む。消した記録が残っている文書も送り直す', (p) => {
     const page = read(p + '/index.html');
     expect(page).toContain('for (const k in remote) { if (CC.takeRemote(SRS[k], remote[k], UNDONE[k])) { SRS[k] = remote[k]; changed = true; } }');
-    expect(page).toContain('      synced[i] = {}; for (const k in cards) synced[i][k] = canon(cards[k]);');
+    // 送ったあとは、書いた文書の中身（取り込んだあとの記録）をそのまま「送ってある記録」とする
+    expect(page).toContain('        for (const k in cards) sent[k] = canon(cards[k]);\n        return {cards, updated: Date.now()};\n      });\n      synced[i] = sent;');
     // dirtyShards：この端末で消した記録（はじめてのカードを取り消した）がアカウントの文書に残っていれば、その文書も書き直す
     const src = fnSrc(page, 'dirtyShards');
     const dirty = new Function('SRS', 'synced', 'NSH', 'shardOf', 'canon', src + '\nreturn [...dirtyShards()];');
@@ -144,10 +145,10 @@ describe('4ページの同期：取り消した記録に負けない', () => {
 
   it.each(PAGES)('%s：取り消しの覚えは端末に置き（〇〇-cards-undone）、開いたときに要らないものを消す', (p) => {
     const page = read(p + '/index.html');
-    expect(page).toContain('let SRS = lsGet(LSKEY);\nCC.alignDues(SRS);');
-    expect(page).toContain('const UDKEY = LSKEY.replace(/-v1$/, "-undone"), UNDONE = lsGet(UDKEY);');
-    expect(page).toContain('if (CC.pruneUndone(UNDONE, SRS, Date.now())) lsSet(UDKEY, UNDONE);');
-    expect(page).toMatch(new RegExp('LSKEY = "' + p + '-cards-v1"'));
+    expect(page).toContain('ST = CA.store("' + p + '-cards");');   // 名前（〇〇-cards-v1・〇〇-cards-undone）は tests/card-account.test.ts で確かめる
+    expect(page).toContain('const {srs: SRS, undone: UNDONE} = ST.load();');
+    expect(page).toContain('if (CC.pruneUndone(UNDONE, SRS, Date.now())) ST.saveUndone(UNDONE);');
+    expect(fnSrc(page, 'undoLast')).toContain('{ ST.saveUndone(UNDONE); saveAll(); }');   // 覚えを先に書く（ほかのタブは saveAll の知らせで両方を読む）
   });
 });
 

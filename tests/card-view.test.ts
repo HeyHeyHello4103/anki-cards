@@ -72,10 +72,10 @@ describe('viewSave・viewLoad（このタブの中だけ覚える画面）', () 
 describe('4ページとも開き直しても続きから', () => {
   it.each(PAGES)('%s：画面を描くたびに覚え、デッキを読み込んだところで戻す', (p) => {
     const s = read(p);
-    expect(s).toMatch(/function render\(\)\{\n {2}viewKeep\(\);/);
+    expect(s).toMatch(/function render\(\)\{\n {2}if \(!ready\) [^\n]*return; \}\n {2}viewKeep\(\);/);
     expect(s).toContain('if (!viewBack()) { buildQueue(); render(); }');
     // 今日の復習を作り直しても、×で待っているカードを最後に足す
-    expect(s).toMatch(/function buildQueue\(\)\{[^\n]*dueIds\(deckKey\)\.concat\(relearnIds\(deckKey\)\)/);
+    expect(s).toMatch(/function buildQueue\(\)\{[^\n]*leftIds\(deckKey\)/);
   });
 
   it('戻す絞り込みはページの絞り込みと同じ（デッキごとの区分・定着度など）', () => {

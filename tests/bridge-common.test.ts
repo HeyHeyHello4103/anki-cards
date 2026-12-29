@@ -8,6 +8,8 @@ vi.mock('firebase/auth', () => ({ getAuth: () => ({}), onAuthStateChanged: () =>
 vi.mock('firebase/firestore', () => ({
   doc: (...a: unknown[]) => ({ path: a.slice(1).join('/') }),
   getDoc: async () => ({ exists: () => false, data: () => undefined }),
+  getDocFromServer: async () => ({ exists: () => false, data: () => undefined }),
+  runTransaction: async () => {},
   initializeFirestore: () => ({}),
   setDoc: async () => {},
 }));

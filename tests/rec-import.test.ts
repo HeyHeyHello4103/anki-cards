@@ -10,7 +10,7 @@ const PAGES = [
   { file: 'ichimon/index.html', app: 'ichimon-cards' },
 ];
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const BLOCK = /const REC_PAGES = [^\n]*\nfunction readRecs\(text, app\)\{[\s\S]*?\n\}\nfunction mergeRecs\(cards\)\{[\s\S]*?\n\}\nfunction setupRecIn\(app, fix\)\{[\s\S]*?\n\}\n/;
+const BLOCK = /const REC_PAGES = [^\n]*\nfunction readRecs\(text, app\)\{[\s\S]*?\n\}\nfunction mergeRecs\(cards\)\{[\s\S]*?\n\}\nfunction setupRecIn\(app\)\{[\s\S]*?\n\}\n/;
 const codeOf = (p: string) => {
   const m = BLOCK.exec(read(p));
   if (!m) throw new Error('取り込みの処理が見つかりません: ' + p);
@@ -31,7 +31,7 @@ type El = {
 };
 
 /** ページの取り込みの処理を、画面と保存先の代わりの入れ物で動かす */
-function load(app: string, opt: { srs?: Record<string, Rec>; connected?: boolean; pushFails?: boolean; flipped?: boolean } = {}) {
+function load(app: string, opt: { srs?: Record<string, Rec>; connected?: boolean; pushFails?: boolean; full?: boolean } = {}) {
   const els: Record<string, El> = {};
   for (const id of ['recIn', 'recInBox', 'recInTx', 'recInGo', 'recInPick', 'recInFile', 'recInMsg']) {
     const e: El = {
@@ -50,12 +50,12 @@ function load(app: string, opt: { srs?: Record<string, Rec>; connected?: boolean
   const SRS: Record<string, Rec> = { ...(opt.srs || {}) };
   const synced: Record<string, string> = {};
   for (const k in SRS) synced[k] = JSON.stringify(SRS[k]);   // 開いたときの記録はアカウントに入っている
-  const st = { fixed: 0, pushed: 0, local: 0, today: 0, rendered: 0, drew: 0 };
+  const st = { fixed: 0, pushed: 0, local: 0, today: 0, drew: 0 };
   const env = {
     document: { getElementById: (id: string) => els[id] },
     SRS,
-    LSKEY: 'x-cards-v1',
-    lsSet: () => { st.local++; },
+    fixRecs: () => { st.fixed++; },
+    keepLocal: () => { st.local++; return !opt.full; },
     todaySoon: () => { st.today++; },
     shardRefs: opt.connected === false ? null : [{}],
     writing: false,
@@ -64,20 +64,16 @@ function load(app: string, opt: { srs?: Record<string, Rec>; connected?: boolean
       st.pushed++;
       if (!opt.pushFails) for (const k in SRS) synced[k] = JSON.stringify(SRS[k]);
     },
-    flipped: !!opt.flipped,
-    mode: 'due',
-    buildQueue: () => {},
-    render: () => { st.rendered++; },
-    drawDecks: () => { st.drew++; },
+    refresh: () => { st.drew++; },
   };
   const f = new Function(...Object.keys(env), codeOf('kobun330/index.html') + '\nreturn { readRecs, mergeRecs, setupRecIn };')(
     ...Object.values(env),
   ) as {
     readRecs: (text: string, app: string) => { err?: string; page?: string; cards?: Record<string, Rec>; total?: number };
     mergeRecs: (cards: Record<string, Rec>) => number;
-    setupRecIn: (app: string, fix: () => unknown) => void;
+    setupRecIn: (app: string) => void;
   };
-  f.setupRecIn(app, () => { st.fixed++; return false; });
+  f.setupRecIn(app);
   const paste = async (text: string) => {
     els.recInTx.value = text;
     await els.recInGo.onclick!();
@@ -102,7 +98,7 @@ describe('記録を取り込む：4つのページで同じ', () => {
   it.each(PAGES)('$file：書き出しの名前（app）で取り込む', ({ file, app }) => {
     const s = read(file);
     expect(s).toContain('const expText = () => JSON.stringify({app: "' + app + '"');
-    expect(s).toContain('setupRecIn("' + app + '", () => ');
+    expect(s).toContain('\nsetupRecIn("' + app + '");\n');
     expect(s.match(/setupRecIn\("/g)).toHaveLength(1);
   });
 
@@ -195,7 +191,7 @@ describe('記録を取り込む（画面の動き）', () => {
     expect(p.st.local).toBe(1);
     expect(p.st.today).toBe(1);
     expect(p.st.pushed).toBe(1);
-    expect(p.st.rendered).toBe(1);
+    expect(p.st.drew).toBe(1);
     expect(p.els.recInTx.value).toBe('');
   });
 
@@ -247,14 +243,16 @@ describe('記録を取り込む（画面の動き）', () => {
     const p = load('wabun-cards', { pushFails: true });
     await p.paste(exported('wabun-cards', { a: rec(T) }));
     expect(p.st.pushed).toBe(2);
-    expect(p.msg()).toBe('1件の記録を読み、1件を取り込みました。アカウントへの保存に失敗したので、次に開いたときにもう一度保存します');
+    expect(p.msg()).toBe('1件の記録を読み、1件を取り込みました。アカウントにはまだ保存できていません。つながったら自動で送ります');
     expect(p.SRS.a.last).toBe(T);
   });
 
-  it('答えを出しているときは、今のカードはそのままで、デッキの数だけ書き直す', async () => {
-    const p = load('kobun330-cards', { flipped: true });
+  it('この端末に書けず、アカウントにもつながっていないときは、まだ保存できていないと伝える', async () => {
+    const p = load('kobun330-cards', { full: true, connected: false });
     await p.paste(exported('kobun330-cards', { a: rec(T) }));
-    expect(p.st.rendered).toBe(0);
-    expect(p.st.drew).toBe(1);
+    expect(p.msg()).toBe('1件の記録を読み、1件を取り込みました。この端末の保存がいっぱいで、まだ保存できていません。ページを閉じずに、電波のよい所でお待ちください');
+    const ok = load('kobun330-cards', { full: true });   // アカウントに保存できていれば、知らせは上の欄（showSync）だけ
+    await ok.paste(exported('kobun330-cards', { a: rec(T) }));
+    expect(ok.msg()).toBe('1件の記録を読み、1件を取り込みました');
   });
 });

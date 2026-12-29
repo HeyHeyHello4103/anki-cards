@@ -46,7 +46,7 @@ data.json の形：`{v: 1, decks: [{key, name, group, cards, skips}]}`
 
 ## 記録の保存先
 
-和文英訳・地理と同じ形で、この端末（localStorage の `ichimon-cards-v1`）とアカウントの両方に保存します。
+和文英訳・地理と同じ形で、この端末（localStorage の `ichimon-cards-v1`）とアカウントの両方に保存します（4ページ共通。docs/DESIGN.md の「記録の保存」）。
 
 | Firestore | 中身 |
 |---|---|

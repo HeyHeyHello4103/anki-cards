@@ -211,8 +211,8 @@ describe('つなぎ方', () => {
   it.each(['wabun/index.html', 'kobun330/index.html', 'chiri/index.html', 'ichimon/index.html'])('%s：評価・F（忘れたことのあるカード）・記録の取り込みでならす', (p) => {
     const s = read(p);
     expect(s).toMatch(/const gradeRec = \(c, prev, g, now\) => spreadRec\(c, /);
-    expect(s).toContain('return lapses ? spreadRec(c, rec, now) : rec;');
-    expect(s).toContain('if (changed && applyLevelFix()) changed = true;');
+    expect(s).toContain('return far ? spreadRec(c, rec, now) : rec;');
+    expect(s).toMatch(/\nfunction fixRecs\(\)\{ \[[^\n]*, applyLevelFix\]\.forEach\(f => f\(\)\); \}/);   // ならすのは、ほかの引き継ぎのあと
     expect(s).not.toMatch(/gradeRec\((?!c, )[^)]*\)/);   // gradeRec は必ずカードを渡す
   });
 

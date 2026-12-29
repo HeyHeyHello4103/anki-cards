@@ -119,14 +119,17 @@ describe('区分ごとの復習/日で今日出す復習を選ぶ', () => {
 describe('保存（アカウントとこの端末）', () => {
   const ls = new Map<string, string>();
   const g = globalThis as unknown as Record<string, unknown>;
+  let online = () => {};
   beforeEach(() => {
     ls.clear();
     g.localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => ls.set(k, v) };
     g.document = { addEventListener: () => {}, visibilityState: 'visible' };
+    g.window = { addEventListener: (n: string, f: () => void) => n === 'online' && (online = f) };
   });
   afterEach(() => {
     delete g.localStorage;
     delete g.document;
+    delete g.window;
   });
   const fakeRef = (init: unknown) => {
     const box = { data: init as unknown, sets: 0 };
@@ -167,6 +170,41 @@ describe('保存（アカウントとこの端末）', () => {
     const st = makeStore('x-cards-limits');
     await st.set('d1', { n: 0 });
     expect(st.account()).toBe(false);
-    expect(JSON.parse(ls.get('x-cards-limits')!)).toEqual({ decks: { d1: { n: 0 } } });
+    expect(JSON.parse(ls.get('x-cards-limits')!)).toEqual({ decks: { d1: { n: 0 } }, wait: ['d1'] });   // まだアカウントに送れていない印
+  });
+  it('つながらないときに変えた数字は、つながったときに送る（アカウントの前の数字に戻さない）', async () => {
+    const { box, ref } = fakeRef({ decks: { d1: { n: 10 }, d2: { n: 10 } } });
+    let off = false;
+    const weak = { get: async () => { if (off) throw new Error('offline'); return ref.get(); }, set: async (d: unknown) => { if (off) throw new Error('offline'); return ref.set(d); } };
+    const st = makeStore('x-cards-limits');
+    await st.attach(weak, () => {});
+    off = true;
+    await st.set('d1', { n: 25 });
+    expect(box.data).toEqual({ decks: { d1: { n: 10 }, d2: { n: 10 } } });
+    // そのまま閉じて、別の端末で d2 を変え、電波のある所で開き直した
+    box.data = { decks: { d1: { n: 10 }, d2: { n: 7 } } };
+    off = false;
+    const again = makeStore('x-cards-limits');
+    await again.attach(weak, () => {});
+    expect(again.get('d1')).toEqual({ n: 25 });
+    expect(again.get('d2')).toEqual({ n: 7 });
+    expect(box.data).toMatchObject({ decks: { d1: { n: 25 }, d2: { n: 7 } } });
+    expect(JSON.parse(ls.get('x-cards-limits')!).wait).toBeUndefined();
+    // 開いたままでも、電波が戻ったら送る
+    off = true;
+    await again.set('d2', {});
+    off = false;
+    online();
+    await new Promise((r) => setTimeout(r));
+    expect(box.data).toMatchObject({ decks: { d1: { n: 25 }, d2: {} } });
+  });
+  it('ほかの人の控えに切りかえる（use）：前の人の数字は残す', async () => {
+    const st = makeStore('x-cards-limits');
+    await st.set('d1', { n: 3 });
+    st.use('x-cards-limits:u2');
+    expect(st.get('d1')).toEqual({});
+    await st.set('d1', { n: 8 });
+    expect(JSON.parse(ls.get('x-cards-limits')!).decks).toEqual({ d1: { n: 3 } });
+    expect(JSON.parse(ls.get('x-cards-limits:u2')!).decks).toEqual({ d1: { n: 8 } });
   });
 });

@@ -45,7 +45,7 @@ const SAME = [
   // 日付・表示の小さな処理（src/lib/cardCore.ts を指すだけ）
   'startOfDay', 'fmtIv', 'goodIv', 'mdOf', 'esc', 'listHide', 'lTap',
   // 記録の保存と同期（記録の行き先・送り直し）
-  'SRS', 'shardOf', 'canon', 'shardRefs', 'shardCards', 'dirtyShards', 'showSync', 'PUSH_EVERY', 'pushT', 'pushNow', 'saveAll', 'pickRec',
+  'shardOf', 'canon', 'shardRefs', 'shardCards', 'dirtyShards', 'ready', 'start', 'syncBad', 'showSync', 'keepLocal', 'mergeRemote', 'pushRemote', 'refresh', 'pullTab', 'PUSH_EVERY', 'pushT', 'pushNow', 'saveAll', 'pickRec',
   // 答えが2つ以上のカードの ✓×△
   'markOf', 'setMark', 'paintSense', 'toggleSense', 'setCur', 'judgeSense', 'backSense', 'goNext',
   // 出題・ホームへの今日の残りの知らせ
@@ -57,7 +57,7 @@ const SAME = [
   // 記録を取り込む（tests/rec-import.test.ts でも確かめる）
   'REC_PAGES', 'readRecs', 'mergeRecs', 'setupRecIn',
   // 1つ戻る（2026-12-25。tests/undo.test.ts でも確かめる）
-  'UDKEY', 'UNDO', 'undoPush', 'canUndo', 'undoLast', 'drawUndo',
+  'UNDO', 'undoPush', 'canUndo', 'undoLast', 'drawUndo',
 ];
 
 /** src/lib/cardCore.ts にまとめたもの（ページは前と同じ名前で CC から受け取るだけ。中身を書き直さない） */

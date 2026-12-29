@@ -18,7 +18,7 @@ describe('古文単語330 復習カード：ページ', () => {
   });
   it('記録のキーと保存先の名前はアーティファクト版と同じ', () => {
     expect(page).toContain('LSKEY = "kobun330-cards-v1"');
-    expect(page).toContain('"/k330-srs-" + i');
+    expect(page).toContain('const at = name => db.doc("data/users/" + uid + "/k330-" + name);\n  const refs = Array.from({length: NSH}, (_, i) => at("srs-" + i));');
   });
   it('案内の欄と、勉強ホームへ戻るリンクがある', () => {
     expect(page).toContain('id="sync"');
