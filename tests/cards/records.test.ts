@@ -374,7 +374,7 @@ describe('アカウントへ送る', () => {
     expect(c.records.isWriting()).toBe(false);
   });
   it('送り終わったら、次に送る予定を残さない', async () => {
-    connectTo('u1');
+    connectTo('u1', account({ z: rec() }));
     const c = await open({ z: rec() });
     c.app.connect();
     await wait(60_000);
