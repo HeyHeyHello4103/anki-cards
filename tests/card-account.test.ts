@@ -137,15 +137,16 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(open(d, B, T + 30).link(B, {})).toBe(false);
   });
   it('だれか分からないうちに解いた分は、分かったあとにその人の控えへ移る', () => {
-    const d = device({ [X + '-v1']: { a: rec(1), k: rec(2) }, [X + '-owner']: { uid: A, at: 5 }, [X + '-v1:' + B]: { k: rec(4) }, [X + '-owner:' + B]: { uid: B, at: 6 } });
+    const d = device({ [X + '-v1']: { a: rec(1), k: rec(2) }, [X + '-owner']: { uid: A, at: 5 }, [X + '-v1:' + B]: { k: rec(4), p: rec(5) }, [X + '-owner:' + B]: { uid: B, at: 6 }, [X + '-undone']: { q: 1 }, [X + '-undone:' + B]: { r: 2 } });
     const b = open(d, '', T);
     expect(b.srs).toEqual({ a: rec(1), k: rec(2) });
     b.srs.k = rec(T + 1);
     b.srs.n = rec(T + 2);
     b.st.save(b.srs, b.undone);   // 分かるまでは、はじめの人の控えに書かれる
     expect(b.link(B, {})).toBe(true);
-    expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2) });
-    expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2) });
+    expect(b.srs).toEqual({ k: rec(T + 1), n: rec(T + 2), p: rec(5) });
+    expect(b.undone).toEqual({ r: 2 });
+    expect(d.json(X + '-v1:' + B)).toEqual({ k: rec(T + 1), n: rec(T + 2), p: rec(5) });
     expect(d.json(X + '-v1')).toEqual({ a: rec(1), k: rec(2) });   // はじめの人の控えは、開く前のとおり
   });
   it('持ち主の覚えがこわれていたら、まだ決まっていないものとして決め直す（控えは減らない）', () => {
@@ -185,8 +186,10 @@ describe('同じ端末で別の人がログインしたとき', () => {
     const b = open(d, B, T + 10);
     b.srs.n = rec(T + 11);   // 電波が届く前に解いた分。先に控えができていても、引き継ぎは行う
     b.st.save(b.srs, b.undone);
+    b.undone.u = 7;
     expect(b.link(B, { a: rec(1), b: rec(2) })).toBe(true);
     expect(b.srs).toEqual({ ...mixed, n: rec(T + 11) });
+    expect(b.undone).toEqual({ u: 7 });
     // そのあと A が解いた分は、B には入らない
     const a = open(d, A, T + 20);
     a.srs.a = rec(T + 21);
@@ -194,6 +197,16 @@ describe('同じ端末で別の人がログインしたとき', () => {
     const b3 = open(d, B, T + 30);
     expect(b3.link(B, { b: rec(2) })).toBe(false);
     expect(b3.srs.a).toEqual(rec(1));
+  });
+  it('引き継ぐときも、その人の控えにあとから解いた記録があれば、そちらを残す', () => {
+    const d = device({ [X + '-v1']: { b: rec(2), b2: rec(3) }, [X + '-owner']: { uid: A, at: 5 } });
+    const off = open(d, B, T + 10);   // 電波がなく、アカウントを読めないまま閉じた
+    off.srs.b = rec(T + 12);
+    off.st.save(off.srs, off.undone);
+    const b = open(d, '', T + 20);
+    expect(b.link(B, { b: rec(2) })).toBe(true);
+    expect(b.srs).toEqual({ b: rec(T + 12), b2: rec(3) });
+    expect(d.json(X + '-v1')).toEqual({ b: rec(2), b2: rec(3) });
   });
   it('控えを入れかえても、消える記録は端末のどこにもない', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, ...two });
