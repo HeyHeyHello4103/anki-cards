@@ -43,7 +43,7 @@ const SAME = [
   // 定着度・日ならし・Fの確認
   'STA_ITEMS', 'STA_NAME', 'SPREAD_MIN_IV', 'spreadWin', 'fixDue', 'idHash', 'moveRec',
   // 日付・表示の小さな処理（src/lib/cardCore.ts を指すだけ）
-  'startOfDay', 'fmtIv', 'goodIv', 'mdOf', 'esc', 'listHide', 'lTap',
+  'startOfDay', 'fmtIv', 'goodIv', 'earlySense', 'mdOf', 'esc', 'listHide', 'lTap',
   // 記録の保存と同期（記録の行き先・送り直し）
   'SRS', 'shardOf', 'canon', 'shardRefs', 'shardCards', 'dirtyShards', 'showSync', 'PUSH_EVERY', 'pushT', 'pushNow', 'saveAll', 'pickRec',
   // 答えが2つ以上のカードの ✓×△
@@ -67,6 +67,7 @@ const FROM_CORE: Record<string, RegExp> = {
   idHash: /^const idHash = CC\.idHash;/,
   fmtIv: /^const fmtIv = CC\.fmtIv;/,
   goodIv: /^const goodIv = CC\.goodIv;/,
+  earlySense: /^const earlySense = CC\.earlySense;/,
   esc: /^const esc = CC\.esc;/,
   SPREAD_MIN_IV: /^const SPREAD_MIN_IV = CC\.SPREAD_MIN_IV;/,
   spreadWin: /^const spreadWin = CC\.spreadWin;/,
@@ -111,6 +112,17 @@ describe('暗記カードの4ページで同じ処理', () => {
       expect(schedule({ ef: 2.5, iv: 1, reps: 1, due: 0, lapses: 1, first: 0, last: 0 }, 2, 0).iv, p).toBe(3);
       expect(schedule({ ef: 1.35, iv: 1, reps: 2, due: 0, lapses: 5, first: 0, last: 0 }, 1, 0).iv, p).toBe(1);
       expect(schedule({ ef: 1.35, iv: 6, reps: 4, due: 0, lapses: 5, first: 0, last: 0 }, 0, 0).iv, p).toBe(0);
+    }
+  });
+
+  it('答えが2つ以上のカードは、期限の来た意味があるときだけ、近く期限が来る意味も一緒に評価する（4ページ同じ。2026-12-29）', () => {
+    const line = '  if (open.some(Boolean)) recs.forEach((r, i) => { if (!open[i] && earlySense(r, now)) open[i] = true; });';
+    for (const [p, d] of defs) {
+      const src = d.get('senseState') || '';
+      expect(src, p).toContain(line);
+      // 期限の来た意味を開いたあと・期限前に出たとき（どれも期限前）の決め方より前
+      expect(src.indexOf(line), p).toBeGreaterThan(src.indexOf('  const open = recs.map('));
+      expect(src.indexOf(line), p).toBeLessThan(src.indexOf('  if (!open.some(Boolean))'));
     }
   });
 

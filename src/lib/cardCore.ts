@@ -156,6 +156,21 @@ export const SPREAD_EARLY = 0.4;
 export const SPREAD_LATE = 0.15;
 export const spreadWin = (iv: number): [number, number] => [Math.max(1, Math.round(iv * SPREAD_EARLY)), Math.max(1, Math.round(iv * SPREAD_LATE))];
 
+/**
+ * 答えが2つ以上のカードで、期限の来た意味があってカードが出たとき、期限前でも一緒に評価する意味か（2026-12-29）。
+ * 前は期限の来た意味だけを評価し、ほかは「まだ復習日ではない」にしていたので、意味ごとの復習日のずれがそのまま残り、
+ * どれか1つの意味が期限になるたびにカードが出ていた（本人「はしたなし割と毎日出てる感じするけど」。意味3つが1日ずつずれていると、全部✓でも60日で17日出た）。
+ * 一緒に評価するのは、間隔の4割（1日以上。日ならしの早める幅 spreadWin と同じ）以内に期限が来る意味だけ。
+ * 今日もう評価した意味（×のあと同じ日にもう一度出たとき）と、定着済みにした意味（fx。本番前に1回だけ確認）は入れない。
+ * 早めに✓した意味は今日から間隔をのばすので、次の期限はこの幅の外になり、毎日早めに評価して間隔がどんどん延びることはない。
+ */
+export function earlySense(r: { due?: number; iv?: number; last?: number; fx?: unknown } | null | undefined, now: number): boolean {
+  if (!r || r.fx || typeof r.due !== 'number') return false;
+  const today = startOfDay(now);
+  if ((r.last || 0) >= today) return false;
+  return r.due <= today + spreadWin(r.iv || 0)[0] * DAY;
+}
+
 type SrsRec = { ef?: number; iv?: number; reps?: number; due: number; lapses?: number; first?: number; last?: number; [k: string]: unknown };
 
 /** 記録の復習の日を due に動かす（間隔も同じ日数だけのばす・縮める。1日より短くはしない）。ほかの項目はそのまま */

@@ -212,6 +212,44 @@ describe('cardCore：前は4ページに写しがあった小さな処理', () =
     for (let iv = 1; iv <= 400; iv++) for (const e of [1.3, 1.35, 1.4999999999999998, 1.5, 2, 2.5]) expect(CC.goodIv(iv, e)).toBeGreaterThan(iv);
   });
 
+  it('earlySense：期限前でも一緒に評価する意味（間隔の4割・1日以上以内。今日評価した意味・定着済みにした意味は除く。2026-12-29）', () => {
+    const now = at(12, 29, 16), today = CC.startOfDay(now), yest = now - DAY;
+    const r = (due: number, iv: number, last = yest, fx?: number) => ({ due, iv, last, ...(fx ? { fx } : {}) });
+    expect(CC.earlySense(r(today + DAY, 1), now)).toBe(true);        // 間隔1日：明日の分まで
+    expect(CC.earlySense(r(today + 2 * DAY, 1), now)).toBe(false);
+    expect(CC.earlySense(r(today + 2 * DAY, 5), now)).toBe(true);    // 間隔5日：2日先まで（5×0.4）
+    expect(CC.earlySense(r(today + 3 * DAY, 5), now)).toBe(false);
+    expect(CC.earlySense(r(today + 8 * DAY, 20), now)).toBe(true);   // 間隔20日：8日先まで
+    expect(CC.earlySense(r(today + 9 * DAY, 20), now)).toBe(false);
+    expect(CC.earlySense(r(today + DAY, 1, now - 3_600_000), now)).toBe(false);   // 今日もう評価した
+    expect(CC.earlySense(r(today + DAY, 30, yest, 1), now)).toBe(false);          // 定着済みにした（本番前に確認）
+    expect(CC.earlySense(null, now)).toBe(false);
+    expect(CC.earlySense({ iv: 3 }, now)).toBe(false);
+  });
+
+  it('意味ごとの復習日がずれていても、一緒に評価すればそろっていき、カードの出る日が減る（2026-12-29）', () => {
+    // 意味3つ、易しさ1.7・間隔1日・2回目から。前に別々の日に×をつけたので復習日が1日ずつずれている。期限が来たら全部✓
+    const day0 = CC.startOfDay(at(12, 29, 16));
+    const sim = (together: boolean) => {
+      let ss = [0, 1, 2].map((d) => ({ ef: 1.7, iv: 1, reps: 2, due: day0 + d * DAY, last: 0 }));
+      let shown = 0;
+      for (let d = 0; d < 60; d++) {
+        const now = day0 + d * DAY + 10 * 3_600_000;
+        const due = ss.map((s) => s.due <= now);
+        if (!due.some(Boolean)) continue;
+        shown++;
+        ss = ss.map((s, i) => {
+          if (!due[i] && !(together && CC.earlySense(s, now))) return s;
+          const iv = CC.goodIv(s.iv, s.ef);
+          return { ...s, iv, reps: s.reps + 1, due: CC.startOfDay(now) + iv * DAY, last: now };
+        });
+      }
+      return shown;
+    };
+    expect(sim(false)).toBe(17);
+    expect(sim(true)).toBe(8);
+  });
+
   it('fmtIv・esc・canon・pickRec', () => {
     expect([0, 1, 2, 30].map(CC.fmtIv)).toEqual(['10分後', '明日', '2日後', '30日後']);
     expect(CC.esc(`<a href="x">Tom's & "B"</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;Tom&#39;s &amp; &quot;B&quot;&lt;/a&gt;');

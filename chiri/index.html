@@ -456,6 +456,7 @@ function pyrSVG(fig){
 const startOfDay = CC.startOfDay;   // 学習日の始まり（朝4時。勉強ホームの今日やることと同じ区切り。src/lib/cardCore.ts）
 const fmtIv = CC.fmtIv;   // 10分後・明日・n日後
 const goodIv = CC.goodIv;   // 「できた」の次の間隔（2回目から）：前の間隔×易しさ。ただし前より1日以上のばす（src/lib/cardCore.ts）
+const earlySense = CC.earlySense;   // 答えが2つ以上のカードで、期限前でも一緒に評価する意味か（src/lib/cardCore.ts）
 const mdOf = CC.mdOf;   // 復習日（月/日）
 const esc = CC.esc;   // HTML に入れる文字の置き換え（4ページ共通。src/lib/cardCore.ts）
 
@@ -869,6 +870,9 @@ function senseState(c){
   const card = SRS[c.id], valid = !!(card && card.ms && card.ms === card.last), now = Date.now();
   const recs = ss.map((t, i) => { const own = SRS[senseKey(c, i)]; return valid && own ? own : pickRec(card); });
   const open = recs.map(r => mode !== "due" || !r || r.due <= now);
+  /* 期限の来た意味があってカードが出たときは、間隔の4割（1日以上）以内に期限が来る意味も一緒に評価して、意味ごとの復習日をそろえる
+     （今日もう評価した意味・定着済みにした意味は除く。前はずれが残り、どれか1つの意味が期限になるたびにカードが出ていた。2026-12-29） */
+  if (open.some(Boolean)) recs.forEach((r, i) => { if (!open[i] && earlySense(r, now)) open[i] = true; });
   /* 期限前に出たとき（×のあと数枚後にもう一度出たときなど）は、期限がいちばん近い項目だけ評価する。
      さっき○を付けた項目まで付け直して、予定がずれないように（和文英訳と同じ直し・2026-12-09） */
   if (!open.some(Boolean)) { const md = Math.min(...recs.map(r => r ? r.due : 0)); recs.forEach((r, i) => { open[i] = (r ? r.due : 0) <= md; }); }
