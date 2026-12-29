@@ -112,6 +112,17 @@ describe('同じ端末で別の人がログインしたとき', () => {
     expect(again.srs).toEqual({ z: rec(3) });
     expect(again.link(B, { z: rec(3) })).toBe(false);
   });
+  it('前の人がまだこの版で開いていなくても、2回目からは自分の控えのまま', () => {
+    const d = device({ [X + '-v1']: { a: rec(1) }, ...two });
+    const b = open(d, B);
+    b.link(B, { z: rec(3) });
+    b.srs.z = rec(3);
+    b.st.save(b.srs, b.undone);
+    const again = open(d, B, T + 10);
+    expect(again.link(B, { z: rec(3) })).toBe(false);
+    expect([again.st.slot(), again.srs]).toEqual([':' + B, { z: rec(3) }]);
+    expect(d.json(X + '-v1')).toEqual({ a: rec(1) });
+  });
   it('持ち主が決まったあとに、はじめて別の人がログインした', () => {
     const d = device({ [X + '-v1']: { a: rec(1) }, ['anki-member:' + A]: {} });
     open(d, A).link(A, { a: rec(1) });
@@ -167,7 +178,8 @@ describe('同じ端末で別の人がログインしたとき', () => {
   });
   it('前の版で混ざっていた人は、混ざっていたときまでの控えを1回だけ引き継ぐ（送っていない分を失わない）', () => {
     // A と B が前の版で同じ端末を使っていて、端末の控えには2人の記録が混ざっている。b2 は B がまだ送っていない分
-    const mixed = { a: rec(1), b: rec(2), b2: rec(3) };
+    // old は解いた時刻のない古い記録、e は A が開いたちょうどの時刻のもの
+    const mixed: Record<string, Record<string, unknown>> = { a: rec(1), b: rec(2), b2: rec(3), old: { iv: 3 }, e: rec(T) };
     const d = device({ [X + '-v1']: mixed, ...two });
     open(d, A).link(A, { a: rec(1), b: rec(2) });
     const b = open(d, B, T + 10);
