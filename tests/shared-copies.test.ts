@@ -15,12 +15,13 @@ const SHARED = {
   dayStartHour: 4,
   kke1Magic: [0x4b, 0x4b, 0x45, 0x31],
   suhyoSha256: '8d3a729c82506d8b909a9b34374c869269f6fdafca65784d65da7f5191a7fba2',
-  // 一字一句同じファイル（2026-12-29 コードの共通化）。過去問演習の src/dates.ts・src/kyotsu-core.ts・src/ink-core.ts・src/zoom-core.ts・src/theme-core.ts
+  // 一字一句同じファイル（2026-12-29 コードの共通化）。過去問演習の src/dates.ts・src/kyotsu-core.ts・src/ink-core.ts・src/zoom-core.ts・src/theme-core.ts・src/suhyo-core.ts
   datesSha256: 'd69b24a04c0646b003ff00b5b71acfa67f100c8ac1ac34d94b189c911ee52684',
   kyotsuCoreSha256: '65c6df063d3f65cd4af8ea72d83e115342f88cbe961c3e0b9fc1458fee3dc395',
   inkCoreSha256: '902bb2d632a33b7c938a0abeafad8de750c8fc9f2fda7ea60731385b801371ff',
   zoomCoreSha256: '7d967a71a5b3a050d68627373a45adc25fa08d658ca0ca2e6ab13d894f04326f',
   themeCoreSha256: '0fd699179dc3c83f4b51f5c8145e2a1a64573cdd10f155ab1782925cb3b95534',
+  suhyoCoreSha256: '8bf3123901aff7baa945ef38d24179f819ef0c73e1fda689e7f15efcfd3b70fd',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);
@@ -65,6 +66,10 @@ describe('両サイトで写して持っているもの', () => {
   it('暗号の形 KKE1（src/rashinban/kke1.ts）', () => {
     const m = /const MAGIC = \[([^\]]*)\]/.exec(read('src/rashinban/kke1.ts'));
     expect(m![1].split(',').map((x) => Number(x.trim()))).toEqual(SHARED.kke1Magic);
+  });
+
+  it('数表の値と名前（src/lib/suhyoCore.ts。過去問演習の src/suhyo-core.ts と一字一句同じ）', () => {
+    expect(createHash('sha256').update(readFileSync(new URL('../src/lib/suhyoCore.ts', import.meta.url))).digest('hex')).toBe(SHARED.suhyoCoreSha256);
   });
 
   it('数表（src/kakoset/suhyo.ts）', () => {
