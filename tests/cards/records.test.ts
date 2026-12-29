@@ -238,6 +238,7 @@ describe('アカウントへ送る', () => {
       await c.records.pushRemote();
       expect(inAccount(acc.docs)).toHaveProperty(k);
       delete c.SRS[k];
+      c.mod.UNDONE[k] = NOW;   // 取り消した覚えがなければ、アカウントにある記録は消さずに取り込む
       expect(c.records.hasUnsent()).toBe(true);
       await c.records.pushRemote();
       expect(Object.keys(inAccount(acc.docs))).toEqual(['z']);
