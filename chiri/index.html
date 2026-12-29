@@ -37,7 +37,7 @@
 (function(){ var ready = new Promise(function(r){ window.__chiriReady = r; });
   window.claude = { use: function(n){ return ready.then(function(b){ return b.use(n); }); } }; })();
 </script>
-<!-- 上限設定（src/lib/cardLimits.ts）は bridge.ts より前に読む（ページの本体が動くときに window.CardLimits があるように） -->
+<!-- 単語帳の共通の関数（src/cards/）は bridge.ts より前に読む（ページの本体が動くときに window.Cards があるように） -->
 <script type="module" src="/src/cards/page.ts"></script>
 <script type="module" src="/src/chiri/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>

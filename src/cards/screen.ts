@@ -273,6 +273,10 @@ export function findCards(text: (c: Card) => string): Card[] {
 }
 export const searchText = (): string => state.listQ.trim().toLowerCase();
 
+/** 一覧の1枚：左に問題 q と、その下に小さく meta（記録のようすなど）、右に答え ans。どれも HTML。cls は問題の見た目 */
+export const listRow = (q: string, meta: string, ans: string, cls = ''): string =>
+  '<div class="lrow"><div><p class="lq' + (cls && ' ' + cls) + '">' + q + '</p><p class="lmeta">' + meta + '</p></div><div class="la">' + ans + '</div></div>';
+
 /** cs を by の値ごとに分ける（出てくる順） */
 export function groupBy<T>(cs: readonly T[], by: (c: T) => string): [string, T[]][] {
   const m = new Map<string, T[]>();

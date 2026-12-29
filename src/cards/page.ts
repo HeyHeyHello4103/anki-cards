@@ -6,8 +6,9 @@ import { connect, decksLoaded, openPage, readLocal, writeLocal } from './app';
 import { openMigration } from './backup';
 import { curCards, curDeck, dueOf, kindOf, recOf, statusOf } from './decks';
 import { hasUnsent, inheritOld, keepLocal, mergeCards, saveAll, sendAll } from './records';
-import { answer, findCards, groupBy, listBySec, refresh, row, searchText } from './screen';
+import { answer, findCards, groupBy, listBySec, listRow, refresh, row, searchText } from './screen';
 import { SEC, SRS, state } from './state';
+import { mark, splitSenses } from './text';
 
 /**
  * 単語帳の4ページ（英語・古文漢文・地理・一問一答）の index.html から、bridge.ts より前に読む。
@@ -20,7 +21,8 @@ const api = {
   SRS, state, SEC,
   curDeck, curCards, kindOf, recOf, dueOf, statusOf,
   saveAll, keepLocal, mergeCards, sendAll, hasUnsent, inheritOld, openMigration, refresh,
-  row, answer, findCards, searchText, groupBy, listBySec,
+  row, answer, mark, splitSenses,
+  findCards, searchText, groupBy, listBySec, listRow,
   readLocal, writeLocal,
   /** 日付・記録の小さな処理（src/lib/cardCore.ts）、上限と区分の選び方（src/lib/cardLimits.ts） */
   core, limits,

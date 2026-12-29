@@ -130,8 +130,6 @@ export interface PageDef {
   senseKey?: (c: Card, i: number) => string;
   /** 自分で解いた記録か（省くと、記録があれば） */
   checked?: (key: string, r: Rec) => boolean;
-  /** 復習の日（省くと due） */
-  dueOf?: (r: Rec) => number;
   /** まとめて付けた記録か（「今日の分」の解いた枚数に数えない。省くと、ない） */
   bulk?: (r: Rec) => boolean;
   /** 記録を読んだ・取り込んだ・デッキを読み込んだあとにかける処理。何度かけても同じになるもの。変えたら true（省くと、何もしない） */

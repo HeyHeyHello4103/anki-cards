@@ -32,7 +32,7 @@ const DEFAULTS = {
 } satisfies Partial<PageDef>;
 
 /** 省いたところを埋めたページの違い */
-export type Page = PageDef & Required<Pick<PageDef, keyof typeof DEFAULTS>> & Required<Pick<PageDef, 'senseKey' | 'dueOf' | 'groupDecks' | 'levelKeys' | 'rows'>>;
+export type Page = PageDef & Required<Pick<PageDef, keyof typeof DEFAULTS>> & Required<Pick<PageDef, 'senseKey' | 'groupDecks' | 'levelKeys' | 'rows'>>;
 
 export let page: Page;
 
@@ -51,7 +51,6 @@ export function definePage(def: PageDef): void {
   page = {
     ...p,
     senseKey: def.senseKey ?? ((c, i) => p.recKey(c) + '~s' + i),
-    dueOf: def.dueOf ?? ((r) => r.due),
     groupDecks: def.groupDecks ?? (() => def.decks()),
     levelKeys: def.levelKeys ?? ((c) => [p.recKey(c)]),
     rows: def.rows ?? rowsByGroup,
