@@ -55,7 +55,7 @@ describe('地理 一問一答カード：重要度（A・B・C）', () => {
     for (const x of [...a, ...b]) expect(x).toMatch(/^(\d\d-\d\d|map-[a-z]+)$/);
   });
   it('絞り込みの行がある', () => {
-    expect(page).toContain('id="impRow"');
+    expect(page).toContain('of: impOf, items: IMP_ITEMS.map(');
     expect(page).toContain('function basePool(dk){ const m = IMPS[dk];');
   });
 });

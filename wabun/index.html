@@ -41,6 +41,7 @@
 <script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
 <script type="module" src="/src/lib/cardAccountPage.ts"></script>
+<script type="module" src="/src/lib/cardFiltersPage.ts"></script>
 <script type="module" src="/src/lib/deckSlidePage.ts"></script>
 <script type="module" src="/src/wabun/bridge.ts"></script>
 <script type="module" src="/src/lib/pageNameApply.ts"></script>
@@ -91,7 +92,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 
 /* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
-.filters{display:grid; gap:8px; margin:0 0 12px}
+.filters{display:grid; margin:0 0 12px}   /* 並べ方は src/lib/cardLimits.css */
 .frow{display:flex; gap:8px; align-items:baseline}
 .flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
 .secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
@@ -284,14 +285,8 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 
   <div id="decks"></div>
 
-  <!-- 絞り込みの行の順は、どの暗記カードのページも 形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ。
-       「種類」の行（英和・和英など）は 2026-12-28 になくし、それぞれ上の列のデッキにした） -->
-  <div class="filters">
-    <div class="frow" id="dirRow" hidden><span class="flab">形式</span><div class="secs" id="dirs"></div></div>
-    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
-    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
-    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
-  </div>
+  <!-- 絞り込みの行（形式・区分・重要度・定着度）は src/lib/cardFilters.ts の drawFilterRows が描く。どのデッキでも同じ4行で、ないものは「標準」「すべて」だけ（2026-12-29） -->
+  <div class="filters" id="filters"></div>
   <div class="bar">
     <div class="segm" role="group" aria-label="出し方">
       <button id="mDue" aria-pressed="true">今日の復習</button>
@@ -391,6 +386,7 @@ const npKey = dk => dk === JUKU_JE ? "v:je" : (isJ(dk) || isT(dk) ? dk + ":ej" :
    前の「新規/日」「復習/日」の欄（この端末だけ）に入れた数字は、アカウントにまだそのデッキの設定がなければ引き継ぐ（legacyLim。
    デッキ全体の復習/日は区分に同じくらいずつ分ける。「定着済み/日」は数え方が違うので引き継がない） */
 const CL = window.CardLimits;
+const CF = window.CardFilters;   // 絞り込みの行（src/lib/cardFilters.ts）
 const CA = window.CardAccount, ST = CA.store("wabun-cards");   // この端末の控え（だれの分か・ほかのタブとの合わせ方。src/lib/cardAccount.ts。2026-12-29）
 const LIM = CL.makeStore("wabun-cards-limits" + ST.slot());
 let NEWPER = lsGet(NPKEY);
@@ -1174,37 +1170,18 @@ function viewDrop(){ viewWait = null; }
 document.addEventListener("pointerdown", viewDrop, true);
 document.addEventListener("keydown", viewDrop, true);
 
-function drawWmodes(){
-  const box = document.getElementById("dirs"); box.innerHTML = "";
-  [["全文", "full"], ["穴埋め", "cz"]].forEach(([lb, v]) => {
-    const b = document.createElement("button"); b.textContent = lb;
-    b.setAttribute("aria-pressed", (czOn(deckKey) ? "cz" : "full") === v);
-    b.onclick = () => { WMODE[deckKey] = v; lsSet(WMKEY, WMODE); allPos = 0; buildQueue(); render(); };
-    box.appendChild(b);
-  });
-}
+/* 絞り込みの行。このデッキにあるものだけを渡す（描く・数えるのは4ページ共通の src/lib/cardFilters.ts。2026-12-29） */
 function drawFilters(){
-  const all = deckAll().cards, j = isJ(deckKey), t = isT(deckKey);
-  /* 英熟語の絞り込みは重要度・定着度だけ（熟語の種類の「区分」はなし。本人の希望・2026-11-30。形式はデッキで分ける・2026-12-28） */
-  document.getElementById("impRow").hidden = !j;
+  const redo = () => { allPos = 0; buildQueue(); render(); }, all = deckAll().cards;
+  const j = isJ(deckKey);   // 英熟語は重要度で絞り、熟語の種類の区分はなし（本人の希望・2026-11-30）
   if (j) SEC[deckKey] = [];
-  /* 鉄壁は形式の切りかえなし：英和は単語→意味、和英は例文の穴埋め（本人の希望・2026-11-30） */
-  document.getElementById("dirRow").hidden = !hasCz(deckKey);
-  if (hasCz(deckKey)) drawWmodes();
-  const secs = [...new Set(all.map(c => c.sec).filter(Boolean))];
-  document.getElementById("secRow").hidden = j || !secs.length;
-  /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
-  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), values: SEC[deckKey] || [],
-    items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
-    onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  /* 英熟語の重要度も、区分・定着度と同じ選び方（本人の希望・2026-12-28「重要度も区分にして」「他の区分と扱いを同じにして」。上限設定も重要度ごと） */
-  if (j) CL.choiceButton(document.getElementById("imps"), { name: "重要度", title: deckTitle(deckKey), values: IMP[deckKey] || [],
-    items: [{ label: "すべて", count: all.length, value: "" }].concat(IMPS.map(k => ({ label: k, count: all.filter(c => c.imp === k).length, value: k }))),
-    onPick: v => { IMP[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  const base = basePool(deckKey);
-  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
-    items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
-    onPick: v => { STA[deckKey] = v; allPos = 0; buildQueue(); render(); } });
+  CF.drawFilterRows(document.getElementById("filters"), {
+    title: deckTitle(deckKey),
+    form: hasCz(deckKey) ? { cz: czOn(deckKey), onPick: cz => { WMODE[deckKey] = cz ? "cz" : "full"; lsSet(WMKEY, WMODE); redo(); } } : null,
+    sec: j ? null : { cards: all, of: c => c.sec, values: SEC[deckKey], onPick: v => { SEC[deckKey] = v; redo(); } },
+    imp: j ? { cards: all, of: c => c.imp, items: IMPS.map(k => [k, k]), values: IMP[deckKey], onPick: v => { IMP[deckKey] = v; redo(); } } : null,
+    sta: { cards: basePool(deckKey), of: stOf, items: STA_ITEMS.map(([lb, k]) => [k, lb]), values: STA[deckKey], onPick: v => { STA[deckKey] = v; redo(); } },
+  });
   drawLimNow();
 }
 /* 「上限設定」の横：今日の新規・復習の枚数（デッキ全体）と上限（復習は区分の数の合計。1つでも空欄なら上限なし） */

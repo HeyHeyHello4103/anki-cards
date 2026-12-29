@@ -41,6 +41,7 @@
 <script type="module" src="/src/lib/cardCorePage.ts"></script>
 <script type="module" src="/src/lib/cardLimitsPage.ts"></script>
 <script type="module" src="/src/lib/cardAccountPage.ts"></script>
+<script type="module" src="/src/lib/cardFiltersPage.ts"></script>
 <script type="module" src="/src/lib/deckSlidePage.ts"></script>
 <script type="module" src="/src/ichimon/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
@@ -91,7 +92,7 @@ button[aria-pressed="true"]{background:var(--accent-bg); border-color:var(--acce
 
 /* 上のデッキの列（同じ幅のボタンを横にスライド）は src/lib/deckSlide.css（どの暗記カードのページも同じ。2026-12-25） */
 
-.filters{display:grid; gap:8px; margin:0 0 12px}
+.filters{display:grid; margin:0 0 12px}   /* 並べ方は src/lib/cardLimits.css */
 .frow{display:flex; gap:8px; align-items:baseline}
 .flab{flex:none; width:3.4em; font-size:12px; color:var(--ink3)}
 .secs{display:flex; flex-wrap:wrap; gap:6px; margin:0; min-width:0}
@@ -254,13 +255,8 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
   <h1>共通テスト 一問一答カード</h1>
   <div id="decks"></div>
 
-  <!-- 絞り込みの行の順は、どの暗記カードのページも 形式・区分・重要度・出典・定着度（ない行は出さない。2026-12-17 見た目の統一。「上限」の行は 2026-12-21 に「上限設定」の窓へ。
-       「種類」の行は 2026-12-28 になくし、それぞれ上の列のデッキにした） -->
-  <div class="filters">
-    <div class="frow" id="secRow" hidden><span class="flab">区分</span><div class="secs" id="secs"></div></div>
-    <div class="frow" id="impRow" hidden><span class="flab">重要度</span><div class="secs" id="imps"></div></div>
-    <div class="frow"><span class="flab">定着度</span><div class="secs" id="stas"></div></div>
-  </div>
+  <!-- 絞り込みの行（形式・区分・重要度・定着度）は src/lib/cardFilters.ts の drawFilterRows が描く。どのデッキでも同じ4行で、ないものは「標準」「すべて」だけ（2026-12-29） -->
+  <div class="filters" id="filters"></div>
   <div class="bar">
     <div class="segm" role="group" aria-label="出し方">
       <button id="mDue" aria-pressed="true">今日の復習</button>
@@ -325,6 +321,7 @@ const kidsOf = dk => DECKS.filter(d => d.parent === dk);
    前の「新規/日」「復習/日」の欄（この端末だけ。2026-12-17〜12-21）の値は、アカウントにまだそのデッキの設定がなければ引き継ぐ（legacyLim）。
    「上限」の行で外した区分は空欄、デッキ全体の復習/日は外していない区分に同じくらいずつ分ける */
 const CL = window.CardLimits;
+const CF = window.CardFilters;   // 絞り込みの行（src/lib/cardFilters.ts）
 const CA = window.CardAccount, ST = CA.store("ichimon-cards");   // この端末の控え（だれの分か・ほかのタブとの合わせ方。src/lib/cardAccount.ts。2026-12-29）
 const LIM = CL.makeStore("ichimon-cards-limits" + ST.slot());
 let NEWPER = lsGet(NPKEY);
@@ -660,23 +657,16 @@ function viewDrop(){ viewWait = null; }
 document.addEventListener("pointerdown", viewDrop, true);
 document.addEventListener("keydown", viewDrop, true);
 
+/* 絞り込みの行。このデッキにあるものだけを渡す（描く・数えるのは4ページ共通の src/lib/cardFilters.ts。2026-12-29） */
 function drawFilters(){
-  const all = deckAll().cards;
-  const secs = [...new Set(all.map(c => c.sec))];
-  document.getElementById("secRow").hidden = secs.length < 2;
-  /* 区分と定着度は1行のボタン「すべて ▾」にたたみ、押すと選ぶ窓（4ページ共通。src/lib/cardLimits.ts の choiceButton。本人の希望・2026-12-21「1行にたたむ」「定着度も同じに」。縦に並べる） */
-  CL.choiceButton(document.getElementById("secs"), { name: "区分", title: deckTitle(deckKey), values: SEC[deckKey] || [],
-    items: [{ label: "すべて", count: all.length, value: "" }].concat(secs.map(s => ({ label: s, count: all.filter(c => c.sec === s).length, value: s }))),
-    onPick: v => { SEC[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  const sp = secPool(deckKey), hasImp = all.some(c => impOf(c));
-  document.getElementById("impRow").hidden = !hasImp;
-  if (hasImp) CL.choiceButton(document.getElementById("imps"), { name: "重要度", title: deckTitle(deckKey), values: IMPS[deckKey] || [],
-    items: [{ label: "すべて", count: sp.length, value: "" }].concat(IMP_ITEMS.map(([k, lb]) => ({ label: k + " " + lb, count: sp.filter(c => impOf(c) === k).length, value: k }))),
-    onPick: v => { IMPS[deckKey] = v; allPos = 0; buildQueue(); render(); } });
-  const base = basePool(deckKey);
-  CL.choiceButton(document.getElementById("stas"), { name: "定着度", title: deckTitle(deckKey), values: STA[deckKey] || [],
-    items: [{ label: "すべて", count: base.length, value: "" }].concat(STA_ITEMS.map(([lb, k]) => ({ label: lb, count: base.filter(c => stOf(c) === k).length, value: k }))),
-    onPick: v => { STA[deckKey] = v; allPos = 0; buildQueue(); render(); } });
+  const redo = () => { allPos = 0; buildQueue(); render(); }, all = deckAll().cards;
+  CF.drawFilterRows(document.getElementById("filters"), {
+    title: deckTitle(deckKey),
+    sec: { cards: all, of: c => c.sec, values: SEC[deckKey], onPick: v => { SEC[deckKey] = v; redo(); } },
+    /* 重要度の枚数は、区分で絞ったあとの数 */
+    imp: all.some(c => impOf(c)) ? { cards: secPool(deckKey), of: impOf, items: IMP_ITEMS.map(([k, lb]) => [k, k + " " + lb]), values: IMPS[deckKey], onPick: v => { IMPS[deckKey] = v; redo(); } } : null,
+    sta: { cards: basePool(deckKey), of: stOf, items: STA_ITEMS.map(([lb, k]) => [k, lb]), values: STA[deckKey], onPick: v => { STA[deckKey] = v; redo(); } },
+  });
   drawLimNow();
 }
 /* 「上限設定」の横：今日の新規・復習の枚数（デッキ全体）と上限（復習は区分の数の合計。1つでも空欄なら上限なし） */

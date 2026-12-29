@@ -78,7 +78,7 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
   });
 
   it('重要度は、区分・定着度と同じ「すべて ▾」のボタンで選ぶ。東大・京大だけの古い数え方は出さない', () => {
-    expect(page).toContain('CL.choiceButton(document.getElementById("imps"), { name: "重要度"');
+    expect(page).toContain('imp: j ? { cards: all, of: c => c.imp, items: IMPS.map(k => [k, k])');
     expect(page).not.toMatch(/n \+ '年度'|3年度以上出た|東大・京大で出た|esc\(c\.yg?\)/);
     const qShort = new Function(pick(/const qShort = [^\n]*/) + '\nreturn qShort;')() as (x: Partial<Card>) => string;
     expect(qShort({ q: '8大学の過去問251回分のうち50回（東大は32回分のうち12回）' })).toBe('8大学で50回');

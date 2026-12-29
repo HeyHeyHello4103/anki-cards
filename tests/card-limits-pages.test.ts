@@ -208,24 +208,17 @@ describe('4ページの上限の決め方は同じ文字', () => {
 });
 
 describe('区分・定着度は1行のボタン（4ページ同じ）', () => {
-  const block = (dir: string, id = 'secs') => {
-    const page = readFileSync(new URL(`../${dir}/index.html`, import.meta.url), 'utf8');
-    const m = new RegExp('\\n {2}CL\\.choiceButton\\(document\\.getElementById\\("' + id + '"\\)[\\s\\S]*?\\} \\}\\);').exec(page);
-    return { page, call: m ? m[0] : '' };
-  };
-  it('チップの行はやめ、どのページも同じ呼び方', () => {
-    const w = block('wabun');
-    expect(w.call).not.toBe('');
-    expect(block('wabun', 'stas').call).toContain('name: "定着度"');
+  it('行は共通の関数（src/lib/cardFilters.ts）が描き、ページは自分では描かない', () => {
     for (const d of ['wabun', 'kobun330', 'chiri', 'ichimon']) {
-      const b = block(d);
-      expect(b.page, d).not.toContain('chips("secs"');
-      expect(b.page, d).not.toContain('chips("stas"');
-      expect(b.call, d).toBe(w.call);
-      expect(block(d, 'stas').call, d).toBe(block('wabun', 'stas').call);
+      const page = readFileSync(new URL(`../${d}/index.html`, import.meta.url), 'utf8');
+      expect(page, d).toContain('CF.drawFilterRows(document.getElementById("filters"), {');
+      expect(page, d).toContain('<div class="filters" id="filters"></div>');
+      expect(page, d).toContain('<script type="module" src="/src/lib/cardFiltersPage.ts"></script>');
+      expect(page, d).not.toContain('CL.choiceButton(');
+      expect(page, d).not.toMatch(/secRow|impRow|dirRow|chips\("/);
       // 窓の題名の横は上限設定と同じデッキの名前。drawFilters より前に呼ばれても使えるよう function で書く
-      expect(b.page, d).toMatch(/\nfunction deckTitle\(dk\)\{/);
-      expect(b.page, d).toContain('CL.openLimits({ title: deckTitle(dk),');
+      expect(page, d).toMatch(/\nfunction deckTitle\(dk\)\{/);
+      expect(page, d).toContain('CL.openLimits({ title: deckTitle(dk),');
     }
   });
   it('ボタンの文字は「すべて」か「区分（枚数）」。複数なら短ければつなぎ、長ければ「区分nつ」（数は合計）', () => {
@@ -264,8 +257,8 @@ describe('区分・定着度は1行のボタン（4ページ同じ）', () => {
   it('ページは区分・定着度を配列で持ち、inPick で絞る（4ページ同じ）', () => {
     for (const d of ['wabun', 'kobun330', 'chiri', 'ichimon']) {
       const page = readFileSync(new URL(`../${d}/index.html`, import.meta.url), 'utf8');
-      expect(page, d).toContain('values: SEC[deckKey] || [],');
-      expect(page, d).toContain('values: STA[deckKey] || [],');
+      expect(page, d).toContain('of: c => c.sec, values: SEC[deckKey], onPick: v => { SEC[deckKey] = v; redo(); }');
+      expect(page, d).toContain('of: stOf, items: STA_ITEMS.map(([lb, k]) => [k, lb]), values: STA[deckKey], onPick: v => { STA[deckKey] = v; redo(); }');
       expect(page, d).toContain('function pool(dk){ const t = STA[dk]; return basePool(dk).filter(c => CL.inPick(t, stOf(c))); }');
       expect(page, d).toContain('CL.inPick(s, c.sec)');
       expect(page, d).not.toContain('!s || c.sec === s');
