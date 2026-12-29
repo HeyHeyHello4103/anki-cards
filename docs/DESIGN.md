@@ -135,7 +135,8 @@
 
 - 見るだけモードで端末の保存をそのまま通す名前（PASS_EXACT・PASS_PREFIX）：勉強ホーム `src/lib/spectate.ts`、過去問演習 `src/spectate.js`。
 - 表示の明るさの置き場（kk:theme）と上の帯の色（#F6F5F2・#121211）：勉強ホーム `src/lib/theme.ts`・`index.html` と暗記カードなどのページの先頭、過去問演習 `src/theme.js`・`index.html` の先頭。
-- 学習日の区切り（日本時間の朝4時、DAY_START_HOUR）：勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/today.js`。
+- 学習日の区切り（日本時間の朝4時、DAY_START_HOUR）と日付の計算：一字一句同じファイル。勉強ホーム `src/lib/dates.ts`（暗記カードのページは `src/lib/cardCore.ts` から）、過去問演習 `src/dates.ts`（`src/today.js` の studyDay と `src/app.js` の today() から。2026-12-29 から、解いた記録の日付も日本時間の学習日）。両方の tests/shared-copies がファイルの sha256 で確かめる。
+- 今日やることの共通テストの決まり（まとめの読み方・時間に見合う大問・済み・「＋ 追加」の並び・毎朝の案の読み方）：一字一句同じファイル。勉強ホーム `src/today/kyotsuCore.ts`（`src/today/logic.ts` から）、過去問演習 `src/kyotsu-core.ts`（`src/today.js` から）。両方の tests/shared-copies がファイルの sha256 で確かめる（2026-12-29 コードの共通化）。
 - 暗号の形（KKE1）：勉強ホーム `src/rashinban/kke1.ts`・`tools/kke1.mjs`、過去問演習 `src/crypto.js`・`tools/enc-lib.mjs`。
 - 数表（正規分布・三角比・常用対数・平方根）：勉強ホーム `src/kakoset/suhyo.ts`、過去問演習 `src/suhyo.js`。
 - この文書（docs/DESIGN.md）。
