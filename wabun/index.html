@@ -342,6 +342,29 @@ const hidden = d => HIDDEN_DECKS.has(d.key) || HIDDEN_DECKS.has(d.parent);
 const CZ_DECKS = new Set(["todai", "jiyu2a", "block2a"]);
 const CZ = WABUN.cz;
 DECKS.forEach(d => { if (CZ_DECKS.has(d.key)) d.cards.forEach(c => { c._dk = d.key; if (CZ[c.id]) c.cz = CZ[c.id]; }); });
+/* 自由英作文のブロックの文のうち、理由と説明がかみ合うように直した7文（本人の希望・2026-12-30。docs/WABUN.md）。data.bin の中の英文 → [直した和文, 直した英文（{ } が穴埋めの空所）]。
+   自作の文だけなので平文で置く。カードの id は変えないので、学習記録はそのまま続く */
+const BLOCK_FIX = {
+  "Even small daily actions, repeated by millions of people, can change the planet.":   // ①環境 説明B
+    ["森や海が傷つけば、私たち自身の食べ物や健康も危うくなる", "When forests and oceans {are damaged}, our own {food and health} {are at risk}."],
+  "Regular exercise, enough sleep, and balanced meals keep both body and mind strong.":   // ②健康 説明B
+    ["絶えない不安は気力を奪い、何を楽しむのも難しくする", "{Constant worry} {drains our energy} and {makes it hard to enjoy} anything."],
+  "What we see and do ourselves leaves a deeper impression than any book or screen.":   // ③経験 説明A
+    ["自分で見て、やってみたことは、どんな本や画面よりも深く心に残る", "{What we see and do firsthand} {leaves a deeper impression} than {any} book or screen."],
+  "Knowledge widens our choices and helps us understand the world.":   // ③知識 理由B
+    ["知識に触れられることは、選択肢を広げ、世界を理解する助けになる", "{Access to knowledge} {widens our choices} and {helps us understand} the world."],
+  "Talking face to face lets us share feelings that text messages cannot.":   // ④絆 説明B
+    ["誰かが気にかけてくれていると分かると、何でもない日も特別に感じられる", "{Knowing that} someone {cares about} us {makes} even {an ordinary day} {feel special}."],
+  "People who choose their own path tend to work harder and give up less easily.":   // ⑤自分で考える 説明B
+    ["全員が同じ意見しか言わなければ、新しいアイデアは決して生まれない", "If everyone {expressed the same opinions}, {no new ideas} {would ever be born}."],
+  "Speaking up, even when it is uncomfortable, is the first step toward change.":   // ⑤公平 説明B
+    ["自分ではどうにもできないことのせいで機会を失う人が、いてはならない", "{No one should lose a chance} {because of} something {they cannot control}."],
+};
+function fixBlock(d){
+  if (d.key !== "block2a") return;
+  d.cards.forEach(c => { const f = BLOCK_FIX[String(c.model).trim()]; if (f) { c.jp = f[0]; c.model = f[1].replace(/[{}]/g, ""); c.cz = f[1]; } });
+}
+DECKS.forEach(fixBlock);
 const WMKEY = "wabun-cards-wmode", WMODE = readLocal(WMKEY);   // 選んでいる形式（この端末だけ）。デッキのキー → "cz" か "full"
 const czOn = dk => CZ_DECKS.has(dk) && WMODE[dk] === "cz";
 const form = dk => CZ_DECKS.has(dk) ? { cz: czOn(dk), onPick: cz => { WMODE[dk] = cz ? "cz" : "full"; writeLocal(WMKEY, WMODE); } } : null;
