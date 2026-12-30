@@ -1431,6 +1431,12 @@ table.data th.num {
   white-space: nowrap;
 }
 
+/* 表の中の消すボタン：2回目の「本当に」の3文字分で列の幅が変わると、上の行の折り返しが変わってボタンが指の下から動くので、左へはみ出させる */
+table.data .btn.danger.armed {
+  position: relative;
+  margin-left: -3em;
+}
+
 /* 表は枠の幅いっぱい（グラフと同じ） */
 .due-table {
   width: 100%;

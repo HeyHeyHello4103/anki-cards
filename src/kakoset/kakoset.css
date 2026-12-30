@@ -45,6 +45,12 @@
     display: none;
   }
 }
+/* PC：ボタン（36px）が題名の行（31px）より高く、題名がほかのページより3px下がるので、はみ出す分を行の高さに入れない */
+@media (min-width: 521px) {
+  .ks-headrow > .btn {
+    margin-block: -3px;
+  }
+}
 .ks-h2 {
   margin: 0;
   font-size: 17px;
