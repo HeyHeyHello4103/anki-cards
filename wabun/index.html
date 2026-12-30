@@ -118,6 +118,7 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 .imp.A{border-color:var(--accent); color:var(--accent); background:var(--accent-bg)}
 /* 和文英訳カード */
 .fcjp{font-family:var(--mincho); font-size:19px; line-height:2; margin:0; white-space:pre-line}   /* カードの表は明朝 19px（地理・古文と同じ） */
+.fckata{font-size:15px; font-weight:700; line-height:1.6; margin:0 0 6px}   /* 自由英作文の型の見出し */
 .fcen{font-family:Georgia,"Times New Roman",serif; font-size:16px; line-height:1.85; margin:0}
 /* 英熟語カード */
 .fcq{margin:0; overflow-wrap:anywhere}
@@ -343,7 +344,8 @@ const CZ_DECKS = new Set(["todai", "jiyu2a", "block2a"]);
 const CZ = WABUN.cz;
 DECKS.forEach(d => { if (CZ_DECKS.has(d.key)) d.cards.forEach(c => { c._dk = d.key; if (CZ[c.id]) c.cz = CZ[c.id]; }); });
 /* 自由英作文のブロックの文のうち、理由と説明がかみ合うように直した7文（本人の希望・2026-12-30。docs/WABUN.md）。data.bin の中の英文 → [直した和文, 直した英文（{ } が穴埋めの空所）]。
-   自作の文だけなので平文で置く。カードの id は変えないので、学習記録はそのまま続く */
+   自作の文だけなので平文で置く。カードの id は変えないので、学習記録はそのまま続く。
+   ブロックのカードは今は出していない（下の useKata）。戻すときに直した文で出るように残す */
 const BLOCK_FIX = {
   "Even small daily actions, repeated by millions of people, can change the planet.":   // ①環境 説明B
     ["森や海が傷つけば、私たち自身の食べ物や健康も危うくなる", "When forests and oceans {are damaged}, our own {food and health} {are at risk}."],
@@ -365,6 +367,114 @@ function fixBlock(d){
   d.cards.forEach(c => { const f = BLOCK_FIX[String(c.model).trim()]; if (f) { c.jp = f[0]; c.model = f[1].replace(/[{}]/g, ""); c.cz = f[1]; } });
 }
 DECKS.forEach(fixBlock);
+/* 自由英作文の「型」（11の型×共通部分1枚・説明3枚＝44枚。本人の希望・2026-12-30「カードに回したい」。docs/WABUN.md）。自作の文だけなので平文で置く。
+   並びは [型の名前, 〔　〕に入る語, 共通部分, 説明A, 説明B, 説明C]。共通部分は [和文, 英文]、説明は [見出し, 和文, 英文, 例の型, 注]。英文の { } が穴埋めの空所。
+   カードの id（型①・型①A など）は記録のキーなので、並び順は後から変えない */
+const KATA = [
+  ["限りあるもの", "time／energy／money",
+    ["【　】は〔時間〕を多く使う（節約する）。私たちが使える〔時間〕は限られている。", "【　】 {takes} (saves) {a lot of} 〔time〕. The 〔time〕 {we have} {is limited}."],
+    ["ほかのことに使える", "一つのことに使う分が減れば、ほかのことに使える分が増える。", "{The less we spend on} one thing, {the more we have for} other things.",
+      "For example, if we spend less 〔time〕 on 【　】, we have more 〔time〕 to 【　】.", "時間がかかる・なくなる話では、less と more を入れ替える"],
+    ["大事なことが良くなる", "本当に大事なことにより多く使えば、それをより良くできる。", "{By spending more of it on} the things {that matter most}, we can {do them better}.",
+      "For example, when I spent more 〔time〕 on 【　】, I was able to 【　】 better.", "締め切りや寿命の話では、つなぎを 【　】 reminds us that the 〔time〕 we have is limited. に替えて、理由の文を省く"],
+    ["ゆとりができる", "全部使い切ってしまうと、くつろいで今していることを楽しむのは難しい。", "If we {use it all up}, {it is hard to} relax and enjoy {what we do}.",
+      "For example, when I still have some 〔time〕 left, I can enjoy 【　】."]],
+  ["失うと戻りにくいもの", "nature／health／trust／culture／time with family／friendship／peace／freedom",
+    ["【　】は〔自然〕を脅かす（守る）。〔自然〕は、失うのは簡単だが、取り戻すのは難しい。", "【　】 {threatens} (protects) 〔nature〕. 〔Nature〕 {is easy to lose} but {hard to get back}."],
+    ["失ってから気づく", "その大切さには、失ってから気づくことが多い。", "We {often realize} {how important it is} {only after} we lose it.",
+      "For example, I did not realize how important 【　】 was until 【　】."],
+    ["手遅れになる前に守る", "手遅れになる前に、毎日それを守る必要がある。", "We {need to protect it} every day {before it is too late}.",
+      "For example, just by 【　】, we can protect 〔nature〕.", "つなぎは protects を使う"],
+    ["暮らしを支えている", "それがなければ、私たちは今のようには暮らせない。", "{Without it}, we {could not live} {as we do now}.",
+      "For example, thanks to 〔nature〕, we can 【　】 every day."]],
+  ["やってみて分かる", "try something new／make mistakes／live on our own／meet new people",
+    ["【　】は〔新しいことを試す〕機会をくれる（奪う）。自分で経験することから、最も多くを学ぶことがよくある。", "【　】 {gives us} (takes away) {a chance to} 〔try something new〕. We {often learn the most} {from experiencing things ourselves}."],
+    ["失敗して自分を知る", "たとえ失敗しても、自分にできることと足りないものが分かる。", "{Even if we fail}, we {find out} {what we can do} and {what we lack}.",
+      "For example, 【　】 taught me 【　】."],
+    ["心に長く残る", "自分で見て感じたことは、人から聞いたことよりずっと長く心に残りやすい。", "{What we see and feel} {tends to stay with us} {much longer than} {what we are told}.",
+      "For example, I still remember 【　】, though I have forgotten 【　】."],
+    ["やって初めて上達する", "実際にやってみて初めて、何かが上手になる。", "We {become good at} something {only by actually doing it}.",
+      "For example, I learned to 【　】 only after I 【　】."]],
+  ["違う人が集まる強み", "ideas／skills／backgrounds／experiences",
+    ["【　】は〔考え〕の違う人を集める（引き離す）。一人ですべてを知り、すべてをできる人はいない。", "【　】 {brings together} (divides) {people with different} 〔ideas〕. {No one can} know or do {everything alone}."],
+    ["いっしょに答えを出す", "知っていることを出し合えば、一人では出せない良い答えが見つかる。", "When we {share what we know}, we can {find better answers} {than anyone could alone}.",
+      "For example, if someone who 【　】 and someone who 【　】 work together, they can 【　】."],
+    ["相手から教わる", "自分と違う人と話すと、一人では気づかないかもしれないことが見えてくる。", "{Talking with someone different} {shows us things} we {might never notice} {by ourselves}.",
+      "For example, when I talked with 【　】, I learned that 【　】."],
+    ["自分も役に立てる", "自分には簡単にできることが、それを難しいと感じる人の助けになることがある。", "{What we can do easily} {may help} someone {who finds it difficult}.",
+      "For example, I am good at 【　】, so I can help my friends 【　】."]],
+  ["周りが自分を作る", "people／words／places／things",
+    ["【　】は周りの〔人〕を良い（悪い）方向に変える。周りの〔人〕が、今の自分を形づくっている。", "【　】 {changes} the 〔people〕 {around us} {for the better} (for the worse). The 〔people〕 around us {shape who we are}.", "このつなぎはA用。BとCは、説明のカードにあるつなぎに替える"],
+    ["知らないうちに変わる", "それは、話し方も考え方も行動も変えていく。気づかないうちに、ということも多い。", "They {change the way we} speak, think, and act, often {without our noticing it}.",
+      "For example, after I 【　】, I began to 【　】."],
+    ["自分で選んで変わる", "【　】は周りの〔人〕を自分で選ばせてくれる（選ばせない）。（理由の文）それをよく考えて選べば、自分を少しずつ変えていける。", "【　】 {lets us} (does not let us) {choose} the 〔people〕 {around us}. （理由の文） {By choosing them carefully}, we can {change ourselves} {little by little}.",
+      "For example, by 【　】, I was able to 【　】."],
+    ["自分も周りを変える", "【　】は、周りの人に対する自分の行動を良い（悪い）方向に変える。（理由の文）相手から見れば自分も「周りの人」なので、自分の行動がその人を形づくる。", "【　】 {changes how we act} {around others} {for the better} (for the worse). （理由の文） We are {the people around them}, too, so {our actions shape} {who they are}.",
+      "For example, when I began to 【　】, my friends also began to 【　】.", "〔people〕のときだけ使う"]],
+  ["積み上げて育つもの", "knowledge／culture／technology",
+    ["【　】は〔知識〕を広める（止める）。〔知識〕は、共有され、受け継がれることで育つ。", "【　】 {spreads} (blocks) 〔knowledge〕. 〔Knowledge〕 {grows} when it {is shared and passed down}."],
+    ["過去から受け取る", "ゼロから始めなくても、ほかの人が残してくれたものの上に積み上げられる。", "{Instead of starting from zero}, we can {build on} {what others have left us}.",
+      "For example, because someone 【　】, we can 【　】 today."],
+    ["もっと知りたくなる", "ほかの人から学べば学ぶほど、もっと知りたくなる。", "{The more we learn} from others, {the more we want to} {find out}.",
+      "For example, after I learned 【　】, I wanted to know 【　】."],
+    ["未来に残す", "今の私たちが残すものは、後の時代に生きる人の役に立つことがある。", "{What we leave today} {can help} people {who live after us}.",
+      "For example, if we 【　】 now, children in the future can 【　】."]],
+  ["前向きになれる", "peace of mind／confidence／hope",
+    ["【　】は〔心の安らぎ〕をくれる（奪う）。〔心の安らぎ〕があると、毎日を楽しみ、前向きでいられる。", "【　】 {gives us} (takes away) 〔peace of mind〕. 〔Peace of mind〕 {helps us enjoy} each day and {stay positive}."],
+    ["新しいことを始める", "前向きな気持ちがあると、新しいことに挑戦しようと思える。", "{A positive attitude} {makes us more willing to} try new things.",
+      "For example, after 【　】, I felt ready to try 【　】."],
+    ["周りも明るくなる", "私たちが楽しそうにしていると、周りの人も明るい気持ちになることが多い。", "When we {look happy}, {the people around us} {often feel happier}, too.",
+      "For example, when I am in a good mood after 【　】, my family also 【　】."],
+    ["つらくても続けられる", "前向きな人は、うまくいかないときでも、簡単にはあきらめない。", "Positive people {do not give up easily}, {even when} {things go wrong}.",
+      "For example, even after I 【　】, 【　】 helped me keep going."]],
+  ["相手の気持ちが分かる", "others／friends／elderly people／foreign visitors",
+    ["【　】は〔ほかの人〕の気持ちを分からせてくれる。〔ほかの人〕の気持ちを理解すると、何をしてほしいかが分かるようになる。", "【　】 {helps us understand} {how} 〔others〕 {feel}. {Understanding how} 〔others〕 feel {helps us see} {what they need from us}."],
+    ["する（行動）", "ちょうどよいときに相手の求めにこたえれば、より良い人間関係を築ける。", "{Meeting their needs} {at the right time} helps us {build better relationships}.",
+      "For example, if we notice that 〔others〕 are 【　】, we can 【　】 without being asked."],
+    ["言う（言葉）", "相手の気持ちを考えて言葉を選べば、相手を傷つけにくくなる。", "{Choosing our words} {with their feelings in mind} {helps us avoid hurting} them.",
+      "For example, if 〔others〕 have just 【　】, we can say \"【　】\" instead of \"【　】.\""],
+    ["聞く（受け止める）", "話を聞いてくれる人がいるだけでよい、ということもある。", "Sometimes {all they need is} {someone who listens to them}.",
+      "For example, when I 【　】, a friend just listened to me, and I felt much better."]],
+  ["自分に合うものを選ぶ", "what to wear／how to study／how to work／where to live",
+    ["【　】は〔着るもの〕を自分で決めさせてくれる（決めさせない）。人はそれぞれ違うので、全員に合う答えはない。", "【　】 {lets us} (does not let us) {decide} 〔what to wear〕 {for ourselves}. Everyone is different, so {no single answer} {is right for all}."],
+    ["自分に合うものが見つかる", "自分で選べば、自分に一番合うものが見つかる。", "When we {choose for ourselves}, we can {find what suits us best}.",
+      "For example, 【　】 suits some people, while 【　】 suits others."],
+    ["やる気が出る", "自分の答えを自分で選ぶと、それに責任を感じて、より頑張れる。", "When we {choose our own answer}, we {feel responsible for it} and {try harder}.",
+      "For example, I 【　】 every day because I chose 【　】 myself."],
+    ["違う選び方も認められる", "自分と違う選び方をする人も、間違っているとは限らない。", "People who {choose differently from us} are {not necessarily wrong}.",
+      "For example, I prefer to 【　】, but I understand why others 【　】."]],
+  ["全員に同じ機会", "study／work／play sports",
+    ["【　】は全員に同じように〔学ぶ〕機会をくれる（くれない）。生まれや環境に関係なく、誰もが成功する同じ機会を持つべきだ。", "【　】 {gives} (does not give) everyone {an equal chance to} 〔study〕. Everyone {deserves} {the same chance to succeed}, {whatever their background}."],
+    ["本人の努力", "どこに生まれるかは選べないが、どれだけ努力するかは選べる。", "We {cannot choose where we are born}, but we {can choose how hard we work}.",
+      "For example, whether we can 【　】 should not depend on 【　】."],
+    ["不公平だとやる気を失う", "ほかの人より良い機会を持つ人がいれば、多くの人が努力しても無駄だと感じ、努力をやめてしまうかもしれない。", "If some {have a better chance than others}, many {may feel that} {effort is pointless} and {stop trying}.",
+      "For example, if 【過去形】, many people would stop 【　】."],
+    ["みんなの得になる", "機会を持つ人が増えれば、その人たちのすることから、みんなが得をすることができる。", "When {more people get a chance}, we can {all benefit from} {what they do}.",
+      "For example, if anyone can 【　】, we can all enjoy 【　】."]],
+  ["時と場合で変わる", "when we use it（A）／who it is for（B）／how much we use it（C）",
+    ["【　】の価値は〔いつ使うか〕で変わる。それ自体が良いもの、悪いものは、ほとんどない。", "{The value of} 【　】 {depends on} 〔{when we use it}〕. {Few things} are good or bad {in themselves}.", "立場は「部分的に賛成」か「一律に禁止すべきではない」にする"],
+    ["時による", "同じものでも、大きな意味を持つときもあれば、何の意味もないときもある。", "{The same thing} {can mean a lot} {at one time} and {nothing at another}.",
+      "For example, 【　】 helps us when 【　】, but not when 【　】."],
+    ["人による", "【　】の価値は〔だれのためか〕で変わる。（理由の文）同じものが、ある人を助け、別の人を傷つけることもある。", "{The value of} 【　】 {depends on} 〔{who it is for}〕. （理由の文） {The same thing} can {help one person} and {hurt another}.",
+      "For example, the same 【　】 can make 【　】 happy but hurt 【　】."],
+    ["量による", "【　】の価値は〔どれだけ使うか〕で変わる。（理由の文）役に立つものでも、多すぎれば害になる。", "{The value of} 【　】 {depends on} 〔{how much we use it}〕. （理由の文） {Even something useful} {can do harm} {if we have too much of it}.",
+      "For example, 【　】 is good for us, but too much of it 【　】."]],
+];
+/* 型のカードを作る。共通部分の11枚が先、説明の33枚が後（新規カードはこの順に出る） */
+function kataCards(){
+  const card = (id, sec, t, h, [jp, cz], more) => ({ id, sec, jp, cz, model: cz.replace(/[{}]/g, ""), _dk: "block2a", kata: { t, h, ...more } });
+  const no = i => "型" + String.fromCharCode(0x2460 + i);
+  return [
+    ...KATA.map(([t, words, [jp, cz, n]], i) => card(no(i), "型の共通部分", t, "つなぎ＋理由", [jp, cz], { words, n })),
+    ...KATA.flatMap(([t, , , ...abc], i) => abc.map(([h, jp, cz, ex, n], k) => card(no(i) + "ABC"[k], "型の説明", t, h, [jp, cz], { ex, n }))),
+  ];
+}
+/* 前のブロック（44文と、お題→ブロック選び41枚。区分「ブロック」）は型のカードと入れ替える（本人の希望・2026-12-30）。
+   前のカードの中身（data.bin）と学習記録はそのまま残っていて、useKata をかけなければ元どおり出る */
+function useKata(d){
+  if (d.key === "block2a") d.cards = [...kataCards(), ...d.cards.filter(c => !/^ブロック/.test(c.sec || ""))];
+}
+DECKS.forEach(useKata);
 const WMKEY = "wabun-cards-wmode", WMODE = readLocal(WMKEY);   // 選んでいる形式（この端末だけ）。デッキのキー → "cz" か "full"
 const czOn = dk => CZ_DECKS.has(dk) && WMODE[dk] === "cz";
 const form = dk => CZ_DECKS.has(dk) ? { cz: czOn(dk), onPick: cz => { WMODE[dk] = cz ? "cz" : "full"; writeLocal(WMKEY, WMODE); } } : null;
@@ -579,11 +689,17 @@ function senseText(sense, i){
 const qShort = c => { const m = /うち(\d+)回/.exec(c.q || ""); return m ? (c._je ? "和文英訳で" : "8大学で") + m[1] + "回" : ""; };
 
 /* 和文英訳：日本語を見て英文。穴埋めは、要所を空所にした英文も出し、答えでは空所だった部分に色をつける */
+/* 自由英作文の型のカード（kata）は、型の名前を番号の横に、見出しを和文の上に出し、答えの下に例の型などを参考として出す */
+const wabunId = c => (c.no ? esc(c.no) + '　' : '') + esc(c.id) + (c.kata ? '　' + esc(c.kata.t) : '');
 function wabunFace(c){
-  const cz = c.cz && czOn(c._dk), lab = c.fixed ? "添削後" : "模範解答";
-  return { left: '<span>' + (c.no ? esc(c.no) + '　' : '') + esc(c.id) + '</span>',
-    front: '<p class="fcjp">' + esc(c.jp) + '</p>' + (cz ? '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p>' + ask('空所を英語で') : ''),
+  const cz = c.cz && czOn(c._dk), lab = c.fixed ? "添削後" : "模範解答", k = c.kata || {};
+  const f = { left: '<span>' + wabunId(c) + '</span>',
+    front: (k.h ? '<p class="fckata">' + esc(k.h) + '</p>' : '') + '<p class="fcjp">' + esc(c.jp) + '</p>' + (cz ? '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p>' + ask('空所を英語で') : ''),
     ans: [cz ? row(lab, mark(c.cz), "en") : '<div><p class="fclab">' + lab + '</p><p class="fcen">' + esc(c.model) + '</p></div>'] };
+  if (k.words) f.ans.push(row("〔　〕に入る語", esc(k.words)));
+  if (k.ex) f.ans.push(row("例の型（採点しない）", esc(k.ex), "exam"));
+  if (k.n) f.ans.push(row("注意", esc(k.n)));
+  return f;
 }
 
 /* 鉄壁 #1〜#5 の絵（覚え方のイメージを描いたオリジナル。本の挿絵ではない） */
@@ -697,8 +813,8 @@ function tangoList(){
 }
 /* 和文英訳：区分ごとに日本語と模範解答（添削したものは添削後）を並べる（2026-12-17 見た目の統一） */
 function wabunList(){
-  const now = Date.now(), cards = findCards(c => [c.jp || "", c.model || "", c.no || "", c.id].join(" "));
-  return { cards, html: listBySec(cards, c => listRow(esc(c.jp), (c.no ? esc(c.no) + '　' : '') + esc(c.id) + '　' + statusOf(c, now),
+  const now = Date.now(), cards = findCards(c => [c.jp || "", c.model || "", c.no || "", c.id, c.kata ? c.kata.t + " " + c.kata.h : ""].join(" "));
+  return { cards, html: listBySec(cards, c => listRow((c.kata ? '<b>' + esc(c.kata.h) + '</b>　' : '') + esc(c.jp), wabunId(c) + '　' + statusOf(c, now),
     '<p><span class="lk">' + (c.fixed ? '添削後' : '模範解答') + '</span></p>' + lex(esc(c.model)), "lj")) };
 }
 /* 英熟語：重要度ごと、その中は区分ごと。重要度の決め方はデッキごとに違う */

@@ -32,7 +32,7 @@ describe('自由英作文のブロックの直し（BLOCK_FIX）', () => {
       decks: [{ key: 'block2a', name: '自由英作文', cards: [KEEP, ...old()] }, { key: 'tetsu', name: '鉄緑', cards: old().map((c) => ({ ...c, id: '鉄緑 ' + c.id })) }] as never,
       cz: { [KEEP.id]: '{Using our time wisely} lets us focus.', [IDS[0]]: '{前の穴埋め}' } as never,
     } });
-    const cards = page.decks.cardsOf('block2a') as unknown as Card[];
+    const cards = (page.decks.cardsOf('block2a') as unknown as Card[]).filter((c) => !c.id.startsWith('型'));   // 先頭に入る型のカード（tests/wabun-kata.test.ts）は除く
     expect(cards.map((c) => c.id)).toEqual([KEEP.id, ...IDS]);
     expect(cards.slice(1).map((c) => c.model)).toEqual(NEW);
     expect(cards[0]).toMatchObject({ ...KEEP, cz: '{Using our time wisely} lets us focus.' });

@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { at, closeCards, rec } from './cards/harness';
+import { runPage } from './cards/page';
+
+// 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）
+type Kata = { t: string; h: string; words?: string; ex?: string; n?: string };
+type Card = { id: string; sec?: string; jp: string; model: string; cz?: string; kata?: Kata };
+type Fns = { kataCards: () => Card[]; wabunFace: (c: Card) => { left: string; front: string; ans: string[] }; blank: (s: string) => string };
+afterAll(closeCards);
+
+const NO = [...'①②③④⑤⑥⑦⑧⑨⑩⑪'].map((n) => '型' + n);
+const IDS = [...NO, ...NO.flatMap((n) => ['A', 'B', 'C'].map((k) => n + k))];
+const card = (id: string, sec: string): Card => ({ id, sec, jp: '和文', model: 'English ' + id });
+const OLD = [card('①時間 理由A', 'ブロック'), card('お題 1', 'ブロック')], KEEP = [card('つなぎ 1', 'つなぎ'), card('表現 1', '表現')];
+const open = (srs = {}) => runPage<Fns>('wabun', { names: ['kataCards', 'wabunFace', 'blank'], srs, data: {
+  decks: [{ key: 'block2a', name: '自由英作文', cards: [...OLD, ...KEEP] }, { key: 'tetsu', name: '鉄緑', cards: [card('鉄緑 1', 'ブロック')] }] as never,
+  cz: { [OLD[0].id]: '{English}' } as never,
+} });
+
+describe('自由英作文の型のカード（KATA）', () => {
+  it('共通部分11枚→説明33枚の順に入り、前のブロックだけ出なくなる。ほかの区分・ほかのデッキ・学習記録はそのまま', async () => {
+    const srs = { [OLD[0].id]: rec({ due: at(12, 30, 4) }), [OLD[1].id + '~cz']: rec({ due: at(12, 30, 4) }) };
+    const page = await open(srs);
+    expect(page.decks.cardsOf('block2a').map((c) => c.id)).toEqual([...IDS, ...KEEP.map((c) => c.id)]);
+    expect(page.decks.cardsOf('tetsu').map((c) => c.id)).toEqual(['鉄緑 1']);
+    expect(page.SRS).toEqual(srs);
+    closeCards();
+  });
+
+  it('穴埋めと全文が同じ文で、空所が2つ以上ある。説明には例の型があり、共通部分には〔　〕に入る語がある', async () => {
+    const { fns } = await open();
+    for (const c of fns.kataCards()) {
+      expect(c.cz?.replace(/[{}]/g, ''), c.id).toBe(c.model);
+      expect(c.model, c.id).not.toMatch(/[{}]|\s{2}/);
+      expect((c.cz?.match(/\{[^{}]+\}/g) ?? []).length, c.id).toBeGreaterThan(1);
+      expect(fns.blank(c.cz ?? ''), c.id).toContain('_');
+      if (c.sec === '型の説明') expect(c.kata?.ex, c.id).toMatch(/^For example, .*【.*[."]$/);
+      else expect(c.kata?.words, c.id).toBeTruthy();
+    }
+    closeCards();
+  });
+
+  it('表に型の名前と見出し、裏に例の型と注意を出す。型でないカードの面は前と同じ', async () => {
+    const { fns } = await open();
+    const f = fns.wabunFace(fns.kataCards().find((c) => c.id === '型②B') as Card);
+    expect(f.left).toContain('型②B　失うと戻りにくいもの');
+    expect(f.front).toContain('手遅れになる前に守る');
+    expect(f.front).not.toContain('For example');
+    expect(f.ans).toHaveLength(3);
+    expect(f.ans.join('')).toContain('For example, just by 【　】');
+    expect(f.ans.join('')).toContain('protects を使う');
+    const plain = fns.wabunFace(KEEP[0]);
+    expect(plain.left).toBe('<span>つなぎ 1</span>');
+    expect(plain.front).toBe('<p class="fcjp">和文</p>');
+    expect(plain.ans).toHaveLength(1);
+  });
+});
