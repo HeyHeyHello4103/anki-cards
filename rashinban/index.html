@@ -154,9 +154,8 @@ header.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em;line-
 .d-meta div{display:flex;gap:6px}
 .d-meta dt{color:var(--muted);flex:none;white-space:nowrap}
 .d-meta dd{margin:0}
-/* 問題・解答・分析のタブ：共通の部品の .tabs（青い下線）。上に止めて3つを同じ幅に */
-.tabs.dtabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:0 0 12px;background:var(--bg)}
-.dtabs > .dtab{justify-content:center}
+/* 問題・解答・分析のタブ：共通の部品の .tabs（青い下線・左寄せ。過去問セットと同じ）。上に止める */
+.tabs.dtabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;gap:0;margin:0 0 12px;background:var(--bg)}
 .dtabs > .dtab.none{color:var(--muted)}
 .dtab-none{font-size:11px;font-weight:500;opacity:.85}
 .verify{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px dashed var(--line);background:var(--surface);font-size:14px;color:var(--muted)}

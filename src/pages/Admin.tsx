@@ -170,14 +170,15 @@ function Members({ me }: { me: AdminMe }) {
           メールアドレス
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <div className="row">
+        {/* 選ぶ欄（36px）は、横の入れる欄（45px）と同じ高さに伸ばして並べる */}
+        <div className="row" style={{ alignItems: 'stretch' }}>
           <label className="field" style={{ flex: 2, minWidth: 160 }}>
             表示名
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field" style={{ flex: 1, minWidth: 120 }}>
             権限
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <select value={role} onChange={(e) => setRole(e.target.value as Role)} style={{ flex: 1 }}>
               <option value="member">利用者</option>
               <option value="admin">管理者</option>
             </select>
