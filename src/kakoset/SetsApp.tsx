@@ -383,7 +383,7 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
       <label className="field">
         <span>コード</span>
         <textarea
-          className="ks-code"
+          className="ks-paste"
           rows={6}
           value={text}
           spellCheck={false}
@@ -925,7 +925,7 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
                         <a
                           className={'kg-cell ' + shade(l.p / fullOf(set, it.id)) + (mk ? ' yel' : '')}
                           href={link(it.id)}
-                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(fullOf(set, it.id))}点中）${mk ? '、要復習の印あり' : ''}。押すと問題が開く`}
+                          aria-label={`${r.key} ${it.lab} ${fmtScore(l.p)}点（${fmtScore(fullOf(set, it.id))}点中）${mk ? '、「もう一度解く」の印あり' : ''}。押すと問題が開く`}
                         >
                           <span className="n">{fmtScore(l.p)}</span>
                         </a>
@@ -1059,7 +1059,7 @@ function RuiDots({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
   );
   const all = dots.flat();
   const cnt = (k: string) => all.filter((x) => x.k === k).length;
-  const label = [`解いた ${cnt('done') + cnt('redo')}（うち要復習 ${cnt('redo')}）`, `まだ ${cnt('todo')}`].join('・');
+  const label = [`解いた ${cnt('done') + cnt('redo')}（うち「もう一度解く」 ${cnt('redo')}）`, `まだ ${cnt('todo')}`].join('・');
   return (
     <span className="ks-dots" role="img" aria-label={`類題 ${all.length}題（${label}）`} title={label}>
       {dots.map((ds, i) => (

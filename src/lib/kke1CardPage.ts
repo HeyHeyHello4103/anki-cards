@@ -124,7 +124,7 @@ export function startKke1CardPage<B>(page: Kke1CardPage<B>) {
       k = await fresh;
     } catch (e) {
       if (denied(e)) say('このページは登録した人だけが開けます。', '勉強ホーム', 'で利用登録を確かめてください。');
-      else say('鍵を読み込めませんでした。電波のある場所で開き直してください。');
+      else say('鍵を読み込めませんでした。電波のよい所で開き直してください。');
       return;
     }
     if (!k) {

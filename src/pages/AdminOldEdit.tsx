@@ -13,6 +13,7 @@ import {
   type Issue,
 } from '../lib/importer';
 import { commitPlan } from '../lib/commit';
+import { errText } from '../lib/errText';
 import { DataProvider, useData } from '../lib/store';
 import type { AdminMe } from './Admin';
 import { AdminEdit } from './AdminEdit';
@@ -103,7 +104,7 @@ function Cards() {
       setTable(null);
       setFileName('');
     } catch (e) {
-      setResult({ kind: 'error', text: `取り込みに失敗しました：${(e as Error).message}` });
+      setResult({ kind: 'error', text: `取り込めませんでした：${errText(e)}` });
     } finally {
       setBusy(false);
     }
