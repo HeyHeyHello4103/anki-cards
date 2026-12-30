@@ -8,7 +8,7 @@ export function Topbar({ page, isAdmin }: { page: string; isAdmin: boolean }) {
       <a className="brand" href="#/">
         勉強ホーム
       </a>
-      <nav className="nav">
+      <nav className="seg">
         {links.map(([key, label, href]) => (
           <a key={key} href={href} aria-current={page === key ? 'page' : undefined}>
             {label}

@@ -419,7 +419,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
           勉強ホーム
         </a>
         {/* 上の帯は暗記カードの画面（CardApp）と同じ「ホーム｜管理」 */}
-        <nav className="nav">
+        <nav className="seg">
           <a href="#/" aria-current="page">
             ホーム
           </a>
@@ -512,9 +512,9 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
       )}
 
       {menuPage && (
-        <div className="portal-sheet-bg" onClick={() => closeSoon() && setMenu(null)}>
-          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label={nameOf(layout, menuPage)} onClick={(e) => e.stopPropagation()}>
-            <b className="portal-sheet-title">{nameOf(layout, menuPage)}</b>
+        <div className="win-bg" onClick={() => closeSoon() && setMenu(null)}>
+          <div className="win" role="dialog" aria-modal="true" aria-label={nameOf(layout, menuPage)} onClick={(e) => e.stopPropagation()}>
+            <h2>{nameOf(layout, menuPage)}</h2>
             {layout.names[menuPage.href] && <span className="small muted">元の名前：{menuPage.title}</span>}
             <button
               type="button"
@@ -527,7 +527,7 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
             >
               名前を変える
             </button>
-            <div className="portal-sheet-row">
+            <div className="win-acts">
               <button type="button" className="btn" disabled={menuAt <= 0} onClick={() => commitGroup(move(menuIds, menuAt, menuAt - 1))}>
                 ← 前へ
               </button>
@@ -563,9 +563,9 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
       )}
 
       {showHidden && hiddenPages.length > 0 && (
-        <div className="portal-sheet-bg" onClick={() => setShowHidden(false)}>
-          <div className="portal-sheet" role="dialog" aria-modal="true" aria-label="非表示の一覧" onClick={(e) => e.stopPropagation()}>
-            <b className="portal-sheet-title">非表示の一覧</b>
+        <div className="win-bg" onClick={() => setShowHidden(false)}>
+          <div className="win" role="dialog" aria-modal="true" aria-label="非表示の一覧" onClick={(e) => e.stopPropagation()}>
+            <h2>非表示の一覧</h2>
             <span className="small muted">戻すと元の場所に出ます。</span>
             <ul className="portal-hidden-list">
               {hiddenPages.map((p) => (
@@ -587,9 +587,9 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
       <YoubouSheet open={youbou} onClose={() => setYoubou(false)} pages={youbouPages(isAdmin, (p) => nameOf(layout, p))} />
 
       {renamePage && (
-        <div className="portal-sheet-bg" onClick={() => closeSoon() && setRenaming(null)}>
+        <div className="win-bg" onClick={() => closeSoon() && setRenaming(null)}>
           <form
-            className="portal-sheet"
+            className="win"
             role="dialog"
             aria-modal="true"
             aria-label="名前を変える"
@@ -601,10 +601,10 @@ export function Portal({ uid, name, isAdmin, sync = false }: { uid: string; name
               setRenaming(null);
             }}
           >
-            <b className="portal-sheet-title">名前を変える</b>
+            <h2>名前を変える</h2>
             <input type="text" name="name" defaultValue={nameOf(layout, renamePage)} maxLength={NAME_MAX} autoFocus aria-label="入口の名前" />
             <span className="small muted">空にすると「{renamePage.title}」に戻ります。</span>
-            <div className="portal-sheet-row">
+            <div className="win-acts">
               <button type="button" className="btn" onClick={() => setRenaming(null)}>
                 やめる
               </button>
@@ -631,7 +631,7 @@ function ThemeRow() {
   return (
     <div className="row small muted portal-theme">
       <span>表示</span>
-      <div className="segmented three" role="group" aria-label="表示の明るさ">
+      <div className="seg" role="group" aria-label="表示の明るさ">
         {THEMES.map(({ t, label }) => (
           <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
             {label}

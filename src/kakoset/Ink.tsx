@@ -754,8 +754,8 @@ export function InkTools({ ink, turn = (n) => n }: { ink: InkCtl; turn?: (n: num
       </div>
     );
   return (
-    <div className="row ks-inkbar" role="toolbar" aria-label="書き込みの道具">
-      <div className="ks-seg" role="group" aria-label="モード">
+    <div className="row inkbar ks-inkbar" role="toolbar" aria-label="書き込みの道具">
+      <div className="seg fit" role="group" aria-label="モード">
         <button type="button" aria-pressed={ink.mode === 'read'} onClick={() => ink.setMode('read')} title="書き込まない。ペンでも指でもスクロール">
           読む
         </button>
@@ -774,12 +774,12 @@ export function InkTools({ ink, turn = (n) => n }: { ink: InkCtl; turn?: (n: num
           指でも書く
         </button>
       )}
-      <div className="ks-pens" role="group" aria-label="ペン">
+      <div className="pens" role="group" aria-label="ペン">
         {TOOLS.map((t) => (
           <button
             key={t}
             type="button"
-            className={'ks-sw ' + t}
+            className={'sw ' + t}
             aria-pressed={ink.tool === t}
             aria-label={PEN_NAME[t]}
             title={PEN_NAME[t]}
@@ -791,7 +791,7 @@ export function InkTools({ ink, turn = (n) => n }: { ink: InkCtl; turn?: (n: num
       </div>
       <button
         type="button"
-        className={'btn small' + (arm ? ' danger' : '')}
+        className={'btn small danger' + (arm ? ' armed' : '')}
         disabled={!ink.hasInk}
         onClick={() => {
           if (!arm) return setArm(true);

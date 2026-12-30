@@ -22,6 +22,8 @@ const SHARED = {
   zoomCoreSha256: '7d967a71a5b3a050d68627373a45adc25fa08d658ca0ca2e6ab13d894f04326f',
   themeCoreSha256: '0fd699179dc3c83f4b51f5c8145e2a1a64573cdd10f155ab1782925cb3b95534',
   suhyoCoreSha256: '8bf3123901aff7baa945ef38d24179f819ef0c73e1fda689e7f15efcfd3b70fd',
+  // 共通の部品（ボタン・チップ・切り替え・窓・今日やることなど。2026-12-26 ボタンと部品の統一）。中身を変えたら両方の値を直す
+  partsSha256: 'f509ce46188cb2de32ad644d5f854f706ee0598b6d810157a02203d0fe3d7bd6',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);
@@ -30,6 +32,10 @@ const list = (src: string, name: string) => {
 };
 
 describe('両サイトで写して持っているもの', () => {
+  it('共通の部品（src/lib/parts.css）は両サイトで一字一句同じ', () => {
+    expect(createHash('sha256').update(read('src/lib/parts.css')).digest('hex')).toBe(SHARED.partsSha256);
+  });
+
   it('見るだけモードで端末の保存をそのまま通す名前（src/lib/spectate.ts）', () => {
     const s = read('src/lib/spectate.ts');
     expect(list(s, 'PASS_EXACT')).toEqual(SHARED.passExact);
