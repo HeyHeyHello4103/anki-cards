@@ -147,7 +147,7 @@ describe('選ぶボタンと窓（choiceButton・openChoice）', () => {
     expect(rows()[0][3]).toBe(true);
     press(3);
     press(2);
-    $('dialog .limbody').click();   // 行のすき間
+    $('dialog .win-list').click();   // 行のすき間
     expect(checked()).toEqual([2, 3]);
     $('dialog .limok').click();
     expect([got, dialog().open]).toEqual([[['b', 'c']], false]);

@@ -373,8 +373,8 @@ function ImportView({ uid, loaded }: { uid: string; loaded: Loaded }) {
   };
   return (
     <div className="stack">
-      <a className="ks-back" href="#/sets">
-        ← 過去問セット
+      <a className="btn small ks-back" href="#/sets">
+        ← 一覧
       </a>
       <h1 className="ks-h1">記録を取り込む</h1>
       <p className="small muted ks-note">
@@ -544,12 +544,12 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
 
   return (
     <div className="stack">
-      <a className="ks-back" href={base ? `#/sets/${encodeURIComponent(base.id)}` : '#/sets'}>
-        ← {base ? base.name : '過去問セット'}
+      <a className="btn small ks-back" href={base ? `#/sets/${encodeURIComponent(base.id)}` : '#/sets'}>
+        ← {base ? base.name : '一覧'}
       </a>
       <section className="panel stack ks-form">
-        <div className="chip-row">
-          <span className="chip-label">大学</span>
+        <div className="frow">
+          <span className="flab">大学</span>
           <Chips
             values={univs}
             selected={(u) => us.includes(u)}
@@ -558,13 +558,13 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
           />
         </div>
         {us.length > 0 && !base && (
-          <div className="chip-row">
-            <span className="chip-label">科目</span>
+          <div className="frow">
+            <span className="flab">科目</span>
             <Chips values={subjects} selected={(x) => x === s} onToggle={setS} label={(x) => x} />
           </div>
         )}
-        <div className="chip-row">
-          <span className="chip-label">年度</span>
+        <div className="frow">
+          <span className="flab">年度</span>
           <div className="row ks-years">
             <input
               type="text"
@@ -602,8 +602,8 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
           <summary>細かく選ぶ</summary>
           <div className="stack ks-more-b">
             {dais.length > 0 && (
-              <div className="chip-row">
-                <span className="chip-label">大問</span>
+              <div className="frow">
+                <span className="flab">大問</span>
                 <Chips
                   values={dais}
                   selected={(n) => !off.includes(n)}
@@ -612,8 +612,8 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
                 />
               </div>
             )}
-            <div className="chip-row ks-form">
-              <span className="chip-label">言葉</span>
+            <div className="frow ks-form">
+              <span className="flab">言葉</span>
               <input
                 type="text"
                 value={kw}
@@ -690,8 +690,8 @@ function Builder({ uid, loaded, base }: { uid: string; loaded: Loaded; base?: KS
 function NoSet({ gone, children }: { gone?: boolean; children?: string }) {
   return (
     <div className="stack">
-      <a className="ks-back" href="#/sets">
-        ← 過去問セット
+      <a className="btn small ks-back" href="#/sets">
+        ← 一覧
       </a>
       {gone ? <p className="muted">このセットは見つかりませんでした（消したか、別のアカウントのセットです）。</p> : <div className="notice error">{children}</div>}
     </div>
@@ -729,8 +729,8 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
 
   return (
     <div className="stack">
-      <a className="ks-back" href="#/sets">
-        ← 過去問セット
+      <a className="btn small ks-back" href="#/sets">
+        ← 一覧
       </a>
       <div className="row ks-headrow">
         <h1 className="ks-h1">{set.name}</h1>
@@ -744,7 +744,7 @@ function SetView({ uid, setId, loaded, tab }: { uid: string; setId: string; load
       </div>
       {editing && <SetSettings uid={uid} set={set} onDone={() => setEditing(false)} />}
       {canRui && (
-        <nav className="segmented ks-view" aria-label="表示">
+        <nav className="seg ks-view" aria-label="表示">
           <button type="button" aria-pressed={view === 'kako'} onClick={() => go(base.slice(1))}>
             過去問
           </button>
@@ -831,45 +831,47 @@ function ScoreTable({ set, grid }: { set: KSet; grid: ReturnType<typeof gridOf> 
   const fulls = inGrid.length ? inGrid : [set.full];
   return (
     <>
-      {/* 凡例は表の上。並びと言葉は共通テスト過去問演習の得点表と同じ（薄い→濃い＝低い→高い。docs/DESIGN.md） */}
-      <div className="row ks-lbrow">
-        <span className="small muted">点数</span>
-        <div className="ks-seg" role="group" aria-label="表の点数">
-          {(
-            [
-              ['f', '初回の結果'],
-              ['l', '最新の結果'],
-            ] as const
-          ).map(([v, l]) => (
-            <button key={v} type="button" aria-pressed={lb === v} onClick={() => setLb(v)}>
-              {l}
-            </button>
-          ))}
+      {/* 表の上の段：左に凡例、右に「点数　初回の結果｜最新の結果」。並び・言葉・形は共通テスト過去問演習の得点表と同じ（共通の部品の .tblhead・.legend・.segrow。docs/DESIGN.md） */}
+      <div className="tblhead">
+        <ul className="legend" aria-label="表の見かた">
+          <li>
+            得点率 50%
+            <span className="grad" aria-hidden="true">
+              <i className="sc0" />
+              <i className="sc1" />
+              <i className="sc2" />
+              <i className="sc3" />
+              <i className="sc4" />
+              <i className="sc5" />
+            </span>
+            100%
+          </li>
+          <li>
+            <i className="scpk" aria-hidden="true" />
+            50%未満
+          </li>
+          <li>
+            <i className="yel" aria-hidden="true" />
+            「もう一度解く」の印を付けた大問
+          </li>
+          <li>{fulls.map((f) => `/${fmtScore(f)}`).join('・')} まだ記録がない（満点。押すと問題が開く）</li>
+        </ul>
+        <div className="segrow">
+          <span className="segrow-lb">点数</span>
+          <div className="seg" role="group" aria-label="表の点数">
+            {(
+              [
+                ['f', '初回の結果'],
+                ['l', '最新の結果'],
+              ] as const
+            ).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={lb === v} onClick={() => setLb(v)}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      <ul className="kg-legend" aria-label="表の見かた">
-        <li>
-          得点率 50%
-          <span className="grad" aria-hidden="true">
-            <i className="g0" />
-            <i className="g1" />
-            <i className="g2" />
-            <i className="g3" />
-            <i className="g4" />
-            <i className="g5" />
-          </span>
-          100%
-        </li>
-        <li>
-          <i className="pk" aria-hidden="true" />
-          50%未満
-        </li>
-        <li>
-          <i className="yel" aria-hidden="true" />
-          「もう一度解く」の印を付けた大問
-        </li>
-        <li>{fulls.map((f) => `/${fmtScore(f)}`).join('・')} まだ記録がない（満点。押すと問題が開く）</li>
-      </ul>
       <div className="kg-wrap">
         <table className="kg-grid">
           <caption className="ks-sr">{set.name}の得点表（年度×大問）</caption>
@@ -991,8 +993,8 @@ function RuiList({ set, groups }: { set: KSet; groups: RuiGroup[] }) {
               const bodyId = `ks-ry-${y.key.replace(/\s+/g, '-')}`;
               return (
                 <div key={y.key} className={'ks-ry' + (isOpen ? ' is-open' : '')}>
-                  <button type="button" className="ks-ryh" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => toggle(y.key)}>
-                    <span className={'ks-chev' + (isOpen ? '' : ' is-closed')} aria-hidden="true">
+                  <button type="button" className="fold ks-ryh" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => toggle(y.key)}>
+                    <span className="chev" aria-hidden="true">
                       ▽
                     </span>
                     <span className="ks-ry-y">{y.label}</span>
@@ -1408,8 +1410,8 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
   // 類題（表に入らない問題）は「類題」の一覧へ戻る
   const rui = !!set && !!it && !inTable(set, it);
   const back = (
-    <a className="ks-back" href={set ? `#/sets/${encodeURIComponent(setId)}${rui ? '/rui' : ''}` : '#/sets'}>
-      ← {set ? set.name + (rui ? '（類題）' : '') : '過去問セット'}
+    <a className="btn small ks-back" href={set ? `#/sets/${encodeURIComponent(setId)}${rui ? '/rui' : ''}` : '#/sets'}>
+      ← {set ? set.name + (rui ? '（類題）' : '') : '一覧'}
     </a>
   );
   if (!set || !it)
@@ -1453,7 +1455,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
 
       <div className="ks-timer">
         <div className="row" role="group" aria-label="タイマー">
-          <span className="ks-clock" aria-live="off">
+          <span className="clock" aria-live="off">
             {clock(timer.sec)}
           </span>
           {timer.running ? (
@@ -1511,7 +1513,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 {!ink.arch.includes(no(i)) && other.arch.includes(no(i)) && (
                   <button
                     type="button"
-                    className="link-btn small"
+                    className="lnk small"
                     title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
                     onClick={() => {
                       const v: QView = booklet ? 'text' : 'booklet';
@@ -1527,7 +1529,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
                 {ink.arch.includes(no(i)) && (
                   <button
                     type="button"
-                    className="link-btn small"
+                    className="lnk small"
                     aria-pressed={ink.viewN === no(i)}
                     title={`${i + 1}回目のときの書き込みを、読むだけで出す`}
                     onClick={() => {
@@ -1583,7 +1585,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
               type="button"
               role="tab"
               aria-selected={tab === t.k}
-              className={'ks-tab' + (n ? '' : ' none')}
+              className={n ? undefined : 'ks-tab-none'}
               onClick={() => setTab(t.k)}
             >
               {t.label}
@@ -1605,7 +1607,7 @@ function ProblemView({ uid, setId, pid, loaded, canBooklet }: { uid: string; set
           tab === 'q' ? (
             <>
               {(two || only) && canBooklet && (
-                <div className="ks-seg ks-qv" role="group" aria-label="問題の見せ方">
+                <div className="seg fit ks-qv" role="group" aria-label="問題の見せ方">
                   {QVIEWS.map((v) => (
                     <button key={v.k} type="button" aria-pressed={shown === v.k} onClick={() => showQview(v.k)}>
                       {v.label}
@@ -1752,12 +1754,14 @@ function ScoreForm({
           {qs.map((q) => (
             <li key={q}>
               <span className="ks-q">{q}</span>
-              <button type="button" className="ks-ox o" aria-pressed={marks[q] === 'o'} aria-label={`${q} ○`} onClick={() => mark(q, 'o')}>
-                ○
-              </button>
-              <button type="button" className="ks-ox x" aria-pressed={marks[q] === 'x'} aria-label={`${q} ×`} onClick={() => mark(q, 'x')}>
-                ×
-              </button>
+              <span className="ox" role="group" aria-label={q}>
+                <button type="button" className="o" aria-pressed={marks[q] === 'o'} aria-label={`${q} ○`} onClick={() => mark(q, 'o')}>
+                  ○
+                </button>
+                <button type="button" className="x" aria-pressed={marks[q] === 'x'} aria-label={`${q} ×`} onClick={() => mark(q, 'x')}>
+                  ×
+                </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -1784,7 +1788,7 @@ function ScoreForm({
           {guess != null && String(guess) !== p && (
             <button
               type="button"
-              className="link-btn small"
+              className="lnk small"
               onClick={() => {
                 setP(String(guess));
                 if (!initial) setR(isWeakScore(guess, full) || redo);
@@ -1888,12 +1892,14 @@ function MarkDock({
           <span className="ks-dock-q" aria-live="polite">
             {cur}
           </span>
-          <button type="button" className="ks-ox o" aria-pressed={marks[cur] === 'o'} aria-label={`${cur} ○`} onClick={() => press('o')}>
-            ○
-          </button>
-          <button type="button" className="ks-ox x" aria-pressed={marks[cur] === 'x'} aria-label={`${cur} ×`} onClick={() => press('x')}>
-            ×
-          </button>
+          <span className="ox" role="group" aria-label={cur}>
+            <button type="button" className="o" aria-pressed={marks[cur] === 'o'} aria-label={`${cur} ○`} onClick={() => press('o')}>
+              ○
+            </button>
+            <button type="button" className="x" aria-pressed={marks[cur] === 'x'} aria-label={`${cur} ×`} onClick={() => press('x')}>
+              ×
+            </button>
+          </span>
           <button
             type="button"
             className={'btn' + (left ? '' : ' primary')}

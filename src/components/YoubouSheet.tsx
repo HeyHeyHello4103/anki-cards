@@ -90,16 +90,16 @@ export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: 
   };
 
   return (
-    <div className="portal-sheet-bg" onClick={onClose}>
+    <div className="win-bg" onClick={onClose}>
       <form
-        className="portal-sheet youbou-sheet"
+        className="win youbou-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="要望を送る"
         onClick={(e) => e.stopPropagation()}
         onSubmit={send}
       >
-        <b className="portal-sheet-title">要望を送る</b>
+        <h2>要望を送る</h2>
         <label className="field">
           種類
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -136,7 +136,7 @@ export function YoubouSheet({ open, onClose, pages }: { open: boolean; onClose: 
             {msg.text}
           </div>
         )}
-        <div className="portal-sheet-row">
+        <div className="win-acts">
           {/* 窓のボタンは「やめる｜（する動き）」。送ったあとは「閉じる」（目標を足す窓と同じ。2026-12-17 見た目の統一） */}
           <button type="button" className="btn" onClick={onClose}>
             {msg?.tone === 'ok' ? '閉じる' : 'やめる'}

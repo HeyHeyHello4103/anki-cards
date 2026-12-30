@@ -1,3 +1,5 @@
+// 共通の部品（ボタン・チップ・切り替え・タブ。src/lib/parts.css。勉強ホーム・過去問演習と同じ）
+import '../lib/parts.css';
 import { denied, lsGet, lsSet, sayIn, sharedKey, signedIn } from '../lib/bridgeCommon';
 import { readHomeLogin, writeHomeLogin } from '../lib/homeLogin';
 import { importKey } from './kke1';

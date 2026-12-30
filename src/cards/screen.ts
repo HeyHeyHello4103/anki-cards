@@ -309,7 +309,7 @@ export function listBySec(cs: readonly Card[], line: (c: Card) => string, sub?: 
 export function drawList(): void {
   const box = $('list'), hide = state.listHide, v = page.list();
   box.innerHTML = '<div class="lhead"><p class="lhow">' + esc(v.how ?? '') + (hide ? '行を押すとその行だけ出ます。' : '') + '</p>' +
-    '<button id="lhide" aria-pressed="' + hide + '">答えを隠す</button></div>' + (v.cards.length ? '' : '<p class="lnone">見つかりませんでした。</p>') + v.html;
+    '<button class="btn small" id="lhide" aria-pressed="' + hide + '">答えを隠す</button></div>' + (v.cards.length ? '' : '<p class="lnone">見つかりませんでした。</p>') + v.html;
   $('count').textContent = v.cards.length + '枚';
   box.classList.toggle('hideans', hide);
   $('lhide').onclick = () => {

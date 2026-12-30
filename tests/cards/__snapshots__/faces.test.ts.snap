@@ -193,7 +193,7 @@ exports[`カードの面と一覧の形 > chiri > koku 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>アジア <small>2枚</small>
@@ -378,7 +378,7 @@ exports[`カードの面と一覧の形 > chiri > map 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>地図・自然環境 <small>1枚</small>
@@ -732,7 +732,7 @@ exports[`カードの面と一覧の形 > chiri > print 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>第1章 <small>2枚</small>
@@ -958,7 +958,7 @@ exports[`カードの面と一覧の形 > ichimon > bio 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>遺伝 <small>1枚</small>
@@ -1212,7 +1212,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>第1章 読解必修語50 <small>1枚</small>
@@ -1307,7 +1307,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330bp 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>助動詞 <small>1枚</small>
@@ -1488,7 +1488,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330ex 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>第1章 読解必修語50 <small>1枚</small>
@@ -1586,7 +1586,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330fu 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>和歌の修辞 <small>1枚</small>
@@ -2117,7 +2117,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>否定 <small>2枚</small>
@@ -2658,7 +2658,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>重要語 <small>4枚</small>
@@ -2878,7 +2878,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>再読文字 <small>1枚</small>
@@ -3152,7 +3152,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>複合語 <small>2枚</small>
@@ -3597,7 +3597,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>基本・再読 <small>1枚</small>
@@ -3710,7 +3710,7 @@ exports[`カードの面と一覧の形 > wabun > tetsu 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>1〜10 <small>1枚</small>
@@ -3811,7 +3811,7 @@ exports[`カードの面と一覧の形 > wabun > todai 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>1〜10 <small>2枚</small>
@@ -3847,7 +3847,7 @@ exports[`カードの面と一覧の形 > wabun > todai 一覧 1 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>1〜10 <small>2枚</small>
@@ -4371,7 +4371,7 @@ exports[`カードの面と一覧の形 > wabun > tp 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>#1〜#10 <small>5枚</small>
@@ -4658,7 +4658,7 @@ exports[`カードの面と一覧の形 > wabun > tp_ex 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">
 </p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>#1〜#10 <small>1枚</small>
@@ -5040,7 +5040,7 @@ exports[`カードの面と一覧の形 > wabun > v のデッキ 1`] = `
 exports[`カードの面と一覧の形 > wabun > v 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">重要度（A〜C）は、8大学の英語の過去問251回分（1995〜2026年度）に出た回数で決めています。意味を取り違えやすいものは、回数が少なくてもBに入れています。取り違え注意のカードは、間違えたときに意味がどれだけ変わるかで決めています。</p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>重要度A <small>東大で3回以上か、8大学で20回以上　4枚</small>
@@ -5246,7 +5246,7 @@ exports[`カードの面と一覧の形 > wabun > v_je のデッキ 1`] = `
 exports[`カードの面と一覧の形 > wabun > v_je 一覧 0 1`] = `
 "<div class="lhead">
 <p class="lhow">重要度（A〜C）は、8大学の和文英訳の過去問（1995〜2026年度）で、その意味の日本語が出た回数で決めています。</p>
-<button id="lhide" aria-pressed="false">答えを隠す</button>
+<button class="btn small" id="lhide" aria-pressed="false">答えを隠す</button>
 </div>
 <section class="ltier">
 <h2>重要度A <small>10回以上　1枚</small>
