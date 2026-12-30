@@ -14,6 +14,7 @@ import {
   penStillDown,
   placed,
   PW,
+  strokePath,
   touches,
   type Fit,
   type Mode,
@@ -21,6 +22,7 @@ import {
   type Stroke,
   type Tool,
 } from './ink';
+import { FINGER_KEY, PENCIL_KEY } from '../lib/inkCore';
 import type { PageFit, PageInk } from './pageFit';
 import { archiveInk, dropInkLocal, dropInkWait, inkId, loadArchive, loadInk, readInkLocal, readInkWait, saveInk, saveInkLocal, saveInkWait, syncInkWait } from './inkStore';
 import { errText } from '../lib/errText';
@@ -33,12 +35,12 @@ import { errText } from '../lib/errText';
  *   （本人の希望・2026-12-24）。指でも書きたいときは、そのときだけ出る「指でも書く」を押す
  * - 黒・赤・青のペン、蛍光ペン、消しゴム（触れた線を1本ずつ消す）、全部消す（2回押す）、戻す・進める（Ctrl+Z・Ctrl+Shift+Z）
  * - 書いてから少し待って保存（src/kakoset/inkStore.ts）。保存先に入りきらないほど多いときと、電波がなくて前の書き込みを読めていないあいだは、この端末に残す。「白紙から解き直す」で前の回の書き込みをしまい、記録の欄から読むだけで見られる
- * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。
+ * 計算（座標・段落への結びつけ・消しゴム）は src/kakoset/ink.ts。ペンの色・指の決まり・線の道筋は共通テスト過去問演習と同じ src/lib/inkCore.ts。
  * 読む・書くと選んだペン、ペンを使ったことがあるか、「指でも書く」は、この端末だけに覚える
  * （localStorage の ks:pmode・ks:pen・ks:pencil・ks:finger）。
  */
 
-const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: 'ks:pencil', finger: 'ks:finger' } as const;
+const LS = { mode: 'ks:pmode', pen: 'ks:pen', pencil: PENCIL_KEY, finger: FINGER_KEY } as const;
 /** 保存先に入りきらず、この端末に残したとき（共通テスト過去問演習と同じ文） */
 const BIG_LOCAL = '書き込みが多いので、この端末だけに保存しました。少し消すとアカウントにも保存できます';
 const BIG_FAIL = '書き込みが多すぎて保存できません。一部を消してください';
@@ -68,18 +70,6 @@ function lsSet(key: string, v: unknown) {
 const isMode = (v: unknown): v is Mode => v === 'read' || v === 'write';
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const isTool = (v: unknown): v is Tool => typeof v === 'string' && (TOOLS as string[]).includes(v);
-
-function strokePath(ctx: CanvasRenderingContext2D, p: number[], dy: number) {
-  ctx.beginPath();
-  ctx.moveTo(p[0], p[1] + dy);
-  if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1] + dy);
-  for (let i = 2; i < p.length - 2; i += 2) {
-    const mx = (p[i] + p[i + 2]) / 2;
-    const my = (p[i + 1] + p[i + 3]) / 2 + dy;
-    ctx.quadraticCurveTo(p[i], p[i + 1] + dy, mx, my);
-  }
-  if (p.length > 2) ctx.lineTo(p[p.length - 2], p[p.length - 1] + dy);
-}
 
 /** 線の太さ（座標の単位）。狭い画面でも細くなりすぎないよう、ペンは 1.6px より細くしない */
 const lineW = (c: Pen, w: number, cssWidth: number) => (c === 'y' ? w : Math.max(w, (1.6 * PW) / (cssWidth || PW)));

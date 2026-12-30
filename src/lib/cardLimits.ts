@@ -17,8 +17,7 @@
  *   ログインしていなければこの端末だけ。前の「新規/日」「復習/日」の欄（この端末だけ）に入れた数字は、
  *   アカウントにまだそのデッキの設定がなければ引き継ぐ（ページの legacy。保存を押すとアカウントに入る）。
  *
- * ページの本体（<script id="app">）はふつうの script なので、window.CardLimits から使う（src/lib/cardLimitsPage.ts。
- * ページの index.html で bridge.ts より前に読む）。見た目は src/lib/cardLimits.css。
+ * 4ページの共通の関数（src/cards/limits.ts・decks.ts）とまちがいカードが使う。見た目は src/lib/cardLimits.css。
  * ここはテストでも読むので、読んだだけでは画面に触らない（窓は openLimits を呼んだときに作る）。
  */
 
@@ -198,69 +197,99 @@ export interface LimStore {
   attach: (ref: DocRef, onChange: () => void) => Promise<void>;
   /** アカウントにつながっているか */
   account: () => boolean;
+  /** 端末の控えの名前を変えて読み直す（同じ端末でほかの人がログインしていたと分かったとき。src/lib/cardAccount.ts の settle） */
+  use: (lsKey: string) => void;
 }
 
-/** ページごとの保存（lsKey はこの端末の控えの名前） */
+/**
+ * ページごとの保存（lsKey はこの端末の控えの名前）。
+ * アカウントにまだ送れていないデッキは控えの wait に覚え、つながったら送る。それまではアカウントの前の数字に戻さない
+ * （前は電波なしで変えた上限が、つながったときに前の数字に戻っていた。2026-12-29）。
+ */
 export function makeStore(lsKey: string): LimStore {
-  const lsRead = (): LimDoc => {
+  let name = lsKey;
+  let doc: LimDoc = { decks: {} };
+  let wait = new Set<string>();
+  const lsRead = () => {
+    let o: unknown = null;
     try {
-      return readDoc(JSON.parse(localStorage.getItem(lsKey) || '{}'));
+      o = JSON.parse(localStorage.getItem(name) || '{}');
     } catch {
-      return { decks: {} };
+      // 読めなければ空から
     }
+    doc = readDoc(o);
+    const w = o && typeof o === 'object' ? (o as { wait?: unknown }).wait : null;
+    wait = new Set(Array.isArray(w) ? (w as string[]).filter((k) => k in doc.decks) : []);
   };
-  const lsWrite = (d: LimDoc) => {
+  const lsWrite = () => {
     try {
-      localStorage.setItem(lsKey, JSON.stringify(d));
+      localStorage.setItem(name, JSON.stringify(wait.size ? { ...doc, wait: [...wait] } : doc));
     } catch {
       // 保存できなくても、この回は使える
     }
   };
-  let doc = lsRead();
+  lsRead();
   let ref: DocRef | null = null;
+  /** アカウントから読む（まだ送れていないデッキは、この端末の数字のまま）。変わったら true */
   const pull = async (): Promise<boolean> => {
     if (!ref) return false;
     const s = await ref.get();
     if (!exists(s)) return false;
-    const remote = readDoc(s.data());
-    const next: LimDoc = { decks: { ...doc.decks, ...remote.decks } };
+    const next: LimDoc = { decks: { ...doc.decks, ...readDoc(s.data()).decks } };
+    wait.forEach((k) => (next.decks[k] = doc.decks[k]));
     const changed = JSON.stringify(next) !== JSON.stringify(doc);
     doc = next;
-    lsWrite(doc);
+    lsWrite();
     return changed;
+  };
+  /** アカウントに書く。書けたら、書いた数字のままのデッキを wait から外す */
+  const send = async () => {
+    if (!ref) return;
+    const sent = doc.decks;
+    await ref.set({ decks: sent, at: Date.now() });
+    wait.forEach((k) => doc.decks[k] === sent[k] && wait.delete(k));
+    lsWrite();
+  };
+  const sync = async (onChange: () => void) => {
+    try {
+      const changed = await pull();
+      if (changed) onChange();
+      if (wait.size) await send();
+    } catch {
+      // 読めなければこの端末の控えのまま。次に画面に戻ってきたときにもう一度
+    }
   };
   return {
     get: (key, legacy) => doc.decks[key] ?? legacy?.() ?? {},
     set: async (key, v) => {
       doc = { decks: { ...doc.decks, [key]: v } };
-      lsWrite(doc);
-      if (!ref) return;
+      wait.add(key);
+      lsWrite();
       try {
         await pull(); // 別の端末で変えたほかのデッキを消さないように、読んでから書く
       } catch {
-        // 読めなくても書く
+        return; // 読めないうちは書かない。つながったとき（sync）に送る
       }
-      doc = { decks: { ...doc.decks, [key]: v } };
-      lsWrite(doc);
-      await ref.set({ decks: doc.decks, at: Date.now() });
+      await send();
     },
     attach: async (r, onChange) => {
+      const again = !!ref;
       ref = r;
-      try {
-        if (await pull()) onChange();
-      } catch {
-        // 読めなければこの端末の控えのまま
-      }
-      document.addEventListener('visibilitychange', async () => {
-        if (document.visibilityState !== 'visible') return;
-        try {
-          if (await pull()) onChange();
-        } catch {
-          // 次に戻ってきたときにもう一度読む
-        }
+      await sync(onChange);
+      if (again) return;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void sync(onChange);
+      });
+      window.addEventListener('online', () => {
+        if (wait.size) void sync(onChange);
       });
     },
     account: () => !!ref,
+    use: (k) => {
+      if (k === name) return;
+      name = k;
+      lsRead();
+    },
   };
 }
 
@@ -274,7 +303,7 @@ export interface OpenOpts {
   value: LimDeck;
   /** アカウントに保存するか（ログインしていなければ「この端末に保存」と書く） */
   account: boolean;
-  /** 新規/日の横の説明（ないときは「本の順に出す」） */
+  /** 新規/日の横の説明（ないときは「一覧の順に出す」。一問一答など、本ではないデッキもあるため。2026-12-29） */
   newHint?: string;
   onSave: (v: LimDeck) => void;
 }
@@ -285,7 +314,6 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 const field = (id: string, v: number | undefined, label: string) =>
   `<input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="上限なし" aria-label="${esc(label)}" value="${isLim(v) ? v : ''}">`;
 
-/** 「上限設定」の窓を開く */
 /** 窓（上限設定・区分を選ぶ窓で同じものを使う） */
 function theDialog(): HTMLDialogElement {
   if (!dlg) {
@@ -318,10 +346,10 @@ function show(d: HTMLDialogElement): void {
   if (!d.contains(document.activeElement)) d.focus();
 }
 
+/** 「上限設定」の窓を開く */
 export function openLimits(o: OpenOpts): void {
   const d = theDialog();
   const per = o.secs.length > 1;
-  const nv = newOf(o.value);
   const rows = per
     ? `<p class="limsub">復習/日</p>` +
       o.secs
@@ -334,10 +362,10 @@ export function openLimits(o: OpenOpts): void {
   d.innerHTML =
     // novalidate：全角の数字（「１０」）も読むので、pattern（数字のキーボードを出すため）で保存を止めない
     `<form method="dialog" novalidate><h2 id="limH">上限設定<small>${esc(o.title)}</small></h2><div class="win-list">` +
-    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '本の順に出す')}</span></label>${field('limN', nv < NOLIM ? nv : undefined, '新規/日')}</div>` +
+    `<div class="limrow limtop"><label for="limN"><b>新規/日</b><span class="limhint">${esc(o.newHint ?? '一覧の順に出す')}</span></label>${field('limN', newOf(o.value), '新規/日')}</div>` +
     rows +
     `</div><p class="limnote">空欄は上限なし。` +
-    (per ? 'ふつうの画面の復習の上限は、区分の数を足したもの（1つでも空欄なら上限なし）。' : '') +
+    (per ? '「今日」に出る復習の上限は、区分の数の合計（1つでも空欄なら上限なし）。' : '') +
     (o.account ? '数字はアカウントに保存（どの端末でも同じ）。' : 'ログインしていないため、この端末だけに保存します。') +
     `</p><div class="win-acts"><button type="button" class="btn limno">やめる</button><button type="submit" class="btn primary limok">保存</button></div></form>`;
   const form = d.querySelector('form') as HTMLFormElement;
@@ -393,7 +421,7 @@ const CHECK =
 /** 選んでいるもののうち、今のデッキにあるもの（items の順。別のデッキで選んだまま等の、ないものは外す） */
 function picked(items: ChoiceItem[], values: readonly string[] | undefined): ChoiceItem[] {
   const vs = values || [];
-  return items.filter((it, i) => i > 0 && it.value && vs.includes(it.value));
+  return items.filter((it) => it.value && vs.includes(it.value));
 }
 
 /** 絞り込みに当てはまるか（ページの basePool・pool で使う）。sel が空（または無し）なら「すべて」 */
@@ -454,10 +482,9 @@ export function openChoice(o: ChoiceOpts): void {
     if (!b) return;
     const i = Number(b.dataset.i);
     const it = o.items[i];
-    if (!it) return;
     if (i === 0) cur = [];
     else if (cur.includes(it.value)) cur = cur.filter((v) => v !== it.value);
-    else cur = o.items.filter((x, j) => j > 0 && (cur.includes(x.value) || j === i)).map((x) => x.value);
+    else cur = o.items.filter((x, j) => cur.includes(x.value) || j === i).map((x) => x.value);
     // 行は作り直さず、✓ だけ付け外す（押した行のフォーカス・窓のスクロールをそのままに）
     body.querySelectorAll<HTMLButtonElement>('.pickrow').forEach((r) => {
       const j = Number(r.dataset.i);

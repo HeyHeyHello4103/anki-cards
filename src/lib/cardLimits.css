@@ -22,3 +22,7 @@ body:has(dialog.lim[open]){overflow:hidden}
 .limsub{margin:0; padding:14px 4px 4px; font-size:12px; color:var(--ink3, var(--text-3)); border-bottom:1px solid var(--line, var(--border))}
 .limnote{margin:8px 0 0; font-size:12px; line-height:1.6; color:var(--ink3, var(--text-3))}
 /* 区分・定着度の「すべて ▾」（choiceButton）と選ぶ窓（openChoice）の行は共通の部品（.pickbtn・.pickrow。src/lib/parts.css） */
+/* 絞り込みの行で、選べるものが1つだけのとき（src/lib/cardFilters.ts）：同じ形のチップ。押せないので ▾ はなく、文字と線を薄くする */
+.pickonly{display:inline-flex; align-items:center; box-sizing:border-box; min-height:30px; padding:0 12px; font-size:13px; line-height:1.4; border:1px solid var(--line, var(--border)); border-radius:999px; color:var(--ink3, var(--text-3))}
+/* 絞り込みの4つの行は、2列に2行で並べる（どのデッキでも高さが同じ。2026-12-29） */
+.filters{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 12px}

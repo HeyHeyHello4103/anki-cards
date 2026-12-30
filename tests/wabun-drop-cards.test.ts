@@ -1,18 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterAll, describe, expect, it } from 'vitest';
+import { at, closeCards, rec } from './cards/harness';
+import { SAMPLE, runPage } from './cards/page';
 
 // 東大過去問から、ふつうの和文英訳でないカード（1979 第2問 C の空所補充）を外す（本人の希望・2026-12-29。docs/WABUN.md）
-const page = readFileSync(new URL('../wabun/index.html', import.meta.url), 'utf8');
-const pick = (re: RegExp) => {
-  const m = re.exec(page);
-  if (!m) throw new Error('ページの中に見つかりません: ' + re);
-  return m[0];
-};
 type Card = { id: string; no?: number; sec?: string };
 type Deck = { key: string; cards: Card[] };
-const { DROP_CARDS, dropCards } = new Function(
-  pick(/const DROP_CARDS = [^\n]*/) + '\n' + pick(/function dropCards\(d\)\{[\s\S]*?\n\}/) + '\nreturn { DROP_CARDS, dropCards };',
-)() as { DROP_CARDS: Set<string>; dropCards: (d: Deck) => void };
+type Fns = { DROP_CARDS: Set<string>; dropCards: (d: Deck) => void };
+const { DROP_CARDS, dropCards } = (await runPage<Fns>('wabun', { names: ['DROP_CARDS', 'dropCards'] })).fns;
+afterAll(closeCards);
 
 const secOf = (i: number, n: number) => `${i - (i % 10) + 1}〜${Math.min(i - (i % 10) + 10, n)}`;
 const numbered = (ids: string[]): Card[] => ids.map((id, i) => ({ id, no: i + 1, sec: secOf(i, ids.length) }));
@@ -44,9 +40,12 @@ describe('出さないカード（DROP_CARDS）', () => {
     expect(cards).toEqual([{ id: '鉄緑 1〜4 No.1', sec: '1〜4' }, { id: '鉄緑 1〜4 No.2', sec: '1〜4' }]);
   });
 
-  it('デッキを読み込んだすぐあと、穴埋めや枚数を数える前に外す', () => {
-    const at = page.indexOf('DECKS.forEach(dropCards);');
-    expect(at).toBeGreaterThan(page.indexOf('const DECKS = WABUN.decks;'));
-    expect(at).toBeLessThan(page.indexOf('const CZ = WABUN.cz;'));
+  it('ページを開くと、外したあとの枚数・番号で出る。学習記録は残る', async () => {
+    closeCards();
+    const cards = numbered(todai).map((c) => ({ ...c, jp: '和文', model: 'English' })), srs = { [Y79[3]]: rec({ due: at(12, 30, 4) }) };
+    const page = await runPage('wabun', { data: { decks: [{ key: 'todai', name: '東大過去問', cards }], cz: SAMPLE.wabun.cz as never }, srs });
+    expect(page.decks.cardsOf('todai').map((c) => [c.id, c.no])).toEqual(todai.filter((id) => !DROP_CARDS.has(id)).map((id, i) => [id, i + 1]));
+    expect(page.text$('#prog')).toContain('43');
+    expect(page.SRS).toEqual(srs);
   });
 });
