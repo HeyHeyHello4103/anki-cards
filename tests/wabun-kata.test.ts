@@ -4,7 +4,7 @@ import { at, closeCards, rec } from './cards/harness';
 import { runPage } from './cards/page';
 
 // 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）
-type Kata = { t: string; h: string; words?: string; ex?: string; n?: string };
+type Kata = { t: string; h: string; words?: string; ex?: string; rei?: string[]; n?: string };
 type Card = { id: string; sec?: string; jp: string; model: string; cz?: string; kata?: Kata };
 type Fns = { kataCards: () => Card[]; wabunFace: (c: Card) => { left: string; front: string; ans: string[] }; blank: (s: string) => string };
 afterAll(closeCards);
@@ -35,8 +35,10 @@ describe('自由英作文の型のカード（KATA）', () => {
       expect(c.model, c.id).not.toMatch(/[{}]|\s{2}/);
       expect((c.cz?.match(/\{[^{}]+\}/g) ?? []).length, c.id).toBeGreaterThan(1);
       expect(fns.blank(c.cz ?? ''), c.id).toContain('_');
-      if (c.sec === '型の説明') expect(c.kata?.ex, c.id).toMatch(/^For example, .*【.*[."]$/);
-      else expect(c.kata?.words, c.id).toBeTruthy();
+      if (c.sec === '型の説明') {
+        expect(c.kata?.ex, c.id).toMatch(/^For example, .*【.*[."]$/);
+        expect(c.kata?.rei?.filter(Boolean), c.id).toHaveLength(3);
+      } else expect(c.kata?.words, c.id).toBeTruthy();
     }
     closeCards();
   });
@@ -47,8 +49,11 @@ describe('自由英作文の型のカード（KATA）', () => {
     expect(f.left).toContain('型②B　失うと戻りにくいもの');
     expect(f.front).toContain('手遅れになる前に守る');
     expect(f.front).not.toContain('For example');
-    expect(f.ans).toHaveLength(3);
+    expect(f.ans).toHaveLength(4);
     expect(f.ans.join('')).toContain('For example, just by 【　】');
+    expect(f.front).not.toContain('小さな約束');
+    expect(f.ans[2]).toContain('例に入れる経験');
+    expect(f.ans[2]).toContain('小さな約束を守る');
     expect(f.ans.join('')).toContain('protects を使う');
     const plain = fns.wabunFace(KEEP[0]);
     expect(plain.left).toBe('<span>つなぎ 1</span>');
