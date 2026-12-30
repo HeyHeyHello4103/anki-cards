@@ -13,6 +13,7 @@ import {
   renameSubject,
   type EditPlan,
 } from '../lib/edit';
+import { errText } from '../lib/errText';
 import { planImport, validateRows, type ImportRow } from '../lib/importer';
 import { plainText } from '../lib/render';
 import { sectionsOf } from '../lib/session';
@@ -33,7 +34,7 @@ function useCommit() {
       const r = make();
       plan = 'catalog' in r ? r : { catalog: r, write: {}, remove: [] };
     } catch (e) {
-      setMsg({ kind: 'error', text: (e as Error).message });
+      setMsg({ kind: 'error', text: errText(e) });
       return false;
     }
     setBusy(true);
@@ -42,7 +43,7 @@ function useCommit() {
       setMsg({ kind: 'ok', text: done });
       return true;
     } catch (e) {
-      setMsg({ kind: 'error', text: `保存できませんでした：${(e as Error).message}` });
+      setMsg({ kind: 'error', text: `保存できませんでした：${errText(e)}` });
       return false;
     } finally {
       setBusy(false);

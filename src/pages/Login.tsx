@@ -25,7 +25,6 @@ const MESSAGES: Record<string, string> = {
   'auth/weak-password': 'パスワードは8文字以上にしてください',
   'auth/missing-password': 'パスワードを入力してください',
   'auth/too-many-requests': '試行回数が多すぎます。しばらく待ってからもう一度お試しください',
-  'auth/network-request-failed': 'インターネットに接続できません',
   'auth/popup-blocked': 'ポップアップがブロックされました。ブラウザの設定でこのサイトのポップアップを許可してください',
   'auth/unauthorized-domain':
     'このサイトのドメインがFirebaseで許可されていません（管理者の方へ：Authentication →「設定」→「承認済みドメイン」に追加してください）',
@@ -35,7 +34,7 @@ const MESSAGES: Record<string, string> = {
 export function authMessage(e: unknown): string | null {
   const code = (e as { code?: string }).code ?? '';
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null;
-  return MESSAGES[code] ?? `ログインできませんでした（${code || (e as Error).message}）`;
+  return MESSAGES[code] ?? `ログインできませんでした：${errText(e)}`;
 }
 
 const continueUrl = () => location.href.split('#')[0];

@@ -1,7 +1,9 @@
 import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, writeBatch } from 'firebase/firestore';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { DeleteButton } from '../components/DeleteButton';
 import { lastAt, todayCounts, whenLabel, type Activity } from '../lib/activity';
 import { dayKey } from '../lib/dates';
+import { errText } from '../lib/errText';
 import { db } from '../lib/firebase';
 import { offerLeft, useOfferStats } from '../lib/claudeUsage';
 import { BackupPanel } from './AdminBackup';
@@ -89,7 +91,7 @@ function Members({ me }: { me: AdminMe }) {
           q.forEach((x) => (m[x.id] = x.data() as MemberDoc));
           setMembers(m);
         },
-        (e) => setMsg({ kind: 'error', text: e.message }),
+        (e) => setMsg({ kind: 'error', text: errText(e) }),
       ),
     [],
   );
@@ -123,13 +125,12 @@ function Members({ me }: { me: AdminMe }) {
       setName('');
       setRole('member');
     } catch (err) {
-      setMsg({ kind: 'error', text: (err as Error).message });
+      setMsg({ kind: 'error', text: errText(err) });
     }
   };
 
   const remove = async (key: string) => {
-    if (!confirm(`${key} の登録を解除します。この人はログインしても使えなくなります（学習記録は残ります）。よろしいですか？`)) return;
-    await deleteDoc(doc(db, 'members', key)).catch((err: Error) => setListErr(err.message));
+    await deleteDoc(doc(db, 'members', key)).catch((err: unknown) => setListErr(errText(err)));
   };
 
   // 同じ人の別のアカウントをまとめる（✓を入れて「同じ人にまとめる」、外すときも✓から。src/lib/people.ts）
@@ -151,7 +152,7 @@ function Members({ me }: { me: AdminMe }) {
       await b.commit();
       setPicked([]);
     } catch (err) {
-      setListErr((err as Error).message);
+      setListErr(errText(err));
     } finally {
       setBusy(false);
     }
@@ -169,14 +170,15 @@ function Members({ me }: { me: AdminMe }) {
           メールアドレス
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <div className="row">
+        {/* 選ぶ欄（36px）は、横の入れる欄（45px）と同じ高さに伸ばして並べる */}
+        <div className="row" style={{ alignItems: 'stretch' }}>
           <label className="field" style={{ flex: 2, minWidth: 160 }}>
-            表示名（学習状況の一覧に出ます）
+            表示名
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field" style={{ flex: 1, minWidth: 120 }}>
             権限
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <select value={role} onChange={(e) => setRole(e.target.value as Role)} style={{ flex: 1 }}>
               <option value="member">利用者</option>
               <option value="admin">管理者</option>
             </select>
@@ -236,9 +238,7 @@ function Members({ me }: { me: AdminMe }) {
                         {key === me.email ? (
                           <span className="small muted">あなた</span>
                         ) : (
-                          <button className="btn small danger" onClick={() => remove(key)}>
-                            解除
-                          </button>
+                          <DeleteButton label="解除" onDelete={() => void remove(key)} />
                         )}
                       </td>
                     </tr>
@@ -271,17 +271,16 @@ function Invites() {
           setMsg(
             (e as { code?: string }).code === 'permission-denied'
               ? '招待コードを使うには、Firebase のルールを新しいもの（firestore.rules）に更新してください'
-              : e.message,
+              : errText(e),
           ),
       ),
     [],
   );
 
   const create = () =>
-    setDoc(doc(db, 'invites', newInviteCode()), { createdAt: Date.now() }).catch((e: Error) => setMsg(e.message));
+    setDoc(doc(db, 'invites', newInviteCode()), { createdAt: Date.now() }).catch((e: unknown) => setMsg(errText(e)));
   const remove = (code: string) => {
-    if (!confirm(`招待コード ${code} を削除します。このコードではもう登録できなくなります（登録済みの人はそのまま使えます）。よろしいですか？`)) return;
-    deleteDoc(doc(db, 'invites', code)).catch((e: Error) => setMsg(e.message));
+    deleteDoc(doc(db, 'invites', code)).catch((e: unknown) => setMsg(errText(e)));
   };
 
   return (
@@ -301,9 +300,7 @@ function Invites() {
                   </td>
                   <td className="small muted">{createdAt ? new Date(createdAt).toLocaleDateString('ja-JP') + ' に作成' : ''}</td>
                   <td className="num">
-                    <button className="btn small danger" onClick={() => remove(code)}>
-                      削除
-                    </button>
+                    <DeleteButton onDelete={() => remove(code)} />
                   </td>
                 </tr>
               ))}
@@ -435,7 +432,7 @@ function Progress({ me }: { me: AdminMe }) {
         });
       }
     } catch (e) {
-      if (run === runRef.current) setError((e as Error).message);
+      if (run === runRef.current) setError(errText(e));
     }
   };
   useEffect(() => {

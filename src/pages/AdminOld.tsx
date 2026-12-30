@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { downloadFile } from '../lib/csv';
 import { dayKey } from '../lib/dates';
+import { errText } from '../lib/errText';
 import { deleteOldCards, readBackup, readLight, restoreOldCards, takeBackup } from '../lib/oldCards';
 import { backupFile, backupStatus, type OldLight } from '../lib/oldCardsPlan';
 
@@ -21,7 +22,7 @@ export function OldCardsPanel({ uid, editor }: { uid: string; editor?: ReactNode
 
   const load = async () => setSt(await readLight(uid));
   useEffect(() => {
-    load().catch((e: Error) => setMsg({ kind: 'error', text: `読み込めませんでした：${e.message}` }));
+    load().catch((e: unknown) => setMsg({ kind: 'error', text: `読み込めませんでした：${errText(e)}` }));
   }, [uid]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -31,7 +32,7 @@ export function OldCardsPanel({ uid, editor }: { uid: string; editor?: ReactNode
       await fn();
       if (ok) setMsg({ kind: 'ok', text: ok });
     } catch (e) {
-      setMsg({ kind: 'error', text: (e as Error).message });
+      setMsg({ kind: 'error', text: errText(e) });
     } finally {
       await load().catch(() => {});
       setBusy(false);

@@ -1,6 +1,7 @@
 import { collection, doc, documentId, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { addDays } from '../lib/dates';
+import { errText } from '../lib/errText';
 import { db } from '../lib/firebase';
 import { readDay, readKyotsuSum } from '../today/logic';
 import { readSet } from '../kakoset/store';
@@ -77,7 +78,7 @@ export function UserDetail({ uid, today }: { uid: string; today: string }) {
       };
     })().then(
       (d) => alive && setData(d),
-      (e: Error) => alive && setError(e.message),
+      (e: unknown) => alive && setError(errText(e)),
     );
     return () => {
       alive = false;

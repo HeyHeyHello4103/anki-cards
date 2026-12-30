@@ -28,6 +28,12 @@
     display: none;
   }
 }
+/* PC：ボタン（36px）が題名の行（31px）より高く、題名がほかのページより3px下がるので、はみ出す分を行の高さに入れない */
+@media (min-width: 521px) {
+  .ks-headrow > .btn {
+    margin-block: -3px;
+  }
+}
 .ks-h2 {
   margin: 0;
   font-size: 17px;
@@ -534,8 +540,10 @@ a.ks-rg-h:hover .ks-name {
   padding: 10px 12px;
   background: var(--surface-2);
   border-radius: 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, 'Noto Sans Mono CJK JP', monospace;
-  font-size: 14px;
+  /* 字の大きさ・最小の高さを変えると、保存してある書き込みの線と文の位置がずれるので変えない */
+  min-height: 120px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
   line-height: 1.5;
   overflow-x: auto;
   white-space: pre;
@@ -1026,11 +1034,9 @@ a.ks-rg-h:hover .ks-name {
   resize: vertical;
 }
 
-/* 記録を取り込む（#/sets/import）：コードを貼る欄 */
-.ks-code {
+/* 記録を取り込む（#/sets/import）：コードを貼る欄（形はほかの入れる欄と同じ、字だけ等幅） */
+.ks-paste {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.5;
   min-height: 120px;
 }
 

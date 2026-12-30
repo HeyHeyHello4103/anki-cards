@@ -215,6 +215,8 @@ button:focus-visible,.wave:focus-visible,input:focus-visible{outline:2px solid v
 .mini{box-shadow:0 -6px 18px -12px rgba(0,0,0,.25)}
 /* ボタンの角丸は 10px（丸いのは再生まわりの丸ボタンだけ。docs/DESIGN.md） */
 .ghost,.go{border-radius:10px}
+/* 消すボタンの2回目（「本当に…」）は赤く塗る（ほかのページの .btn.danger.armed と同じ） */
+.ghost.armed,.ghost.armed:hover:not(:disabled){background:var(--red);border-color:var(--red);color:#fff}
 /* 勉強ホームへ戻るリンク（和文英訳・古文単語330と同じ形） */
 .home{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 12px 0 9px;margin:0 0 12px;border:1px solid var(--deep);border-radius:999px;background:var(--card);color:var(--deep);font-size:13px;font-weight:500;line-height:1;text-decoration:none}
 .home:hover{background:var(--soft)}
@@ -444,6 +446,8 @@ const byId=id=>T.find(t=>t.id===id)||T[0];
 const url=t=>t.set==='todai'?'audio/'+t.id+'.mp3':'audio/'+t.set+'/'+t.y+'-'+t.p+'.mp3';
 let cur=byId(S.last),plays=1,pending=null,usedBlob=false,blobUrl='',raf=0,timer=0,lastSave=0,drag=false,W=0,H=0,armed=0;
 const setStatus=m=>{stat.textContent=m};
+// 消すときの確かめ方（docs/DESIGN.md）：1回押すと赤く塗って「本当に…」、3秒以内にもう一度押すと消す。off で元に戻す
+const arm=(b,s,off)=>{b.textContent=s;b.classList.toggle('armed',!off)};
 const dur=()=>isFinite(au.duration)&&au.duration>0?au.duration:cur.d;
 const now=()=>pending!=null?pending:au.currentTime;
 
@@ -518,7 +522,7 @@ $('restart').addEventListener('click',()=>{plays=1;seekTo(0)});
 $('doneBox').addEventListener('change',e=>{if(e.target.checked)S.done[cur.id]=true;else delete S.done[cur.id];save();paintCells()});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.speed=+b.dataset.v;au.defaultPlaybackRate=S.speed;au.playbackRate=S.speed;save();paintSeg()});
 $('rep').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.rep=b.dataset.v;if(S.rep!=='2')clearTimeout(timer);save();paintSeg()});
-$('reset').addEventListener('click',e=>{const b=e.currentTarget;if(!armed){b.textContent='もう一度押すと外します';armed=setTimeout(()=>{armed=0;b.textContent='チェックを全部外す'},3000);return}clearTimeout(armed);armed=0;b.textContent='チェックを全部外す';for(const t of T)if(t.set===S.view)delete S.done[t.id];save();$('doneBox').checked=!!S.done[cur.id];paintCells()});
+$('reset').addEventListener('click',e=>{const b=e.currentTarget;if(!armed){arm(b,'本当に外す');armed=setTimeout(()=>{armed=0;arm(b,'チェックを全部外す',1)},3000);return}clearTimeout(armed);armed=0;arm(b,'チェックを全部外す',1);for(const t of T)if(t.set===S.view)delete S.done[t.id];save();$('doneBox').checked=!!S.done[cur.id];paintCells()});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.view)return;S.view=b.dataset.v;save();renderSheet();paintSeg()});
 $('lview').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===S.view)return;S.view=b.dataset.v;save();renderSheet();paintSeg()});
 
@@ -557,7 +561,7 @@ ink.addEventListener('pointerup',aEnd);ink.addEventListener('pointercancel',aEnd
 $('wMode').addEventListener('click',()=>setWriting(!qa.classList.contains('writing')));
 $('wTool').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;wTool=b.dataset.v;paintTool()});
 $('wUndo').addEventListener('click',()=>{if(!wHist.length)return;A[cur.id]=wHist.pop();inkRender();aSave()});
-$('wClear').addEventListener('click',e=>{const b=e.currentTarget;if(!(A[cur.id]||[]).length)return;if(!wArmed){b.textContent='もう一度押すと消します';wArmed=setTimeout(()=>{wArmed=0;b.textContent='全部消す'},3000);return}clearTimeout(wArmed);wArmed=0;b.textContent='全部消す';wHist.push(aList().slice());A[cur.id]=[];inkRender();aSave()});
+$('wClear').addEventListener('click',e=>{const b=e.currentTarget;if(!(A[cur.id]||[]).length)return;if(!wArmed){arm(b,'本当に消す');wArmed=setTimeout(()=>{wArmed=0;arm(b,'全部消す',1)},3000);return}clearTimeout(wArmed);wArmed=0;arm(b,'全部消す',1);wHist.push(aList().slice());A[cur.id]=[];inkRender();aSave()});
 const MSKEY='todai-listening-marks-v1';let MS={},msCur=null,msKey=null,msArmed=0;try{const m=JSON.parse(localStorage.getItem(MSKEY)||'null');if(m&&typeof m==='object')MS=m}catch(e){}
 const escH=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const msSave=()=>{for(const k in MS)if(!Object.keys(MS[k]).length)delete MS[k];try{localStorage.setItem(MSKEY,JSON.stringify(MS))}catch(e){setStatus('答えを保存できませんでした')}};
@@ -601,7 +605,7 @@ for(const bid in SCR_BTN)$(bid).addEventListener('click',()=>{const b=$(bid),box
 $('msGrade').addEventListener('click',()=>{if(!msKey||!msCur)return;const a=MS[cur.id]||(MS[cur.id]={});if(a._g)return;let n=0,left=0;msCur.forEach(([l],i)=>{if(!a[l])left++;if(msOk(i,l))n++});a._g=1;a._s=`${n} / ${msCur.length}`;msSave();renderMS(msCur,msKey,QD&&QD[cur.id]?QD[cur.id].src:'');paintCells();setStatus(left?`未記入 ${left}問は×になっています`:'')});
 $('msQs').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;if(MS[cur.id]&&MS[cur.id]._g){setStatus('選び直すときは「解き直す」を押してください');return}const g=b.parentElement,n=g.dataset.n,a=MS[cur.id]||(MS[cur.id]={});if(a[n]===b.dataset.v)delete a[n];else a[n]=b.dataset.v;for(const x of g.children)x.setAttribute('aria-pressed',String(a[n]===x.dataset.v));msSave();msCount()});
 $('msQs').addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.n||(MS[cur.id]&&MS[cur.id]._g))return;const a=MS[cur.id]||(MS[cur.id]={});if(t.value.trim())a[t.dataset.n]=t.value;else delete a[t.dataset.n];msSave();msCount()});
-$('msReset').addEventListener('click',e=>{const b=e.currentTarget;if(!MS[cur.id])return;if(!msArmed){b.textContent='もう一度押すと答えを消します';msArmed=setTimeout(()=>{msArmed=0;b.textContent='解き直す'},3000);return}clearTimeout(msArmed);msArmed=0;delete MS[cur.id];msSave();renderMS(msCur,msKey,QD&&QD[cur.id]?QD[cur.id].src:'');paintCells();setStatus('')});
+$('msReset').addEventListener('click',e=>{const b=e.currentTarget;if(!MS[cur.id])return;if(!msArmed){arm(b,'本当に解き直す');msArmed=setTimeout(()=>{msArmed=0;arm(b,'解き直す',1)},3000);return}clearTimeout(msArmed);msArmed=0;arm(b,'解き直す',1);delete MS[cur.id];msSave();renderMS(msCur,msKey,QD&&QD[cur.id]?QD[cur.id].src:'');paintCells();setStatus('')});
 // 年度の一覧（2026-12-25）。開くと一覧、マスを押すとプレーヤー、プレーヤーの「← 一覧」で戻る。端末の「戻る」でも一覧に戻れるように、画面を URL の # に書く（#list・#2025-3A。ページの要素の id と同じ名前にしない：同じだと、開いたときにその要素まで動いてしまう）
 let scr='',booted=false,routing=false,lnArmed=0;
 const shade=(g,m)=>{const r=g/m;return r<.5?'pk':r>=1?'g5':r>=.9?'g4':r>=.8?'g3':r>=.7?'g2':r>=.6?'g1':'g0'};

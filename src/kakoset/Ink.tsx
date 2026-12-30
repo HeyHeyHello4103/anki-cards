@@ -591,7 +591,7 @@ export function useInk(uid: string, setId: string, pid: string) {
     if (S.view) return;
     if (!S.ready) {
       // 前の書き込みを読めていないまましまうと、前の書き込みが消える
-      setStatus('前の書き込みを読み込めていないので、まだしまえません。電波のある所で、もう一度押してください');
+      setStatus('前の書き込みを読み込めていないので、まだしまえません。電波のよい所で、もう一度押してください');
       return;
     }
     if (!inkFits(S.strokes)) {
