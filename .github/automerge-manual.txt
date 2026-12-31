@@ -17,6 +17,8 @@ package-lock.json
 src/firebaseConfig.ts
 src/lib/firebase.ts
 src/lib/auth.ts
+# Firestore の通信の方式（Safari のときだけ long polling。2026-12-31）
+src/lib/firestoreNet.ts
 
 # 勉強ホームの外のページを開く部分で共通の処理（Firebase の用意・鍵・記録の保存先。2026-12-25 コードの点検の6でまとめた）
 src/lib/bridgeCommon.ts
