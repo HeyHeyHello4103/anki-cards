@@ -80,10 +80,17 @@ export interface SenseCard {
   cur: number;
 }
 
-/** カードの面。left＝いちばん上の行の左、front＝問題、ans＝答え（ふせておく）。どれも HTML */
+/** カードの面。表は共通の関数（src/cards/face.ts の faceHTML）が同じ形に組む（docs/DESIGN.md「カードの表」） */
 export interface Face {
-  left: string;
+  /** 上の行の左：出どころ（区分・番号など。文字のまま。空は飛ばして「　」でつなぐ）。デッキの名前は上のボタンにあるので入れない。重要度は PageDef.impOf から共通の関数が足す */
+  where: string[];
+  /** 問題（HTML） */
   front: string;
+  /** 問いの1行（HTML。省くと出さない）。答えが2つ以上なら、共通の関数が最後に「（Nつ）」を付ける（ページは数を書かない） */
+  ask?: string;
+  /** 表で答えを求める数（省くと意味の数。英熟語の和訳表現は、表に出した例文の数） */
+  n?: number;
+  /** 答え（ふせておく。HTML） */
   ans: string[];
 }
 
@@ -175,7 +182,7 @@ export interface PageDef {
   emptyNote?: string;
   /** 形式の行（穴埋めのあるデッキだけ。ほかは null。省くと、ない） */
   form?: (dk: string) => { cz: boolean; onPick: (cz: boolean) => void } | null;
-  /** カードの面 */
+  /** カードの面（出どころ・問題・問いの1行・答え）。上の行・重要度・答えの数は共通の関数が足す */
   face: (c: Card, sense: SenseCard | null) => Face;
   /** 意味ごとの行の見出し（省くと「答え」）と、i 番目の意味の HTML（省くと意味の文字） */
   senseLabel?: (c: Card) => string;

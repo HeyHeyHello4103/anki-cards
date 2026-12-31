@@ -2,7 +2,7 @@
 
 exports[`カードの面と一覧の形 > chiri > koku k1 0 1`] = `
 "<p class="fcid">
-<span>国の特徴　アジア</span>
+<span>アジア</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja cq">タイ</p>
@@ -63,7 +63,7 @@ exports[`カードの面と一覧の形 > chiri > koku k1 0 1`] = `
 
 exports[`カードの面と一覧の形 > chiri > koku k2 0 1`] = `
 "<p class="fcid">
-<span>国の特徴　アジア</span>
+<span>アジア</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja cq">韓国</p>
@@ -238,7 +238,7 @@ exports[`カードの面と一覧の形 > chiri > koku 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > chiri > map m1 0 1`] = `
 "<p class="fcid">
-<span>地図　プリント1　No.5</span>
+<span>プリント1　No.5</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja mqt">高い山脈は？</p>
@@ -283,7 +283,7 @@ exports[`カードの面と一覧の形 > chiri > map m1 0 1`] = `
 
 exports[`カードの面と一覧の形 > chiri > map m2 0 1`] = `
 "<p class="fcid">
-<span>地図　世界</span>
+<span>世界</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja mq">印の国は？</p>
@@ -1012,7 +1012,7 @@ exports[`カードの面と一覧の形 > ichimon > bio 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330 k330-001 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第1章 読解必修語50</span>
+<span>第1章 読解必修語50</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">おもて</p>
@@ -1037,7 +1037,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330 k330-001 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330 k330-002 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">たまふ</p>
@@ -1075,7 +1075,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330 k330-002 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330 k330-002r1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">たぶ</p>
@@ -1113,7 +1113,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330 k330-002r1 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330 k330-002r2 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">まうす</p>
@@ -1270,7 +1270,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330bp k330-fu-bp-1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　助動詞</span>
+<span>助動詞</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">文法</p>
@@ -1326,7 +1326,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330bp 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e001-1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第1章 読解必修語50</span>
+<span>第1章 読解必修語50</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">色の<em>
@@ -1354,7 +1354,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e001-1 0 1`] = 
 
 exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e002-1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">
@@ -1380,7 +1380,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e002-1 0 1`] = 
 
 exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e002-2 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">物<em>たまへ</em>
@@ -1408,7 +1408,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330ex k330-e002-2 0 1`] = 
 
 exports[`カードの面と一覧の形 > kobun330 > k330ex k330-x002-1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　第3章 最重要敬語30</span>
+<span>第3章 最重要敬語30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">
@@ -1549,7 +1549,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330ex 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > k330fu k330-fu-1 0 1`] = `
 "<p class="fcid">
-<span>古文単語330　和歌の修辞</span>
+<span>和歌の修辞</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq kw">付録</p>
@@ -1605,7 +1605,7 @@ exports[`カードの面と一覧の形 > kobun330 > k330fu 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kb kb-090 0 1`] = `
 "<p class="fcid">
-<span>句形　抑揚形　No.90</span>
+<span>抑揚形　No.90</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -1629,7 +1629,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-090 0 1`] = `
 </div>
 </div>
 </div>
-<p class="fcask">読みと意味は？（例文のない句形）</p>
+<p class="fcask">読みと意味は？（例文のない句形）（2つ）</p>
 <div class="fcans">
 <div>
 <p class="fclab">答え</p>
@@ -1658,7 +1658,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-090 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kb kb-091 0 1`] = `
 "<p class="fcid">
-<span>句形　疑問形　No.91</span>
+<span>疑問形　No.91</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -1708,7 +1708,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-091 0 1`] = `
 </div>
 </div>
 </div>
-<p class="fcask">読みと意味は？</p>
+<p class="fcask">読みと意味は？（2つ）</p>
 <div class="fcans">
 <div>
 <p class="fclab">答え</p>
@@ -1738,7 +1738,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-091 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-1 0 1`] = `
 "<p class="fcid">
-<span>句形　否定形　No.1</span>
+<span>否定形　No.1</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -1794,7 +1794,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-1 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-2 0 1`] = `
 "<p class="fcid">
-<span>句形　否定形　No.1</span>
+<span>否定形　No.1</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -1847,7 +1847,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-e001-2 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kb kb-e092-1 0 1`] = `
 "<p class="fcid">
-<span>句形　使役形　No.92</span>
+<span>使役形　No.92</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -2242,7 +2242,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey01-1 0 1`] = `
 "<p class="fcid">
-<span>例文　重要語　No.1「以」</span>
+<span>重要語　No.1「以」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -2292,7 +2292,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey01-1 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-1 0 1`] = `
 "<p class="fcid">
-<span>例文　重要語　No.2「自」</span>
+<span>重要語　No.2「自」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -2338,7 +2338,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-1 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-3 0 1`] = `
 "<p class="fcid">
-<span>例文　重要語　No.2「自」</span>
+<span>重要語　No.2「自」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -2384,7 +2384,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-3 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey03-2 0 1`] = `
 "<p class="fcid">
-<span>例文　重要語　No.3「見」</span>
+<span>重要語　No.3「見」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap">
@@ -2743,7 +2743,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbfu kb-f-n1 0 1`] = `
 "<p class="fcid">
-<span>基礎　漢数字</span>
+<span>漢数字</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -2788,7 +2788,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu kb-f-n1 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbfu kb-f-sai-1 0 1`] = `
 "<p class="fcid">
-<span>基礎　再読文字</span>
+<span>再読文字</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -2923,7 +2923,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk01 0 1`] = `
 "<p class="fcid">
-<span>語句　複合語</span>
+<span>複合語</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">所以</p>
@@ -2953,11 +2953,11 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk01 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk02 0 1`] = `
 "<p class="fcid">
-<span>語句　漢文常識語（人）</span>
+<span>漢文常識語（人）</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">八文字は大きい字</p>
-<p class="fcask">意味は？</p>
+<p class="fcask">意味は？（2つ）</p>
 <div class="fcans">
 <div>
 <p class="fclab">答え</p>
@@ -2982,7 +2982,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk02 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk03 0 1`] = `
 "<p class="fcid">
-<span>語句　複合語</span>
+<span>複合語</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">為人</p>
@@ -3022,7 +3022,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk03 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk04 0 1`] = `
 "<p class="fcid">
-<span>語句　漢文常識語（人）</span>
+<span>漢文常識語（人）</span>
 <span class="st">新規</span>
 </p>
 <p class="gw gl">九文字だと小さい字</p>
@@ -3127,7 +3127,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg のデッキ 1`] = `
           ],
         },
       ],
-      "q": "読みと意味は？（2つ）",
+      "q": "読みと意味は？",
       "sec": "複合語",
       "sks": [
         "kb-g-fk03a",
@@ -3208,7 +3208,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y01 0 1`] = `
 "<p class="fcid">
-<span>重要語　基本重要語　No.1「以」</span>
+<span>基本重要語　No.1「以」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3245,7 +3245,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y01 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~g0 0 1`] = `
 "<p class="fcid">
-<span>重要語　名詞　No.2「自」</span>
+<span>名詞　No.2「自」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3291,7 +3291,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~g0 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~s2 0 1`] = `
 "<p class="fcid">
-<span>重要語　名詞　No.2「自」</span>
+<span>名詞　No.2「自」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3325,7 +3325,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~s2 0 1`] = `
 
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y03~g0 0 1`] = `
 "<p class="fcid">
-<span>重要語　名詞　No.3「見」</span>
+<span>名詞　No.3「見」</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3947,7 +3947,7 @@ exports[`カードの面と一覧の形 > wabun > todai 東大 2001 第2問 1 1`
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0001 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word0001</p>
@@ -3984,7 +3984,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0001 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0001a 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">added</p>
@@ -4022,7 +4022,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0001a 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0059 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word0059</p>
@@ -4039,7 +4039,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0059 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0060 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word0060</p>
@@ -4085,7 +4085,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0060 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0060a 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#21〜#30</span>
+<span>#21〜#30</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">section</p>
@@ -4114,7 +4114,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0060a 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-0513 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word0513</p>
@@ -4133,7 +4133,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-0513 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-1813 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#41〜#50</span>
+<span>#41〜#50</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word1813</p>
@@ -4150,7 +4150,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-1813 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-1814 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　1814〜2000</span>
+<span>1814〜2000</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word1814</p>
@@ -4167,7 +4167,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-1814 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-1999 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　1814〜2000</span>
+<span>1814〜2000</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word1999</p>
@@ -4184,7 +4184,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-1999 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-2000 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　1814〜2000</span>
+<span>1814〜2000</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word2000</p>
@@ -4201,7 +4201,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-2000 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-2001 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　2001〜2300</span>
+<span>2001〜2300</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word2001</p>
@@ -4218,7 +4218,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-2001 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-2300 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　2001〜2300</span>
+<span>2001〜2300</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">word2300</p>
@@ -4235,7 +4235,7 @@ exports[`カードの面と一覧の形 > wabun > tp tp-2300 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp tp-2300a 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　2001〜2300</span>
+<span>2001〜2300</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">late</p>
@@ -4568,7 +4568,7 @@ exports[`カードの面と一覧の形 > wabun > tp 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp_ex tp-e1 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　#1〜#10</span>
+<span>#1〜#10</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">今&lt;何時&gt;</p>
@@ -4590,7 +4590,6 @@ exports[`カードの面と一覧の形 > wabun > tp_ex tp-e1 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > tp_ex tp-e2 0 1`] = `
 "<p class="fcid">
-<span>鉄壁　</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">区分なし</p>
@@ -4689,8 +4688,8 @@ exports[`カードの面と一覧の形 > wabun > tp_ex 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v add_1 0 1`] = `
 "<p class="fcid">
-<span class="imp A">重要度A</span>
 <span>句動詞</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">I <em>gave it up</em>.</p>
@@ -4723,8 +4722,8 @@ exports[`カードの面と一覧の形 > wabun > v add_1 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v give_up 0 1`] = `
 "<p class="fcid">
-<span class="imp B">重要度B</span>
 <span>句動詞</span>
+<span class="fcimp">重要度B</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">I <em>gave it up</em>.</p>
@@ -4749,8 +4748,8 @@ exports[`カードの面と一覧の形 > wabun > v give_up 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v last 0 1`] = `
 "<p class="fcid">
-<span class="imp C">重要度C</span>
 <span>句動詞</span>
+<span class="fcimp">重要度C</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">I <em>gave it up</em>.</p>
@@ -4775,8 +4774,8 @@ exports[`カードの面と一覧の形 > wabun > v last 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v mid 0 1`] = `
 "<p class="fcid">
-<span class="imp A">重要度A</span>
 <span>比較</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">I <em>gave it up</em>.</p>
@@ -4801,8 +4800,8 @@ exports[`カードの面と一覧の形 > wabun > v mid 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v no_info 0 1`] = `
 "<p class="fcid">
-<span class="imp A">重要度A</span>
 <span>取り違え注意</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq en" lang="en">I <em>gave it up</em>.</p>
@@ -4835,8 +4834,8 @@ exports[`カードの面と一覧の形 > wabun > v no_info 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v two 0 1`] = `
 "<p class="fcid">
-<span class="imp A">重要度A</span>
 <span>並びにない区分</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <ol class="fcqs">
@@ -4853,7 +4852,7 @@ exports[`カードの面と一覧の形 > wabun > v two 0 1`] = `
 <p class="fcq en" lang="en">Three <em>two</em>.</p>
 </li>
 </ol>
-<p class="fcask">それぞれ、色のついた部分の意味は？</p>
+<p class="fcask">それぞれ、色のついた部分の意味は？（3つ）</p>
 <div class="fcans">
 <div>
 <p class="fclab">熟語</p>
@@ -4896,7 +4895,6 @@ exports[`カードの面と一覧の形 > wabun > v two 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v z 0 1`] = `
 "<p class="fcid">
-<span class="imp ">重要度</span>
 <span>句動詞</span>
 <span class="st">新規</span>
 </p>
@@ -5146,8 +5144,8 @@ exports[`カードの面と一覧の形 > wabun > v 一覧 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v_je give_up 0 1`] = `
 "<p class="fcid">
-<span class="imp A">重要度A</span>
 <span>句動詞</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>
@@ -5177,8 +5175,8 @@ exports[`カードの面と一覧の形 > wabun > v_je give_up 0 1`] = `
 
 exports[`カードの面と一覧の形 > wabun > v_je je_only 0 1`] = `
 "<p class="fcid">
-<span class="imp B">重要度B</span>
 <span>句動詞</span>
+<span class="fcimp">重要度B</span>
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>

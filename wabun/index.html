@@ -112,10 +112,6 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 
 .fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
 .fc:focus-visible{border-color:var(--accent)}
-.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--mark); letter-spacing:.04em; margin:0 0 14px}
-.fcid .st{color:var(--ink3); letter-spacing:0}
-.imp{font-size:11px; letter-spacing:.04em; border:1px solid var(--line); border-radius:999px; padding:0 8px; color:var(--ink2); white-space:nowrap}
-.imp.A{border-color:var(--accent); color:var(--accent); background:var(--accent-bg)}
 /* 和文英訳カード */
 .fcjp{font-family:var(--mincho); font-size:19px; line-height:2; margin:0; white-space:pre-line}   /* カードの表は明朝 19px（地理・古文と同じ） */
 .fckata{font-size:15px; font-weight:700; line-height:1.6; margin:0 0 6px}   /* 自由英作文の型の見出し */
@@ -132,7 +128,6 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 .fccloze{margin:12px 0 0; font-family:var(--serif); font-size:17px; line-height:1.8; color:var(--ink2); overflow-wrap:anywhere}
 .fccloze .bl{font-style:normal; color:var(--accent); letter-spacing:.12em; white-space:nowrap}
 .fccloze.wz .bl{white-space:normal}
-.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
 .fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
 .fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
 .fctx{margin:0; font-size:15px; line-height:1.9; overflow-wrap:anywhere}
@@ -316,7 +311,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
 <script type="text/x-wabun" id="app">
 /* 英語 復習カード（和文英訳・英熟語・英単語）。共通の関数（評価・今日の復習・記録の保存・画面・キー）は src/cards/、ここにあるのはこのページだけの違い（docs/DESIGN.md「単語帳の共通の関数」）。
    和文英訳のカードは data.bin（暗号化。bridge.ts が開いて window.WABUN に入れてから、この本体を動かす。docs/WABUN.md）、英熟語と英単語はあとから読み込む */
-const { openPage, decksLoaded, connect, openMigration, SRS, state, deckOf, curDeck, kindOf, statusOf, row, answer, mark, plain, splitSenses,
+const { openPage, decksLoaded, connect, openMigration, SRS, state, deckOf, kindOf, statusOf, row, answer, mark, plain, splitSenses,
   findCards, groupBy, listBySec, listRow, readLocal, writeLocal } = window.Cards;
 const CC = window.Cards.core, { DAY, esc, startOfDay } = CC;
 const DECKS = WABUN.decks;
@@ -686,36 +681,35 @@ const gaps = (s, hide) => String(s).split(/\{([^}]*)\}/).map((x, i) => i % 2 ? '
 const blank = s => gaps(s, words => words.replace(/[A-Za-z]/g, "_"));
 const cloze = s => gaps(s, words => words.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, w => w[0] + w.slice(1).replace(/[A-Za-z]/g, "_")));
 
-const ask = s => '<p class="fcask">' + s + '</p>', enQ = html => '<p class="fcq en" lang="en">' + html + '</p>', clozeQ = s => '<p class="fccloze" lang="en">' + cloze(s) + '</p>';
+const enQ = html => '<p class="fcq en" lang="en">' + html + '</p>', clozeQ = s => '<p class="fccloze" lang="en">' + cloze(s) + '</p>';
 function face(c, sense){ return c._t ? tangoFace(c, sense) : c._j ? jukuFace(c, sense) : wabunFace(c); }
 
 /* 英単語：英和は単語を見て意味。和英は日本語訳と、英文の穴抜き（空所は頭文字つき） */
 function tangoFace(c, sense){
   const f = c.t === "ex"
-    ? { front: '<p class="fcq ja">' + esc(c.j) + '</p>' + clozeQ(c.e) + ask('空所を英語で（空所は頭文字つき）'), ans: [row("英文", mark(c.e), "en"), row(c.h, esc(c.m))] }
-    : { front: enQ(esc(c.h)) + ask('意味は？' + (sense ? '（' + sense.ss.length + 'つ）' : '')), ans: [answer(sense, "意味", esc(c.m))] };
+    ? { front: '<p class="fcq ja">' + esc(c.j) + '</p>' + clozeQ(c.e), ask: '空所を英語で（空所は頭文字つき）', ans: [row("英文", mark(c.e), "en"), row(c.h, esc(c.m))] }
+    : { front: enQ(esc(c.h)), ask: '意味は？', ans: [answer(sense, "意味", esc(c.m))] };
   if (c.n || c.pic) f.ans.push('<div class="tmemo">' + picHTML(c.pic) + (c.n ? '<div>' + row("メモ", esc(c.n)) + '</div>' : '') + '</div>');
-  return { left: '<span>' + esc(curDeck().name) + '　' + esc(c.sec) + '</span>', ...f };
+  return { where: [c.sec], ...f };
 }
 
 /* 英熟語：和訳表現は例文の色のついた部分の意味（意味が2つ以上なら意味ごとの例文）、英訳表現は日本語から英語 */
 function jukuFace(c, sense){
   const phrase = row("熟語", esc(c.h), "head"), meaning = () => row("意味", esc(c.m));
-  const f = sense ? { front: senseFront(sense), ans: [phrase, answer(sense)] }
-    : c._je ? { front: '<p class="fcq ja">' + mark(c.j) + '</p>' + clozeQ(c.e) + ask('色のついた部分を英語で（空所は頭文字つき）'), ans: [row("英文", mark(c.e), "en"), phrase, meaning()] }
-    : { front: enQ(mark(c.e)) + ask('色のついた部分の意味は？'), ans: [phrase, meaning(), row("例文の訳", mark(c.j))] };
+  const f = sense ? { ...senseFront(sense), ans: [phrase, answer(sense)] }
+    : c._je ? { front: '<p class="fcq ja">' + mark(c.j) + '</p>' + clozeQ(c.e), ask: '色のついた部分を英語で（空所は頭文字つき）', ans: [row("英文", mark(c.e), "en"), phrase, meaning()] }
+    : { front: enQ(mark(c.e)), ask: '色のついた部分の意味は？', ans: [phrase, meaning(), row("例文の訳", mark(c.j))] };
   if (c.n) f.ans.push(row("ポイント", esc(c.n)));
   if (c.q) f.ans.push(row(c._je ? "英訳での出題" : "出題", esc(c.q), "freq"));
   (c.x || []).forEach(x => f.ans.push(row("出題例（" + x[0] + "）", mark(x[1]), "exam")));
-  const n = qShort(c);
-  return { left: '<span class="imp ' + esc(c.imp) + '">重要度' + esc(c.imp) + '</span><span>' + esc(c.sec) + (n && '　' + n) + '</span>', ...f };
+  return { where: [c.sec, qShort(c)], ...f };   // 重要度は共通の関数が足す（impOf）
 }
 const senseNo = i => String.fromCharCode(0x2460 + i);   // ①②③
-/* 和訳表現の表：意味ごとの例文。今日評価する意味の例文だけを、答えの面と同じ番号で並べる */
+/* 和訳表現の表：意味ごとの例文。今日評価する意味の例文だけを、答えの面と同じ番号で並べる。表で答えを求める数（n）は、並べた例文の数 */
 function senseFront(sense){
   const on = sense.ss.map((_, i) => i).filter(i => sense.open[i]);
-  return '<ol class="fcqs">' + on.map(i => '<li><span class="no">' + senseNo(i) + '</span>' + enQ(mark(sense.c.ss[i].e)) + '</li>').join("") + '</ol>' +
-    ask((on.length > 1 ? 'それぞれ、' : '') + '色のついた部分の意味は？');
+  return { front: '<ol class="fcqs">' + on.map(i => '<li><span class="no">' + senseNo(i) + '</span>' + enQ(mark(sense.c.ss[i].e)) + '</li>').join("") + '</ol>',
+    ask: (on.length > 1 ? 'それぞれ、' : '') + '色のついた部分の意味は？', n: on.length };
 }
 /* 答えの面の、意味1つ分の文字。和訳表現は、表の例文と同じ番号と、その例文の訳も出す */
 function senseText(sense, i){
@@ -730,8 +724,8 @@ const qShort = c => { const m = /うち(\d+)回/.exec(c.q || ""); return m ? (c.
 const wabunId = c => (c.no ? esc(c.no) + '　' : '') + esc(c.id) + (c.kata ? '　' + esc(c.kata.t) : '');
 function wabunFace(c){
   const cz = c.cz && czOn(c._dk), lab = c.fixed ? "添削後" : "模範解答", k = c.kata || {};
-  const f = { left: '<span>' + wabunId(c) + '</span>',
-    front: (k.h ? '<p class="fckata">' + esc(k.h) + '</p>' : '') + '<p class="fcjp">' + esc(c.jp) + '</p>' + (cz ? '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p>' + ask('空所を英語で') : ''),
+  const f = { where: [c.no, c.id, k.t],
+    front: (k.h ? '<p class="fckata">' + esc(k.h) + '</p>' : '') + '<p class="fcjp">' + esc(c.jp) + '</p>' + (cz ? '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p>' : ''), ask: cz ? '空所を英語で' : '',
     ans: [cz ? row(lab, mark(c.cz), "en") : '<div><p class="fclab">' + lab + '</p><p class="fcen">' + esc(c.model) + '</p></div>'] };
   if (k.words) f.ans.push(row("〔　〕に入る語", esc(k.words)));
   if (k.ex) f.ans.push(row("例の型（採点しない）", esc(k.ex), "exam"));
