@@ -684,9 +684,18 @@ const KB_KX = {
    データと記録は消さずに残し、ここから外せば元どおり出る */
 const KB_HIDE = new Set(["13", "18r1", "29"]);
 /* 漢文のカードは、漢字（漢文）を見て日本語（読み・意味）を答える向きだけにする（本人の希望・2026-12-31「どう考えても逆向き要らんだろ漢字矢印日本語以外消せ、全部チェック」）。
-   逆向き（日本語から漢字を答える）は、語句の同訓異字（表が読み「あふ」、答えが字と違い「会・遇・合・逢」。34枚）だけなので、その区分を出さない。
-   データ（data.bin）と記録は消さずに残し、ここから外せば元どおり出る。docs/KOBUN330.md */
-const KBG_HIDE = new Set(["同訓異字"]);
+   逆向き（日本語から漢字を答える）は、語句の同訓異字（表が読み「あふ」、答えが字と違い「会・遇・合・逢」。本の34項目）だけだった。
+   同訓異字は、本の答えの1行（「会　出会う・ひと所に集まる（面会・集会）」）ごとに、字と読みを見て意味を答えるカードにする（157枚。本人が選んだ形・2026-12-31）。
+   表は字（会）、問いは「「あふ」と読むときの意味は？」、答えはその意味1つ（○×1つ）。答えの面に、同じ読みのほかの字と意味も出す（違いを見比べる）。
+   カードIDは kb-g-dk01-1（本の項目と行の番号）。前の逆向きのカードの記録（kb-g-dk01・kb-g-dk01~s0 など）は使わないが、消さずに残す。
+   データ（data.bin）は前のまま、ここで分ける。docs/KOBUN330.md */
+function kbgDoukun(g){
+  const yomi = g.w.replace(/（[^）]*）$/, "");   // 歴史的仮名遣いの読み（あふ（あう）→ あふ）
+  return g.ss.map((line, i) => {
+    const at = line.indexOf("　"), others = g.ss.filter((x, j) => j !== i);
+    return { id: g.id + "-" + (i + 1), sec: g.sec, w: line.slice(0, at), yomi, q: "「" + yomi + "」と読むときの意味は？", ss: [line.slice(at + 1)], al: "意味", dko: others };
+  });
+}
 /* 語句の「読み　…」と「意味　…」を、重要語と同じ「読み　意味」の1つの答え（○×1つ）にする（本人の希望・2026-12-29
    「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」。docs/KOBUN330.md）。
    データ（data.bin）は「読み」「意味」の2つのまま、ここでまとめる。和漢異義語（漢文での読みと意味・日本語での意味）は、
@@ -759,8 +768,8 @@ function buildKanbun(KB){
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
   /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne）。同じ語のカードは1枚にする（kbgMerge）。
-     日本語から漢字を答える区分（同訓異字）は出さない（KBG_HIDE） */
-  const G = kbgMerge(KB.g.filter(g => !KBG_HIDE.has(g.sec)).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
+     同訓異字は、字と読みから意味を答えるカードに分ける（kbgDoukun） */
+  const G = kbgMerge(KB.g.flatMap(g => g.sec === "同訓異字" ? kbgDoukun(g) : [g]).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
     g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base)));
   const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
   /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
@@ -801,7 +810,8 @@ function kanbunFace(c, sense){
   if (c.kind === "g") {
     const xs = kbgEx(c), each = f => xs.map(x => (x.i ? no(x.i) : '') + f(x)).join("<br>");
     return { where: [c.sub || c.sec], front: '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p>', ask: esc(askText(c.q)),
-      ans: [own(), ...point, ...(xs.length ? [row("例文", each(x => kbmark(x.d) + src(x)), "kd"), row("訳", each(x => esc(x.j)))] : [])] };
+      ans: [own(), ...point, ...(xs.length ? [row("例文", each(x => kbmark(x.d) + src(x)), "kd"), row("訳", each(x => esc(x.j)))] : []),
+        ...(c.dko ? [row("同じ読みの字", c.dko.map(esc).join("<br>"))] : [])] };   // 同訓異字：同じ読みのほかの字と意味（kbgDoukun）
   }
   return { where: [c.sec], front: vert(c.p, 6, " big"), ask: esc(askText(c.q)),
     ans: [own(), ...point, ...(c.ex || []).map(x => row("例", '<span class="kh">' + KBN.horiz(x.e) + '</span><br>' + kbmark(x.d) + src(x), "kd"))] };
@@ -813,12 +823,12 @@ function yeAnswer(c){
 }
 
 /* 一覧 */
-const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch), c.w, kbgEx(c).map(x => x.d).join(" "), kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
+const kbSearch = c => [c.n ? "No." + c.n : "", c.ch || (c.ref && c.ref.ch), c.w, c.yomi, kbgEx(c).map(x => x.d).join(" "), kbplain(c.p), kbplain(c.e), c.y, c.k, c.m, c.d, c.j, c.s, c.a, (c.ss || []).join(" "),
   c.kind === "e" ? [kbplain(c.ref.p), c.ref.y, c.ref.k, c.ref.m].join(" ") : ""].filter(Boolean).join(" ").replace(/[{}｜]|《[^》]*》/g, "");
 function kanbunRow(c, now){
   const meta = (...xs) => [...xs.filter(Boolean).map(esc), statusOf(c, now)].join("　"), p = (html, cls = "") => '<p' + (cls && ' class="' + cls + '"') + '>' + html + '</p>', lk = s => '<span class="lk">' + s + '</span>';
   if (c.kind === "ye") return listRow(KBN.horiz(c.e), meta("No." + c.n + "「" + c.ref.ch + "」", c.s), p(yeAnswer(c), "lm") + p(kbmark(c.d), "lkd") + p(esc(c.j)));
-  if (c.kind === "g") return listRow(esc(c.w), meta(c.sub && c.sub.replace("漢文常識語", "")), c.ss.map(t => p(esc(t))).join("") + kbgEx(c).map(x => p(kbmark(x.d), "lkd")).join(""), "lg");
+  if (c.kind === "g") return listRow(esc(c.w), meta(c.yomi ? "「" + c.yomi + "」" : c.sub && c.sub.replace("漢文常識語", "")), c.ss.map(t => p(esc(t))).join("") + kbgEx(c).map(x => p(kbmark(x.d), "lkd")).join(""), "lg");
   if (c.kind === "y") return listRow(KBN.horiz(c.fr), meta("No." + c.n, c.sub), c.ss.map(t => p(esc(t))).join(""), "lbig");
   if (c.kind === "e") return listRow(KBN.horiz(c.e), meta(nlab(c.n), c.sub, c.s), p(kbmark(c.d), "lkd") + p(esc(c.j)) + p(lk("句形") + esc(c.ref.y) + '　' + esc(c.ref.m)));
   if (c.kind === "k") return listRow(KBN.horiz(c.p), meta(nlab(c.n), c.sub, c.q), p(lk("読み") + esc(c.y), "lm") + p(lk("意味") + esc(c.m)));
