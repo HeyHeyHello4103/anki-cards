@@ -64,6 +64,8 @@ describe('ページを開く部分の共通化', () => {
     const common = read('src/lib/bridgeCommon.ts');
     expect(common).toContain("doc(db, 'users', uid, sub, name)");
     expect(common).toContain("doc(db, 'catalog', 'kakomon')");
-    expect(common).toContain('initializeFirestore(app, { ignoreUndefinedProperties: true })');
+    // 端末に読み込みを残さない形のまま（通信の方式だけ Safari で変える。src/lib/firestoreNet.ts）
+    expect(common).toContain('initializeFirestore(app, { ignoreUndefinedProperties: true, ...firestoreNet() })');
+    expect(common).not.toMatch(/persistentLocalCache|localCache/);
   });
 });

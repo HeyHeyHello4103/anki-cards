@@ -2,12 +2,13 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, getDocFromServer, initializeFirestore, runTransaction, setDoc, type DocumentData } from 'firebase/firestore';
 import { firebaseConfig } from '../firebaseConfig';
+import { firestoreNet } from './firestoreNet';
 
 /**
  * 勉強ホームの外のページ（暗記カード・東大リスニング・受験の羅針盤）を開く部分（各ページの bridge.ts）で共通の処理。
  * 前は6つの bridge.ts がそれぞれ同じものを書いていた（2026-12-23 のコードの点検の6。2026-12-25 にここへまとめた）。
  *
- * - Firebase の用意（ページごとに1つ。勉強ホームの src/lib/firebase.ts とは別で、端末に読み込みを残さない形のまま）
+ * - Firebase の用意（ページごとに1つ。勉強ホームの src/lib/firebase.ts とは別で、端末に読み込みを残さない形のまま。通信の方式は src/lib/firestoreNet.ts で共通）
  * - ログインの確認を待つ（signedIn）、端末の保存（lsGet・lsSet）、ページ下の案内（say）
  * - 共通の鍵（catalog/kakomon の key。古文漢文・一問一答・リスニング・羅針盤・共通テスト過去問演習で同じ）
  * - ページの本体が使う保存先の名前（"data/users/{id}/{名前}"）を users/{uid}/{ページ}/{名前} に置きかえる窓口
@@ -17,7 +18,8 @@ import { firebaseConfig } from '../firebaseConfig';
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+// Safari のときだけ通信の方式を変える（src/lib/firestoreNet.ts）
+export const db = initializeFirestore(app, { ignoreUndefinedProperties: true, ...firestoreNet() });
 
 /** 端末に残っているログイン状態（勉強ホームと共通）が読み込まれるのを待つ */
 export const signedIn = new Promise<User | null>((resolve) => {

@@ -8,6 +8,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { firebaseConfig } from '../firebaseConfig';
+import { firestoreNet } from './firestoreNet';
 
 const useEmulator = import.meta.env.VITE_USE_EMULATOR === '1';
 
@@ -22,6 +23,8 @@ function init(): { auth: Auth; db: Firestore } {
   const db = initializeFirestore(app, {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     ignoreUndefinedProperties: true,
+    // Safari のときだけ通信の方式を変える（src/lib/firestoreNet.ts）
+    ...firestoreNet(),
   });
   if (useEmulator) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
