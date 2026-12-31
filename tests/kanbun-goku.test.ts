@@ -45,23 +45,26 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect(deck('kby')[0].ss).toEqual(['なんゾ　どうして']);   // 重要語の形
     for (const c of [goku('fk01'), goku('jr01'), goku('js001'), deck('kby')[0]]) expect(c.al).toBe('読みと意味');
   });
-  it('同訓異字と和漢異義語は、答えごとの○×のまま', () => {
-    expect(goku('dk01').ss).toEqual(['甲　イミ', '乙　イミ']);
+  it('和漢異義語は、答えごとの○×のまま', () => {
     expect(goku('wk01').ss).toEqual(['漢文　ヨミ　イミ', '日本語　イミ']);
-    for (const c of [goku('dk01'), goku('wk01')]) expect(c.al).toBe('答え');
+    expect(goku('wk01').al).toBe('答え');
+  });
+  it('日本語から漢字を答える同訓異字は出さない（本人の希望・2026-12-31「漢字矢印日本語以外消せ」。データと記録は残す）', () => {
+    expect(goku('dk01')).toBeUndefined();
+    expect(deck('kbg').some((c) => c.sec === '同訓異字')).toBe(false);
   });
   it('カードIDと区分は前と同じ（記録がそのまま続く）。ほかのデッキは変えない', () => {
-    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-dk01', 'kb-g-wk01']);
+    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-wk01']);
     expect([goku('js001').sec, goku('js001').sub]).toEqual(['漢文常識語', '漢文常識語（名数）']);
     expect(deck('kbfu')[0].ss).toHaveLength(2);
   });
   it('1つにしたカードは意味ごとの○×にならず（senses が空）、カードの記録（kb-g-fk01）で出題する', () => {
     expect(senses(goku('fk01'))).toEqual([]);
-    expect(senses(goku('dk01'))).toHaveLength(2);
+    expect(senses(goku('wk01'))).toHaveLength(2);
   });
   it('答えの見出しはカードの al（重要語と同じ「読みと意味」）', () => {
     expect(kanbunFace(goku('fk01'), null).ans[0]).toMatch(/読みと意味.*ヨミ　イミ・イミ2/s);
-    expect(kanbunFace(goku('dk01'), null).ans[0]).toMatch(/答え.*甲　イミ<br>乙　イミ/s);
+    expect(kanbunFace(goku('wk01'), null).ans[0]).toMatch(/答え.*漢文　ヨミ　イミ<br>日本語　イミ/s);
   });
 });
 
