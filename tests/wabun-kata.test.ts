@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { at, closeCards, rec } from './cards/harness';
 import { runPage } from './cards/page';
 
-// 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）
+// 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）。型⑪の4枚は隠している（2026-12-31）
 type Kata = { t: string; h: string; words?: string; ex?: string; exj?: string; rei?: string[]; n?: string };
 type Card = { id: string; sec?: string; jp: string; model: string; cz?: string; kata?: Kata };
 type Fns = { kataCards: () => Card[]; wabunFace: (c: Card) => { where: unknown[]; front: string; ask?: string; ans: string[] }; blank: (s: string) => string };
@@ -11,6 +11,7 @@ afterAll(closeCards);
 
 const NO = [...'①②③④⑤⑥⑦⑧⑨⑩⑪'].map((n) => '型' + n);
 const IDS = [...NO, ...NO.flatMap((n) => ['A', 'B', 'C'].map((k) => n + k))];
+const HIDE = ['型⑪', '型⑪A', '型⑪B', '型⑪C'], SHOWN = IDS.filter((id) => !HIDE.includes(id));   // 型⑪は隠している（本人の希望・2026-12-31）
 const card = (id: string, sec: string): Card => ({ id, sec, jp: '和文', model: 'English ' + id });
 const OLD = [card('①時間 理由A', 'ブロック'), card('お題 1', 'ブロック')], KEEP = [card('つなぎ 1', 'つなぎ'), card('表現 1', '表現')];
 const open = (srs = {}) => runPage<Fns>('wabun', { names: ['kataCards', 'wabunFace', 'blank'], srs, data: {
@@ -19,10 +20,12 @@ const open = (srs = {}) => runPage<Fns>('wabun', { names: ['kataCards', 'wabunFa
 } });
 
 describe('自由英作文の型のカード（KATA）', () => {
-  it('共通部分11枚→説明33枚の順に入り、前のブロックだけ出なくなる。ほかの区分・ほかのデッキ・学習記録はそのまま', async () => {
-    const srs = { [OLD[0].id]: rec({ due: at(12, 30, 4) }), [OLD[1].id + '~cz']: rec({ due: at(12, 30, 4) }) };
+  it('型⑪を除く40枚が、共通部分→説明の順に入り、前のブロックは出なくなる。ほかの区分・ほかのデッキ・学習記録はそのまま', async () => {
+    const srs = { [OLD[0].id]: rec({ due: at(12, 30, 4) }), [OLD[1].id + '~cz']: rec({ due: at(12, 30, 4) }), '型⑪': rec({ due: at(12, 30, 4) }) };
     const page = await open(srs);
-    expect(page.decks.cardsOf('block2a').map((c) => c.id)).toEqual([...IDS, ...KEEP.map((c) => c.id)]);
+    expect(page.decks.cardsOf('block2a').map((c) => c.id)).toEqual([...SHOWN, ...KEEP.map((c) => c.id)]);
+    expect(SHOWN).toHaveLength(40);
+    expect(page.fns.kataCards().map((c) => c.id)).toEqual(IDS);   // 隠した4枚も中身は残っている
     expect(page.decks.cardsOf('tetsu').map((c) => c.id)).toEqual(['鉄緑 1']);
     expect(page.SRS).toEqual(srs);
     closeCards();
