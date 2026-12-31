@@ -574,6 +574,17 @@ const KNUM = "①②③④⑤⑥⑦⑧⑨⑩";
 const kbmark = s => esc(s).replace(/\{([^}]*)\}/g, "<em>$1</em>").replace(/(?:｜([^《｜<>]+)|([々㐀-鿿]+))《([^》]+)》/g, (m, a, b, r) => "<ruby>" + (a || b) + "<rt>" + r + "</rt></ruby>");
 const kbplain = s => String(s || "").replace(/《[^》]*》|〈[^〉]*〉|\[[^\]]*\]/g, "").replace(/[{}｜〔〕-]/g, "");
 const nlab = n => "No." + String(n).replace(/r\d+$/, "（関連）");
+/* 読みはひらがなで出す（本人の希望・2026-12-31、句形 No.60 の「まタ〜ずや」を見て「ミスってるので修正」）。
+   本は読みを「ひらがな＝字の読み・カタカナ＝送り仮名」で書く（まタ〜ずや・いまダ〜（セ）ず・もつテ）。画面ではひらがなにそろえる（また〜ずや・いまだ〜（せ）ず・もつて）。
+   データ（data.bin）は本の書き方のまま（重要語の表の送り仮名 kbyOku はこのカタカナから出す）。訓点（p・e）の送り仮名はカタカナのまま。
+   ポイントの文は、ひらがなとカタカナが混ざった読みだけ（「いまダ」・動詞（すグ）・「然則」はしからバすなはチ）。カタカナだけのもの
+   （送り仮名の「ニ」、音の（カフ）、「トカゲ」）はそのまま。語句の和漢異義語の読み（エンリヨ など、音読みのカタカナ）も変えない。docs/KOBUN330.md */
+const kbHira = s => String(s).replace(/[ァ-ヴ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+const kbMix = q => /[ぁ-ゖ]/.test(q) && /[ァ-ヴ]/.test(q);
+const kbMemo = s => s && String(s)
+  .replace(/「([^「」]*)」|（([^（）]*)）/g, (m, a, b) => { const q = a !== undefined ? a : b; return kbMix(q) ? m.replace(q, kbHira(q)) : m; })
+  .replace(/」は([ぁ-ゖァ-ヴ]+)/g, (m, q) => kbMix(q) ? "」は" + kbHira(q) : m);
+const kbYomiSs = ss => ss.map(t => t.startsWith("読み　") ? "読み　" + kbHira(t.slice(3)) : t);   // 語句・基礎の「読み　…」
 /* ===== 重要語を読みごとのカードに分ける（本人の希望・2026-12-18。docs/KOBUN330.md）=====
    はじめの希望「漢文の重要語句一個あたり8個意味ヤバすぎるからこれ送り仮名ごとに変えるんはどう？」、
    続けて「自ら(みずから) 自ら(おのずから) だったら2枚作ってそれぞれ鉄壁みたいな感じで意味まるばつってできる？」（「自」の4枚の例を見て「いいね」）。
@@ -730,8 +741,9 @@ function buildKanbun(KB){
      例文のデッキは重要語の例文だけ。句形だけのカード（例文のある句形の kb-001 など）の記録は消さずに残す（デッキに出さないだけ） */
   KB.k.forEach(k => {
     if (KB_HIDE.has(String(k.n))) return;
-    const card = Object.assign({ id: "kb-" + pad(k.n), kind: "k", sec: KGRP(k.sec), sub: k.sec, n: k.n, p: k.p, y: k.y, k: k.k, m: k.m, q: k.q || "", memo: k.memo, ex: k.x || [],
-      ss: ["読み　" + k.y, "意味　" + k.m] }, base);
+    const yomi = kbHira(k.y);   // 読みはひらがなで出す（kbHira）
+    const card = Object.assign({ id: "kb-" + pad(k.n), kind: "k", sec: KGRP(k.sec), sub: k.sec, n: k.n, p: k.p, y: yomi, k: k.k, m: k.m, q: k.q || "", memo: kbMemo(k.memo), ex: k.x || [],
+      ss: ["読み　" + yomi, "意味　" + k.m] }, base);
     const xs = k.x || [], kx = (!xs.length && KB_KX[k.n]) || [];   // 本の外の例文は、本に例文のない句形だけ
     if (!xs.length && !kx.length) K.push(card);
     const ecard = (x, id) => Object.assign({ id, kind: "e", sec: KGRP(k.sec), sub: k.sec, n: k.n, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base);
@@ -746,9 +758,9 @@ function buildKanbun(KB){
      （1字1枚からの引き継ぎは applyKbySplit、読みごとのカードをまとめた分は applyKbyMerge。mg＝まとめる前のカードの id と読みの番号） */
   KB.y.forEach(y => {
     const p2 = String(y.n).padStart(2, "0"), yid = "kb-y" + p2;
-    const card = Object.assign({ id: yid, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: y.memo, ex: y.x || [] }, base);   // 字のまとめ（例文のカードが読む。デッキには入れない）
+    const card = Object.assign({ id: yid, kind: "y", sec: YGRP(y.sec), sub: y.sec, n: y.n, ch: y.ch, r: y.r, memo: kbMemo(y.memo), ex: y.x || [] }, base);   // 字のまとめ（例文のカードが読む。デッキには入れない）
     const cs = kbyCards(y), fr = c => c.forms.map(k => "{" + y.ch + "}" + k).join("、");
-    const line = i => (y.r.length > 1 ? KNUM[i] : "") + y.r[i][0] + "　" + y.r[i][1];
+    const line = i => (y.r.length > 1 ? KNUM[i] : "") + kbHira(y.r[i][0]) + "　" + y.r[i][1];   // 読みはひらがなで出す（r はカタカナのまま。表の送り仮名に使う）
     const cid = its => y.r.length === 1 ? yid : (its.length === 1 ? yid + "~s" + its[0] : yid + "~g" + its[0]);
     cs.forEach(c => {
       const one = c.items.length === 1;
@@ -760,9 +772,10 @@ function buildKanbun(KB){
   });
   /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne）。同じ語のカードは1枚にする（kbgMerge）。
      日本語から漢字を答える区分（同訓異字）は出さない（KBG_HIDE） */
-  const G = kbgMerge(KB.g.filter(g => !KBG_HIDE.has(g.sec)).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
+  const G = kbgMerge(KB.g.filter(g => !KBG_HIDE.has(g.sec)).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id, ss: kbYomiSs(g.ss) }, g.memo ? { memo: kbMemo(g.memo) } : {}, kbgOne(kbYomiSs(g.ss)),
     g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base)));
-  const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
+  /* 基礎の読み（いまダ〜（セ）ず・有　あリ）はひらがなで出す。答えの文（a）とポイントは混ざった読みだけ（kbMemo。「ニ・ヲ・ヨリ」を送る、はそのまま） */
+  const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, f.memo ? { memo: kbMemo(f.memo) } : {}, f.ss ? { ss: f.ss.map(kbHira) } : {}, f.a ? { a: kbMemo(f.a) } : {}, base));
   /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
   [K, Y, G, F].forEach(cs => cs.forEach(c => { if (!c.al) c.al = c.kind === "y" ? "読みと意味" : "答え"; }));
   const deck = (key, label, cards) => ({ key, name: "精選漢文", label, kind: "kanbun", cards, ...(key === "kb" ? {} : { parent: "kb" }) });
@@ -809,7 +822,7 @@ function kanbunFace(c, sense){
 /* 重要語の例文の、色のついた字の読みと意味 */
 function yeAnswer(c){
   const [read, mean] = c.ref.r[c.i - 1];
-  return (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(read) + '　' + esc(mean);
+  return (c.ref.r.length > 1 ? KNUM[c.i - 1] : '') + esc(kbHira(read)) + '　' + esc(mean);
 }
 
 /* 一覧 */

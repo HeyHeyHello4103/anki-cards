@@ -25,13 +25,13 @@ const KB = {
   k: [{ n: '1', sec: '否定形', p: '{不}〜', y: 'ず', k: '', m: '', x: [{ e: 'a', d: '', j: '', s: '' }] }],
   y: [{ n: '1', sec: '基本重要語', ch: '盍', r: [['なんゾ', 'どうして']], x: [] }],
   g: [
-    g('fk01', '複合語', '読み　ヨミ', '意味　イミ・イミ2'),
-    g('jr01', '重ねて読む語', '読み　ヨミ', '意味　イミ'),
-    g('js001', '常識語・名数', '読み　ヨミ', '意味　①イミ ②イミ2'),
+    g('fk01', '複合語', '読み　よみ', '意味　イミ・イミ2'),
+    g('jr01', '重ねて読む語', '読み　よみ', '意味　イミ'),
+    g('js001', '常識語・名数', '読み　よみ', '意味　①イミ ②イミ2'),
     g('dk01', '同訓異字', '甲　イミ', '乙　イミ'),
     g('wk01', '和漢異義語', '漢文　ヨミ　イミ', '日本語　イミ'),
   ],
-  f: [{ id: 'sai-1', sec: '再読文字', p: '{未}ダ', q: '', ss: ['読み　ヨミ', '意味　イミ'] }],
+  f: [{ id: 'sai-1', sec: '再読文字', p: '{未}ダ', q: '', ss: ['読み　よみ', '意味　イミ'] }],
 };
 const decks = build(KB);
 const deck = (k: string) => decks.find((d) => d.key === k)!.cards;
@@ -39,10 +39,10 @@ const goku = (id: string) => deck('kbg').find((c) => c.id === 'kb-g-' + id)!;
 
 describe('語句：読みと意味を1つの答えにする（kbgOne）', () => {
   it('「読み」「意味」の2つは、重要語と同じ「読み　意味」の1つにする（複合語・重ねて読む語・漢文常識語）', () => {
-    expect(goku('fk01').ss).toEqual(['ヨミ　イミ・イミ2']);
-    expect(goku('jr01').ss).toEqual(['ヨミ　イミ']);
-    expect(goku('js001').ss).toEqual(['ヨミ　①イミ ②イミ2']);
-    expect(deck('kby')[0].ss).toEqual(['なんゾ　どうして']);   // 重要語の形
+    expect(goku('fk01').ss).toEqual(['よみ　イミ・イミ2']);
+    expect(goku('jr01').ss).toEqual(['よみ　イミ']);
+    expect(goku('js001').ss).toEqual(['よみ　①イミ ②イミ2']);
+    expect(deck('kby')[0].ss).toEqual(['なんぞ　どうして']);   // 重要語の形（読みはひらがなで出す。2026-12-31）
     for (const c of [goku('fk01'), goku('jr01'), goku('js001'), deck('kby')[0]]) expect(c.al).toBe('読みと意味');
   });
   it('和漢異義語は、答えごとの○×のまま', () => {
@@ -63,7 +63,7 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect(senses(goku('wk01'))).toHaveLength(2);
   });
   it('答えの見出しはカードの al（重要語と同じ「読みと意味」）', () => {
-    expect(kanbunFace(goku('fk01'), null).ans[0]).toMatch(/読みと意味.*ヨミ　イミ・イミ2/s);
+    expect(kanbunFace(goku('fk01'), null).ans[0]).toMatch(/読みと意味.*よみ　イミ・イミ2/s);
     expect(kanbunFace(goku('wk01'), null).ans[0]).toMatch(/答え.*漢文　ヨミ　イミ<br>日本語　イミ/s);
   });
 });
@@ -82,9 +82,9 @@ describe('語句：同じ語の読み・意味ちがいを1枚にまとめる（
   it('1枚にして、表は語だけ、答えは①②ごと（重要語と同じ形）。相手がいないものと、ほかのカードはそのまま', () => {
     expect(cards.map((c) => c.id)).toEqual(['kb-g-fk02', 'kb-g-fk03', 'kb-g-fk17', 'kb-g-fk11a']);
     expect(hito).toMatchObject({ w: '為人', q: '読みと意味は？',   // 答えの数（（2つ））は表を組む共通の関数が付ける（src/cards/face.ts）
-       al: '読みと意味', ss: ['①ひとトなり　人柄', '②ひとノためニ　人のために'] });
+       al: '読みと意味', ss: ['①ひととなり　人柄', '②ひとのために　人のために'] });   // 読みはひらがなで出す（2026-12-31。データは「ひとトなり」のまま）
     expect(cards[2]).toMatchObject({ w: '所以', ss: ['①ゆゑん　理由', '②ゆゑん　手段'] });
-    expect(cards[0]).toMatchObject({ w: '而已', ss: ['ノミ　だけ'], ex: ex('x') });
+    expect(cards[0]).toMatchObject({ w: '而已', ss: ['のみ　だけ'], ex: ex('x') });
   });
   it('例文は答えの番号つきで両方', () => {
     expect(hito.ex).toEqual([{ i: 1, ...ex('a') }, { i: 2, ...ex('b') }]);

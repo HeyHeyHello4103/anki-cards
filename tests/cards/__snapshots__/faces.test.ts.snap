@@ -1636,7 +1636,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb kb-090 0 1`] = `
 <div class="ss">
 <button type="button" class="sn cur" data-i="0" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">読み　いはンヤ〜ヲや</span>
+<span class="sx">読み　いはんや〜をや</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">1</kbd>
 </button>
@@ -2038,11 +2038,11 @@ exports[`カードの面と一覧の形 > kobun330 > kb のデッキ 1`] = `
       "q": "（例文のない句形）",
       "sec": "限定・比較・選択・抑揚",
       "ss": [
-        "読み　いはンヤ〜ヲや",
+        "読み　いはんや〜をや",
         "意味　まして〜は",
       ],
       "sub": "抑揚形",
-      "y": "いはンヤ〜ヲや",
+      "y": "いはんや〜をや",
     },
     {
       "_kb": true,
@@ -2171,7 +2171,7 @@ exports[`カードの面と一覧の形 > kobun330 > kb 一覧 0 1`] = `
 </div>
 <div class="la">
 <p class="lm">
-<span class="lk">読み</span>いはンヤ〜ヲや</p>
+<span class="lk">読み</span>いはんや〜をや</p>
 <p>
 <span class="lk">意味</span>まして〜は</p>
 </div>
@@ -2271,7 +2271,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey01-1 0 1`] = `
 <div class="fcans">
 <div>
 <p class="fclab">読みと意味</p>
-<p class="fctx">もつテ　それで</p>
+<p class="fctx">もつて　それで</p>
 </div>
 <div>
 <p class="fclab">書き下し文</p>
@@ -2317,7 +2317,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey02-1 0 1`] = `
 <div class="fcans">
 <div>
 <p class="fclab">読みと意味</p>
-<p class="fctx">①みづかラ　自分で</p>
+<p class="fctx">①みづから　自分で</p>
 </div>
 <div>
 <p class="fclab">書き下し文</p>
@@ -2441,7 +2441,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex kb-ey03-2 0 1`] = `
 <div class="fcans">
 <div>
 <p class="fclab">読みと意味</p>
-<p class="fctx">②あらはル　現れる</p>
+<p class="fctx">②あらはる　現れる</p>
 </div>
 <div>
 <p class="fclab">書き下し文</p>
@@ -2675,7 +2675,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 <p class="lmeta">No.1「以」　出典1　未学習</p>
 </div>
 <div class="la">
-<p class="lm">もつテ　それで</p>
+<p class="lm">もつて　それで</p>
 <p class="lkd">書き下し<em>以</em>ツテ[レ]之ヲ</p>
 <p>訳1</p>
 </div>
@@ -2691,7 +2691,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 <p class="lmeta">No.2「自」　出典1　未学習</p>
 </div>
 <div class="la">
-<p class="lm">①みづかラ　自分で</p>
+<p class="lm">①みづから　自分で</p>
 <p class="lkd">書き下し<em>自</em>ラ知ル</p>
 <p>訳1</p>
 </div>
@@ -2733,7 +2733,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbex 一覧 0 1`] = `
 <p class="lmeta">No.3「見」　出典2　未学習</p>
 </div>
 <div class="la">
-<p class="lm">②あらはル　現れる</p>
+<p class="lm">②あらはる　現れる</p>
 <p class="lkd">書き下し<em>見</em>一二三四五六七八九十甲乙丙</p>
 <p>訳2</p>
 </div>
@@ -2999,7 +2999,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk03 0 1`] = `
 </button>
 <button type="button" class="sn" data-i="1" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">②ひとのためニ　人のために</span>
+<span class="sx">②ひとのために　人のために</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">2</kbd>
 </button>
@@ -3135,7 +3135,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg のデッキ 1`] = `
       ],
       "ss": [
         "①ひととなり　人柄",
-        "②ひとのためニ　人のために",
+        "②ひとのために　人のために",
       ],
       "w": "為人",
     },
@@ -3174,7 +3174,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg 一覧 0 1`] = `
 </div>
 <div class="la">
 <p>①ひととなり　人柄</p>
-<p>②ひとのためニ　人のために</p>
+<p>②ひとのために　人のために</p>
 <p class="lkd">書き下し<em>為人</em>
 </p>
 <p class="lkd">書き下し<em>為</em>[レ]人ノ</p>
@@ -3227,7 +3227,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y01 0 1`] = `
 <div class="fcans">
 <div>
 <p class="fclab">読みと意味</p>
-<p class="fctx">もつテ　それで</p>
+<p class="fctx">もつて　それで</p>
 </div>
 <div>
 <p class="fclab">ポイント</p>
@@ -3267,13 +3267,13 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~g0 0 1`] = `
 <div class="ss">
 <button type="button" class="sn cur" data-i="0" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">①みづかラ　自分で</span>
+<span class="sx">①みづから　自分で</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">1</kbd>
 </button>
 <button type="button" class="sn" data-i="1" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">②おのづかラ　自然に</span>
+<span class="sx">②おのづから　自然に</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">2</kbd>
 </button>
@@ -3355,13 +3355,13 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y03~g0 0 1`] = `
 <div class="ss">
 <button type="button" class="sn cur" data-i="0" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">①みル・みユ　見る</span>
+<span class="sx">①みる・みゆ　見る</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">1</kbd>
 </button>
 <button type="button" class="sn" data-i="1" aria-pressed="false">
 <span class="mk" aria-hidden="true">○</span>
-<span class="sx">②あらはル　現れる</span>
+<span class="sx">②あらはる　現れる</span>
 <span class="sd nx">7日後</span>
 <kbd class="kb">2</kbd>
 </button>
@@ -3412,7 +3412,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby のデッキ 1`] = `
       "sec": "基本・再読",
       "sk": null,
       "ss": [
-        "もつテ　それで",
+        "もつて　それで",
       ],
       "sub": "基本重要語",
       "yb": null,
@@ -3474,8 +3474,8 @@ exports[`カードの面と一覧の形 > kobun330 > kby のデッキ 1`] = `
         1,
       ],
       "ss": [
-        "①みづかラ　自分で",
-        "②おのづかラ　自然に",
+        "①みづから　自分で",
+        "②おのづから　自然に",
       ],
       "sub": "名詞",
       "yb": "kb-y02",
@@ -3578,8 +3578,8 @@ exports[`カードの面と一覧の形 > kobun330 > kby のデッキ 1`] = `
         1,
       ],
       "ss": [
-        "①みル・みユ　見る",
-        "②あらはル　現れる",
+        "①みる・みゆ　見る",
+        "②あらはる　現れる",
       ],
       "sub": "名詞",
       "yb": "kb-y03",
@@ -3611,7 +3611,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 <p class="lmeta">No.1　基本重要語　未学習</p>
 </div>
 <div class="la">
-<p>もつテ　それで</p>
+<p>もつて　それで</p>
 </div>
 </div>
 </section>
@@ -3627,8 +3627,8 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 <p class="lmeta">No.2　名詞　未学習</p>
 </div>
 <div class="la">
-<p>①みづかラ　自分で</p>
-<p>②おのづかラ　自然に</p>
+<p>①みづから　自分で</p>
+<p>②おのづから　自然に</p>
 </div>
 </div>
 <div class="lrow">
@@ -3655,8 +3655,8 @@ exports[`カードの面と一覧の形 > kobun330 > kby 一覧 0 1`] = `
 <p class="lmeta">No.3　名詞　未学習</p>
 </div>
 <div class="la">
-<p>①みル・みユ　見る</p>
-<p>②あらはル　現れる</p>
+<p>①みる・みゆ　見る</p>
+<p>②あらはる　現れる</p>
 </div>
 </div>
 </section>"
