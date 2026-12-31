@@ -6,7 +6,7 @@ import { runPage, withRecs } from './cards/page';
 // 精選漢文の語句の「読み」と「意味」を、重要語と同じ1つの答え（○×1つ）にする（本人の希望・2026-12-29。docs/KOBUN330.md）。
 // 「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」
 type Ex = { d: string; j: string; s: string; i?: number };
-type Card = { id: string; kind: string; sec: string; sub?: string; w: string; q: string; ss: string[]; al: string; ex?: Ex | Ex[]; sks?: string[]; idx?: number[]; mg?: { id: string; idx: number[] }[] };
+type Card = { id: string; kind: string; sec: string; sub?: string; w: string; q: string; ss: string[]; al: string; yomi?: string; dko?: string[]; ex?: Ex | Ex[]; sks?: string[]; idx?: number[]; mg?: { id: string; idx: number[] }[] };
 type Deck = { key: string; cards: Card[] };
 type Fns = {
   buildKanbun: (KB: unknown) => Deck[];
@@ -28,7 +28,7 @@ const KB = {
     g('fk01', '複合語', '読み　ヨミ', '意味　イミ・イミ2'),
     g('jr01', '重ねて読む語', '読み　ヨミ', '意味　イミ'),
     g('js001', '常識語・名数', '読み　ヨミ', '意味　①イミ ②イミ2'),
-    g('dk01', '同訓異字', '甲　イミ', '乙　イミ'),
+    { ...g('dk01', '同訓異字', '甲　イミA', '乙・丙　イミB（熟語）'), w: 'あふ（あう）' },
     g('wk01', '和漢異義語', '漢文　ヨミ　イミ', '日本語　イミ'),
   ],
   f: [{ id: 'sai-1', sec: '再読文字', p: '{未}ダ', q: '', ss: ['読み　ヨミ', '意味　イミ'] }],
@@ -49,12 +49,18 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect(goku('wk01').ss).toEqual(['漢文　ヨミ　イミ', '日本語　イミ']);
     expect(goku('wk01').al).toBe('答え');
   });
-  it('日本語から漢字を答える同訓異字は出さない（本人の希望・2026-12-31「漢字矢印日本語以外消せ」。データと記録は残す）', () => {
-    expect(goku('dk01')).toBeUndefined();
-    expect(deck('kbg').some((c) => c.sec === '同訓異字')).toBe(false);
+  it('同訓異字は、答えの1行ごとに字と読みから意味を答えるカード（本人の希望・2026-12-31「漢字矢印日本語以外消せ」→作り直す）', () => {
+    expect(goku('dk01')).toBeUndefined();   // 前の逆向きのカード（表が読み）は出さない
+    expect(goku('dk01-1')).toMatchObject({ sec: '同訓異字', w: '甲', yomi: 'あふ', q: '「あふ」と読むときの意味は？', ss: ['イミA'], al: '意味', dko: ['乙・丙　イミB（熟語）'] });
+    expect(goku('dk01-2')).toMatchObject({ w: '乙・丙', ss: ['イミB（熟語）'], dko: ['甲　イミA'] });
+    expect(senses(goku('dk01-1'))).toEqual([]);   // 答えは1つ（カードの○×）
+    const f = kanbunFace(goku('dk01-2'), null) as unknown as { front: string; ask: string; ans: string[] };
+    expect(f.front).toContain('乙・丙');
+    expect(f.ask).toBe('「あふ」と読むときの意味は？');
+    expect(f.ans.join('')).toMatch(/意味.*イミB（熟語）.*同じ読みの字.*甲　イミA/s);
   });
   it('カードIDと区分は前と同じ（記録がそのまま続く）。ほかのデッキは変えない', () => {
-    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-wk01']);
+    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-dk01-1', 'kb-g-dk01-2', 'kb-g-wk01']);
     expect([goku('js001').sec, goku('js001').sub]).toEqual(['漢文常識語', '漢文常識語（名数）']);
     expect(deck('kbfu')[0].ss).toHaveLength(2);
   });
