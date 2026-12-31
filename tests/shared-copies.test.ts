@@ -24,6 +24,8 @@ const SHARED = {
   suhyoCoreSha256: '8bf3123901aff7baa945ef38d24179f819ef0c73e1fda689e7f15efcfd3b70fd',
   // 共通の部品（ボタン・チップ・切り替え・窓・今日やることなど。2026-12-26 ボタンと部品の統一）。中身を変えたら両方の値を直す
   partsSha256: 'f509ce46188cb2de32ad644d5f854f706ee0598b6d810157a02203d0fe3d7bd6',
+  // 「ホームへ戻る」を押したときの動き（2026-12-31）。過去問演習の src/home-link.ts と一字一句同じ
+  homeLinkSha256: '7368fee3c82172d5fd6313e3370f608a8e5345f0e050519fe8203b8ed8daf9ab',
 };
 const list = (src: string, name: string) => {
   const m = new RegExp('const ' + name + ' = (?:new Set\\()?\\[([^\\]]*)\\]').exec(src);
@@ -32,6 +34,10 @@ const list = (src: string, name: string) => {
 };
 
 describe('両サイトで写して持っているもの', () => {
+  it('「ホームへ戻る」を押したときの動き（src/lib/homeLink.ts）は両サイトで一字一句同じ', () => {
+    expect(createHash('sha256').update(read('src/lib/homeLink.ts')).digest('hex')).toBe(SHARED.homeLinkSha256);
+  });
+
   it('共通の部品（src/lib/parts.css）は両サイトで一字一句同じ', () => {
     expect(createHash('sha256').update(read('src/lib/parts.css')).digest('hex')).toBe(SHARED.partsSha256);
   });

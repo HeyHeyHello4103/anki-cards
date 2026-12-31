@@ -2,6 +2,7 @@ import { decrypt } from './kke1';
 import { descHead, descIndexes, descSummary, figAnchor, isFigMark } from '../lib/figAnchor';
 import { addKanbunCss, kanbun } from '../lib/kanbun';
 import { openZoomFrom } from '../lib/zoom';
+import { wireHomeLink } from '../lib/homeLink';
 
 /**
  * 受験の羅針盤（rashinban/index.html）のデータの読み込み口。
@@ -224,7 +225,8 @@ export function runPage(id = 'rashinban-main') {
 
 /**
  * 左上（見出しの上）に「← ホーム」を足す。和文英訳・過去問演習と同じ位置・同じ書き方にそろえる（本人の希望・2026-12-06）。
- * ページ本体の HTML はアーティファクト版のまま。羅針盤は # で画面を切りかえて履歴が増えるので、「戻る」ではなくホームを開く
+ * ページ本体の HTML はアーティファクト版のまま。押したときの動きは全ページ共通（src/lib/homeLink.ts）。羅針盤は # で画面を切りかえて履歴が増えるが、
+ * 共通の動きは1つ前の履歴がホームのときだけ「戻る」で、そうでなければホームを開く
  */
 export function addHomeLink() {
   const top = document.querySelector<HTMLElement>('header.top');
@@ -236,6 +238,7 @@ export function addHomeLink() {
   a.innerHTML =
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る';
   top.before(a);
+  wireHomeLink(a);
   top.style.paddingTop = '12px'; // ボタンと見出しの間は 12px（ほかのページと同じ）
 }
 

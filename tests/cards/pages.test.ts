@@ -42,8 +42,12 @@ describe('どのページも、共通の関数（src/cards/）だけで動く', 
   it.each(PAGES)('%s：page.ts を bridge.ts より前に1回だけ読む（ページの本体は、bridge.ts がカードを開いてから動かす）', (p) => {
     const src = [...htmlOf(p).matchAll(/<script type="module" src="([^"]*)"/g)].map((m) => m[1]);
     expect(src.slice(0, 2)).toEqual(['/src/cards/page.ts', `/src/${p}/bridge.ts`]);
-    // 残りは、ページの名前（ホームで変えられる）と新しい版の読み込み直し。英語は、新しい版の確かめを bridge.ts に書いている
-    expect(src.slice(2)).toEqual([...(p === 'wabun' ? [] : ['/src/lib/pageVersion.ts']), '/src/lib/pageNameApply.ts']);
+    // 残りは、新しい版の読み込み直し・ページの名前（ホームで変えられる）・「ホームへ戻る」の動き（全ページ共通）。英語は、新しい版の確かめを bridge.ts に書いている
+    expect(src.slice(2)).toEqual([...(p === 'wabun' ? [] : ['/src/lib/pageVersion.ts']), '/src/lib/pageNameApply.ts', '/src/lib/homeLinkPage.ts']);
+  });
+  it.each(PAGES)('%s：「ホームへ戻る」に、ページに直に書いた処理を付けない（動きは src/lib/homeLink.ts の1つだけ）', (p) => {
+    expect(htmlOf(p)).toContain('<a class="home" href="../">');
+    expect(htmlOf(p)).not.toMatch(/history\.back|currentScript/);
   });
   it('同じ名前の関数を、2つのページに書かない（共通の関数に移す）', () => {
     // ページごとに中身の違うもの。ここに足すときは、共通の関数にできないかを先に考える

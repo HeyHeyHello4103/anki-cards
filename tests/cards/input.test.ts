@@ -288,56 +288,80 @@ describe('画面を離れたとき・戻ったとき・日が変わったとき'
     await wait();
     expect(acc.wrote).toEqual([]);   // 送るものがなければ書かない
   });
-  describe('ホームへ戻る', () => {
-    /** 押したあと、ページを移ったか（作りもののページなので、移る代わりに記録する） */
-    const watch = () => {
-      const went: boolean[] = [];
-      document.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('a.home')) went.push(!e.defaultPrevented);
-        e.preventDefault();
-      });
-      return went;
+  describe('ホームへ戻る（動きは全ページ共通の src/lib/homeLink.ts。ここは送ってから移るところ）', () => {
+    const HOME = location.origin + '/anki-cards/';
+    afterEach(() => history.replaceState(null, '', '/'));
+    /** ページに「ホームへ戻る」の動きを付ける。作りもののページなので、移る代わりに記録する */
+    const wireLink = async (c: Page) => {
+      history.replaceState(null, '', '/anki-cards/chiri/');
+      const hl = await import('../../src/lib/homeLink');
+      const went: string[] = [];
+      hl.move.open = (h) => void went.push(h);
+      hl.move.back = () => void went.push('back');
+      hl.wireHomeLinks();
+      return { went, home: c.$('a.home') };
     };
     const solved = async () => {
       const acc = connectTo('u1'), c = await open();
       c.app.connect();
       await wait();
       c.grade.gradeCard(2);
-      return { acc, c, went: watch(), home: c.$('a.home'), srs: () => acc.wrote.filter((n) => n.startsWith('x-srs')).length };
+      return { acc, c, ...(await wireLink(c)), srs: () => acc.wrote.filter((n) => n.startsWith('x-srs')).length };
     };
     it('まだ送っていない記録と、今日の残りを送ってから移る。戻ってきて解いたら、また送ってから', async () => {
       const { acc, c, went, home, srs } = await solved();
       for (const [n, left] of [[1, 3], [2, 2]]) {
         home.click();
-        expect(went.splice(0)).toEqual([false]);
+        expect(went).toEqual([]);
         await wait();
-        expect([went.splice(0), srs(), c.records.hasUnsent()]).toEqual([[true], n, false]);
+        expect([went.splice(0), srs(), c.records.hasUnsent()]).toEqual([[HOME], n, false]);
         expect((acc.docs.get('x-today') as { decks: { d: { left: number } } }).decks.d.left).toBe(left);
+        window.dispatchEvent(new Event('pageshow'));
         c.grade.gradeCard(2);
       }
     });
-    it('送れなければ、2秒で移る（記録はこの端末に残る）', async () => {
+    it('送るものがなければ、押したその場で移る', async () => {
+      const { c, went, home } = await solved();
+      await c.records.sendAll();
+      await c.report.report(true);
+      home.click();
+      expect(went).toEqual([HOME]);
+    });
+    it('送れなければ、1.5秒で移る（記録はこの端末に残る）。待っているあいだにもう一度押したら、すぐ移る', async () => {
       const { acc, c, went, home } = await solved();
       acc.hang();
       home.click();
-      await wait(1_900);
-      expect(went.splice(0)).toEqual([false]);
-      await wait(100);
-      expect(went).toEqual([true]);
+      await wait(1_499);
+      expect(went).toEqual([]);
+      await wait(1);
+      expect(went).toEqual([HOME]);
       expect([c.records.hasUnsent(), 'a-0' in c.disk()]).toEqual([true, true]);
+      window.dispatchEvent(new Event('pageshow'));
+      home.click();
+      home.click();
+      expect(went).toEqual([HOME, HOME]);
     });
-    it('電波がないとき・別のタブで開くとき・ログインしていないときは、待たない', async () => {
+    it('電波がないとき・ログインしていないときは、待たない。Ctrl など（別のタブで開く）は、ふつうのリンク', async () => {
       const { c, went, home, srs } = await solved();
+      const plain: boolean[] = [];
+      const stop = (e: Event) => {
+        plain.push(!e.defaultPrevented);
+        e.preventDefault();   // 作りもののページなので、ふつうのリンクの動きはここで止める
+      };
+      document.addEventListener('click', stop);
       for (const k of ['ctrlKey', 'metaKey', 'shiftKey']) home.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [k]: true }));
+      document.removeEventListener('click', stop);
+      expect([plain, went]).toEqual([[true, true, true], []]);
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       home.click();
-      expect([went, srs()]).toEqual([[true, true, true, true], 0]);
+      expect([went, srs()]).toEqual([[HOME], 0]);
       expect(c.records.hasUnsent()).toBe(true);
       closeCards();
-      const off = await open(), gone = watch();
+      const off = await open();
       off.grade.gradeCard(2);
-      off.$('a.home').click();
-      expect(gone).toEqual([true]);
+      const link = await wireLink(off);
+      link.home.click();
+      expect(link.went).toEqual([HOME]);
     });
   });
   it('同じページを開いているほかのタブで解いた分が、すぐ入る（知らせが来ない端末でも、戻ったときに）', async () => {

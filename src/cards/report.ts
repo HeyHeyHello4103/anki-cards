@@ -57,6 +57,12 @@ export async function report(force = false): Promise<void> {
     sent = prev;   // 書けなければ、次の機会にもう一度
   });
 }
+/** report(true) で書くものがあるか（「ホームへ戻る」で、送るのを待つかどうか。src/cards/input.ts） */
+export function reportDue(): boolean {
+  if (!ref) return false;
+  const prev = sent;
+  return !(prev && prev.day === dayKey(Date.now()) && JSON.stringify(prev.decks) === JSON.stringify(leftByDeck()));
+}
 /** 少し待ってから知らせる（続けて解いているあいだは待つ） */
 export function reportSoon(): void {
   if (!ref) return;
