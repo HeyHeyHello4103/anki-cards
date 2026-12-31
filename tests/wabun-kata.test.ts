@@ -43,6 +43,18 @@ describe('自由英作文の型のカード（KATA）', () => {
     closeCards();
   });
 
+  it('型⑤のつなぎは「周りを良い人で囲む」形で、型①Aの注は例の向きに合わせると書く（2026-12-31）', async () => {
+    const { fns } = await open();
+    const cards = fns.kataCards();
+    const c5 = cards.find((c) => c.id === '型⑤') as Card;
+    expect(c5.model).toBe('【　】 surrounds us with better (worse) 〔people〕. The 〔people〕 around us shape who we are.');
+    expect(c5.jp).toContain('囲む');
+    expect(cards.map((c) => c.model).join(' ')).not.toContain('changes the 〔people〕');
+    expect((cards.find((c) => c.id === '型⑤C') as Card).model).toContain('changes how we act around others');
+    expect((cards.find((c) => c.id === '型①A') as Card).kata?.n).toContain('例の向きに合わせる');
+    closeCards();
+  });
+
   it('表に型の名前と見出し、裏に例の型と注意を出す。型でないカードの面は前と同じ', async () => {
     const { fns } = await open();
     const f = fns.wabunFace(fns.kataCards().find((c) => c.id === '型②B') as Card);
