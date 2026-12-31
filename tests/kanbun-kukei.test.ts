@@ -10,7 +10,7 @@ type Deck = { key: string; label: string; cards: Card[] };
 type Order = { out: { ch: string; first?: boolean; re?: boolean }[]; errs: string[] };
 type Fns = {
   buildKanbun: (KB: unknown) => Deck[];
-  kanbunFace: (c: Card, sense: null) => { left: string; ans: string[] };
+  kanbunFace: (c: Card, sense: null) => { where: string[]; ans: string[] };
   KBN: { order: (s: string) => Order };
   KB_KX: Record<string, { e: string; d: string; j: string; s: string }[]>;
 };
@@ -61,9 +61,9 @@ describe('句形のデッキは例文のカード（buildKanbun）', () => {
 });
 
 describe('句形の例文のカードの表と答え', () => {
-  it('見出しは「句形」。答えの面に句形の読み・意味とポイントを出す', () => {
+  it('上の行は区分と番号（デッキの名前「句形」は上のボタンにあるので書かない）。答えの面に句形の読み・意味とポイントを出す', () => {
     const f = kanbunFace(build(KB)[0].cards[0], null), ans = f.ans.join('');
-    expect(f.left).toBe('<span>句形　否定形　No.1</span>');
+    expect(f.where).toEqual(['否定形', 'No.1']);
     expect(ans).toContain('書き下し文');
     expect(ans).toMatch(/句形 No\.1.*ず　／　/s);
     expect(ans).toMatch(/ポイント.*ポイント1/s);

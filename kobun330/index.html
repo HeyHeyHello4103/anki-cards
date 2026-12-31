@@ -113,13 +113,10 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 
 .fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
 .fc:focus-visible{border-color:var(--accent)}
-.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--mark); letter-spacing:.04em; margin:0 0 14px}
-.fcid .st{color:var(--ink3); letter-spacing:0}
 /* カードの表（古文単語330） */
 .fcq{margin:0; overflow-wrap:anywhere}
 .fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
 .fcq em, .lq em, .fctx em{font-style:normal; color:var(--mark); background:var(--mark-bg); border-radius:4px; padding:0 .08em; box-decoration-break:clone; -webkit-box-decoration-break:clone}
-.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
 .fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
 .fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
 .fctx{margin:0; font-size:15px; line-height:1.9; overflow-wrap:anywhere}
@@ -397,14 +394,19 @@ const kmark = s => mark(s).replace(/([\u3005\u3400-\u4dbf\u4e00-\u9fff]+)《([^�
 /* 単語を見て意味を答える。例文は、色のついた語の意味を答え、答えの面で意味と訳を見る */
 function tangoFace(c, sense){
   const f = c.t === "ex"
-    ? { front: '<p class="fcq ja">' + kmark(c.e) + '</p><p class="fcask">色のついた語の意味は？</p>',
+    ? { front: '<p class="fcq ja">' + kmark(c.e) + '</p>', ask: '色のついた語の意味は？',
         ans: [row(c.h, esc(c.m)), row("訳", esc(c.j)), row("出典", esc(c.src), "freq")] }
-    : { front: '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : '') +
-          '<p class="fcask">' + esc(c.q || '意味は？' + (sense ? '（' + sense.ss.length + 'つ）' : '')) + '</p>',
+    : { front: '<p class="fcq kw">' + esc(c.h) + '</p>' + (c.f ? '<p class="fcform">' + esc(c.f) + '</p>' : ''), ask: esc(askText(c.q) || '意味は？'),
         ans: [answer(sense, c.al || "意味", esc(c.m))] };
   if (c.n) f.ans.push('<div class="tmemo"><div>' + row("メモ", esc(c.n)) + '</div></div>');
-  return { left: '<span>古文単語330　' + esc(c.sec) + '</span>', ...f };
+  return { where: [c.sec], ...f };
 }
+/* 問いの文の直し（本の付録・漢文の語句のデータの問いのうち、答えの数を足すと読みにくくなるもの）。答えの数は共通の関数が付ける（docs/DESIGN.md「カードの表」） */
+const ASK_FIX = {
+  "どんな技法？作り方は3つ": "どんな技法？作り方は？",   // 序詞：答えは技法と作り方3つの4つ
+  "漢文での読みと意味は？（日本語の意味との違いも）": "漢文での読みと意味と、日本語での意味は？",   // 和漢異義語
+};
+const askText = q => (q && ASK_FIX[q]) || q || "";
 function tangoList(){
   const now = Date.now(), cards = findCards(c => [c.h, c.m, c.n || "", plain((c.e || "").replace(/《[^》]*》/g, "")), c.j || ""].join(" "));
   return { cards, html: listBySec(cards, c => c.t === "ex"
@@ -703,7 +705,7 @@ function kbgMerge(cs){
   return out.map(g => {
     if (g.length < 2) return g[0];
     const k = keyOf(g[0]), ids = g.map(c => c.id);
-    return Object.assign({}, g[0], { id: "kb-g-" + k, w: KBG_MERGE[k], q: "読みと意味は？（" + g.length + "つ）", ss: g.map((c, i) => KNUM[i] + c.ss.join("　")), al: "読みと意味",
+    return Object.assign({}, g[0], { id: "kb-g-" + k, w: KBG_MERGE[k], q: "読みと意味は？", ss: g.map((c, i) => KNUM[i] + c.ss.join("　")), al: "読みと意味",
       memo: g.map(c => c.memo).filter(Boolean).join("　"), ex: g.flatMap((c, i) => c.ex ? [Object.assign({ i: i + 1 }, c.ex)] : []),
       sks: ids, idx: ids.map((id, i) => i), mg: ids.map((id, i) => ({ id, idx: [i] })) });
   });
@@ -764,22 +766,18 @@ function buildKanbun(KB){
 
 /* カードの面。縦書きの漢文（句形・例文・重要語・基礎）か語句 */
 function kanbunFace(c, sense){
-  const f = kanbunCard(c, sense);
-  return { left: '<span>' + esc(f.head) + '</span>', front: f.front, ans: f.ans };
-}
-function kanbunCard(c, sense){
-  const vert = (s, n, cls = "") => '<div class="kvwrap' + cls + '">' + KBN.vert(s, n) + '</div>', ask = s => '<p class="fcask">' + s + '</p>';
+  const vert = (s, n, cls = "") => '<div class="kvwrap' + cls + '">' + KBN.vert(s, n) + '</div>';
   const src = x => '<span class="hk">（' + esc(x.s) + '）</span>', no = i => '<span class="hk">' + KNUM[i - 1] + '</span>';
   const own = () => answer(sense, c.al, (c.ss || [c.a]).map(esc).join("<br>"));   // 答え（2つ以上なら1つずつ○×）
   const point = c.memo ? [row("ポイント", esc(c.memo))] : [];
   if (c.kind === "k") {
-    return { head: '句形　' + c.sub + '　' + nlab(c.n), front: vert(c.p, 11) + ask('読みと意味は？' + (c.q ? esc(c.q) : '')),
+    return { where: [c.sub, nlab(c.n)], front: vert(c.p, 11), ask: '読みと意味は？' + (c.q ? esc(c.q) : ''),
       ans: [own(), row("書き下し", esc(c.k), "kd"), ...point] };   // このカードになるのは、例文のない句形だけ（buildKanbun）
   }
   if (c.kind === "e") {
     /* 句形のカード（例文つき。2026-12-21）：例文を見て書き下し文と訳、答えの面で句形の読み・意味とポイント（前の句形だけのカードの中身） */
     const k = c.ref;
-    return { head: '句形　' + c.sub + '　' + nlab(c.n), front: vert(c.e, 12) + ask('書き下し文と訳は？'),
+    return { where: [c.sub, nlab(c.n)], front: vert(c.e, 12), ask: '書き下し文と訳は？',
       ans: [row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)),
         row("句形 " + nlab(c.n), '<span class="kh">' + KBN.horiz(k.p) + '</span><br>' + esc(k.y) + '　／　' + esc(k.m) + (k.q ? '　' + esc(k.q) : '')),
         ...(k.memo ? [row("ポイント", esc(k.memo))] : []), row("出典", esc(c.s), "freq")] };
@@ -787,20 +785,20 @@ function kanbunCard(c, sense){
   if (c.kind === "y") {
     /* 表は送り仮名つきの字（2026-12-18）。書き方が2つ以上あるカード（見ル・見ユ）は、区切りの「、」を外して1つずつ列に分けて並べる
        （1列の高さ 1.9：送り仮名つきの字2つは入らない）。読みは表に出さない（2026-12-27。同じ送り仮名の読みが2つ以上あっても1枚にして、裏で読みごとに○×） */
-    return { head: '重要語　' + c.sub + '　No.' + c.n + '「' + c.ch + '」',
-      front: vert(c.fr.replace(/、/g, ""), 1.9, " big") + ask('読みと意味は？' + (sense ? '（' + sense.ss.length + 'つ）' : '')),
+    return { where: [c.sub, 'No.' + c.n + '「' + c.ch + '」'],
+      front: vert(c.fr.replace(/、/g, ""), 1.9, " big"), ask: '読みと意味は？',
       ans: [own(), ...point, ...(c.ex.length ? [row("例文", c.ex.map(x => (c.r.length > 1 ? no(x.i) : '') + kbmark(x.d) + src(x)).join('<br>'), "kd")] : [])] };
   }
   if (c.kind === "ye") {
-    return { head: '例文　重要語　No.' + c.n + '「' + c.ref.ch + '」', front: vert(c.e, 12) + ask('色のついた「' + esc(c.ref.ch) + '」の読みと意味は？'),
+    return { where: ['重要語', 'No.' + c.n + '「' + c.ref.ch + '」'], front: vert(c.e, 12), ask: '色のついた「' + esc(c.ref.ch) + '」の読みと意味は？',
       ans: [row("読みと意味", yeAnswer(c)), row("書き下し文", kbmark(c.d), "kd"), row("訳", esc(c.j)), row("出典", esc(c.s), "freq")] };
   }
   if (c.kind === "g") {
     const xs = kbgEx(c), each = f => xs.map(x => (x.i ? no(x.i) : '') + f(x)).join("<br>");
-    return { head: '語句　' + (c.sub || c.sec), front: '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p>' + ask(esc(c.q)),
+    return { where: [c.sub || c.sec], front: '<p class="gw' + (Array.from(c.w).length > 8 ? ' gl' : '') + '">' + esc(c.w) + '</p>', ask: esc(askText(c.q)),
       ans: [own(), ...point, ...(xs.length ? [row("例文", each(x => kbmark(x.d) + src(x)), "kd"), row("訳", each(x => esc(x.j)))] : [])] };
   }
-  return { head: '基礎　' + c.sec, front: vert(c.p, 6, " big") + ask(esc(c.q)),
+  return { where: [c.sec], front: vert(c.p, 6, " big"), ask: esc(askText(c.q)),
     ans: [own(), ...point, ...(c.ex || []).map(x => row("例", '<span class="kh">' + KBN.horiz(x.e) + '</span><br>' + kbmark(x.d) + src(x), "kd"))] };
 }
 /* 重要語の例文の、色のついた字の読みと意味 */

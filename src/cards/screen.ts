@@ -3,6 +3,7 @@ import { newOf, nowHtml, pickText, revTotal } from '../lib/cardLimits';
 import { drawFilterRows } from '../lib/cardFilters';
 import { slideDecks } from '../lib/deckSlide';
 import { STAGES, STAGE_NAME, curCards, curDeck, deckTitle, dueAt, dueOf, impPool, progressOf, recOf, secPool, secsOf, stageOf } from './decks';
+import { faceHTML } from './face';
 import { canUndo, clearUndo } from './grade';
 import { gradeRec } from './intervals';
 import { limDeck, limSecs, newToday, revToday } from './limits';
@@ -11,7 +12,7 @@ import { reportSoon } from './report';
 import { senseCard, senseHTML } from './senses';
 import { IMP, SEC, STA, page, state, type Mode } from './state';
 import { buildQueue, curCard, dayChanged, dueInfo, leftIds, restIds } from './today';
-import type { Card, Deck, DeckRow, Face, Grade, SenseCard, WaitingDeck } from './types';
+import type { Card, Deck, DeckRow, Grade, SenseCard, WaitingDeck } from './types';
 import { keepView } from './view';
 
 /** 画面を作る（上のデッキの列・絞り込み・進み具合・カード・一覧） */
@@ -231,7 +232,7 @@ function doneText(cs: Card[]): string {
 function drawCard(c: Card): void {
   const r = recOf(c), now = Date.now(), sense = (state.sense = senseCard(c));
   const status = r ? '前回の間隔 ' + ivLen(r.iv) + (r.lapses ? '　忘れた回数 ' + r.lapses : '') : '新規';
-  $('card').innerHTML = faceHTML(page.face(c, sense), status);
+  $('card').innerHTML = faceHTML(c, page.face(c, sense), sense, status);
   const next = (g: Grade) => fmtIv(gradeRec(c, r, g, now).iv);
   for (const g of GRADES) $('g' + g).textContent = (!r && g === 2 ? '定着済み・' : '') + next(g);
   $('grade').classList.toggle('multi', !!sense);
@@ -243,8 +244,6 @@ function drawCard(c: Card): void {
     ? '○は定着済み（' + fmtIv(page.solidIv(c)) + '）・△は' + next(1) + '・×は10分後に出ます'
     : '×にした' + page.partName(c) + 'だけ早めにもう一度出ます';
 }
-const faceHTML = (f: Face, status: string): string =>
-  '<p class="fcid">' + f.left + '<span class="st">' + status + '</span></p>' + f.front + '<div class="fcans" hidden>' + f.ans.join('') + '</div><p class="fchint"></p>';
 
 /** マウスとキーボードのあるパソコンか */
 const hasKeys = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;

@@ -140,7 +140,7 @@ describe('カード（render・flip）', () => {
   });
   it('意味が2つ以上：評価のボタンの代わりに「記録して次へ」。案内はキーボードのある端末とスマホで変える', async () => {
     const ds = [deck('d', [{ id: 'm', q: 'q', a: 'a', ss: ['1', '2'] }, { id: 'n', q: 'q', a: 'a' }])];
-    const c = await openCards({ decks: ds, now: NOW, def: { partName: () => '意味', face: (_c, s) => ({ left: '', front: '', ans: s ? [c0(s.ss)] : [] }) } });
+    const c = await openCards({ decks: ds, now: NOW, def: { partName: () => '意味', face: (_c, s) => ({ where: [], front: '', ans: s ? [c0(s.ss)] : [] }) } });
     function c0(ss: string[]) {
       return ss.join();
     }

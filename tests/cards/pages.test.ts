@@ -93,7 +93,7 @@ describe('画面の決まり', () => {
     const c = await runPage(p);
     for (const d of c.mod.page.decks()) {
       for (const card of d.cards) {
-        const f = c.mod.page.face(card, c.senses.senseCard(card)), html = f.left + f.front + f.ans.join('');
+        const f = c.mod.page.face(card, c.senses.senseCard(card)), html = f.where.join('　') + f.front + (f.ask ?? '') + f.ans.join('');
         expect(html, card.id).not.toMatch(/undefined|NaN|null|\[object/);
         expect(f.front.replace(/<[^>]*>/g, ''), card.id).not.toBe('');
         expect(f.ans.join('').replace(/<[^>]*>/g, ''), card.id).not.toBe('');

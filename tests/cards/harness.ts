@@ -123,7 +123,7 @@ export async function openCards(o: { decks: Deck[]; now?: number; srs?: Record<s
   const c = await loadCards();
   c.app.openPage({
     app: 'x-cards', docs: 'x-', shards: 4, decks: () => o.decks, fixWindows: [[0, 4, 10]], levelAt: {}, report: 'each',
-    face: (card, sense) => ({ left: '<span>' + card.id + '</span>', front: '<p class="fcq">' + card.q + '</p>', ans: [c.screen.answer(sense, '答え', String(card.a))] }),
+    face: (card, sense) => ({ where: [card.id], front: '<p class="fcq">' + card.q + '</p>', ans: [c.screen.answer(sense, '答え', String(card.a))] }),
     list: () => {
       const cs = c.screen.findCards((x) => x.q + ' ' + x.a);
       return { cards: cs, html: c.screen.listBySec(cs, (x) => c.screen.listRow(x.q, '', x.a)) };

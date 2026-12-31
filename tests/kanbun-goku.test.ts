@@ -78,7 +78,8 @@ describe('語句：同じ語の読み・意味ちがいを1枚にまとめる（
 
   it('1枚にして、表は語だけ、答えは①②ごと（重要語と同じ形）。相手がいないものと、ほかのカードはそのまま', () => {
     expect(cards.map((c) => c.id)).toEqual(['kb-g-fk02', 'kb-g-fk03', 'kb-g-fk17', 'kb-g-fk11a']);
-    expect(hito).toMatchObject({ w: '為人', q: '読みと意味は？（2つ）', al: '読みと意味', ss: ['①ひとトなり　人柄', '②ひとノためニ　人のために'] });
+    expect(hito).toMatchObject({ w: '為人', q: '読みと意味は？',   // 答えの数（（2つ））は表を組む共通の関数が付ける（src/cards/face.ts）
+       al: '読みと意味', ss: ['①ひとトなり　人柄', '②ひとノためニ　人のために'] });
     expect(cards[2]).toMatchObject({ w: '所以', ss: ['①ゆゑん　理由', '②ゆゑん　手段'] });
     expect(cards[0]).toMatchObject({ w: '而已', ss: ['ノミ　だけ'], ex: ex('x') });
   });

@@ -3,6 +3,7 @@
 import '../lib/parts.css';
 import '../lib/cardLimits.css';
 import '../lib/deckSlide.css';
+import './face.css';
 import * as core from '../lib/cardCore';
 import * as limits from '../lib/cardLimits';
 import { connect, decksLoaded, openPage, readLocal, writeLocal } from './app';

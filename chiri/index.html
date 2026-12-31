@@ -114,13 +114,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 
 .fc{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:26px 24px; min-height:300px; cursor:pointer; display:flex; flex-direction:column; outline:none}
 .fc:focus-visible{border-color:var(--accent)}
-.fcid{display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--mark); letter-spacing:.04em; margin:0 0 14px}
-.fcid .st{color:var(--ink3); letter-spacing:0}
-.fcid .impt{color:var(--ink2); letter-spacing:0; font-weight:600}
-.fcid .impt.impA{color:var(--accent)}
 .fcq{margin:0; overflow-wrap:anywhere}
 .fcq.ja{font-family:var(--mincho); font-size:19px; line-height:2}
-.fcask{margin:14px 0 0; font-size:13px; color:var(--ink2)}
 .fcans{margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); display:grid; gap:14px}
 .fclab{font-size:12px; color:var(--ink3); margin:0 0 2px}
 .fctx{margin:0; font-size:15px; line-height:1.9; overflow-wrap:anywhere}
@@ -416,40 +411,36 @@ function pyrSVG(fig){
   return o + '</svg>';
 }
 
-/* ---------- カードの面 ---------- */
+/* ---------- カードの面 ----------
+   上の行の左は出どころ（プリントの名前・番号）。重要度と答えの数（2つ以上のとき）は共通の関数が足す（docs/DESIGN.md「カードの表」） */
 function face(c, sense){
-  const f = faceOf(c, sense, sense ? '（' + sense.ss.length + 'つ）' : ''), imp = impOf(c);
-  return { front: f.front, ans: f.ans, left: '<span>' + f.left + '</span>' + (imp ? '<span class="impt imp' + imp + '">重要度 ' + imp + '</span>' : '') };
-}
-/* n は「答えの数」（2つ以上のときだけ） */
-function faceOf(c, sense, n){
   const ans = [answer(sense, "答え", esc(c.a), "head")];
   const memo = () => c.n ? [row("メモ", esc(c.n), "memo")] : [], map = key => '<div class="fcmap">' + mapSVG(key) + '</div>';
   const refs = (c.refs || []).map(r => row(r.sheet + "　No." + r.no, esc(r.q) + "<br>→ " + esc(r.a), "memo"));   // 同じ場所を問う地理プリントの問題
   if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
   if (c.t === "cf") {   // 国の特徴（分野ごと）。表に国の位置の地図（lmap）、答えで地名入りの地図（map）に差しかえる。lmap がなければ答えに地図
     const topic = c.f === "日本と" ? ["日本との関係", 'を言う（日本の輸入先など）'] : [c.f, 'の特徴を言う'];
-    return { left: '国の特徴　' + esc(c.sheet), ans: ans.concat(c.map && !c.lmap ? map(c.map) : []),
+    return { where: [c.sheet], ans: ans.concat(c.map && !c.lmap ? map(c.map) : []),
       front: '<p class="fcq ja cq">' + esc(c.name) + '</p>' +
-        (c.lmap ? '<div class="fcmap cfmap" data-q="' + esc(c.lmap) + '" data-a="' + esc(c.map || c.lmap) + '">' + mapSVG(c.lmap) + '</div>' : '') +
-        '<p class="fcask"><span class="cfk">' + esc(topic[0]) + '</span>' + topic[1] + n + '</p>' };
+        (c.lmap ? '<div class="fcmap cfmap" data-q="' + esc(c.lmap) + '" data-a="' + esc(c.map || c.lmap) + '">' + mapSVG(c.lmap) + '</div>' : ''),
+      ask: '<span class="cfk">' + esc(topic[0]) + '</span>' + topic[1] };
   }
   if (c.t === "country") {   // 国の特徴（1か国1枚。前の形）
-    return { left: esc(c.sheet), front: '<p class="fcq ja cq">' + esc(c.q) + '</p><p class="fcask">自然・社会・産業などの特徴を、言えるだけ言う</p>',
+    return { where: [c.sheet], front: '<p class="fcq ja cq">' + esc(c.q) + '</p>', ask: '自然・社会・産業などの特徴を、言えるだけ言う',
       ans: ['<div class="cf">' + c.rows.map(r => '<div class="cfr"><span class="cfl">' + esc(r[0]) + '</span><ul>' + r[1].map(x => '<li>' + esc(x) + '</li>').join("") + '</ul></div>').join("") + '</div>'] };
   }
   if (c.t === "map" && c.sec === "地図・自然環境" && refs.length) {
     /* 地図から答える（地理プリントの問題が元）：表は元の問題と地図 */
     const main = c.refs.find(r => String(r.a).includes(c.a)) || c.refs[0];
-    return { left: '地図　' + esc(main.sheet) + '　No.' + esc(main.no), ans: ans.concat(refs.filter((_, i) => c.refs[i] !== main), memo()),
-      front: '<p class="fcq ja mqt">' + esc(main.q) + '</p>' + map(c.map) + '<p class="fcask">答えは地図の印の場所（' + esc(c.q.replace(/^印の/, "").replace(/は？$/, "")) + '）</p>' };
+    return { where: [main.sheet, 'No.' + main.no], ans: ans.concat(refs.filter((_, i) => c.refs[i] !== main), memo()),
+      front: '<p class="fcq ja mqt">' + esc(main.q) + '</p>' + map(c.map), ask: '答えは地図の印の場所（' + esc(c.q.replace(/^印の/, "").replace(/は？$/, "")) + '）' };
   }
   if (c.t === "map") {
-    return { left: '地図　' + esc(c.sheet), front: '<p class="fcq ja mq">' + esc(c.q) + '</p>' + map(c.map), ans: ans.concat(refs, memo()) };
+    return { where: [c.sheet], front: '<p class="fcq ja mq">' + esc(c.q) + '</p>' + map(c.map), ans: ans.concat(refs, memo()) };
   }
-  const ask = '<p class="fcask">答えは？' + n + '</p>';
-  return { left: esc(c.sheet) + (c.no ? '　No.' + c.no : ''), ans: ans.concat(memo(), c.map ? map(c.map) : []),
-    front: '<p class="fcq ja">' + esc(c.q) + '</p>' + (c.fig ? '<div class="fcfig">' + pyrSVG(c.fig) + '</div>' + (n && ask) : ask) };
+  /* 人口ピラミッドの図のカードは、問題の文に問いがあるので「答えは？」を出さない（答えが2つ以上なら共通の関数が「答えは？（Nつ）」を出す） */
+  return { where: [c.sheet, c.no ? 'No.' + c.no : ''], ans: ans.concat(memo(), c.map ? map(c.map) : []),
+    front: '<p class="fcq ja">' + esc(c.q) + '</p>' + (c.fig ? '<div class="fcfig">' + pyrSVG(c.fig) + '</div>' : ''), ask: c.fig ? '' : '答えは？' };
 }
 /* 国の特徴：答えを出したら、地名入りの地図に差しかえる（2026-12-27。docs/CHIRI.md） */
 function flipMap(open){
