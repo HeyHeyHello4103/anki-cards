@@ -42,6 +42,8 @@
 <script type="module" src="/src/kobun330/bridge.ts"></script>
 <script type="module" src="/src/lib/pageVersion.ts"></script>
 <script type="module" src="/src/lib/pageNameApply.ts"></script>
+<!-- 「ホームへ戻る」の動き（全ページ共通。src/lib/homeLink.ts） -->
+<script type="module" src="/src/lib/homeLinkPage.ts"></script>
 <style>
 /* レイアウト：1列の学習画面。上にデッキ（古文・漢文の2群）、中央に1枚のカード、下に3段階の自己評価 */
 :root{
@@ -255,23 +257,6 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.note){display:none!important}
 <body class="wl">
 <div class="wrap">
   <a class="home" href="../"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>ホームへ戻る</a>
-  <script>
-  /* ホームから来たときは「戻る」で帰る。ブラウザが残しておいたホームの画面がそのまま出るので、
-     ホームを読み込み直すより速い（残っていなければ、ふつうに読み込み直すのと同じ） */
-  (function(){
-    var a = document.currentScript.previousElementSibling;
-    a.addEventListener("click", function(e){
-      try {
-        var home = new URL(a.getAttribute("href"), location.href);
-        var ref = document.referrer ? new URL(document.referrer) : null;
-        if (ref && ref.origin === location.origin && ref.pathname === home.pathname && history.length > 1) {
-          e.preventDefault();
-          history.back();
-        }
-      } catch (err) {}
-    });
-  })();
-  </script>
   <h1>古文・漢文 復習カード</h1>
 
   <div id="decks"></div>
