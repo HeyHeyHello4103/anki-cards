@@ -522,10 +522,13 @@ function kataCards(){
     ...KATA.flatMap(([t, , , ...abc], i) => abc.map(([h, jp, cz, ex, exj, n], k) => card(no(i) + "ABC"[k], "型の説明", t, h, [jp, cz], { ex, exj, rei: KATA_REI[i][k], n }))),
   ];
 }
+/* 隠している型（本人の希望・2026-12-31「11だけ隠してもらおうか」）：型⑪の共通部分と A・B・C の4枚。
+   文（KATA）と学習記録はそのまま残っている。戻すときは /^$/ にする。並び順と id は変わらない */
+const KATA_HIDE = /^型⑪/;
 /* 前のブロック（44文と、お題→ブロック選び41枚。区分「ブロック」）は型のカードと入れ替える（本人の希望・2026-12-30）。
    前のカードの中身（data.bin）と学習記録はそのまま残っていて、useKata をかけなければ元どおり出る */
 function useKata(d){
-  if (d.key === "block2a") d.cards = [...kataCards(), ...d.cards.filter(c => !/^ブロック/.test(c.sec || ""))];
+  if (d.key === "block2a") d.cards = [...kataCards().filter(c => !KATA_HIDE.test(c.id)), ...d.cards.filter(c => !/^ブロック/.test(c.sec || ""))];
 }
 DECKS.forEach(useKata);
 const WMKEY = "wabun-cards-wmode", WMODE = readLocal(WMKEY);   // 選んでいる形式（この端末だけ）。デッキのキー → "cz" か "full"
