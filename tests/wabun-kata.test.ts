@@ -43,6 +43,14 @@ describe('自由英作文の型のカード（KATA）', () => {
     closeCards();
   });
 
+  it('型⑧の理由の文は、つなぎと同じ言葉をくり返さない（2026-12-31）', async () => {
+    const { fns } = await open();
+    const c8 = fns.kataCards().find((c) => c.id === '型⑧') as Card;
+    expect(c8.model).toBe('【　】 helps us understand how 〔others〕 feel. When we know their feelings, we can see what they need from us.');
+    expect(c8.jp).toContain('相手の気持ちが分かると');
+    closeCards();
+  });
+
   it('型⑤のつなぎは「周りを良い人で囲む」形で、型①Aの注は例の向きに合わせると書く（2026-12-31）', async () => {
     const { fns } = await open();
     const cards = fns.kataCards();
