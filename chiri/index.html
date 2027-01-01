@@ -171,6 +171,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .m-ml.blue{stroke:var(--mk2)}
 .m-ma{fill:color-mix(in srgb, var(--mk) 35%, transparent); stroke:var(--mk); stroke-width:1.5}
 .m-cty{fill:color-mix(in srgb, var(--mk) 30%, var(--landc)); stroke:color-mix(in srgb, var(--mk) 55%, var(--coast)); stroke-width:.5}
+/* ケッペンの気候区の塗り分け（色は知識マップ帳の気候区の図と同じ。2027-01-01）。記号は地図の上に書くので、色だけで見分けなくてよい */
+.m-kc{fill:var(--kc); stroke:var(--kc); stroke-width:.4; stroke-linejoin:round; fill-opacity:.82}
+.kc-Af{--kc:#0b6e1f} .kc-Am{--kc:#2f9e44} .kc-Aw{--kc:#94d82d} .kc-BW{--kc:#f08c00} .kc-BS{--kc:#ffc078} .kc-Cs{--kc:#e6c300} .kc-Cw{--kc:#a9743a}
+.kc-Cfa{--kc:#e64980} .kc-Cfb{--kc:#66a80f} .kc-Df{--kc:#4263eb} .kc-Dw{--kc:#7048e8} .kc-ET{--kc:#66d9e8} .kc-EF{--kc:#a5b4c4}
 .m-ll{stroke:var(--ink2); stroke-width:.7}
 .m-lb{fill:var(--ink); font-family:var(--sans); font-weight:600; paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round}
 .lmap{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; align-items:center}
@@ -291,7 +295,7 @@ body.wl .wrap > :not(.home):not(h1):not(.sub):not(.mig):not(.note){display:none!
   </div>
   <button type="button" class="btn small undo" id="undo" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg>1つ戻る<kbd class="kb">Backspace</kbd></button>
   <!-- ページの下の並びは、どの暗記カードのページも 出典（あれば）→ 記録の説明 → 記録を書き出す・記録を取り込む（2026-12-17 見た目の統一。取り込むは 2026-12-21） -->
-  <div class="note">出典：地理プリント31枚と知識マップ帳。統計は主に2022〜2025年のもので、数字は目安です。<details><summary>くわしく</summary><p>出典：地理プリント31枚（確認テスト11枚・一問一答20枚）。プリントの誤りは直してあり、直したカードは答えの面のメモに元の文を載せています。白地図は Natural Earth のデータから作りました。「生産品の特徴」は知識マップ帳から作り、統計は FAOSTAT・USGS・OICA・Energy Institute・Ember・米国農務省・財務省貿易統計など（主に2022〜2025年）です。「統計の指標」は世界銀行・国連・ILO・総務省・農林水産省などの最新値（2022〜2025年）で、数字は目安です（人口ピラミッドの図は模式図）。「国の特徴」は共通テストで問われやすい自然・社会・産業の特徴を国ごと・分野ごとにまとめたもので、生産物と資源は「生産品の特徴」と食い違いがないことを確かめてあります。</p></details></div>
+  <div class="note">出典：地理プリント31枚と知識マップ帳。統計は主に2022〜2025年のもので、数字は目安です。<details><summary>くわしく</summary><p>出典：地理プリント31枚（確認テスト11枚・一問一答20枚）。プリントの誤りは直してあり、直したカードは答えの面のメモに元の文を載せています。白地図は Natural Earth のデータから作りました。「生産品の特徴」は知識マップ帳から作り、統計は FAOSTAT・USGS・OICA・Energy Institute・Ember・米国農務省・財務省貿易統計など（主に2022〜2025年）です。「統計の指標」は世界銀行・国連・ILO・総務省・農林水産省などの最新値（2022〜2025年）で、数字は目安です（人口ピラミッドの図は模式図）。「国の特徴」は共通テストで問われやすい自然・社会・産業の特徴を国ごと・分野ごとにまとめたもので、生産物と資源は「生産品の特徴」と食い違いがないことを確かめてあります。「ケッペンの気候区」の塗り分けは Rubel ほか（2017）の気候区のデータ（1986〜2010年）から作った大まかなもので、小さい区分はまわりにまとめ、インド中部などは教科書の分け方に合わせてあります。</p></details></div>
   <p class="note" id="sync">読み込んでいます…</p>
   <p class="note"><button type="button" class="btn small" id="exp">記録を書き出す</button> <button type="button" class="btn small" id="recIn">記録を取り込む</button></p>
   <div class="exp" id="expBox" hidden>
@@ -367,6 +371,7 @@ function mapSVG(key){
   const base = it.b && MAPS.items[it.b] && MAPS.items[it.b].r === it.r ? MAPS.items[it.b].s : [];
   base.concat(it.s).forEach(s => {
     if (s.t === "cty") o += '<path class="m-cty" d="' + String(s.d).replace(/[^MLZmlz0-9., -]/g, "") + '"/>';
+    else if (s.t === "kc") o += '<path class="m-kc kc-' + String(s.z).replace(/[^A-Za-z]/g, "") + '" d="' + String(s.d).replace(/[^MLZmlz0-9., -]/g, "") + '"/>';   // 気候区の塗り
     else if (s.t === "pt") o += '<circle class="m-mk" cx="' + num(s.x) + '" cy="' + num(s.y) + '" r="' + (num(s.r) || 5.5) + '"/>';
     else if (s.t === "ring") o += '<circle class="m-ring" cx="' + num(s.x) + '" cy="' + num(s.y) + '" r="' + (num(s.r) || 9) + '"/>';
     else if (s.t === "line") o += '<polyline class="m-ml' + (s.c === "blue" ? ' blue' : '') + '" points="' + pts(s.p) + '" style="stroke-width:' + num(s.w) + '"/>';
@@ -404,7 +409,7 @@ function face(c, sense){
   const refs = (c.refs || []).map(r => row(r.sheet + "　No." + r.no, esc(r.q) + "<br>→ " + esc(r.a), "memo"));   // 同じ場所を問う地理プリントの問題
   if (c.sx) ans.push(row("補足", esc(c.sx), "memo"));
   if (c.t === "cf") {   // 国の特徴（分野ごと）。表に国の位置の地図（lmap）、答えで地名入りの地図（map）に差しかえる。lmap がなければ答えに地図
-    const topic = c.f === "日本と" ? ["日本との関係", 'を言う（日本の輸入先など）'] : [c.f, 'の特徴を言う'];
+    const topic = c.f === "日本と" ? ["日本との関係", 'を言う（日本の輸入先など）'] : c.f === "気候" ? [c.f, 'を、どこがどの気候区か言う'] : [c.f, 'の特徴を言う'];
     return { where: [c.sheet], ans: ans.concat(c.map && !c.lmap ? map(c.map) : []),
       front: '<p class="fcq ja cq">' + esc(c.name) + '</p>' +
         (c.lmap ? '<div class="fcmap cfmap" data-q="' + esc(c.lmap) + '" data-a="' + esc(c.map || c.lmap) + '">' + mapSVG(c.lmap) + '</div>' : ''),
