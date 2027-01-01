@@ -536,7 +536,7 @@ const BLOCK2A_HIDE = new Set([
   ...idsOf("文をつなぐ", 1, 2), ...idsOf("譲歩", 1, 4), ...idsOf("締め", 1, 2, 3, 4),
   ...idsOf("フレーズ どこでも", 1, 2, 3, 4, 5, 6, 15), ...idsOf("フレーズ ①実利", 4), ...idsOf("フレーズ ③能力", 2, 3), ...idsOf("フレーズ ⑤公平・自由", 1, 2, 3, 4, 7),
 ]);
-/* 締めの型（自作の文。区分は「つなぎ」。2027-01-01）。例の後を1文で閉じる形で、主張はそのままくり返さない。【　】は見本で、その場で入れ替える。
+/* 締めの型（自作の文。区分は「つなぎ」。2027-01-01。7 は定義の題用で、同じ日に足した）。例の後を1文で閉じる形で、主張はそのままくり返さない。【　】は見本で、その場で入れ替える。
    並び順と id は後から変えない（id が記録のキー） */
 const SHIME = [
   ["締めの型 1", "【締め①将来へ】〜につれて、こうした〜はもっと大切になる　※賛否・最も大切の題で、まずこれを試す。As の中身は、お題か本文の言葉から作る", "{As} 【our lives become busier】, {such} 【free time】 {will become more important}."],
@@ -545,6 +545,7 @@ const SHIME = [
   ["締めの型 4", "【二択の題の締め】〜にいちばん必要なのは、〜ではなく〜だ", "{What} 【students】 {need most is} 【time to think】, {not} 【more information】."],
   ["締めの型 5", "【「もし〜なら」の題の締め】〜がなければ、私たちは〜だろう", "{Without} 【music】, {we would} 【lose this peace of mind】."],
   ["締めの型 6", "【予測など、最初の文で結論を言い切っていない題だけ】だから〜だ　※賛否の題で、主張をくり返すのには使わない", "{That is why} 【I think more people will work from home】."],
+  ["締めの型 7", "【定義の題の締め】〜であるとは、〜ではなく、〜ということだ　※よくある思い込みを否定する。否定は締めで1回だけ言い、1文目は素の定義にする。出なければ In this sense, anyone can be 〜.", "{Being} 【brave】 {is not about} 【having no fear】 {but about} 【trying anyway】."],
 ];
 function shimeCards(){ return SHIME.map(([id, jp, cz]) => ({ id, sec: "つなぎ", jp, cz, model: cz.replace(/[{}]/g, ""), _dk: "block2a" })); }
 function useKata(d){
