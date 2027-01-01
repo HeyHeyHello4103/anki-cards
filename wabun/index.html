@@ -545,7 +545,7 @@ const SHIME = [
   ["締めの型 4", "【二択の題の締め】〜にいちばん必要なのは、〜ではなく〜だ", "{What} 【students】 {need most is} 【time to think】, {not} 【more information】."],
   ["締めの型 5", "【「もし〜なら」の題の締め】〜がなければ、私たちは〜だろう", "{Without} 【music】, {we would} 【lose this peace of mind】."],
   ["締めの型 6", "【予測など、最初の文で結論を言い切っていない題だけ】だから〜だ　※賛否の題で、主張をくり返すのには使わない", "{That is why} 【I think more people will work from home】."],
-  ["締めの型 7", "【定義の題の締め】〜であるとは、〜ではなく、〜ということだ　※よくある思い込みを否定する。否定は締めで1回だけ言い、1文目は素の定義にする。出なければ In this sense, anyone can be 〜.", "{Being} 【brave】 {is not about} 【having no fear】 {but about} 【trying anyway】."],
+  ["締めの型 7", "【定義の題の締め】〜であるとは、〜ではなく、〜ということだ　※よくある思い込みを否定する。否定は締めで1回だけ言い、1文目は素の定義にする", "{Being} 【brave】 {is not about} 【having no fear】 {but about} 【trying anyway】."],
 ];
 function shimeCards(){ return SHIME.map(([id, jp, cz]) => ({ id, sec: "つなぎ", jp, cz, model: cz.replace(/[{}]/g, ""), _dk: "block2a" })); }
 function useKata(d){
