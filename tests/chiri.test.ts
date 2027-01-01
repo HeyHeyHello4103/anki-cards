@@ -32,6 +32,17 @@ describe('地理 一問一答カード：ページ', () => {
     c.key('w');
     expect(map().textContent).not.toContain('地名');
   });
+  it('国の気候：答えを出すと、気候区を塗って記号を書いた地図に差しかえる', async () => {
+    const maps = { regions: { r1: { w: 100, h: 50, name: 'チリ', land: 'M0 0', lakes: '', borders: '' } }, items: { l1: { r: 'r1', s: [{ t: 'cty', d: 'M0 0' }] }, k1: { r: 'r1', s: [{ t: 'kc', z: 'Cs', d: 'M1,1l2,2z' }, { t: 'kc', z: 'B"W', d: 'M1,1l2,2"z' }], l: [{ s: 'Cs', x: 1, y: 1, w: 10 }] } } };
+    const cards = [{ id: 'country-chile-cli', q: 'チリ　気候', a: '北部：BW／中部：Cs', ss: ['北部：BW', '中部：Cs'], sx: '北から南へ', name: 'チリ', sheet: '国の気候', t: 'cf', f: '気候', lmap: 'l1', map: 'k1' }];
+    const c = await runPage('chiri', { data: { data: { decks: [{ key: 'kikou', name: 'ケッペンの気候区', group: '地理', cards }] }, maps } as never });
+    const map = () => c.$('#card .cfmap');
+    expect(c.$('#card').textContent).toContain('どこがどの気候区か言う（2つ）');
+    expect(map().querySelectorAll('.m-kc')).toHaveLength(0);
+    c.key('w');
+    expect([...map().querySelectorAll('.m-kc')].map((x) => x.getAttribute('class'))).toEqual(['m-kc kc-Cs', 'm-kc kc-BW']);   // 記号と線は決まった文字だけ通す
+    expect(map().textContent).toContain('Cs');
+  });
   it('取り込み欄と、勉強ホームへ戻るリンクがある', () => {
     for (const id of ['mig', 'migLead', 'migTx', 'migGo', 'migMsg', 'sync']) expect(page).toContain(`id="${id}"`);
     expect(page).toContain('<a class="home" href="../">');
