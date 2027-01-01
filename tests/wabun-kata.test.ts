@@ -100,7 +100,7 @@ describe('自由英作文の型のカード（KATA）', () => {
       expect(page.fns.blank(c.cz ?? ''), c.id).toContain('_');
     }
     expect(shime[0].model).toBe('As 【our lives become busier】, such 【free time】 will become more important.');
-    expect(shime[1].model).toBe('So 【we should keep school libraries】 even if 【they cost a lot】.');
+    expect(shime[1].model).toBe('Therefore, 【we should keep school libraries】 even if 【they cost a lot】.');   // 文頭は So ではなく Therefore,（so は文と文をつなぐ語なので。2027-01-01）
     expect(shime[6].model).toBe('Being 【brave】 is not about 【having no fear】 but about 【trying anyway】.');   // 定義の題（否定は締めで1回だけ）
     expect(shime[6].jp).toContain('1文目は素の定義');
     expect(shime[6].jp).not.toContain('anyone can be');   // 逃げ道は入れない（お題に戻れないため。本人の指摘）
