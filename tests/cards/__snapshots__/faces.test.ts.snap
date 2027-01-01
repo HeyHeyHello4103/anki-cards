@@ -5149,8 +5149,8 @@ exports[`カードの面と一覧の形 > wabun > v_je give_up 0 1`] = `
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>
-<p class="fccloze" lang="en">I <em class="bl">g___ i_ u_</em>.</p>
-<p class="fcask">色のついた部分を英語で（空所は頭文字つき）</p>
+<p class="fccloze" lang="en">I <em class="bl">____ __ __</em>.</p>
+<p class="fcask">色のついた部分を英語で</p>
 <div class="fcans">
 <div>
 <p class="fclab">英文</p>
@@ -5180,8 +5180,8 @@ exports[`カードの面と一覧の形 > wabun > v_je je_only 0 1`] = `
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>
-<p class="fccloze" lang="en">I <em class="bl">g___ i_ u_</em>.</p>
-<p class="fcask">色のついた部分を英語で（空所は頭文字つき）</p>
+<p class="fccloze" lang="en">I <em class="bl">____ __ __</em>.</p>
+<p class="fcask">色のついた部分を英語で</p>
 <div class="fcans">
 <div>
 <p class="fclab">英文</p>

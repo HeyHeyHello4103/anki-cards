@@ -725,12 +725,12 @@ function rows(){
 
 /* ===== カードの面 ===== */
 
-/* 英文の { } を空所にする。cloze は頭文字だけ残す（日→英の問題文）、blank は頭文字も出さず、語の長さだけ下線で示す（穴埋め。本人の希望・2026-11-30） */
+/* 英文の { } を空所にする。cloze は頭文字だけ残す（鉄壁 和英と、英訳表現の hint のカード）、blank は頭文字も出さず、語の長さだけ下線で示す（穴埋め。本人の希望・2026-11-30。英訳表現も 2027-01-01 から） */
 const gaps = (s, hide) => String(s).split(/\{([^}]*)\}/).map((x, i) => i % 2 ? '<em class="bl">' + esc(hide(x)) + '</em>' : esc(x)).join("");   // 隠してから esc する（先に esc すると o'clock の ' が &#39; になり、' のあとの1文字が見えてしまう）
 const blank = s => gaps(s, words => words.replace(/[A-Za-z]/g, "_"));
 const cloze = s => gaps(s, words => words.replace(/[A-Za-z]+(?:['’][A-Za-z]+)*/g, w => w[0] + w.slice(1).replace(/[A-Za-z]/g, "_")));
 
-const enQ = html => '<p class="fcq en" lang="en">' + html + '</p>', clozeQ = s => '<p class="fccloze" lang="en">' + cloze(s) + '</p>';
+const enQ = html => '<p class="fcq en" lang="en">' + html + '</p>', clozeQ = (s, hide = cloze) => '<p class="fccloze" lang="en">' + hide(s) + '</p>';
 function face(c, sense){ return c._t ? tangoFace(c, sense) : c._j ? jukuFace(c, sense) : wabunFace(c); }
 
 /* 英単語：英和は単語を見て意味。和英は日本語訳と、英文の穴抜き（空所は頭文字つき） */
@@ -742,11 +742,12 @@ function tangoFace(c, sense){
   return { where: [c.sec], ...f };
 }
 
-/* 英熟語：和訳表現は例文の色のついた部分の意味（意味が2つ以上なら意味ごとの例文）、英訳表現は日本語から英語 */
+/* 英熟語：和訳表現は例文の色のついた部分の意味（意味が2つ以上なら意味ごとの例文）、英訳表現は日本語から英語。
+   英訳表現の空所に頭文字は出さない（本人の希望・2027-01-01）。同じ意味で語数も同じ表現のカードがほかにもあり、どちらを聞かれているか分からないもの（juku-add.json の hint）だけ、頭文字を出す */
 function jukuFace(c, sense){
   const phrase = row("熟語", esc(c.h), "head"), meaning = () => row("意味", esc(c.m));
   const f = sense ? { ...senseFront(sense), ans: [phrase, answer(sense)] }
-    : c._je ? { front: '<p class="fcq ja">' + mark(c.j) + '</p>' + clozeQ(c.e), ask: '色のついた部分を英語で（空所は頭文字つき）', ans: [row("英文", mark(c.e), "en"), phrase, meaning()] }
+    : c._je ? { front: '<p class="fcq ja">' + mark(c.j) + '</p>' + clozeQ(c.e, c.hint ? cloze : blank), ask: '色のついた部分を英語で' + (c.hint ? '（似た意味のカードがほかにもあるので、頭文字つき）' : ''), ans: [row("英文", mark(c.e), "en"), phrase, meaning()] }
     : { front: enQ(mark(c.e)), ask: '色のついた部分の意味は？', ans: [phrase, meaning(), row("例文の訳", mark(c.j))] };
   if (c.n) f.ans.push(row("ポイント", esc(c.n)));
   if (c.q) f.ans.push(row(c._je ? "英訳での出題" : "出題", esc(c.q), "freq"));
@@ -950,7 +951,7 @@ function jukuDecks(old, add, now, sense = {}){
   const rank = c => ({ A: 0, B: 1, C: 2 })[c.imp] ?? 3, byImp = cs => cs.sort((a, b) => rank(a) - rank(b));
   return [
     { key: JUKU_EJ, name: "和訳表現", kind: "juku", cards: byImp([...byId.values()].filter(c => c.only !== "je").map(c => sense[c.id] ? Object.assign({}, c, { ss: sense[c.id].map(x => Object.assign({ e: c.e, j: c.j }, x)) }) : c)) },
-    { key: JUKU_JE, name: "英訳表現", kind: "juku", cards: byImp(add.je.filter(x => byId.has(x.id)).map(x => Object.assign({}, byId.get(x.id), { imp: x.imp, q: x.q, _je: true }))) }
+    { key: JUKU_JE, name: "英訳表現", kind: "juku", cards: byImp(add.je.filter(x => byId.has(x.id)).map(x => Object.assign({}, byId.get(x.id), { imp: x.imp, q: x.q, _je: true }, x.hint && { hint: true }))) }
   ];
 }
 
