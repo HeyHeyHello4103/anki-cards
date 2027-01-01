@@ -14,7 +14,7 @@ const IDS = [...NO, ...NO.flatMap((n) => ['A', 'B', 'C'].map((k) => n + k))];
 const HIDE = ['型⑪', '型⑪A', '型⑪B', '型⑪C'], SHOWN = IDS.filter((id) => !HIDE.includes(id));   // 型⑪は隠している（本人の希望・2026-12-31）
 const card = (id: string, sec: string): Card => ({ id, sec, jp: '和文', model: 'English ' + id });
 const OLD = [card('①時間 理由A', 'ブロック'), card('お題 1', 'ブロック')], KEEP = [card('つなぎ 1', 'つなぎ'), card('表現 1', '表現')];
-const SHIME = [1, 2, 3, 4, 5, 6].map((n) => '締めの型 ' + n);   // 締めの型（2027-01-01）。型のすぐ後ろに入る
+const SHIME = [1, 2, 3, 4, 5, 6, 7].map((n) => '締めの型 ' + n);   // 締めの型（2027-01-01）。型のすぐ後ろに入る
 // 整理で隠したカード（2027-01-01）と、残したカード
 const GONE = [card('書き出しとつなぎ 1', 'つなぎ'), card('具体例 2', 'つなぎ'), card('締め 1', 'つなぎ'), card('フレーズ どこでも 4', '表現')];
 const STAY = [card('主張 3', 'つなぎ'), card('譲歩 2', 'つなぎ'), card('理由・効果 1', 'つなぎ'), card('フレーズ どこでも 8', '表現')];
@@ -83,7 +83,7 @@ describe('自由英作文の型のカード（KATA）', () => {
     closeCards();
   });
 
-  it('つなぎ・表現の整理（2027-01-01）：隠したカードは出ず、残したカードと学習記録はそのまま。締めの型6枚が「つなぎ」に入る', async () => {
+  it('つなぎ・表現の整理（2027-01-01）：隠したカードは出ず、残したカードと学習記録はそのまま。締めの型7枚が「つなぎ」に入る', async () => {
     const srs = { [GONE[0].id]: rec({ due: at(12, 30, 4) }) };
     const page = await open(srs, [...GONE, ...STAY]);
     const ids = page.decks.cardsOf('block2a').map((c) => c.id);
@@ -100,6 +100,8 @@ describe('自由英作文の型のカード（KATA）', () => {
     }
     expect(shime[0].model).toBe('As 【our lives become busier】, such 【free time】 will become more important.');
     expect(shime[1].model).toBe('So 【we should keep school libraries】 even if 【they cost a lot】.');
+    expect(shime[6].model).toBe('Being 【brave】 is not about 【having no fear】 but about 【trying anyway】.');   // 定義の題（否定は締めで1回だけ）
+    expect(shime[6].jp).toContain('1文目は素の定義');
     const f = page.fns.wabunFace(shime[0]);
     expect(f.where.filter(Boolean)).toEqual(['締めの型 1']);
     expect(f.front).toContain('締め①将来へ');
