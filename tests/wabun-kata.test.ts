@@ -16,8 +16,9 @@ const card = (id: string, sec: string): Card => ({ id, sec, jp: '和文', model:
 const OLD = [card('①時間 理由A', 'ブロック'), card('お題 1', 'ブロック')], KEEP = [card('つなぎ 1', 'つなぎ'), card('表現 1', '表現')];
 const SHIME = [1, 2, 3, 4, 5, 6, 7].map((n) => '締めの型 ' + n);   // 締めの型（2027-01-01）。型のすぐ後ろに入る
 // 整理で隠したカード（2027-01-01）と、残したカード
-const GONE = [card('書き出しとつなぎ 1', 'つなぎ'), card('具体例 2', 'つなぎ'), card('締め 1', 'つなぎ'), card('フレーズ どこでも 4', '表現')];
-const STAY = [card('主張 3', 'つなぎ'), card('譲歩 2', 'つなぎ'), card('理由・効果 1', 'つなぎ'), card('フレーズ どこでも 8', '表現')];
+const GONE = [card('書き出しとつなぎ 1', 'つなぎ'), card('具体例 2', 'つなぎ'), card('締め 1', 'つなぎ'), card('フレーズ どこでも 4', '表現'),
+  card('主張 3', 'つなぎ'), card('譲歩 2', 'つなぎ'), card('理由・効果 1', 'つなぎ'), card('文をつなぐ 4', 'つなぎ')];   // 下の行は、つなぎの部品11枚のうちの4枚（同じ日に隠した）
+const STAY = [card('フレーズ どこでも 8', '表現'), card('フレーズ ④関係 4', '表現')];
 const open = (srs = {}, more: Card[] = []) => runPage<Fns>('wabun', { names: ['kataCards', 'shimeCards', 'wabunFace', 'blank'], srs, data: {
   decks: [{ key: 'block2a', name: '自由英作文', cards: [...OLD, ...KEEP, ...more] }, { key: 'tetsu', name: '鉄緑', cards: [card('鉄緑 1', 'ブロック')] }] as never,
   cz: { [OLD[0].id]: '{English}' } as never,
