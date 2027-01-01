@@ -102,14 +102,14 @@ claude.ai のアーティファクトで作っていた「和文英訳 復習カ
 - 意味ごとに分ける前の1つの記録は、すべての意味に引き継ぎます（鉄壁と同じ `senseCard`）。カードの記録は、意味ごとの記録のまとめ（復習日は一番早い意味）です。
 - ほぼ同じ意味のもの（take place の「行われる／起こる」、give up、in case など）は分けていません。英訳表現は、例文1つに答えが1つなので今までどおりです。
 
-### 英訳表現の空所に頭文字を出さない（2027-01-01）
+### 英訳表現の空所に頭文字・文字数を出さない（2027-01-01）
 
-本人の希望（「これ最初の単語とかなしの方がよくね」「カードの中で重複ないんだったら消しちゃっていいよ」）で、英訳表現の空所は頭文字を出さず、語の長さの下線だけにしました（和文英訳の穴埋めと同じ `blank`）。東大2(B)の本番には頭文字が出ないので、自力で思い出す練習にするためです。
+本人の希望（「これ最初の単語とかなしの方がよくね」「カードの中で重複ないんだったら消しちゃっていいよ」）で、英訳表現の空所は頭文字を出さないようにしました。同じ日に、文字数も見ずに答えたいという希望で、下線をやめ、1語を同じ幅の（　）1つにしました（`wabun/index.html` の `paren`）。語数は分かります。東大2(B)の本番には頭文字が出ないので、自力で思い出す練習にするためです。
 
-- 358枚を見比べ、同じ意味で語数も同じ表現が別のカードにもあり、下線だけではどちらを聞かれているか分からない30枚だけは、頭文字を残しています（`juku-add.json` の `je` の `hint: true`）。問題文の下にも、その理由を短く出します。
+- 358枚を見比べ、同じ意味で語数も同じ表現が別のカードにもあり、空所だけではどちらを聞かれているか分からない38枚だけは、頭文字を残しています（`juku-add.json` の `je` の `hint: true`）。問題文の下にも、その理由を短く出します。
   - たがいに入れかわる組：not only／not just、because of／due to、in fact／in reality、be used to／be accustomed to、regard／view A as B、distinguish／tell／separate A from B、get over／recover from、be related to／be linked to、in general／generally speaking、in order to／so as to、lead to／result in／bring about
-  - 片方だけ：rely on（depend on）、for oneself（by oneself）、come to do（learn to do）、enable A to do（allow A to do）、be apt to do（be likely to do）、get to know（come to do）。かっこの中のカードは、訳と文の形で決まるので頭文字を出しません
-- 意味が同じでも語数が違うもの（at once と at the same time など）は、下線の数で見分けられるので出しません。
+  - 片方だけ：rely on（depend on）、for oneself（by oneself）、come to do（learn to do）、enable A to do（allow A to do）、be apt to do（be likely to do）、get to know（come to do）、It is not until 〜 that（It was only when 〜 that）、Only when（Not until）、be caused by（be due to）、by no means（not at all）、depending on（according to）、make an effort（do one's best）、vary from A to A（vary depending on A）、There are times when（once in a while）。かっこの中は、その空所に入ってしまう別の表現です
+- 意味が同じでも語数が違うもの（at once と at the same time など）は、かっこの数で見分けられるので出しません。
 - カードを足すときは、同じ意味で語数も同じ表現がないか見て、あれば両方に `hint: true` を付けます。
 - 鉄壁 和英は、単語1語だと似た意味の語と見分けにくいので、頭文字を出したままです。
 
@@ -207,7 +207,7 @@ claude.ai のアーティファクトで作っていた「和文英訳 復習カ
 英熟語に足すだけなら鍵はいりません。`public/wabun/juku-add.json` に書きます（公開されるので、本や過去問の文は入れず、例文は自作にします）。
 
 - `cards`：足すカード。`id`（小文字・数字・`_`。記録のキーなので後から変えない）・`sec` 区分・`imp` 重要度・`h` 熟語・`m` 意味・`e` 例文・`j` 訳（`{ }` が色のつく部分）。あれば `n` ポイント・`q` 出題回数。`only: "je"` を付けると英訳表現だけに入ります。
-- `je`：英訳表現に入れるカードの `id` と、そこでの重要度 `imp`・出題回数 `q`。前からのカードの `id` も書けます。同じ意味で語数も同じ表現のカードがほかにもあるときは `hint: true` を付けます（下線だけでは見分けられないので、頭文字を出す）。
+- `je`：英訳表現に入れるカードの `id` と、そこでの重要度 `imp`・出題回数 `q`。前からのカードの `id` も書けます。同じ意味で語数も同じ表現のカードがほかにもあるときは `hint: true` を付けます（空所だけでは見分けられないので、頭文字を出す）。
 
 和訳表現のカードを意味ごとに分けるときは、`public/wabun/juku-sense.json` に `id` と意味の並びを足します（上の「意味が2つ以上の熟語は、意味ごとに✓△×」）。
 
