@@ -68,13 +68,14 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
     expect(je.cards[0].ss).toBeUndefined();
   });
 
-  it('英訳表現の空所は下線だけ。似た意味で語数も同じカードがある（hint）ときだけ頭文字を出し、和訳表現には付かない', () => {
+  it('英訳表現の空所は1語に（ ）1つで、幅は文字数によらず同じ。似た意味で語数も同じカードがある（hint）ときだけ頭文字を出し、和訳表現には付かない', () => {
     const e = 'It was canceled {because of} rain.';
     const [ej, je] = jukuDecks([], { cards: [c('x1', 'A', { e }), c('x2', 'A', { e })], je: [{ id: 'x1', imp: 'A' }, { id: 'x2', imp: 'A', hint: true }] }, {});
+    const sp = (n: number) => '\u00a0'.repeat(n);
     const [plain, hint] = je.cards.map((x) => face(x));
-    expect(plain.front).toContain('>_______ __<');
+    expect(plain.front).toContain(`>(${sp(6)}) (${sp(6)})<`);
     expect(plain.ask).not.toContain('頭文字');
-    expect(hint.front).toContain('>b______ o_<');
+    expect(hint.front).toContain(`>(b${sp(5)}) (o${sp(5)})<`);
     expect(hint.ask).toContain('頭文字');
     expect(ej.cards.some((x) => x.hint)).toBe(false);
   });

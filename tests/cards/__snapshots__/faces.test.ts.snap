@@ -5149,8 +5149,8 @@ exports[`カードの面と一覧の形 > wabun > v_je give_up 0 1`] = `
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>
-<p class="fccloze" lang="en">I <em class="bl">____ __ __</em>.</p>
-<p class="fcask">色のついた部分を英語で</p>
+<p class="fccloze wz" lang="en">I <em class="bl">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</em>.</p>
+<p class="fcask">色のついた部分を英語で（かっこ1つに1語）</p>
 <div class="fcans">
 <div>
 <p class="fclab">英文</p>
@@ -5180,8 +5180,8 @@ exports[`カードの面と一覧の形 > wabun > v_je je_only 0 1`] = `
 <span class="st">新規</span>
 </p>
 <p class="fcq ja">私は<em>それをやめた</em>。</p>
-<p class="fccloze" lang="en">I <em class="bl">____ __ __</em>.</p>
-<p class="fcask">色のついた部分を英語で</p>
+<p class="fccloze wz" lang="en">I <em class="bl">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</em>.</p>
+<p class="fcask">色のついた部分を英語で（かっこ1つに1語）</p>
 <div class="fcans">
 <div>
 <p class="fclab">英文</p>
