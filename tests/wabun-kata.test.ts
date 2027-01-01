@@ -102,6 +102,7 @@ describe('自由英作文の型のカード（KATA）', () => {
     expect(shime[1].model).toBe('So 【we should keep school libraries】 even if 【they cost a lot】.');
     expect(shime[6].model).toBe('Being 【brave】 is not about 【having no fear】 but about 【trying anyway】.');   // 定義の題（否定は締めで1回だけ）
     expect(shime[6].jp).toContain('1文目は素の定義');
+    expect(shime[6].jp).not.toContain('anyone can be');   // 逃げ道は入れない（お題に戻れないため。本人の指摘）
     const f = page.fns.wabunFace(shime[0]);
     expect(f.where.filter(Boolean)).toEqual(['締めの型 1']);
     expect(f.front).toContain('締め①将来へ');
