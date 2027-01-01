@@ -136,7 +136,8 @@ button:focus-visible, select:focus-visible, input:focus-visible{outline:2px soli
 .fctx.head{font-family:var(--serif); font-size:19px; font-weight:600; line-height:1.5}
 .fctx.en{font-family:var(--serif); font-size:17px; line-height:1.7}
 .fctx.exam{font-family:var(--serif); font-size:15px; line-height:1.7; color:var(--ink2)}
-.fctx .fcko{font-family:var(--sans); font-size:13px}   /* 自由英作文の型の、例の後半の和訳 */
+.fctx .fcko, .lex .fcko{font-family:var(--sans); font-size:13px}
+.la .lkata{margin-top:8px}   /* 一覧で、型の例・経験・注意の見出しの上をあける */   /* 自由英作文の型の、例の後半の和訳 */
 .fctx.freq{font-size:13px; color:var(--ink2)}
 .fchint{margin-top:auto; padding-top:18px; font-size:12px; color:var(--ink3); text-align:center}
 .fchint:empty{display:none}
@@ -770,15 +771,26 @@ const qShort = c => { const m = /うち(\d+)回/.exec(c.q || ""); return m ? (c.
 /* 和文英訳：日本語を見て英文。穴埋めは、要所を空所にした英文も出し、答えでは空所だった部分に色をつける */
 /* 自由英作文の型のカード（kata）は、型の名前を番号の横に、見出しを和文の上に出し、答えの下に例などを参考として出す（例は、覚える後半に色をつける） */
 const wabunId = c => (c.no ? esc(c.no) + '　' : '') + esc(c.id) + (c.kata ? '　' + esc(c.kata.t) : '');
+/* 型のカードで、英文のほかに見せる項目（〔　〕に入る語・例・例に入れる経験・注意）。[見出し, 中身のHTML, 種類] の並び。
+   カードの裏（wabunFace）と一覧（kataListHTML）の両方がここから作るので、KATA・KATA_REI を直せば両方に出る（本人の希望・2027-01-01） */
+function kataMore(k){
+  if (!k) return [];
+  const m = [];
+  if (k.words) m.push(["〔　〕に入る語", esc(k.words)]);
+  if (k.ex) m.push(["例（色の部分が、覚える後半。採点しない）", mark(k.ex) + '<br><span class="fcko">後半：' + esc(k.exj) + '</span>', "exam"]);
+  if (k.rei) m.push(["例に入れる経験", '<b>' + esc(k.rei[0]) + '</b>' + k.rei.slice(1).map(x => '<br>・' + esc(x)).join("")]);
+  if (k.n) m.push(["注意", esc(k.n).replace(/\n/g, "<br>")]);
+  return m;
+}
+/* 一覧の右側に足す分。見出しは（　）の中を省いて短くする。英文の例は英語の書体で出す */
+const kataListHTML = c => kataMore(c.kata).map(([lab, html, kind]) =>
+  '<p class="lkata"><span class="lk">' + esc(lab.replace(/（.*$/, "")) + '</span></p>' + (kind === "exam" ? lex(html) : '<p>' + html + '</p>')).join("");
 function wabunFace(c){
   const cz = c.cz && czOn(c._dk), lab = c.fixed ? "添削後" : "模範解答", k = c.kata || {};
   const f = { where: [c.no, c.id, k.t],
     front: (k.h ? '<p class="fckata">' + esc(k.h) + '</p>' : '') + '<p class="fcjp">' + esc(c.jp) + '</p>' + (cz ? '<p class="fccloze wz" lang="en">' + blank(c.cz) + '</p>' : ''), ask: cz ? '空所を英語で' : '',
     ans: [cz ? row(lab, mark(c.cz), "en") : '<div><p class="fclab">' + lab + '</p><p class="fcen">' + esc(c.model) + '</p></div>'] };
-  if (k.words) f.ans.push(row("〔　〕に入る語", esc(k.words)));
-  if (k.ex) f.ans.push(row("例（色の部分が、覚える後半。採点しない）", mark(k.ex) + '<br><span class="fcko">後半：' + esc(k.exj) + '</span>', "exam"));
-  if (k.rei) f.ans.push(row("例に入れる経験", '<b>' + esc(k.rei[0]) + '</b>' + k.rei.slice(1).map(x => '<br>・' + esc(x)).join("")));
-  if (k.n) f.ans.push(row("注意", esc(k.n).replace(/\n/g, "<br>")));
+  kataMore(c.kata).forEach(([lab, html, kind]) => f.ans.push(row(lab, html, kind)));
   return f;
 }
 
@@ -893,9 +905,9 @@ function tangoList(){
 }
 /* 和文英訳：区分ごとに日本語と模範解答（添削したものは添削後）を並べる（2026-12-17 見た目の統一） */
 function wabunList(){
-  const now = Date.now(), cards = findCards(c => [c.jp || "", c.model || "", c.no || "", c.id, c.kata ? c.kata.t + " " + c.kata.h : ""].join(" "));
+  const now = Date.now(), cards = findCards(c => [c.jp || "", c.model || "", c.no || "", c.id, c.kata ? [c.kata.t, c.kata.h, c.kata.words, plain(c.kata.ex), c.kata.exj, ...(c.kata.rei || []), c.kata.n].filter(Boolean).join(" ") : ""].join(" "));
   return { cards, html: listBySec(cards, c => listRow((c.kata ? '<b>' + esc(c.kata.h) + '</b>　' : '') + esc(c.jp), wabunId(c) + '　' + statusOf(c, now),
-    '<p><span class="lk">' + (c.fixed ? '添削後' : '模範解答') + '</span></p>' + lex(esc(c.model)), "lj")) };
+    '<p><span class="lk">' + (c.fixed ? '添削後' : '模範解答') + '</span></p>' + lex(esc(c.model)) + kataListHTML(c), "lj")) };
 }
 /* 英熟語：重要度ごと、その中は区分ごと。重要度の決め方はデッキごとに違う */
 const IMP_DESC = {

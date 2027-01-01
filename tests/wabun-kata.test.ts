@@ -6,7 +6,7 @@ import { runPage } from './cards/page';
 // 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）。型⑪の4枚は隠している（2026-12-31）
 type Kata = { t: string; h: string; words?: string; ex?: string; exj?: string; rei?: string[]; n?: string };
 type Card = { id: string; sec?: string; jp: string; model: string; cz?: string; kata?: Kata };
-type Fns = { kataCards: () => Card[]; shimeCards: () => Card[]; wabunFace: (c: Card) => { where: unknown[]; front: string; ask?: string; ans: string[] }; blank: (s: string) => string };
+type Fns = { kataCards: () => Card[]; shimeCards: () => Card[]; kataMore: (k?: Kata) => [string, string, string?][]; kataListHTML: (c: Card) => string; row: (lab: string, html: string, kind?: string) => string; wabunFace: (c: Card) => { where: unknown[]; front: string; ask?: string; ans: string[] }; blank: (s: string) => string };
 afterAll(closeCards);
 
 const NO = [...'①②③④⑤⑥⑦⑧⑨⑩⑪'].map((n) => '型' + n);
@@ -19,7 +19,7 @@ const SHIME = [1, 2, 3, 4, 5, 6, 7].map((n) => '締めの型 ' + n);   // 締め
 const GONE = [card('書き出しとつなぎ 1', 'つなぎ'), card('具体例 2', 'つなぎ'), card('締め 1', 'つなぎ'), card('フレーズ どこでも 4', '表現'),
   card('主張 3', 'つなぎ'), card('譲歩 2', 'つなぎ'), card('理由・効果 1', 'つなぎ'), card('文をつなぐ 4', 'つなぎ')];   // 下の行は、つなぎの部品11枚のうちの4枚（同じ日に隠した）
 const STAY = [card('フレーズ どこでも 8', '表現'), card('フレーズ ④関係 4', '表現')];
-const open = (srs = {}, more: Card[] = []) => runPage<Fns>('wabun', { names: ['kataCards', 'shimeCards', 'wabunFace', 'blank'], srs, data: {
+const open = (srs = {}, more: Card[] = []) => runPage<Fns>('wabun', { names: ['kataCards', 'shimeCards', 'kataMore', 'kataListHTML', 'row', 'wabunFace', 'blank'], srs, data: {
   decks: [{ key: 'block2a', name: '自由英作文', cards: [...OLD, ...KEEP, ...more] }, { key: 'tetsu', name: '鉄緑', cards: [card('鉄緑 1', 'ブロック')] }] as never,
   cz: { [OLD[0].id]: '{English}' } as never,
 } });
@@ -108,6 +108,28 @@ describe('自由英作文の型のカード（KATA）', () => {
     expect(f.where.filter(Boolean)).toEqual(['締めの型 1']);
     expect(f.front).toContain('締め①将来へ');
     expect(f.ans).toHaveLength(1);
+    closeCards();
+  });
+
+  it('一覧にも、裏と同じ項目（語・例・例に入れる経験・注意）が同じデータから出る（2027-01-01）', async () => {
+    const { fns } = await open();
+    for (const c of fns.kataCards()) {
+      const more = fns.kataMore(c.kata);
+      // 裏は、英文の行の後ろに kataMore の行がそのまま並ぶ
+      expect(fns.wabunFace(c).ans.slice(1), c.id).toEqual(more.map(([lab, html, kind]) => fns.row(lab, html, kind)));
+      const list = fns.kataListHTML(c);
+      for (const [, html] of more) expect(list, c.id).toContain(html);   // 一覧も同じ中身
+      expect(more.length, c.id).toBeGreaterThan(0);
+    }
+    const b = fns.kataCards().find((c) => c.id === '型②B') as Card;
+    const list = fns.kataListHTML(b);
+    expect(list).toContain('<span class="lk">例</span>');
+    expect(list).toContain('<em>we were able to protect 【the fish there】.</em>');
+    expect(list).toContain('クラスや町で続けた小さな行動');
+    expect(list).toContain('<span class="lk">注意</span>');
+    expect(fns.kataListHTML(fns.kataCards().find((c) => c.id === '型②') as Card)).toContain('〔　〕に入る語');
+    expect(fns.kataMore(undefined)).toEqual([]);
+    expect(fns.kataListHTML(KEEP[0])).toBe('');   // 型でないカードには足さない
     closeCards();
   });
 
