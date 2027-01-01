@@ -6,7 +6,7 @@ import { runPage } from './cards/page';
 // 自由英作文の「型」44枚（共通部分11・説明33）を入れ、前のブロックのカードは出さない（本人の希望・2026-12-30。docs/WABUN.md）。型⑪の4枚は隠している（2026-12-31）
 type Kata = { t: string; h: string; words?: string; ex?: string; exj?: string; rei?: string[]; n?: string };
 type Card = { id: string; sec?: string; jp: string; model: string; cz?: string; kata?: Kata };
-type Fns = { kataCards: () => Card[]; wabunFace: (c: Card) => { where: unknown[]; front: string; ask?: string; ans: string[] }; blank: (s: string) => string };
+type Fns = { kataCards: () => Card[]; shimeCards: () => Card[]; wabunFace: (c: Card) => { where: unknown[]; front: string; ask?: string; ans: string[] }; blank: (s: string) => string };
 afterAll(closeCards);
 
 const NO = [...'①②③④⑤⑥⑦⑧⑨⑩⑪'].map((n) => '型' + n);
@@ -14,8 +14,12 @@ const IDS = [...NO, ...NO.flatMap((n) => ['A', 'B', 'C'].map((k) => n + k))];
 const HIDE = ['型⑪', '型⑪A', '型⑪B', '型⑪C'], SHOWN = IDS.filter((id) => !HIDE.includes(id));   // 型⑪は隠している（本人の希望・2026-12-31）
 const card = (id: string, sec: string): Card => ({ id, sec, jp: '和文', model: 'English ' + id });
 const OLD = [card('①時間 理由A', 'ブロック'), card('お題 1', 'ブロック')], KEEP = [card('つなぎ 1', 'つなぎ'), card('表現 1', '表現')];
-const open = (srs = {}) => runPage<Fns>('wabun', { names: ['kataCards', 'wabunFace', 'blank'], srs, data: {
-  decks: [{ key: 'block2a', name: '自由英作文', cards: [...OLD, ...KEEP] }, { key: 'tetsu', name: '鉄緑', cards: [card('鉄緑 1', 'ブロック')] }] as never,
+const SHIME = [1, 2, 3, 4, 5, 6].map((n) => '締めの型 ' + n);   // 締めの型（2027-01-01）。型のすぐ後ろに入る
+// 整理で隠したカード（2027-01-01）と、残したカード
+const GONE = [card('書き出しとつなぎ 1', 'つなぎ'), card('具体例 2', 'つなぎ'), card('締め 1', 'つなぎ'), card('フレーズ どこでも 4', '表現')];
+const STAY = [card('主張 3', 'つなぎ'), card('譲歩 2', 'つなぎ'), card('理由・効果 1', 'つなぎ'), card('フレーズ どこでも 8', '表現')];
+const open = (srs = {}, more: Card[] = []) => runPage<Fns>('wabun', { names: ['kataCards', 'shimeCards', 'wabunFace', 'blank'], srs, data: {
+  decks: [{ key: 'block2a', name: '自由英作文', cards: [...OLD, ...KEEP, ...more] }, { key: 'tetsu', name: '鉄緑', cards: [card('鉄緑 1', 'ブロック')] }] as never,
   cz: { [OLD[0].id]: '{English}' } as never,
 } });
 
@@ -23,7 +27,7 @@ describe('自由英作文の型のカード（KATA）', () => {
   it('型⑪を除く40枚が、共通部分→説明の順に入り、前のブロックは出なくなる。ほかの区分・ほかのデッキ・学習記録はそのまま', async () => {
     const srs = { [OLD[0].id]: rec({ due: at(12, 30, 4) }), [OLD[1].id + '~cz']: rec({ due: at(12, 30, 4) }), '型⑪': rec({ due: at(12, 30, 4) }) };
     const page = await open(srs);
-    expect(page.decks.cardsOf('block2a').map((c) => c.id)).toEqual([...SHOWN, ...KEEP.map((c) => c.id)]);
+    expect(page.decks.cardsOf('block2a').map((c) => c.id)).toEqual([...SHOWN, ...SHIME, ...KEEP.map((c) => c.id)]);
     expect(SHOWN).toHaveLength(40);
     expect(page.fns.kataCards().map((c) => c.id)).toEqual(IDS);   // 隠した4枚も中身は残っている
     expect(page.decks.cardsOf('tetsu').map((c) => c.id)).toEqual(['鉄緑 1']);
@@ -69,6 +73,40 @@ describe('自由英作文の型のカード（KATA）', () => {
     closeCards();
   });
 
+  it('例の見本4か所は、説明文と合う形にしてある（2027-01-01。②B は続けた行動、③B は場所が分かる、④B は誰が読んでも分かる、⑦A は新しいこと）', async () => {
+    const { fns } = await open();
+    const ex = (id: string) => (fns.kataCards().find((c) => c.id === id) as Card).kata?.ex;
+    expect(ex('型②B')).toBe('For example, after our class started 【cleaning the river near our school every month】, {we were able to protect 【the fish there】.}');
+    expect(ex('型③B')).toBe('For example, when I 【visited the Peace Museum in Hiroshima】, {I saw things that I still remember clearly.}');
+    expect(ex('型④B')).toBe('For example, when I 【talked with a student from abroad】, {I noticed for the first time 【how quiet trains in Japan are】.}');
+    expect(ex('型⑦A')).toBe('For example, when I 【walked around a quiet park】, {I felt calm and ready to try 【a new sport】.}');
+    closeCards();
+  });
+
+  it('つなぎ・表現の整理（2027-01-01）：隠したカードは出ず、残したカードと学習記録はそのまま。締めの型6枚が「つなぎ」に入る', async () => {
+    const srs = { [GONE[0].id]: rec({ due: at(12, 30, 4) }) };
+    const page = await open(srs, [...GONE, ...STAY]);
+    const ids = page.decks.cardsOf('block2a').map((c) => c.id);
+    expect(ids).toEqual([...SHOWN, ...SHIME, ...KEEP.map((c) => c.id), ...STAY.map((c) => c.id)]);
+    GONE.forEach((c) => expect(ids, c.id).not.toContain(c.id));
+    expect(page.SRS).toEqual(srs);
+    const shime = page.fns.shimeCards();
+    expect(shime.map((c) => c.id)).toEqual(SHIME);
+    for (const c of shime) {
+      expect(c.sec).toBe('つなぎ');
+      expect(c.cz?.replace(/[{}]/g, ''), c.id).toBe(c.model);
+      expect(c.model, c.id).toMatch(/^[A-Z][^{}]*\.$/);
+      expect(page.fns.blank(c.cz ?? ''), c.id).toContain('_');
+    }
+    expect(shime[0].model).toBe('As 【our lives become busier】, such 【free time】 will become more important.');
+    expect(shime[1].model).toBe('So 【we should keep school libraries】 even if 【they cost a lot】.');
+    const f = page.fns.wabunFace(shime[0]);
+    expect(f.where.filter(Boolean)).toEqual(['締めの型 1']);
+    expect(f.front).toContain('締め①将来へ');
+    expect(f.ans).toHaveLength(1);
+    closeCards();
+  });
+
   it('表に型の名前と見出し、裏に例（覚える後半に色）・経験・注意を出す。型でないカードの面は前と同じ', async () => {
     const { fns } = await open();
     const f = fns.wabunFace(fns.kataCards().find((c) => c.id === '型②B') as Card);
@@ -76,12 +114,13 @@ describe('自由英作文の型のカード（KATA）', () => {
     expect(f.front).toContain('手遅れになる前に守る');
     expect(f.front).not.toContain('For example');
     expect(f.ans).toHaveLength(4);
-    expect(f.ans[1]).toContain('【cleaned the river near our school】, <em>we were able to protect 【the fish there】.</em>');
+    expect(f.ans[1]).toContain('after our class started 【cleaning the river near our school every month】, <em>we were able to protect 【the fish there】.</em>');
     expect(f.ans[1]).toContain('後半：【そこの魚】を守れた');
     expect(f.front).not.toContain('地域の祭り');
     expect(f.ans[2]).toContain('例に入れる経験');
-    expect(f.ans[2]).toContain('クラスで地域の祭りを手伝った → 町の伝統を守れた');
+    expect(f.ans[2]).toContain('クラスで毎年、地域の祭りを手伝うようにした → 町の伝統を守れた');
     expect(f.ans.join('')).toContain('protects を使う');
+    expect(f.ans.join('')).toContain('after our class started 〜ing');
     const a = fns.wabunFace(fns.kataCards().find((c) => c.id === '型①A') as Card);
     expect(a.ans[3]).toContain('入れ替える<br>〔energy〕');
     const plain = fns.wabunFace(KEEP[0]);
