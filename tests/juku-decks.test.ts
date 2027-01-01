@@ -6,18 +6,19 @@ import { runPage } from './cards/page';
 
 // 英熟語を「和訳表現」（英→日）と「英訳表現」（日→英）の2つのデッキにする（本人の希望・2026-12-28。docs/WABUN.md）
 type Sense = { m: string; e?: string; j?: string };
-type Card = { id: string; sec: string; imp: string; h: string; m: string; e: string; j: string; n?: string; q?: string; only?: string; _j?: boolean; _je?: boolean; ss?: Sense[] };
-type Add = { cards: Card[]; je: { id: string; imp: string; q?: string }[] };
+type Card = { id: string; sec: string; imp: string; h: string; m: string; e: string; j: string; n?: string; q?: string; only?: string; _j?: boolean; _je?: boolean; hint?: boolean; ss?: Sense[] };
+type Add = { cards: Card[]; je: { id: string; imp: string; q?: string; hint?: boolean }[] };
 type Deck = { key: string; name: string; kind: string; cards: Card[] };
 type Fns = {
   jukuDecks: (old: { key: string; cards: Card[] }[], add: Add, now: Record<string, Partial<Card>>, sense?: Record<string, Sense[]>) => Deck[];
   npKey: (k: string) => string;
   qShort: (c: Partial<Card>) => string;
   isJukuKey: (k: string) => boolean;
+  face: (c: Card) => { front: string; ask: string };
   SEC_ORDER: string[];
 };
-const page = await runPage<Fns>('wabun', { names: ['jukuDecks', 'npKey', 'qShort', 'isJukuKey', 'SEC_ORDER'] });
-const { jukuDecks, npKey, qShort, isJukuKey, SEC_ORDER } = page.fns;
+const page = await runPage<Fns>('wabun', { names: ['jukuDecks', 'npKey', 'qShort', 'isJukuKey', 'SEC_ORDER', 'face'] });
+const { jukuDecks, npKey, qShort, isJukuKey, SEC_ORDER, face } = page.fns;
 afterAll(closeCards);
 
 const add = JSON.parse(readFileSync('public/wabun/juku-add.json', 'utf8')) as Add;
@@ -65,6 +66,17 @@ describe('英熟語のデッキ（和訳表現・英訳表現）', () => {
     expect(ej.cards[0]).toMatchObject({ id: 'x1', e: '{old}', j: '{今の訳}' });
     expect(ej.cards[1].ss).toBeUndefined();
     expect(je.cards[0].ss).toBeUndefined();
+  });
+
+  it('英訳表現の空所は下線だけ。似た意味で語数も同じカードがある（hint）ときだけ頭文字を出し、和訳表現には付かない', () => {
+    const e = 'It was canceled {because of} rain.';
+    const [ej, je] = jukuDecks([], { cards: [c('x1', 'A', { e }), c('x2', 'A', { e })], je: [{ id: 'x1', imp: 'A' }, { id: 'x2', imp: 'A', hint: true }] }, {});
+    const [plain, hint] = je.cards.map((x) => face(x));
+    expect(plain.front).toContain('>_______ __<');
+    expect(plain.ask).not.toContain('頭文字');
+    expect(hint.front).toContain('>b______ o_<');
+    expect(hint.ask).toContain('頭文字');
+    expect(ej.cards.some((x) => x.hint)).toBe(false);
   });
 
   it('上限は、前のデッキの英→日・日→英の設定を引き継ぐ', () => {
