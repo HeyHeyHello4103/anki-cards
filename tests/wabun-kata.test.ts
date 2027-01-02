@@ -45,7 +45,7 @@ describe('自由英作文の型のカード（KATA）', () => {
       expect(fns.blank(c.cz ?? ''), c.id).toContain('_');
       if (c.sec === '型の説明') {
         // 例は「前半（【　】は見本）＋覚える後半（{ }）」の形。例の型⑪A だけは「〜すること」が主語
-        expect(c.kata?.ex, c.id).toMatch(c.id === '型⑪A' ? /^For example, 【[^】]+】 \{[^{}]+\.\}$/ : /^For example, (when|after) [^{}【】]*【[^】]+】, \{[^{}]+\.\}$/);
+        expect(c.kata?.ex, c.id).toMatch(c.id === '型⑪A' ? /^For example, 【[^】]+】 \{[^{}]+\.\}$/ : /^For example, (when|after) (?:[^{}【】]*【[^】]+】)+, \{[^{}]+\.\}$/);   // 前半の【　】は2つのこともある（型①B：やめたこと＋始めたこと）
         expect(c.kata?.exj, c.id).toMatch(/[^。]$/);
         expect(c.kata?.rei?.slice(1).every((x) => /→|⇔/.test(x)), c.id).toBe(true);
         expect(c.kata?.rei?.filter(Boolean), c.id).toHaveLength(3);
@@ -130,6 +130,19 @@ describe('自由英作文の型のカード（KATA）', () => {
     expect(fns.kataListHTML(fns.kataCards().find((c) => c.id === '型②') as Card)).toContain('〔　〕に入る語');
     expect(fns.kataMore(undefined)).toEqual([]);
     expect(fns.kataListHTML(KEEP[0])).toBe('');   // 型でないカードには足さない
+    closeCards();
+  });
+
+  it('型①Bの例は、前半にお題のもの（やめたこと）が入る（2027-01-02。時間がどこから来たかを言うため）', async () => {
+    const { fns } = await open();
+    const c = fns.kataCards().find((x) => x.id === '型①B') as Card;
+    expect(c.kata?.ex).toBe('For example, after I stopped 【playing games at night】 and started 【practicing the piano for an hour every day】, {I was able to 【play】 much better than before.}');
+    const back = fns.wabunFace(c).ans.join('');
+    expect(back).toContain('after I stopped 【お題のもの】 and started 【大事なこと】');
+    expect(back).toContain('after I started 【お題のもの】 and spent more time on 【大事なこと】');
+    expect(back).toContain('reminds us that the');
+    expect(back).toContain('夜のゲームをやめて、英語を毎日音読するようにした');
+    expect(fns.kataListHTML(c)).toContain('after I stopped 【playing games at night】 and started');
     closeCards();
   });
 
