@@ -2924,6 +2924,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbfu 一覧 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk01 0 1`] = `
 "<p class="fcid">
 <span>複合語</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">所以</p>
@@ -2954,6 +2955,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk01 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk02 0 1`] = `
 "<p class="fcid">
 <span>漢文常識語（人）</span>
+<span class="fcimp">重要度C</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">八文字は大きい字</p>
@@ -2983,6 +2985,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk02 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk03 0 1`] = `
 "<p class="fcid">
 <span>複合語</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <p class="gw">為人</p>
@@ -3023,6 +3026,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk03 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kbg kb-g-fk04 0 1`] = `
 "<p class="fcid">
 <span>漢文常識語（人）</span>
+<span class="fcimp">重要度C</span>
 <span class="st">新規</span>
 </p>
 <p class="gw gl">九文字だと小さい字</p>
@@ -3209,6 +3213,7 @@ exports[`カードの面と一覧の形 > kobun330 > kbg 一覧 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y01 0 1`] = `
 "<p class="fcid">
 <span>基本重要語　No.1「以」</span>
+<span class="fcimp">重要度C</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3246,6 +3251,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y01 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~g0 0 1`] = `
 "<p class="fcid">
 <span>名詞　No.2「自」</span>
+<span class="fcimp">重要度C</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3292,6 +3298,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~g0 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~s2 0 1`] = `
 "<p class="fcid">
 <span>名詞　No.2「自」</span>
+<span class="fcimp">重要度B</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -3326,6 +3333,7 @@ exports[`カードの面と一覧の形 > kobun330 > kby kb-y02~s2 0 1`] = `
 exports[`カードの面と一覧の形 > kobun330 > kby kb-y03~g0 0 1`] = `
 "<p class="fcid">
 <span>名詞　No.3「見」</span>
+<span class="fcimp a">重要度A</span>
 <span class="st">新規</span>
 </p>
 <div class="kvwrap big">
@@ -5474,7 +5482,20 @@ exports[`ページごとの決まり（openPage に渡すもの） > kobun330 1`
       20,
     ],
   ],
-  "imps": [],
+  "imps": [
+    [
+      "A",
+      "A 覚える",
+    ],
+    [
+      "B",
+      "B 1回見る",
+    ],
+    [
+      "C",
+      "C 後回し",
+    ],
+  ],
   "levelAt": {
     "kanbun": 1797262200000,
     "tango": 1797262200000,
@@ -5644,7 +5665,10 @@ exports[`ページごとの決まり（openPage に渡すもの） > kobun330 1`
     "kb-f-n1",
   ],
   "重要度": {
-    "": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1、kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-y01、kb-y02~g0、kb-y02~s2、kb-y03~g0、kb-g-fk01、kb-g-fk02、kb-g-fk04、kb-g-fk03、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+    "": "k330-001、k330-002、k330-002r1、k330-002r2、k330-e001-1、k330-e002-1、k330-e002-2、k330-x002-1、k330-fu-1、k330-fu-bp-1、kb-e001-1、kb-e001-2、kb-090、kb-091、kb-e092-1、kb-ey01-1、kb-ey02-1、kb-ey02-3、kb-ey03-2、kb-f-sai-1、kb-f-n1",
+    "A": "kb-y03~g0、kb-g-fk01、kb-g-fk03",
+    "B": "kb-y02~s2",
+    "C": "kb-y01、kb-y02~g0、kb-g-fk02、kb-g-fk04",
   },
 }
 `;
