@@ -78,8 +78,8 @@ describe('自由英作文の型のカード（KATA）', () => {
     const { fns } = await open();
     const ex = (id: string) => (fns.kataCards().find((c) => c.id === id) as Card).kata?.ex;
     expect(ex('型②B')).toBe('For example, after our class started 【cleaning the river near our school every month】, {we were able to protect 【the fish there】.}');
-    expect(ex('型③B')).toBe('For example, when I 【visited the Peace Museum in Hiroshima】, {I saw things that I still remember clearly.}');
-    expect(ex('型④B')).toBe('For example, when I 【talked with a student from abroad】, {I noticed for the first time 【how quiet trains in Japan are】.}');
+    expect(ex('型③B')).toBe('For example, when I 【visited the Peace Museum in Hiroshima on a school trip】, {I saw things that I still remember clearly.}');
+    expect(ex('型④B')).toBe('For example, when I 【talked with a student from abroad at an exchange event】, {I noticed for the first time 【how quiet trains in Japan are】.}');
     expect(ex('型⑦A')).toBe('For example, when I 【walked around a quiet park】, {I felt calm and ready to try 【a new sport】.}');
     closeCards();
   });
@@ -133,16 +133,22 @@ describe('自由英作文の型のカード（KATA）', () => {
     closeCards();
   });
 
-  it('型①Bの例は、前半にお題のもの（やめたこと）が入る（2027-01-02。時間がどこから来たかを言うため）', async () => {
+  it('例の前半に、お題のものと「やめたこと」が入る（2027-01-02。型①は instead of で固定、型②A・C と型⑦B は原因を入れる）', async () => {
     const { fns } = await open();
-    const c = fns.kataCards().find((x) => x.id === '型①B') as Card;
-    expect(c.kata?.ex).toBe('For example, after I stopped 【playing games at night】 and started 【practicing the piano for an hour every day】, {I was able to 【play】 much better than before.}');
-    const back = fns.wabunFace(c).ans.join('');
-    expect(back).toContain('after I stopped 【お題のもの】 and started 【大事なこと】');
-    expect(back).toContain('after I started 【お題のもの】 and spent more time on 【大事なこと】');
-    expect(back).toContain('reminds us that the');
-    expect(back).toContain('夜のゲームをやめて、英語を毎日音読するようにした');
-    expect(fns.kataListHTML(c)).toContain('after I stopped 【playing games at night】 and started');
+    const card = (id: string) => fns.kataCards().find((x) => x.id === id) as Card;
+    expect(card('型①A').kata?.ex).toBe('For example, after I started 【buying books online】 instead of 【going to bookstores】, {I had more time to 【read】.}');
+    expect(card('型①B').kata?.ex).toBe('For example, after I started 【practicing the piano】 instead of 【playing games at night】, {I was able to 【play】 much better than before.}');
+    expect(card('型①C').kata?.ex).toBe('For example, after I started 【keeping Sunday evenings free】 instead of 【working part-time】, {I was able to relax and enjoy 【dinner with my family】.}');
+    for (const id of ['型①A', '型①B', '型①C']) expect(fns.wabunFace(card(id)).ans.join(''), id).toContain('instead of 【やめたこと】 で固定する');
+    expect(fns.wabunFace(card('型①B')).ans.join('')).toContain('reminds us that the');
+    expect(card('型②A').kata?.ex).toContain('【caught a bad cold after staying up late every night】');
+    expect(card('型②C').kata?.ex).toContain('【could not see my family for a month because of club activities】');
+    expect(card('型⑦B').kata?.ex).toContain('【came home smiling after club practice】');
+    for (const id of ['型②A', '型②C', '型⑦B']) expect(fns.wabunFace(card(id)).ans.join(''), id).toContain('お題のものを入れる');
+    expect(fns.kataListHTML(card('型①A'))).toContain('instead of 【going to bookstores】');
+    // 覚える後半は1枚も変えていない
+    expect(card('型②A').kata?.ex).toMatch(/\{I realized how important 【my health】 was\.\}$/);
+    expect(card('型⑧A').kata?.ex).toMatch(/\{we became closer than before\.\}$/);
     closeCards();
   });
 
