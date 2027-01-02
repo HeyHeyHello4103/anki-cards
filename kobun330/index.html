@@ -406,7 +406,7 @@ function tangoFace(c, sense){
 /* 問いの文の直し（本の付録・漢文の語句のデータの問いのうち、答えの数を足すと読みにくくなるもの）。答えの数は共通の関数が付ける（docs/DESIGN.md「カードの表」） */
 const ASK_FIX = {
   "どんな技法？作り方は3つ": "どんな技法？作り方は？",   // 序詞：答えは技法と作り方3つの4つ
-  "漢文での読みと意味は？（日本語の意味との違いも）": "漢文での読みと意味と、日本語での意味は？",   // 和漢異義語
+  "漢文での読みと意味は？（日本語の意味との違いも）": "漢文での読みと意味は？",   // 和漢異義語（日本語での意味は出さない。kbgWakan）
 };
 const askText = q => (q && ASK_FIX[q]) || q || "";
 function tangoList(){
@@ -700,12 +700,20 @@ function kbgDoukun(g){
 }
 /* 語句の「読み　…」と「意味　…」を、重要語と同じ「読み　意味」の1つの答え（○×1つ）にする（本人の希望・2026-12-29
    「漢文の語句じゅうようごと揃えれん？じゅうようごは読み方と意味で一個のカードだろうからそれに揃えて」。docs/KOBUN330.md）。
-   データ（data.bin）は「読み」「意味」の2つのまま、ここでまとめる。和漢異義語（漢文での読みと意味・日本語での意味）は、
-   もともと1つの答えに2つが並んでいるので、そのまま（答えごとに○×）。
+   データ（data.bin）は「読み」「意味」の2つのまま、ここでまとめる。和漢異義語は kbgWakan。
    記録：カードの記録（kb-g-fk01。読みと意味の記録のまとめ＝復習日は早いほう、間隔は短いほう）がそのまま続く。
    読み・意味ごとの記録（kb-g-fk01~s0・~s1）は使わなくなるが、消さずに残す */
 function kbgOne(ss){
   return ss.length === 2 && ss[0].startsWith("読み　") && ss[1].startsWith("意味　") ? { ss: [ss[0].slice(3) + "　" + ss[1].slice(3)], al: "読みと意味" } : {};
+}
+/* 和漢異義語は、漢文での読みと意味だけを答える（本人の希望・2027-01-02「絶対日本語の意味いらない」。docs/KOBUN330.md）。
+   データ（data.bin）は「漢文　読み　意味」「日本語　意味」の2つのまま、ここで日本語のほうを外す。前は2つの答えに○×をつけていた。
+   カードIDは、漢文の答えの記録のキー（kb-g-wk01~s0）にする（重要語の○×が1つのカード kb-y01~s6 と同じ決まり）。漢文の答えの記録がそのまま続き、日本語のほうの×や復習日は入らない。
+   2つの答えのまとめだった記録（kb-g-wk01＝yb）からの引き継ぎは applyKbySplit。まとめと日本語の記録（~s1）は使わなくなるが、消さずに残す */
+function kbgWakan(g){
+  if (g.sec !== "和漢異義語" || !/^漢文　/.test(g.ss[0])) return {};
+  const yb = "kb-g-" + g.id;
+  return { id: yb + "~s0", yb, idx: [0], ss: [g.ss[0].slice(3)], al: "読みと意味" };
 }
 /* 語句で、同じ語なのに読みや意味ごとに別々のカードだったもの（本の1つの項目を a・b に分けていた5組）を1枚にまとめる（本人の希望・2026-12-29
    「おんなじように語句カードも複数意味のやつよみかたちがうくても一個にまとめて」。重要語の同じ送り仮名の読みを1枚にしたのと同じ形。docs/KOBUN330.md）。
@@ -770,8 +778,8 @@ function buildKanbun(KB){
     (y.x || []).forEach(x => E.push(Object.assign({ id: "kb-ey" + p2 + "-" + x.i, kind: "ye", sec: "重要語", n: y.n, i: x.i, e: x.e, d: x.d, j: x.j, s: x.s, ref: card }, base)));
   });
   /* 語句：漢文常識語は8つの区分を1つにまとめる（細かい区分はカードの見出しに出す）。読みと意味は1つの答えにする（kbgOne）。同じ語のカードは1枚にする（kbgMerge）。
-     同訓異字は、字と読みから意味を答えるカードに分ける（kbgDoukun） */
-  const G = kbgMerge(KB.g.flatMap(g => g.sec === "同訓異字" ? kbgDoukun(g) : [g]).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss),
+     和漢異義語は漢文での読みと意味だけにする（kbgWakan）。同訓異字は、字と読みから意味を答えるカードに分ける（kbgDoukun） */
+  const G = kbgMerge(KB.g.flatMap(g => g.sec === "同訓異字" ? kbgDoukun(g) : [g]).map(g => Object.assign({ kind: "g" }, g, { id: "kb-g-" + g.id }, kbgOne(g.ss), kbgWakan(g),
     g.sec.startsWith("常識語・") ? { sec: "漢文常識語", sub: "漢文常識語（" + g.sec.slice(4) + "）" } : {}, base)));
   const F = KB.f.map(f => Object.assign({ kind: "f" }, f, { id: "kb-f-" + f.id }, base));
   /* 答えごとの○×の見出し（重要語と、読みと意味を1つにした語句は「読みと意味」、ほかは「答え」） */
@@ -847,12 +855,13 @@ function kanbunList(){
    ○×が2つ以上のカード（kb-y01~g0）は、意味ごとの記録をまとめてカードの記録にする（復習日は一番早い意味、間隔は一番短い意味。共通の gradeSenses と同じまとめ方）。
    前のカードの記録が意味ごとの記録より新しいとき（ms と last が違う）は、前のカードの記録を意味ごとの記録として使う（共通の senseCard と同じ）。
    引き継いだ記録には yk（前のカードの last）を付けて、同じ記録で2回引き継がない。分けたカードをもう解いた（last が前のカードより新しい）ときもそのまま。
-   古い版のページ（ほかの端末など）で前のカードを解いたときは、前のカードの last が新しくなるので、もう一度引き継ぐ。前のカードの記録は消さずに残す */
+   古い版のページ（ほかの端末など）で前のカードを解いたときは、前のカードの last が新しくなるので、もう一度引き継ぐ。前のカードの記録は消さずに残す。
+   語句の和漢異義語（kbgWakan。2027-01-02）も同じ。2つの答え（漢文・日本語）のうち、漢文の答えの記録だけを引き継ぐ */
 function applyKbySplit(){
-  const d = deckOf("kby"); if (!d) return false;
+  const cards = ["kby", "kbg"].flatMap(k => (deckOf(k) || { cards: [] }).cards);
   let changed = false;
   const put = (k, rec) => { if (canon(SRS[k]) !== canon(rec)) { SRS[k] = rec; changed = true; } };
-  d.cards.forEach(c => {
+  cards.forEach(c => {
     if (!c.yb) return;
     const old = SRS[c.yb]; if (!old || !old.last) return;
     const cur = SRS[c.id];
