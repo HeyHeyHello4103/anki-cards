@@ -102,6 +102,11 @@ describe('語句：和漢異義語は漢文での読みと意味だけにする�
     expect(SRS['kb-g-wk01~s1']).toEqual(before['kb-g-wk01~s1']);
     expect(run()).toBe(false);
   });
+  it('和漢異義語と同じ語の漢文常識語13枚は出さない（KBG_HIDE。「あーほな外してもらおっか」）。ほかの常識語は出す', () => {
+    const ids = (...xs: string[]) => build({ ...KB, g: xs.map((x) => g(x, x.startsWith('js') ? '常識語・人や人称' : '和漢異義語', '漢文　ヨミ　イミ', '日本語　イミ')) }).find((d) => d.key === 'kbg')!.cards.map((c) => c.id);
+    const hide = ['004', '005', '013', '014', '015', '016', '021', '022', '023', '025', '030', '093', '094'].map((n) => 'js' + n);
+    expect(ids('wk05', 'js001', ...hide, 'js017')).toEqual(['kb-g-wk05~s0', 'kb-g-js001', 'kb-g-js017']);
+  });
   it('まだ解いていないカードは新しいカードのまま', () => {
     const SRS: Record<string, Rec> = {};
     expect(split(SRS)()).toBe(false);
