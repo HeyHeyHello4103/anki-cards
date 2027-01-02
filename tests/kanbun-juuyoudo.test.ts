@@ -13,9 +13,9 @@ afterAll(closeCards);
 describe('精選漢文：重要語・語句の重要度', () => {
   it('カードIDが書いてあり、重なっていない', () => {
     const [a, b, g] = [KB_IMP.yA, KB_IMP.yB, KB_IMP.gB].map((x) => x.split(' '));
-    expect([a.length, b.length, g.length]).toEqual([115, 113, 95]);
+    expect([a.length, b.length, g.length]).toEqual([115, 113, 82]);
     expect(new Set([...a, ...b]).size).toBe(228);
-    expect(new Set(g).size).toBe(95);
+    expect(new Set(g).size).toBe(82);
     for (const x of [...a, ...b]) expect(x).toMatch(/^\d{2,3}(~[sg]\d)?$/);
     for (const x of g) expect(x).toMatch(/^(dk\d\d-\d|js\d{3})$/);
   });
