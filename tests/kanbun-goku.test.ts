@@ -13,10 +13,11 @@ type Fns = {
   senses: (c: Card) => string[];
   senseKey: (c: object, i: number) => string;
   applyKbyMerge: (now: number) => boolean;
+  applyKbySplit: () => boolean;
   kanbunFace: (c: Card, sense: null) => { ans: string[] };
 };
-const page = await runPage<Fns>('kobun330', { names: ['buildKanbun', 'senses', 'senseKey', 'applyKbyMerge', 'kanbunFace'] });
-const { buildKanbun: build, senses, senseKey, applyKbyMerge, kanbunFace } = page.fns;
+const page = await runPage<Fns>('kobun330', { names: ['buildKanbun', 'senses', 'senseKey', 'applyKbyMerge', 'applyKbySplit', 'kanbunFace'] });
+const { buildKanbun: build, senses, senseKey, applyKbyMerge, applyKbySplit, kanbunFace } = page.fns;
 afterAll(closeCards);
 
 // 本の中身はリポジトリに置かないので、形だけのデータで確かめる
@@ -29,7 +30,7 @@ const KB = {
     g('jr01', '重ねて読む語', '読み　ヨミ', '意味　イミ'),
     g('js001', '常識語・名数', '読み　ヨミ', '意味　①イミ ②イミ2'),
     { ...g('dk01', '同訓異字', '甲　イミA', '乙・丙　イミB（熟語）'), w: 'あふ（あう）' },
-    g('wk01', '和漢異義語', '漢文　ヨミ　イミ', '日本語　イミ'),
+    { ...g('wk01', '和漢異義語', '漢文　ヨミ　イミ', '日本語　ワノイミ'), q: '漢文での読みと意味は？（日本語の意味との違いも）' },
   ],
   f: [{ id: 'sai-1', sec: '再読文字', p: '{未}ダ', q: '', ss: ['読み　ヨミ', '意味　イミ'] }],
 };
@@ -45,10 +46,6 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect(deck('kby')[0].ss).toEqual(['なんゾ　どうして']);   // 重要語の形
     for (const c of [goku('fk01'), goku('jr01'), goku('js001'), deck('kby')[0]]) expect(c.al).toBe('読みと意味');
   });
-  it('和漢異義語は、答えごとの○×のまま', () => {
-    expect(goku('wk01').ss).toEqual(['漢文　ヨミ　イミ', '日本語　イミ']);
-    expect(goku('wk01').al).toBe('答え');
-  });
   it('同訓異字は、答えの1行ごとに字と読みから意味を答えるカード（本人の希望・2026-12-31「漢字矢印日本語以外消せ」→作り直す）', () => {
     expect(goku('dk01')).toBeUndefined();   // 前の逆向きのカード（表が読み）は出さない
     expect(goku('dk01-1')).toMatchObject({ sec: '同訓異字', w: '甲', yomi: 'あふ', q: '「あふ」と読むときの意味は？', ss: ['イミA'], al: '意味', dko: ['乙・丙　イミB（熟語）'] });
@@ -60,17 +57,55 @@ describe('語句：読みと意味を1つの答えにする（kbgOne）', () => 
     expect(f.ans.join('')).toMatch(/意味.*イミB（熟語）.*同じ読みの字.*甲　イミA/s);
   });
   it('カードIDと区分は前と同じ（記録がそのまま続く）。ほかのデッキは変えない', () => {
-    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-dk01-1', 'kb-g-dk01-2', 'kb-g-wk01']);
+    expect(deck('kbg').map((c) => c.id)).toEqual(['kb-g-fk01', 'kb-g-jr01', 'kb-g-js001', 'kb-g-dk01-1', 'kb-g-dk01-2', 'kb-g-wk01~s0']);
     expect([goku('js001').sec, goku('js001').sub]).toEqual(['漢文常識語', '漢文常識語（名数）']);
     expect(deck('kbfu')[0].ss).toHaveLength(2);
   });
   it('1つにしたカードは意味ごとの○×にならず（senses が空）、カードの記録（kb-g-fk01）で出題する', () => {
     expect(senses(goku('fk01'))).toEqual([]);
-    expect(senses(goku('wk01'))).toHaveLength(2);
   });
   it('答えの見出しはカードの al（重要語と同じ「読みと意味」）', () => {
     expect(kanbunFace(goku('fk01'), null).ans[0]).toMatch(/読みと意味.*ヨミ　イミ・イミ2/s);
-    expect(kanbunFace(goku('wk01'), null).ans[0]).toMatch(/答え.*漢文　ヨミ　イミ<br>日本語　イミ/s);
+  });
+});
+
+describe('語句：和漢異義語は漢文での読みと意味だけにする（kbgWakan）', () => {
+  // 「絶対日本語の意味いらない」（本人の希望・2027-01-02）
+  const wk = goku('wk01~s0');
+  it('日本語での意味は、問いにも答えにも出さない。答えは1つ（カードの○×）', () => {
+    expect(goku('wk01')).toBeUndefined();
+    expect(wk).toMatchObject({ sec: '和漢異義語', w: 'wk01', ss: ['ヨミ　イミ'], al: '読みと意味' });
+    expect(senses(wk)).toEqual([]);
+    const f = kanbunFace(wk, null) as unknown as { ask: string; ans: string[] };
+    expect(f.ask).toBe('漢文での読みと意味は？');
+    expect(f.ans.join('')).toMatch(/読みと意味.*ヨミ　イミ/s);
+    expect(f.ans.join('')).not.toMatch(/日本語|ワノイミ/);
+  });
+
+  type Rec = Record<string, number | undefined>;
+  const D = (n: number) => new Date(2026, 11, n, 9).getTime();
+  const rec = (o: Rec): Rec => ({ ef: 2.5, iv: 3, reps: 2, lapses: 0, first: D(20), ...o });
+  const split = (SRS: Record<string, Rec>) => () => {
+    (page.decks.deckOf('kbg') as unknown as Deck).cards = [wk];
+    return withRecs(page, SRS, applyKbySplit);
+  };
+  it('漢文の答えの記録がそのまま続く。日本語の答えの×は入らない。前の記録は消さない。2回目は何もしない', () => {
+    const SRS: Record<string, Rec> = {
+      'kb-g-wk01': rec({ due: D(28), iv: 0, lapses: 2, last: D(27), ms: D(27) }),
+      'kb-g-wk01~s0': rec({ due: D(35), iv: 8, last: D(27), first: undefined }),
+      'kb-g-wk01~s1': rec({ due: D(28), iv: 0, lapses: 2, last: D(27) }),
+    };
+    const before = structuredClone(SRS), run = split(SRS);
+    expect(run()).toBe(true);
+    expect(SRS['kb-g-wk01~s0']).toEqual({ ...before['kb-g-wk01~s0'], first: D(20), yk: D(27) });
+    expect(SRS['kb-g-wk01']).toEqual(before['kb-g-wk01']);
+    expect(SRS['kb-g-wk01~s1']).toEqual(before['kb-g-wk01~s1']);
+    expect(run()).toBe(false);
+  });
+  it('まだ解いていないカードは新しいカードのまま', () => {
+    const SRS: Record<string, Rec> = {};
+    expect(split(SRS)()).toBe(false);
+    expect(SRS).toEqual({});
   });
 });
 
